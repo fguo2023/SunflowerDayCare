@@ -1,0 +1,4 @@
+# Decision log and open questions
+Accepted direction: PWA, Firebase Spark, React/TypeScript, multi-tenant school paths, arrival-only MVP, text chat with seven-day target, no app stores initially. Proposed rather than explicitly approved: Sunflower Connect name, palette, 100-user planning limit, 2-second latency target, Node/Java versions, GitHub cleanup, parent-to-parent disabled, operator-created conversations, daily cleanup cadence, quota alert thresholds.
+
+Open before production: school legal name and consent; actual device/browser; pickup history retention and mandatory records; guardian enrollment/revocation and staff identity procedure; whether advance arrival estimates are needed; exact chat expiry enforcement and IAM feasibility; region, project ID, recovery plan, privacy notice, operational owner. No live quota verification or implementation testing performed for this documentation kit.
