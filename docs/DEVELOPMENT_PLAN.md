@@ -1,7 +1,7 @@
 # Development plan
 Execute tasks in numeric order. Each task is a separate reviewable change. Record actual test commands/results, files changed, risks, and next step. Do not mark complete until acceptance passes. Security rules and emulator tests precede real data. Release 1.0 pickup; Release 1.1 chat; later admin portal, optional push and second school rollout.
 
-- [ ] Phase 01: [project-setup](../tasks/01-project-setup.md) — npm ci, lint, typecheck, unit test and build pass; README commands work.
+- [x] Phase 01: [project-setup](../tasks/01-project-setup.md) — npm ci, lint, typecheck, unit test and build pass; README commands work.
 
 - [ ] Phase 02: [ui-shell](../tasks/02-ui-shell.md) — Parent, teacher and display demos work on mobile/desktop; no live data.
 

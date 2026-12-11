@@ -1,11 +1,29 @@
-# Sunflower Connect — Codex Starter Kit v1.0
-A lightweight daycare pickup and communication PWA for Sunflower Daycare. Architecture baseline v1.1. This repository contains specifications and implementation tasks, not a runnable application yet.
+# Sunflower Connect
+A lightweight daycare pickup and communication PWA for Sunflower Daycare. Architecture baseline v1.1. The project setup provides a minimal React page for local development.
 
 ## Start here
-1. Extract this folder, open it in VS Code, and initialize Git (`git init`). Use a private repository.
-2. Install Node.js 24 LTS (proposed baseline), npm, Git, and Java 21 for the Firebase emulator; verify compatibility with selected dependencies. Install the Codex extension or use Codex CLI. No Xcode, Android Studio, Docker or paid hosting required.
-3. In Codex, paste START_CODEX.md. Begin with tasks/01-project-setup.md. Do not scaffold over these documents.
-4. Use local emulator and synthetic data until all release gates pass. Create a real Firebase project only with owner approval.
+1. Install Node.js 24 LTS with npm 11, and Git. Phase 01 was verified with Node.js 24.24.0 and npm 11.21.3. Use a private Git repository.
+2. From the project root, install dependencies and start Vite:
+
+   ```sh
+   npm ci
+   npm run dev
+   ```
+
+3. Open the local URL printed by Vite. Stop the development server with `Ctrl+C`.
+4. Follow [the development plan](docs/DEVELOPMENT_PLAN.md) for subsequent phases. Firebase emulators and a compatible Java JDK are needed in Phase 03. Use the local emulators and synthetic data until all release gates pass. Creating a real Firebase project and deploying to production require owner approval.
+
+## Verification
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run format:check
+npm run build
+```
+
+Use `npm run format` to format Phase 01 source and configuration files. Use `npm run preview` after building to serve `dist/` locally.
 
 ## Documents
 - REQUIREMENTS: scope and acceptance criteria
@@ -16,4 +34,4 @@ A lightweight daycare pickup and communication PWA for Sunflower Daycare. Archit
 - DEPLOYMENT / DEVELOPMENT_PLAN: delivery and test gates
 - DECISIONS: assumptions and open decisions
 
-Project name and branding are provisional. No Firebase project, repository, credentials or deployment has been created by this kit.
+Project name and branding are provisional.
