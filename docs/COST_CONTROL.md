@@ -1,4 +1,9 @@
-# Cost controls
-Target $0 incremental recurring cost; Spark without billing, existing devices, default web.app URL, private GitHub repository within included Actions minutes. Verify current official quotas before launch: https://firebase.google.com/pricing and https://firebase.google.com/docs/firestore/quotas and https://docs.github.com/en/billing . Planning baseline (not live-verified): Firestore 50k reads, 20k writes, 20k deletes/day, 1 GiB storage. Quotas shared by pickup/chat and rule-dependent reads; free plan can stop serving when exceeded.
+# 成本控制
 
-Example: 30 children × 10 messages/day = 300 messages/day, 2,100 retained, ~2 MiB raw at 1 KiB/message before indexes; ~600 writes/day including summary updates, ~3,000 reads/day assuming ten reads/message, ~300 deletes/day. Pickup estimate 150 writes/1,500 reads daily is illustrative; measure actual usage including reconnects, rule reads, cleanup queries and multiple screens. Use bounded listeners, pagination, no attachments/SMS, unsubscribe on route change. Monitor usage weekly during pilot; investigate at 50%, act at 75% of any quota (proposed thresholds). No automatic upgrade. GitHub scheduled jobs may be delayed or disabled; monitor minutes and failures. No SLA or guaranteed free availability. Manual pickup fallback is mandatory.
+目标是新增经常性成本为 0 美元。使用未开通计费的 Spark 套餐、现有设备、默认的 `web.app` 地址和私有 GitHub 仓库，工作流运行时间控制在 GitHub Actions 的包含额度内。上线前须核实现行配额。参见 [Firebase 定价](https://firebase.google.com/pricing)、[Firestore 配额](https://firebase.google.com/docs/firestore/quotas)和 [GitHub 计费说明](https://docs.github.com/en/billing)。
+
+规划基准尚未在线核实，采用 Firestore 每日 50,000 次读取、20,000 次写入、20,000 次删除及 1 GiB 存储。接领、聊天和安全规则依赖的读取共用配额。超出配额后，免费套餐可能停止提供服务。
+
+例如，30 名儿童每天各产生 10 条消息，合计每日 300 条，保留 2,100 条。按每条 1 KiB 计算，未计索引的原始数据约为 2 MiB。算上会话摘要更新，每天约有 600 次写入。按每条消息读取 10 次估算，每天约有 3,000 次读取。每天约删除 300 条消息。接领功能每天 150 次写入、1,500 次读取仅为示例。应测量实际用量，把重连、安全规则读取、清理查询和多个显示屏纳入统计。
+
+限制监听范围，使用分页，离开路由时取消订阅。系统不使用附件或短信。试点期间每周检查用量。建议任一配额达到 50% 时排查原因，达到 75% 时采取措施。禁止自动升级套餐。GitHub 定时任务可能延迟或停用，应监控分钟用量和运行失败。服务无 SLA，也无法保证始终可免费使用。必须保留人工接领流程。

@@ -1,11 +1,13 @@
-# Agent instructions — Sunflower Connect
-Read README.md, all docs and the current task before editing. Follow the phase order in docs/DEVELOPMENT_PLAN.md. Keep changes small, explain decisions, run lint/typecheck/tests/build and report actual results and blockers. Update docs/DECISIONS.md and task status after each phase. Never claim tests passed unless run.
+# 代理工作指令 — Sunflower Connect
 
-## Non-negotiable constraints
-- React + TypeScript (strict) + Vite, PWA, Firebase Auth/Firestore/Hosting; no dedicated server. Prefer minimal dependencies, lock versions and commit package-lock.json.
-- Spark plan only; never enable billing, paid APIs, SMS, Functions, TTL or deploy production without explicit owner approval. No production credentials or real child data in code, fixtures, logs or AI prompts.
-- Default deny Firestore rules; verify active membership, tenant, role, guardian authorization, allowed fields and state transitions server-side. UI guards are not security. Test adversarial direct SDK requests with emulator.
-- Never treat an arrival notification as authorization to release a child. Staff verify identity in person.
-- Do not persist private data in service-worker caches or browser durable Firestore cache. Do not claim delivery before server acknowledgement. No offline queued pickup/chat submissions.
-- Use synthetic fixtures; no broad public user directory. No cross-school access. No self-assigned roles.
-- Stop and ask before changing architecture, retention policy, production access or cost constraints. Report security limitations explicitly.
+编辑前先阅读 `README.md`、全部项目文档和当前任务。按 `docs/DEVELOPMENT_PLAN.md` 中的阶段顺序开展工作。控制改动范围，说明决策，运行 lint、类型检查、测试和构建，并如实报告结果和阻塞项。每个阶段结束后更新 `docs/DECISIONS.md` 和任务状态。只有实际运行并通过的测试才能报告为通过。
+
+## 必须遵守的约束
+
+- 使用 React、严格模式的 TypeScript、Vite、PWA 及 Firebase Auth、Firestore 和 Hosting，无需独立服务器。尽量减少依赖，锁定版本并提交 `package-lock.json`。
+- 仅使用 Spark 套餐。未经项目所有者明确批准，禁止开通计费、付费 API、短信、Cloud Functions 或 TTL，也不得部署至生产环境。代码、测试数据、日志和 AI 提示词中均不得包含生产凭据或真实儿童数据。
+- Firestore 规则默认拒绝。由服务端验证有效成员资格、租户、角色、监护人授权、允许的字段和状态转换。界面守卫不能作为安全边界。使用模拟器测试绕过界面直接调用 SDK 的对抗性请求。
+- 到达通知不能作为将孩子交给接领人的依据。工作人员须当面核验身份。
+- 禁止在 Service Worker 缓存或浏览器的 Firestore 持久化缓存中保存私密数据。收到服务端确认前不得宣称送达。接领请求和聊天消息均不得离线排队提交。
+- 使用合成测试数据。禁止开放可广泛查询的公开用户目录、跨园访问和用户自行分配角色。
+- 如需更改架构、数据保留政策、生产访问权限或成本约束，须先暂停并询问。明确报告安全限制。

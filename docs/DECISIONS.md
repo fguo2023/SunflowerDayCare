@@ -1,11 +1,16 @@
-# Decision log and open questions
-Accepted direction: PWA, Firebase Spark, React/TypeScript, multi-tenant school paths, arrival-only MVP, text chat with seven-day target, no app stores initially. Proposed rather than explicitly approved: Sunflower Connect name, palette, 100-user planning limit, 2-second latency target, Node/Java versions, GitHub cleanup, parent-to-parent disabled, operator-created conversations, daily cleanup cadence, quota alert thresholds.
+# 决策记录与待定事项
 
-Open before production: school legal name and consent; actual device/browser; pickup history retention and mandatory records; guardian enrollment/revocation and staff identity procedure; whether advance arrival estimates are needed; exact chat expiry enforcement and IAM feasibility; region, project ID, recovery plan, privacy notice, operational owner. Live quota verification remains a release task.
+已确定采用 PWA、Firebase Spark、React 和 TypeScript，以及按园所划分的多租户路径。最小可行版本（MVP）的接领流程仅处理已到达的情况。文字聊天的保留目标为七天，初期不通过应用商店分发。
 
-## Phase 01 — Project setup (2026-12-11)
+以下仍待明确批准。Sunflower Connect 名称、配色、100 名用户的规划上限、2 秒延迟目标、Node 和 Java 版本、GitHub 清理任务、禁用家长之间的聊天、由运营人员创建会话、每日清理频率及配额告警阈值。
 
-- Verified the proposed Node.js 24 LTS baseline with Node.js 24.24.0 and its bundled npm 11.21.3. Direct dependencies use exact versions, and `package-lock.json` records their resolved dependency tree for `npm ci`.
-- Selected React 19.3.1, Vite 8.4.2, and TypeScript 6.0.3. TypeScript 6.0 stays within the range supported by typescript-eslint. The strict compiler check runs separately from Vite's build.
-- The initial React page renders one heading. Vitest tests its markup with React's built-in renderer, so the smoke test needs only the Node test environment. ESLint and Prettier run as separate checks.
-- Route shells start in Phase 02. The Firebase emulator and Java baseline will be verified in Phase 03, and the security rules and access tests are scheduled for Phase 04. Installability and service worker checks are scheduled for Phase 07.
+上线前仍需确认园所法定名称和同意、实际使用的设备和浏览器、接领历史保留及必须留存的记录、监护人的登记和撤销流程、工作人员核验身份的流程、是否需要提前报告预计到达时间、聊天消息到期的具体执行方式和 IAM 可行性，以及地区、项目 ID、恢复计划、隐私声明和运营负责人。核实现行配额仍是发布任务的一部分。
+
+<a name="phase-01--project-setup-2026-12-11"></a>
+
+## 第 01 阶段：项目初始化（2026-12-11）
+
+- 使用 Node.js 24.24.0 及其附带的 npm 11.21.3 验证了拟定的 Node.js 24 LTS 基准。直接依赖锁定为确切版本，`package-lock.json` 记录已解析的依赖树，供 `npm ci` 使用。
+- 选用 React 19.3.1、Vite 8.4.2 和 TypeScript 6.0.3。TypeScript 6.0 处于 typescript-eslint 支持的版本范围内。严格模式的编译器检查独立于 Vite 构建运行。
+- 初始 React 页面渲染一个标题。Vitest 使用 React 内置的渲染器测试页面标记，因此冒烟测试只需 Node 测试环境。ESLint 和 Prettier 分别运行。
+- 第 02 阶段开始搭建路由和界面框架。第 03 阶段验证 Firebase 模拟器和 Java 版本基准。第 04 阶段处理安全规则和访问权限测试。第 07 阶段验证可安装性和 Service Worker。

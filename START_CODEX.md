@@ -1,1 +1,3 @@
-Read AGENTS.md, README.md, every document in docs/, and tasks/01-project-setup.md. Inspect the local environment and existing files. Summarize the architecture, risks, missing tools and Phase 1 plan. Then implement only Phase 1, preserving all starter documents. Run available checks, report actual results, and update task status. Do not enable billing, create production resources, use real child data or deploy. Ask before changing agreed architecture. Explain key decisions in Chinese if requested; keep engineering artifacts in English.
+先阅读 `AGENTS.md`、`README.md`、`docs/` 下的全部文档和 `tasks/01-project-setup.md`。检查本地环境和已有文件，概述架构、风险、缺失工具及第 01 阶段计划。随后仅实施第 01 阶段，保留所有初始文档。运行可用的检查，如实报告结果并更新任务状态。
+
+禁止开通计费、创建生产资源、使用真实儿童数据或执行部署。更改已商定的架构前须先询问。用户有需要时用中文解释关键决策，工程产物使用英文。
