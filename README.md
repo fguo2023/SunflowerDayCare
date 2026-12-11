@@ -1,4 +1,7 @@
 # Sunflower Connect
+
+[中文说明](#中文说明)
+
 A lightweight daycare pickup and communication PWA for Sunflower Daycare. Architecture baseline v1.1. The project setup provides a minimal React page for local development.
 
 ## Start here
@@ -35,3 +38,42 @@ Use `npm run format` to format Phase 01 source and configuration files. Use `npm
 - DECISIONS: assumptions and open decisions
 
 Project name and branding are provisional.
+
+## 中文说明
+
+Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应用（PWA），用于协调接孩子的流程和家园沟通。架构基线为 v1.1。目前项目提供一个用于本地开发的基础 React 页面。项目名称和品牌暂定。
+
+### 快速开始
+
+1. 安装 Node.js 24 LTS（附带 npm 11）和 Git，并使用私有 Git 仓库。第 01 阶段使用 Node.js 24.24.0 和 npm 11.21.3 完成了验证。
+2. 在项目根目录安装依赖并启动 Vite。
+
+   ```sh
+   npm ci
+   npm run dev
+   ```
+
+3. 在浏览器中打开 Vite 输出的本地地址。按 `Ctrl+C` 停止开发服务器。
+4. 后续阶段请参阅[开发计划](docs/DEVELOPMENT_PLAN.md)。第 03 阶段需要 Firebase 模拟器和兼容的 Java JDK。在通过全部发布检查前，请使用本地模拟器和合成测试数据。创建实际的 Firebase 项目或部署至生产环境前，须获得项目所有者批准。
+
+### 验证
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run format:check
+npm run build
+```
+
+运行 `npm run format` 可格式化第 01 阶段的源代码和配置文件。构建完成后，运行 `npm run preview` 可在本地预览 `dist/` 中的构建产物。
+
+### 项目文档
+
+- [需求](docs/REQUIREMENTS.md) · 功能范围与验收标准
+- [架构](docs/ARCHITECTURE.md)和[技术栈](docs/TECH_STACK.md) · 系统边界与开发工具
+- [数据库设计](docs/DATABASE_DESIGN.md)和[安全设计](docs/SECURITY_DESIGN.md) · 数据结构与访问控制
+- [消息设计](docs/MESSAGING_DESIGN.md)和[成本控制](docs/COST_CONTROL.md) · 消息保留与用量配额
+- [界面设计](docs/UI_DESIGN.md)和 [PWA 设计](docs/PWA_DESIGN.md) · 用户体验与安装方式
+- [部署](docs/DEPLOYMENT.md)和[开发计划](docs/DEVELOPMENT_PLAN.md) · 发布流程与测试要求
+- [决策记录](docs/DECISIONS.md) · 项目假设与待定事项
