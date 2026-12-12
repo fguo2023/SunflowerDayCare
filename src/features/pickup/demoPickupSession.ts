@@ -80,12 +80,18 @@ function readTime(time: number | undefined) {
 export function readDemoPickups(
   day: string,
   presetIds: Iterable<string>,
+  version = 0,
 ): Map<string, PickupChange> {
   const saved = readSession(pickupKey) as
-    | { day: string; changes: Record<string, StoredChange | undefined> }
+    | {
+        day: string;
+        version?: number;
+        changes: Record<string, StoredChange | undefined>;
+      }
     | undefined;
   const changes = new Map<string, PickupChange>();
-  if (saved?.day !== day || !saved.changes) return changes;
+  if (saved?.day !== day || (saved.version ?? 0) !== version || !saved.changes)
+    return changes;
 
   for (const id of presetIds) {
     const stored = saved.changes[id];
@@ -117,9 +123,11 @@ export function readDemoPickups(
 export function saveDemoPickups(
   day: string,
   changes: ReadonlyMap<string, PickupChange>,
+  version = 0,
 ) {
   writeSession(pickupKey, {
     day,
+    version,
     changes: Object.fromEntries(
       Array.from(changes, ([id, { revision, source, arrival, expectedAt }]) => [
         id,

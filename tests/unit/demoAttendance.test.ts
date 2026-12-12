@@ -9,9 +9,11 @@ import {
   reportParentCollection,
 } from '../../src/features/attendance/demoAttendance';
 import {
+  loadAttendanceForDay,
   loadStoredAttendance,
   storeAttendanceChange,
 } from '../../src/features/attendance/demoAttendanceStorage';
+import { demoDayResetKey } from '../../src/features/attendance/demoDayReset';
 
 test('saves preset student attendance per school date and ignores unrelated or invalid data', () => {
   const entries = new Map<string, string>();
@@ -49,6 +51,25 @@ test('saves preset student attendance per school date and ignores unrelated or i
     '2026-12-12': { avery: clockIn },
   });
   expect(archive['2026-12-13']).toBeUndefined();
+
+  const day = '2026-12-12';
+  const version = 3_000;
+  const sameDay = { revision: 1, record: { clockInAt: 4_000 } };
+  storage.setItem(demoDayResetKey(day), String(version));
+  expect(loadStoredAttendance(storage, new Set(['avery', 'blair']))).toEqual({
+    '2026-12-11': { avery: clockOut, blair: clockIn },
+  });
+  storeAttendanceChange(storage, day, 'avery', sameDay, version);
+  storeAttendanceChange(storage, day, 'avery', clockOut);
+  expect(
+    loadAttendanceForDay(storage, day, new Set(['avery']), version),
+  ).toEqual({
+    avery: sameDay,
+  });
+  expect(loadStoredAttendance(storage, new Set(['avery', 'blair']))).toEqual({
+    '2026-12-11': { avery: clockOut, blair: clockIn },
+    '2026-12-12': { avery: sameDay },
+  });
 });
 
 test('a report from another tab combines with the current visit and stays behind when the child returns', () => {

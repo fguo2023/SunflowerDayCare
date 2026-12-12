@@ -403,6 +403,17 @@ test('does not offer clock-in from parent or TV views', () => {
   expect(renderRoute('/display')).not.toContain('Clock in Avery Lane');
 });
 
+test('offers a reset confirmation only in the standalone admin attendance panel', () => {
+  const admin = renderRoute('/admin');
+  expect(admin).toContain(
+    'aria-haspopup="dialog" aria-label="Reset today’s attendance"',
+  );
+  expect(admin).not.toContain('Confirm reset');
+  for (const route of ['/parent', '/teacher', '/display', '/test']) {
+    expect(renderRoute(route)).not.toContain('Reset today’s attendance');
+  }
+});
+
 test('offers either make-up check-in or confirmed pickup on a countdown card with missing check-in', () => {
   const teacher = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">

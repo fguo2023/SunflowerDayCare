@@ -1,4 +1,5 @@
 import type { DemoAttendance } from './demoAttendance';
+import { readDemoDayReset } from './demoDayReset';
 
 export type AttendanceChange = {
   revision: number;
@@ -9,6 +10,10 @@ export type AttendanceChanges = Record<string, AttendanceChange | undefined>;
 export type AttendanceChangesByDay = Record<string, AttendanceChanges>;
 
 const storagePrefix = 'sunflower-connect-demo-attendance:v1:';
+
+function attendanceKey(day: string, id: string, version: number) {
+  return `${storagePrefix}${day}:${id}${version ? `:${version}` : ''}`;
+}
 
 function decodeAttendanceChange(value: string | null) {
   if (!value) return undefined;
@@ -62,16 +67,21 @@ export function readStoredAttendanceChange(
   presetIds: ReadonlySet<string>,
 ) {
   if (!key?.startsWith(storagePrefix)) return undefined;
-  const [day, id, extra] = key.slice(storagePrefix.length).split(':');
+  const [day, id, resetVersion = '0', extra] = key
+    .slice(storagePrefix.length)
+    .split(':');
+  const version = Number(resetVersion);
   if (
     extra !== undefined ||
     !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
-    !presetIds.has(id)
+    !presetIds.has(id) ||
+    !Number.isSafeInteger(version) ||
+    version < 0
   )
     return undefined;
 
   const change = decodeAttendanceChange(value);
-  return change && { day, id, change };
+  return change && { day, id, version, change };
 }
 
 export function loadStoredAttendance(
@@ -87,7 +97,7 @@ export function loadStoredAttendance(
       storage.getItem(key),
       presetIds,
     );
-    if (stored) {
+    if (stored && stored.version === readDemoDayReset(storage, stored.day)) {
       (days[stored.day] ??= {})[stored.id] = stored.change;
     }
   }
@@ -99,6 +109,7 @@ export function storeAttendanceChange(
   day: string,
   id: string,
   { revision, record }: AttendanceChange,
+  version = 0,
 ) {
   const { clockInAt, firstClockInAt, parentCollectedAt, handoffAt, clockOut } =
     record;
@@ -112,6 +123,22 @@ export function storeAttendanceChange(
       clockOut: clockOut && { at: clockOut.at, method: clockOut.method },
     },
   });
-  const key = `${storagePrefix}${day}:${id}`;
+  const key = attendanceKey(day, id, version);
   if (storage.getItem(key) !== value) storage.setItem(key, value);
+}
+
+export function loadAttendanceForDay(
+  storage: Pick<Storage, 'getItem'>,
+  day: string,
+  presetIds: ReadonlySet<string>,
+  version: number,
+): AttendanceChanges {
+  const changes: AttendanceChanges = {};
+  for (const id of presetIds) {
+    const change = decodeAttendanceChange(
+      storage.getItem(attendanceKey(day, id, version)),
+    );
+    if (change) changes[id] = change;
+  }
+  return changes;
 }

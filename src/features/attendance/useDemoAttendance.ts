@@ -6,6 +6,7 @@ import {
   type DemoAttendanceByDay,
 } from './demoAttendance';
 import {
+  loadAttendanceForDay,
   loadStoredAttendance,
   readStoredAttendanceChange,
   storeAttendanceChange,
@@ -13,6 +14,7 @@ import {
   type AttendanceChanges,
   type AttendanceChangesByDay,
 } from './demoAttendanceStorage';
+import { currentDemoDayReset } from './demoDayReset';
 
 type AttendanceMessage =
   { type: 'request' } | { type: 'changes'; changes: AttendanceChanges };
@@ -52,6 +54,7 @@ export function useDemoAttendance(
   day: string,
   initialize: () => DemoAttendance,
   sharedChildIds: ReadonlySet<string> | undefined,
+  version: number,
 ) {
   const [archive] = useState(() => openAttendanceArchive(sharedChildIds));
   const [archiveUnavailable, setArchiveUnavailable] = useState(
@@ -71,16 +74,22 @@ export function useDemoAttendance(
   );
   const current = useRef(attendanceByDay);
   const changesByDay = useRef(archive.changes);
+  const [loadedDay, setLoadedDay] = useState({ day, version });
   const sync = useRef<{
     day: string;
     channel: BroadcastChannel;
   } | null>(null);
 
   const saveChange = useCallback(
-    (date: string, id: string, change: AttendanceChange) => {
+    (
+      date: string,
+      id: string,
+      change: AttendanceChange,
+      resetVersion: number,
+    ) => {
       if (!archive.storage) return;
       try {
-        storeAttendanceChange(archive.storage, date, id, change);
+        storeAttendanceChange(archive.storage, date, id, change, resetVersion);
       } catch {
         setArchiveUnavailable(true);
       }
@@ -91,7 +100,44 @@ export function useDemoAttendance(
   useEffect(() => {
     if (!sharedChildIds) return;
 
-    function receive(date: string, changes: AttendanceChanges) {
+    if (
+      (loadedDay.day === day && loadedDay.version !== version) ||
+      (loadedDay.day !== day && version > 0)
+    ) {
+      let changes: AttendanceChanges = {};
+      try {
+        if (archive.storage)
+          changes = loadAttendanceForDay(
+            archive.storage,
+            day,
+            sharedChildIds,
+            version,
+          );
+      } catch {
+        setArchiveUnavailable(true);
+      }
+      changesByDay.current[day] = changes;
+      const records = Object.fromEntries(
+        Object.entries(changes).map(([id, change]) => [id, change?.record]),
+      );
+      current.current = { ...current.current, [day]: records };
+      setAttendanceByDay(current.current);
+    }
+    if (loadedDay.day !== day || loadedDay.version !== version) {
+      setLoadedDay({ day, version });
+    }
+
+    function receive(
+      date: string,
+      changes: AttendanceChanges,
+      resetVersion: number,
+    ) {
+      if (
+        (date === day && resetVersion !== version) ||
+        resetVersion !== currentDemoDayReset(date)
+      )
+        return;
+
       const known = (changesByDay.current[date] ??= {});
       const received: DemoAttendance = {};
       for (const [id, change] of Object.entries(changes)) {
@@ -107,7 +153,7 @@ export function useDemoAttendance(
           revision: Math.max(change.revision, previous?.revision ?? 0),
           record,
         };
-        saveChange(date, id, known[id]);
+        saveChange(date, id, known[id], resetVersion);
         if (record !== previous?.record) received[id] = record;
       }
       if (Object.keys(received).length === 0) return;
@@ -126,14 +172,15 @@ export function useDemoAttendance(
         event.newValue,
         sharedChildIds,
       );
-      if (stored) receive(stored.day, { [stored.id]: stored.change });
+      if (stored)
+        receive(stored.day, { [stored.id]: stored.change }, stored.version);
     }
     window.addEventListener('storage', onStorage);
 
     const channel =
       typeof window.BroadcastChannel === 'function'
         ? new window.BroadcastChannel(
-            `sunflower-connect-preview-attendance:${day}`,
+            `sunflower-connect-preview-attendance:${day}${version ? `:${version}` : ''}`,
           )
         : undefined;
     if (channel) {
@@ -149,7 +196,7 @@ export function useDemoAttendance(
             } satisfies AttendanceMessage);
           }
         } else if (data?.type === 'changes' && data.changes) {
-          receive(day, data.changes);
+          receive(day, data.changes, version);
         }
       };
       channel.postMessage({ type: 'request' } satisfies AttendanceMessage);
@@ -160,11 +207,12 @@ export function useDemoAttendance(
       channel?.close();
       window.removeEventListener('storage', onStorage);
     };
-  }, [archive.storage, day, saveChange, sharedChildIds]);
+  }, [archive.storage, day, loadedDay, saveChange, sharedChildIds, version]);
 
   const updateAttendance = useCallback(
     (update: (records: DemoAttendance) => DemoAttendance) => {
       if (day !== schoolDayAt(Date.now())) return false;
+      if (sharedChildIds && version !== currentDemoDayReset(day)) return false;
       const previous = current.current[day] ?? emptyAttendance;
       const next = update(previous);
       if (previous === next) return false;
@@ -185,7 +233,7 @@ export function useDemoAttendance(
           record,
         };
         known[id] = change;
-        saveChange(day, id, change);
+        saveChange(day, id, change, version);
         changes[id] = change;
       }
       const connection = sync.current;
@@ -197,13 +245,17 @@ export function useDemoAttendance(
       }
       return true;
     },
-    [day, saveChange, sharedChildIds],
+    [day, saveChange, sharedChildIds, version],
   );
 
+  const visibleHistory =
+    loadedDay.day === day && loadedDay.version !== version
+      ? { ...attendanceByDay, [day]: emptyAttendance }
+      : attendanceByDay;
   return [
-    attendanceByDay[day] ?? emptyAttendance,
+    visibleHistory[day] ?? emptyAttendance,
     updateAttendance,
-    attendanceByDay,
+    visibleHistory,
     archiveUnavailable,
   ] as const;
 }

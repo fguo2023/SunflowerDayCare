@@ -46,6 +46,8 @@ The sunflower theme uses warm cream panels, golden buttons, and rounded Nunito t
 
 The header and TV board show their own device's local date and time. **Monthly attendance** in the local admin view shows daily counts on a calendar and a bar for each student's days attended. Select a date for its attendance details or use **Today** to return to the current Los Angeles school date. The browser saves the preset students’ demo attendance by date in the standalone preview. Use the same browser and site address to reopen the history. Workbench data and attendance for custom demo students last for the current session.
 
+In **Admin → Attendance**, confirm **Reset today’s attendance** to clear today's attendance and pickup status in the standalone preview. All students return to awaiting check-in. Earlier dates and the roster stay available. New student forms ask for student details only. In the demo, caregivers can be assigned later through **Edit**.
+
 In **Monthly attendance**, select **Export PDF**, then **Download PDF** to save the displayed month's daily attendance table and student chart in one file. The browser generates the file locally in the current interface language.
 
 In **Role access**, enter an address reachable by the phones and TV to generate the teacher and parent QR codes and the TV link. With the loopback preview still running for admin access, start the synthetic Wi-Fi preview with `npm run preview -- --host <Wi-Fi IPv4 address> --port 4173 --strictPort --bypass-lock` and use `http://<Wi-Fi IPv4 address>:4173` in the form. The shared preview exposes standalone teacher and parent views and a read-only TV view. Firebase sign-in, role enforcement and cross-device data sync are planned for later phases.
@@ -125,6 +127,8 @@ npm run dev -- --host 127.0.0.1
 各端采用奶油底色、向日葵金黄按钮和圆润的 Nunito 字体。中文标题和主要按钮使用站酷快乐体。
 
 页面顶部和 TV 看板显示各自设备的本地日期与时间。本机管理端的 **月度出勤总结** 用月历显示每天签到人数，并用柱状图显示每位学生的签到天数。点击日期可查看当天记录，点 **今天** 回到当前园所日期。独立预览中，预置学生的考勤按日期保存在当前浏览器中，用同一浏览器和网站地址重开管理端仍可查看。联调工作台和自建示例学生的考勤保存在当前会话内。
+
+在 **管理端 → 考勤** 确认 **重置今日考勤**，可清空独立预览当天的考勤和接领状态，所有学生恢复待签到。以往日期和学生名册继续保留。新增学生时只填写学生资料，演示中的接领人可稍后通过 **编辑** 关联。
 
 在 **月度出勤总结** 中点击 **导出 PDF**，生成后点 **下载 PDF** 保存。文件包含所选月份的每日签到表、合计和学生出勤柱状图，使用当前界面语言，由浏览器在本机生成。
 

@@ -56,4 +56,7 @@ test('restores the saved arrival and original countdown deadline only for the sa
     new Map([['avery', changes.get('avery')]]),
   );
   expect(readDemoPickups('2026-12-13', ['avery', 'blair']).size).toBe(0);
+  expect(readDemoPickups(day, ['avery', 'blair'], 3_000).size).toBe(0);
+  saveDemoPickups(day, changes, 3_000);
+  expect(readDemoPickups(day, ['avery', 'blair'], 3_000)).toEqual(changes);
 });

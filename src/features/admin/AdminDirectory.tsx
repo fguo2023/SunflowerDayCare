@@ -73,7 +73,9 @@ function DirectoryEditor({
               firstName: name,
               lastName: String(fields.get('lastName') ?? '').trim(),
               classroom: String(fields.get('classroom') ?? '').trim(),
-              guardianIds: fields.getAll('guardianIds').map(String),
+              ...(student && {
+                guardianIds: fields.getAll('guardianIds').map(String),
+              }),
             },
             entry?.id,
           );
@@ -147,7 +149,7 @@ function DirectoryEditor({
           </label>
         ) : null}
       </div>
-      {role === 'student' && (
+      {student && (
         <fieldset className="directory-guardians">
           <legend>{t('Authorized caregivers', '获授权接领人')}</legend>
           {directory.flatMap((person) =>
@@ -157,7 +159,7 @@ function DirectoryEditor({
                   type="checkbox"
                   name="guardianIds"
                   value={person.id}
-                  defaultChecked={student?.guardianIds?.includes(person.id)}
+                  defaultChecked={student.guardianIds?.includes(person.id)}
                 />
                 {person.name} {!person.active && t('(Inactive)', '（已停用）')}
               </label>

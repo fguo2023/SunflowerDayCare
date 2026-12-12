@@ -1,18 +1,58 @@
+import { useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
+import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAgainAction } from './ClockInAgainAction';
 import type { DemoAttendance } from './demoAttendance';
 
 type AttendanceChild = { id: string; name: string; classroom: string };
 
+function ResetAttendanceAction({ onReset }: { onReset: () => boolean }) {
+  const { t } = useLocale();
+  const [outcome, setOutcome] = useState<'success' | 'failure'>();
+  const label = t('Reset today’s attendance', '重置今日考勤');
+
+  return (
+    <div className="board-links">
+      <AttendanceConfirmationAction
+        className="secondary-button"
+        label={label}
+        question={t('Reset today’s attendance?', '确定重置今日考勤吗？')}
+        instruction={t(
+          'This clears today’s attendance and pickups and marks every student as awaiting check-in. The roster and earlier dates will be preserved.',
+          '这会清除今天的签到、签退和接领状态，所有学生回到待签到。学生名册和以往日期的考勤会保留。',
+        )}
+        confirmLabel={t('Confirm reset', '确认重置')}
+        onConfirm={() => setOutcome(onReset() ? 'success' : 'failure')}
+      >
+        {label}
+      </AttendanceConfirmationAction>
+      {outcome && (
+        <p className="pickup-status" role="status">
+          {outcome === 'success'
+            ? t('Today’s attendance was reset.', '今日考勤已重置。')
+            : t(
+                'Could not save the reset. Try again.',
+                '无法保存本次重置，请重试。',
+              )}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function AttendancePanel({
   roster,
   records,
   onClockIn,
+  today,
+  onResetToday,
 }: {
   roster: AttendanceChild[];
   records: DemoAttendance;
   onClockIn: (childId: string) => void;
+  today: string;
+  onResetToday: () => boolean;
 }) {
   const { t } = useLocale();
   return (
@@ -22,6 +62,7 @@ export function AttendancePanel({
       aria-labelledby="attendance-heading"
     >
       <h2 id="attendance-heading">{t('Attendance', '考勤')}</h2>
+      <ResetAttendanceAction key={today} onReset={onResetToday} />
       <ul
         className="attendance-roster"
         aria-label={t('Attendance roster', '考勤名单')}

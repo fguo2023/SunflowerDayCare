@@ -22,6 +22,7 @@ import {
   reportParentCollection,
 } from '../features/attendance/demoAttendance';
 import { useDemoAttendance } from '../features/attendance/useDemoAttendance';
+import { useDemoDayReset } from '../features/attendance/useDemoDayReset';
 import { useSchoolDay } from '../features/attendance/useSchoolDay';
 import {
   readDemoFamilies,
@@ -89,6 +90,10 @@ function DemoApp({
   const isDisplay = useMatch('/display') !== null;
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
+  const { version: resetVersion, resetToday } = useDemoDayReset(
+    schoolDay,
+    !isTest,
+  );
   const [{ pickups, pickupPlans }, setPickupState] = useDemoPickups(
     schoolDay,
     () => ({
@@ -96,6 +101,7 @@ function DemoApp({
       pickupPlans: isTest ? createDemoPickupPlans() : [],
     }),
     isTest ? undefined : sharedDemoChildren,
+    resetVersion,
   );
   const [schoolAddress, setSchoolAddress] = useState('');
   const [teacherName, setTeacherName] = useState('');
@@ -107,6 +113,7 @@ function DemoApp({
       schoolDay,
       () => (isTest ? createDemoAttendance() : {}),
       isTest ? undefined : sharedDemoChildIds,
+      resetVersion,
     );
   const [directory, setDirectory] = useState(() =>
     createDemoDirectory([familyChild, ...staffDemoChildren]),
@@ -348,7 +355,7 @@ function DemoApp({
 
     return (
       <ParentView
-        key={`${schoolDay}-${guardianId}`}
+        key={`${schoolDay}-${resetVersion}-${guardianId}`}
         familyChildren={familyChildren}
         pickupChildren={pickupChildren}
         schoolAddress={schoolAddress}
@@ -461,7 +468,7 @@ function DemoApp({
           </nav>
           <div id="teacher-pickup-view" hidden={teacherTab !== 'pickup'}>
             <PickupBoard
-              key={schoolDay}
+              key={`${schoolDay}-${resetVersion}`}
               queue={queue}
               upcoming={upcoming}
               reportedPickups={reportedPickups}
@@ -474,7 +481,7 @@ function DemoApp({
             hidden={teacherTab !== 'attendance'}
           >
             <TeacherAttendance
-              key={schoolDay}
+              key={`${schoolDay}-${resetVersion}`}
               roster={attendanceRoster}
               records={attendance}
               arrivals={queue}
@@ -649,6 +656,8 @@ function DemoApp({
                       roster={attendanceRoster}
                       records={attendance}
                       onClockIn={clockIn}
+                      today={schoolDay}
+                      onResetToday={resetToday}
                     />
                     <AttendanceHistory
                       today={schoolDay}
