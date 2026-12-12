@@ -2,10 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { ClockOutAction } from '../attendance/ClockOutAction';
 import {
+  canConfirmPickup,
   clockInChild,
   clockOutChild,
   type DemoAttendance,
 } from '../attendance/demoAttendance';
+import { ParentProfileForm, type ParentProfileDetails } from './ParentProfile';
 import { PickupTimePicker } from './PickupTimePicker';
 import { SchoolTime } from './SchoolTime';
 import {
@@ -48,7 +50,6 @@ export type DemoPickup = {
   child: DemoChild;
   arrivedAt: Date;
   status: 'arrived' | 'cancelled' | 'completed';
-  guardianId?: string;
 };
 
 export type DemoPickupPlan = {
@@ -61,29 +62,14 @@ export type DemoPickupState = {
   pickupPlans: DemoPickupPlan[];
 };
 
-export function arrivalRegisteredByAnother(
-  pickup: DemoPickup | undefined,
-  guardianId?: string,
-) {
-  return (
-    pickup?.status === 'arrived' &&
-    pickup.guardianId !== undefined &&
-    pickup.guardianId !== guardianId
-  );
-}
-
 export function rescheduleDemoPickup(
   state: DemoPickupState,
   child: DemoChild,
   expectedAt: Date,
-  guardianId?: string,
 ): DemoPickupState {
   if (
     state.pickups.some(
-      (pickup) =>
-        pickup.child.id === child.id &&
-        (pickup.status === 'completed' ||
-          arrivalRegisteredByAnother(pickup, guardianId)),
+      (pickup) => pickup.child.id === child.id && pickup.status === 'completed',
     )
   ) {
     return state;
@@ -95,6 +81,24 @@ export function rescheduleDemoPickup(
       ...state.pickupPlans.filter((plan) => plan.child.id !== child.id),
       { child, expectedAt },
     ],
+  };
+}
+
+export function resolveDemoPickup(
+  state: DemoPickupState,
+  childId: string,
+  status: 'cancelled' | 'completed',
+): DemoPickupState {
+  const arrival = state.pickups.find(
+    (pickup) => pickup.child.id === childId && pickup.status === 'arrived',
+  );
+  if (!arrival) return state;
+
+  return {
+    ...state,
+    pickups: state.pickups.map((pickup) =>
+      pickup === arrival ? { ...pickup, status } : pickup,
+    ),
   };
 }
 
@@ -219,37 +223,30 @@ function FamilyChildPicker({
   choices,
   selectedIds,
   replacing,
-  adding,
   onConfirm,
   onCancel,
 }: {
   choices: DemoChild[];
   selectedIds: ReadonlySet<string>;
   replacing?: DemoChild;
-  adding: boolean;
   onConfirm: (childId: string) => void;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const { t } = useLocale();
   const [choice, setChoice] = useState('');
   const childSelectRef = useRef<HTMLSelectElement>(null);
   const canConfirm =
     !selectedIds.has(choice) && choices.some(({ id }) => id === choice);
-  const opened = onCancel !== undefined;
-
   useEffect(() => {
-    if (opened) childSelectRef.current?.focus();
-  }, [opened]);
+    childSelectRef.current?.focus();
+  }, []);
 
   return (
     <form
       className="family-form"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canConfirm) {
-          onConfirm(choice);
-          setChoice('');
-        }
+        if (canConfirm) onConfirm(choice);
       }}
     >
       {replacing && (
@@ -279,15 +276,13 @@ function FamilyChildPicker({
       </label>
       <div className="board-links">
         <button className="primary-button" type="submit" disabled={!canConfirm}>
-          {adding
-            ? t('Confirm add child', '确认添加孩子')
-            : t('Confirm selection', '确认选择')}
+          {replacing
+            ? t('Confirm selection', '确认选择')
+            : t('Confirm add child', '确认添加孩子')}
         </button>
-        {onCancel && (
-          <button type="button" className="secondary-button" onClick={onCancel}>
-            {t('Cancel', '取消')}
-          </button>
-        )}
+        <button type="button" className="secondary-button" onClick={onCancel}>
+          {t('Cancel', '取消')}
+        </button>
       </div>
     </form>
   );
@@ -341,14 +336,12 @@ export type ParentPickupChild = {
   child: DemoChild;
   status: keyof typeof pickupMessages | undefined;
   pickupTime: Date | null;
-  sharedArrival?: boolean;
 };
 
 function ParentPickupCard({
   child,
   status,
   pickupTime,
-  sharedArrival = false,
   onArrive,
   onCollected,
   onCancel,
@@ -400,24 +393,20 @@ function ParentPickupCard({
       </header>
       <div className="parent-actions">
         <p className="pickup-status" role="status">
-          {sharedArrival
-            ? t('A pickup arrival is already registered.', '已有到园登记。')
-            : status
-              ? localize(pickupMessages[status])
-              : t('Ready when you arrive.', '到园后可登记到达。')}
+          {status
+            ? localize(pickupMessages[status])
+            : t('Ready when you arrive.', '到园后可登记到达。')}
         </p>
         {canUpdatePickup && (
           <div className="board-links">
             {status === 'arrived' ? (
-              !sharedArrival && (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={onCancel}
-                >
-                  {t('Cancel arrival', '取消到达登记')}
-                </button>
-              )
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={onCancel}
+              >
+                {t('Cancel arrival', '取消到达登记')}
+              </button>
             ) : (
               <button
                 className="primary-button"
@@ -431,8 +420,12 @@ function ParentPickupCard({
           </div>
         )}
       </div>
-      {canUpdatePickup && !sharedArrival && (
-        <PickupTimePicker value={pickupTime} onSave={onSavePickupTime} />
+      {canUpdatePickup && (
+        <PickupTimePicker
+          value={status === 'arrived' ? null : pickupTime}
+          arrived={status === 'arrived'}
+          onSave={onSavePickupTime}
+        />
       )}
     </section>
   );
@@ -442,6 +435,8 @@ export function ParentView({
   familyChildren,
   pickupChildren,
   schoolAddress,
+  profile,
+  onSaveProfile,
   onSelectChild,
   onRemoveChild,
   onArrive,
@@ -453,6 +448,8 @@ export function ParentView({
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
   schoolAddress: string;
+  profile?: ParentProfileDetails;
+  onSaveProfile: (profile: ParentProfileDetails) => void;
   onSelectChild: (childId: string, replaceChildId?: string) => void;
   onRemoveChild: (childId: string) => void;
   onArrive: (child: DemoChild) => void;
@@ -464,13 +461,27 @@ export function ParentView({
   const { t } = useLocale();
   const Heading = testParentName ? 'h2' : 'h1';
   const pickupHeadingId = useId();
+  const familyPanelId = useId();
   const familyHeadingId = useId();
-  const [replaceChildId, setReplaceChildId] = useState<string>();
+  const profilePanelId = useId();
+  const profileHeadingId = useId();
+  const addChildButton = useRef<HTMLButtonElement>(null);
+  const profileButton = useRef<HTMLButtonElement>(null);
+  const [picker, setPicker] = useState<{ replaceChildId?: string } | null>(
+    null,
+  );
+  const [profileOpen, setProfileOpen] = useState(false);
   const replacing = pickupChildren.find(
-    ({ child }) => child.id === replaceChildId,
+    ({ child }) => child.id === picker?.replaceChildId,
   )?.child;
   const selectedIds = new Set(pickupChildren.map(({ child }) => child.id));
   const canReplace = familyChildren.some(({ id }) => !selectedIds.has(id));
+  const adding = picker !== null && !replacing;
+
+  function closePicker() {
+    setPicker(null);
+    addChildButton.current?.focus();
+  }
 
   return (
     <>
@@ -484,35 +495,80 @@ export function ParentView({
             '设置接领倒计时。到园后，点击「我到了」。',
           )}
         </p>
+        <div className="board-links">
+          {familyChildren.length > 0 && (
+            <button
+              ref={addChildButton}
+              className="primary-button"
+              type="button"
+              aria-expanded={adding}
+              aria-controls={picker ? familyPanelId : undefined}
+              onClick={() => setPicker(adding ? null : {})}
+            >
+              {t('Add child', '添加孩子')}
+            </button>
+          )}
+          {profile && (
+            <button
+              ref={profileButton}
+              className="secondary-button"
+              type="button"
+              aria-expanded={profileOpen}
+              aria-controls={profileOpen ? profilePanelId : undefined}
+              onClick={() => setProfileOpen(!profileOpen)}
+            >
+              {t('Profile', '个人资料')}
+            </button>
+          )}
+        </div>
       </section>
 
-      <section className="panel family-panel" aria-labelledby={familyHeadingId}>
-        <h2 id={familyHeadingId}>{t('Your children', '我的孩子')}</h2>
-        {familyChildren.length === 0 && (
-          <p className="pickup-status">
-            {t(
-              'Ask the school to link your child to your account.',
-              '请联系园所将孩子关联到您的家长账号。',
-            )}
-          </p>
-        )}
-        {familyChildren.length > 0 && (
+      {profile && profileOpen && (
+        <section
+          id={profilePanelId}
+          className="panel family-panel"
+          aria-labelledby={profileHeadingId}
+        >
+          <h2 id={profileHeadingId}>{t('Profile', '个人资料')}</h2>
+          <ParentProfileForm
+            profile={profile}
+            onSave={onSaveProfile}
+            onCancel={() => {
+              setProfileOpen(false);
+              profileButton.current?.focus();
+            }}
+          />
+        </section>
+      )}
+
+      {familyChildren.length === 0 && (
+        <p className="pickup-status">
+          {t(
+            'Ask the school to link your child to your account.',
+            '请联系园所将孩子关联到您的家长账号。',
+          )}
+        </p>
+      )}
+      {familyChildren.length > 0 && picker && (
+        <section
+          id={familyPanelId}
+          className="panel family-panel"
+          aria-labelledby={familyHeadingId}
+        >
+          <h2 id={familyHeadingId}>{t('Your children', '我的孩子')}</h2>
           <FamilyChildPicker
             key={replacing?.id ?? 'select'}
             choices={familyChildren}
             selectedIds={selectedIds}
             replacing={replacing}
-            adding={pickupChildren.length > 0 && !replacing}
             onConfirm={(id) => {
               onSelectChild(id, replacing?.id);
-              setReplaceChildId(undefined);
+              closePicker();
             }}
-            onCancel={
-              replacing ? () => setReplaceChildId(undefined) : undefined
-            }
+            onCancel={closePicker}
           />
-        )}
-      </section>
+        </section>
+      )}
 
       {pickupChildren.length > 0 && (
         <div className="parent-pickup-cards">
@@ -527,10 +583,12 @@ export function ParentView({
                 onCancel={() => onCancel(child.id)}
                 onSavePickupTime={(time) => onSavePickupTime(child, time)}
                 onChange={
-                  canReplace ? () => setReplaceChildId(child.id) : undefined
+                  canReplace
+                    ? () => setPicker({ replaceChildId: child.id })
+                    : undefined
                 }
                 onRemove={() => {
-                  setReplaceChildId(undefined);
+                  if (picker?.replaceChildId === child.id) closePicker();
                   onRemoveChild(child.id);
                 }}
               />
@@ -560,72 +618,75 @@ type MakeUpCheckIn = {
   onCheckIn: (childId: string) => void;
 };
 
-type DueClockOut = {
+type PickupClockOut = {
   records: DemoAttendance;
-  onClockOut: (childId: string) => void;
+  onClockOut: (childId: string, makeUpCheckIn?: boolean) => void;
 };
 
 function PickupCardAction({
   child,
   makeUpCheckIn,
-  dueClockOut,
-  canConfirm,
+  pickupClockOut,
   reported = false,
+  expected = false,
 }: {
   child: DemoChild;
   makeUpCheckIn?: MakeUpCheckIn;
-  dueClockOut?: DueClockOut;
-  canConfirm: boolean;
+  pickupClockOut?: PickupClockOut;
   reported?: boolean;
+  expected?: boolean;
 }) {
   const { t } = useLocale();
-  if (makeUpCheckIn?.ids.has(child.id)) {
-    return (
-      <button
-        type="button"
-        className="secondary-button"
-        aria-label={
-          reported
-            ? t(
-                `Verify ${child.name} attended and make up check-in`,
-                `核实 ${child.name} 今日到园并补签到`,
-              )
-            : t(
-                `Confirm ${child.name} is at school and check in`,
-                `确认 ${child.name} 在园并补签到`,
-              )
-        }
-        onClick={() => makeUpCheckIn.onCheckIn(child.id)}
-      >
-        {t('Make up check-in', '补签到')}
-      </button>
-    );
-  }
-
-  const entry = dueClockOut?.records[child.id];
-  if (
-    !canConfirm ||
-    !dueClockOut ||
-    entry?.clockInAt === undefined ||
-    entry.clockOut
-  )
-    return null;
+  const needsCheckIn = makeUpCheckIn?.ids.has(child.id) ?? false;
+  const canMakeUpOnConfirm = expected && needsCheckIn;
 
   return (
-    <ClockOutAction child={child} onClockOut={dueClockOut.onClockOut}>
-      {t('Confirm pickup', '确认接领')}
-    </ClockOutAction>
+    <>
+      {pickupClockOut &&
+        (canMakeUpOnConfirm ||
+          canConfirmPickup(pickupClockOut.records[child.id], true)) && (
+          <ClockOutAction
+            child={child}
+            makeUpCheckIn={canMakeUpOnConfirm}
+            onClockOut={(id) =>
+              pickupClockOut.onClockOut(id, canMakeUpOnConfirm)
+            }
+          >
+            {t('Confirm pickup', '确认接领')}
+          </ClockOutAction>
+        )}
+      {makeUpCheckIn && needsCheckIn && (
+        <button
+          type="button"
+          className="secondary-button"
+          aria-label={
+            reported
+              ? t(
+                  `Verify ${child.name} attended and make up check-in`,
+                  `核实 ${child.name} 今日到园并补签到`,
+                )
+              : t(
+                  `Confirm ${child.name} is at school and check in`,
+                  `确认 ${child.name} 在园并补签到`,
+                )
+          }
+          onClick={() => makeUpCheckIn.onCheckIn(child.id)}
+        >
+          {t('Make up check-in', '补签到')}
+        </button>
+      )}
+    </>
   );
 }
 
 function ExpectedPickupList({
   upcoming,
   makeUpCheckIn,
-  dueClockOut,
+  pickupClockOut,
 }: {
   upcoming: DemoPickupPlan[];
   makeUpCheckIn?: MakeUpCheckIn;
-  dueClockOut?: DueClockOut;
+  pickupClockOut?: PickupClockOut;
 }) {
   const { t } = useLocale();
   const now = usePickupClock();
@@ -664,8 +725,8 @@ function ExpectedPickupList({
             <PickupCardAction
               child={child}
               makeUpCheckIn={makeUpCheckIn}
-              dueClockOut={dueClockOut}
-              canConfirm={remaining === 0}
+              pickupClockOut={pickupClockOut}
+              expected
             />
           </li>
         );
@@ -679,13 +740,13 @@ export function PickupBoard({
   upcoming,
   reportedPickups = [],
   makeUpCheckIn,
-  dueClockOut,
+  pickupClockOut,
 }: {
   queue: DemoPickup[];
   upcoming: DemoPickupPlan[];
   reportedPickups?: { child: DemoChild; reportedAt: number }[];
   makeUpCheckIn?: MakeUpCheckIn;
-  dueClockOut?: DueClockOut;
+  pickupClockOut?: PickupClockOut;
 }) {
   const { t } = useLocale();
   return (
@@ -718,8 +779,7 @@ export function PickupBoard({
                 <PickupCardAction
                   child={child}
                   makeUpCheckIn={makeUpCheckIn}
-                  dueClockOut={dueClockOut}
-                  canConfirm
+                  pickupClockOut={pickupClockOut}
                   reported
                 />
               </li>
@@ -748,8 +808,7 @@ export function PickupBoard({
                 <PickupCardAction
                   child={child}
                   makeUpCheckIn={makeUpCheckIn}
-                  dueClockOut={dueClockOut}
-                  canConfirm
+                  pickupClockOut={pickupClockOut}
                 />
               </li>
             ))}
@@ -767,7 +826,7 @@ export function PickupBoard({
           <ExpectedPickupList
             upcoming={upcoming}
             makeUpCheckIn={makeUpCheckIn}
-            dueClockOut={dueClockOut}
+            pickupClockOut={pickupClockOut}
           />
         ) : (
           <p className="pickup-status">

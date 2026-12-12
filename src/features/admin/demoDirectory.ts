@@ -40,17 +40,18 @@ export const demoParents = {
   },
 };
 
-const demoStudentGuardians: Record<string, string[]> = {
-  avery: [demoParents.first.id, demoParents.second.id, demoParents.third.id],
-  river: [demoParents.first.id],
-  blair: [demoParents.second.id],
-  finley: [demoParents.third.id],
-  harper: [demoParents.third.id],
-};
+const demoPickupChildIds = new Set([
+  'avery',
+  'river',
+  'blair',
+  'finley',
+  'harper',
+]);
 
 export function createDemoDirectory(
   students: (Omit<StudentDetails, 'role'> & { id: string })[],
 ): DirectoryEntry[] {
+  const parents = Object.values(demoParents);
   return [
     {
       id: 'demo-teacher',
@@ -58,7 +59,7 @@ export function createDemoDirectory(
       name: 'Jamie Rivera',
       active: true,
     },
-    ...Object.values(demoParents).map((parent) => ({
+    ...parents.map((parent) => ({
       ...parent,
       role: 'parent' as const,
       active: true,
@@ -69,7 +70,9 @@ export function createDemoDirectory(
       firstName,
       lastName,
       classroom,
-      guardianIds: demoStudentGuardians[id] ?? [],
+      guardianIds: demoPickupChildIds.has(id)
+        ? parents.map((parent) => parent.id)
+        : [],
       active: true,
     })),
   ];

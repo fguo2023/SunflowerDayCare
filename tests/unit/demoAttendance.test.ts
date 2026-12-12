@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 import {
   awaitingClockOut,
+  canConfirmPickup,
   clockInChild,
   clockOutChild,
+  confirmPickup,
   keepParentCollection,
   reportParentCollection,
 } from '../../src/features/attendance/demoAttendance';
@@ -21,7 +23,7 @@ test('a report from another tab combines with the current visit and stays behind
   );
 });
 
-test('a clock-in becomes eligible only when a pickup signal is present', () => {
+test('a pickup estimate enters the awaiting clock-out status when the countdown ends', () => {
   const { avery } = clockInChild({}, 'avery', 1_000);
   const expectedAt = new Date(3_000);
   expect(awaitingClockOut(avery, false, undefined, 4_000)).toBe(false);
@@ -29,6 +31,39 @@ test('a clock-in becomes eligible only when a pickup signal is present', () => {
   expect(awaitingClockOut(avery, false, expectedAt, 3_000)).toBe(true);
   expect(awaitingClockOut(avery, true, expectedAt, 2_999)).toBe(true);
   expect(avery?.clockOut).toBeUndefined();
+});
+
+test('a pickup plan permits teacher confirmation before the awaiting clock-out status', () => {
+  const { avery } = clockInChild({}, 'avery', 1_000);
+  expect(canConfirmPickup(avery, true)).toBe(true);
+  expect(awaitingClockOut(avery, false, new Date(10_000), 2_000)).toBe(false);
+  expect(canConfirmPickup(avery, false)).toBe(false);
+  expect(canConfirmPickup(undefined, true)).toBe(false);
+});
+
+test('makes up a missed check-in and clocks out atomically after teacher confirmation', () => {
+  const records = clockInChild({}, 'blair', 1_000);
+  const options = { hasPickup: true, makeUpCheckIn: true };
+  expect(
+    confirmPickup(records, 'avery', 2_000, { ...options, hasPickup: false }),
+  ).toBe(records);
+  expect(
+    confirmPickup(records, 'avery', 2_000, {
+      ...options,
+      makeUpCheckIn: false,
+    }),
+  ).toBe(records);
+  const confirmed = confirmPickup(records, 'avery', 2_000, options);
+  expect(confirmed.avery).toEqual({
+    clockInAt: 2_000,
+    handoffAt: 2_000,
+    clockOut: { at: 2_000, method: 'manual' },
+  });
+  expect(confirmed.blair).toBe(records.blair);
+  expect(confirmPickup(confirmed, 'avery', 3_000, options)).toBe(confirmed);
+  expect(confirmPickup(records, 'blair', 2_000, options).blair?.clockInAt).toBe(
+    1_000,
+  );
 });
 
 test('the parent report stays separate from attendance and survives a late make-up check-in', () => {

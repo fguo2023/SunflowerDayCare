@@ -16,6 +16,7 @@ import {
   ParentView,
   PickupBoard,
   rescheduleDemoPickup,
+  resolveDemoPickup,
   type DemoPickupState,
 } from '../../src/features/pickup/PickupDemo';
 
@@ -57,7 +58,9 @@ test.each([
 });
 
 test('localizes child selection, the TV roster and school settings', () => {
-  expect(renderRoute('/parent', 'zh-CN')).toContain('确认选择');
+  expect(renderRoute('/parent', 'zh-CN')).toContain('添加孩子');
+  expect(renderRoute('/parent', 'zh-CN')).toContain('个人资料');
+  expect(renderRoute('/profile', 'zh-CN')).toContain('保存资料');
   expect(renderRoute('/display', 'zh-CN')).toContain('缺席');
   expect(renderRoute('/teacher', 'zh-CN')).toContain('进入考勤');
   expect(renderRoute('/admin', 'zh-CN')).toContain('保存地址');
@@ -195,7 +198,7 @@ test('lists only actual check-ins for the selected day and preserves the first c
   expect(details).not.toContain('Casey Rivers');
 });
 
-test('renders three caregivers with a shared child alongside teacher and TV in the test workspace', () => {
+test('renders three caregivers with five authorized children each alongside teacher and TV', () => {
   const workspace = renderRoute('/test');
   expect(workspace).toContain(
     'id="test-parent" class="test-pane" aria-label="Parent 1"',
@@ -231,18 +234,13 @@ test('renders three caregivers with a shared child alongside teacher and TV in t
     workspace.indexOf('id="test-teacher"'),
   );
   expect(first).toContain('Jordan Lane');
-  expect(first).toContain('Avery Lane');
-  expect(first).toContain('River Keen');
-  expect(first).not.toContain('Blair Oak');
   expect(second).toContain('Taylor Oak');
-  expect(second).toContain('Blair Oak');
-  expect(second).toContain('Avery Lane');
-  expect(second).not.toContain('River Keen');
   expect(third).toContain('Alex Chen');
-  expect(third).toContain('Avery Lane');
-  expect(third).toContain('Finley Brooks');
-  expect(third).toContain('Harper Shaw');
-  expect(third).not.toContain('Blair Oak');
+  for (const view of [first, second, third]) {
+    expect(view).toContain('Add child');
+    expect(view).toContain('Profile');
+    expect(view).not.toContain('Select child');
+  }
   const ids = Array.from(
     workspace.matchAll(/\sid="([^"]+)"/g),
     (match) => match[1],
@@ -390,6 +388,9 @@ test('requires only a teacher name before showing attendance in the teacher prev
   expect(teacher).toContain('Teacher name');
   expect(teacher).toContain('Continue to attendance');
   expect(teacher).toContain('name="teacherName"');
+  expect(teacher).not.toContain('Sign out');
+  expect(teacher).not.toContain('Pickup queue');
+  expect(teacher).not.toContain('teacher-attendance-view');
   expect(teacher).not.toContain('type="email"');
   expect(teacher).not.toContain('Clock in Avery Lane');
   expect(teacher).not.toContain('Clock out Rowan Park');
@@ -402,26 +403,32 @@ test('does not offer clock-in from parent or TV views', () => {
   expect(renderRoute('/display')).not.toContain('Clock in Avery Lane');
 });
 
-test('shows a teacher check-in action for a missing check-in alongside the countdown', () => {
+test('offers either make-up check-in or confirmed pickup on a countdown card with missing check-in', () => {
   const teacher = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <PickupBoard
         queue={createDemoPickups()}
         upcoming={createDemoPickupPlans()}
-        makeUpCheckIn={{ ids: new Set(['casey']), onCheckIn: () => {} }}
+        makeUpCheckIn={{
+          ids: new Set(['casey', 'rowan']),
+          onCheckIn: () => {},
+        }}
+        pickupClockOut={{ records: {}, onClockOut: () => {} }}
       />
     </LocaleProvider>,
   );
   expect(teacher).toContain('Expected pickups');
   expect(teacher).toContain('Time remaining for Casey Rivers');
   expect(teacher).toContain('Confirm Casey Rivers is at school and check in');
-  expect(teacher).not.toContain('Confirm Rowan Park is at school and check in');
+  expect(teacher).toContain('Confirm pickup and clock out Casey Rivers');
+  expect(teacher).toContain('Confirm Rowan Park is at school and check in');
+  expect(teacher).not.toContain('Confirm pickup and clock out Rowan Park');
   expect(teacher).not.toContain('Time remaining for Rowan Park');
   expect(teacher).not.toContain('Mark ready');
   expect(teacher).not.toContain('Complete demo pickup');
 });
 
-test('offers pickup confirmation only for a checked-in child who has an arrival or a finished countdown', () => {
+test('offers pickup confirmation for checked-in children with planned or registered pickups', () => {
   const now = Date.now();
   const avery = createFamilyChild('avery', {
     firstName: 'Avery',
@@ -447,9 +454,9 @@ test('offers pickup confirmation only for a checked-in child who has an arrival 
         upcoming={[
           { child: avery, expectedAt: new Date(now - 1_000) },
           { child: casey, expectedAt: new Date(now + 60_000) },
-          { child: river, expectedAt: new Date(now - 1_000) },
+          { child: river, expectedAt: new Date(now + 5 * 60_000) },
         ]}
-        dueClockOut={{
+        pickupClockOut={{
           records: {
             avery: { clockInAt: now - 60_000 },
             casey: { clockInAt: now - 60_000 },
@@ -466,7 +473,7 @@ test('offers pickup confirmation only for a checked-in child who has an arrival 
   expect(markup).toContain(
     'aria-label="Confirm pickup and clock out Rowan Park"',
   );
-  expect(markup).not.toContain('Confirm pickup and clock out Casey Rivers');
+  expect(markup).toContain('Confirm pickup and clock out Casey Rivers');
   expect(markup).not.toContain('Confirm pickup and clock out River Keen');
   expect(markup).not.toContain('Has Avery Lane been picked up?');
 });
@@ -586,6 +593,7 @@ test('places minute-based pickup estimates on the parent route only', () => {
           { child: familyChild, status: undefined, pickupTime: null },
         ]}
         schoolAddress=""
+        onSaveProfile={() => {}}
         onSelectChild={() => {}}
         onRemoveChild={() => {}}
         onArrive={() => {}}
@@ -621,6 +629,7 @@ test('renders a separate pickup card and remove button for each selected child',
           { child: sibling, status: undefined, pickupTime: null },
         ]}
         schoolAddress=""
+        onSaveProfile={() => {}}
         onSelectChild={() => {}}
         onRemoveChild={() => {}}
         onArrive={() => {}}
@@ -635,25 +644,41 @@ test('renders a separate pickup card and remove button for each selected child',
   expect(cards[0]).toContain('Avery Lane</h2>');
   expect(cards[0]).toContain('Remove child Avery Lane from the pickup list');
   expect(cards[0]).toContain('Cancel arrival');
+  expect(cards[0]).toContain('5 min');
+  expect(cards[0]).not.toContain('I’m here');
   expect(cards[1]).toContain('River Keen</h2>');
   expect(cards[1]).toContain('Remove child River Keen from the pickup list');
   expect(cards[1]).toContain('I’m here');
   expect(cards[1]).not.toContain('Cancel arrival');
   expect(parent.match(/>Pickup countdown<\/h3>/g)).toHaveLength(2);
-  expect(parent).toMatch(
-    /<option[^>]*value="avery"[^>]*>Avery Lane[^<]*Added<\/option>/,
-  );
-  expect(parent).toMatch(
-    /<option[^>]*value="river"[^>]*>River Keen[^<]*Added<\/option>/,
-  );
+  expect(parent).toContain('Add child');
+  expect(parent).not.toContain('Select child');
 });
 
-test('shows the family roster and keeps submitted surnames abbreviated on TV', () => {
+test('keeps the child picker and profile editor closed on the initial parent page', () => {
   const parent = renderRoute('/parent');
-  expect(parent).toContain('Select child');
-  expect(parent).toContain('Confirm selection');
+  expect(parent).toMatch(/aria-expanded="false"[^>]*>Add child<\/button>/);
+  expect(parent).toMatch(/aria-expanded="false"[^>]*>Profile<\/button>/);
+  expect(parent).not.toContain('Select child');
+  expect(parent).not.toContain('Save profile');
   expect(parent).not.toContain('First name');
-  expect(parent).not.toContain('Blair Oak');
+});
+
+test('requires a name and leaves the email optional in the parent profile form', () => {
+  const profile = renderRoute('/profile');
+  const name = profile.match(/<input[^>]*name="name"[^>]*>/)?.[0];
+  const email = profile.match(/<input[^>]*name="email"[^>]*>/)?.[0];
+  expect(name).toMatch(/ required=""/);
+  expect(name).toContain('value="Jordan Lane"');
+  expect(email).toContain('type="email"');
+  expect(email).toContain('value="family@example.test"');
+  expect(email).not.toContain('required');
+  expect(profile).toContain('Save profile');
+  expect(renderRoute('/teacher')).not.toContain('Save profile');
+  expect(renderRoute('/display')).not.toContain('Save profile');
+});
+
+test('keeps student surnames abbreviated on TV', () => {
   expect(
     createFamilyChild('demo-1', {
       firstName: 'Robin',
@@ -678,7 +703,7 @@ test('shows the family roster and keeps submitted surnames abbreviated on TV', (
   });
 });
 
-test('reschedules an arrived student without clearing another arrival or reopening a completed pickup', () => {
+test('replaces an arrival with a countdown while preserving other students and completed pickups', () => {
   const state: DemoPickupState = {
     pickups: [
       ...createDemoPickups(),
@@ -700,26 +725,28 @@ test('reschedules an arrived student without clearing another arrival or reopeni
   );
 });
 
-test('only the caregiver who registered an arrival can replace it with a countdown', () => {
-  const state: DemoPickupState = {
-    pickups: [
-      {
-        child: familyChild,
-        status: 'arrived',
-        arrivedAt: new Date(10_000),
-        guardianId: 'caregiver-1',
-      },
-    ],
-    pickupPlans: [],
+test('cancels the shared arrival for one child and leaves its previous countdown intact', () => {
+  const otherPickups = createDemoPickups();
+  const arrival = {
+    child: familyChild,
+    status: 'arrived' as const,
+    arrivedAt: new Date(10_000),
   };
-  const expectedAt = new Date(300_000);
-  expect(
-    rescheduleDemoPickup(state, familyChild, expectedAt, 'caregiver-2'),
-  ).toBe(state);
-  expect(
-    rescheduleDemoPickup(state, familyChild, expectedAt, 'caregiver-1'),
-  ).toEqual({
-    pickups: [],
-    pickupPlans: [{ child: familyChild, expectedAt }],
-  });
+  const state: DemoPickupState = {
+    pickups: [...otherPickups, arrival],
+    pickupPlans: [{ child: familyChild, expectedAt: new Date(300_000) }],
+  };
+  const cancelled = resolveDemoPickup(state, familyChild.id, 'cancelled');
+  expect(cancelled.pickups).toEqual([
+    ...otherPickups,
+    { ...arrival, status: 'cancelled' },
+  ]);
+  expect(cancelled.pickupPlans).toBe(state.pickupPlans);
+  expect(resolveDemoPickup(cancelled, familyChild.id, 'cancelled')).toBe(
+    cancelled,
+  );
+  const completed = resolveDemoPickup(state, familyChild.id, 'completed');
+  expect(resolveDemoPickup(completed, familyChild.id, 'cancelled')).toBe(
+    completed,
+  );
 });

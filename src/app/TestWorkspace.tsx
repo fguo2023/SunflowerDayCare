@@ -34,8 +34,8 @@ export function TestWorkspace({
           <h1>{t('Test workspace', '联调测试工作台')}</h1>
           <p className="page-intro">
             {t(
-              'Test three caregivers and five children on the shared teacher and TV views.',
-              '使用三位接领人和五名示例孩子联调，教师端和 TV 同步显示接领变化。',
+              'Each demo caregiver can select the same five children. The teacher and TV views share their pickup status.',
+              '三位示例接领人都可选择这五名孩子，教师端和 TV 同步显示接领状态。',
             )}
           </p>
         </div>

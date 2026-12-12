@@ -7,6 +7,10 @@ import {
   saveDirectoryEntry,
   updateDirectoryStatus,
 } from '../../src/features/admin/demoDirectory';
+import {
+  familyChild,
+  staffDemoChildren,
+} from '../../src/features/pickup/PickupDemo';
 
 test('preserves a student record and its inactive status when editing and reactivating it', () => {
   const original = saveDirectoryEntry([], 'student-1', {
@@ -80,6 +84,15 @@ test('only active parents can select the active students assigned to them', () =
   expect(
     authorizedDemoStudentIds(inactiveStudent, demoParents.first.id),
   ).toEqual(new Set());
+});
+
+test('all three sample parents can select the same five demo students', () => {
+  const directory = createDemoDirectory([familyChild, ...staffDemoChildren]);
+  for (const { id } of Object.values(demoParents)) {
+    expect(authorizedDemoStudentIds(directory, id)).toEqual(
+      new Set(['avery', 'blair', 'finley', 'harper', 'river']),
+    );
+  }
 });
 
 test('supports four authorized caregivers for one child and revokes each authorization independently', () => {

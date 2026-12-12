@@ -85,9 +85,11 @@ function CustomMinutesEditor({
 
 export function PickupTimePicker({
   value,
+  arrived,
   onSave,
 }: {
   value: Date | null;
+  arrived: boolean;
   onSave: (time: Date) => void;
 }) {
   const { t } = useLocale();
@@ -132,13 +134,15 @@ export function PickupTimePicker({
     >
       <div className="pickup-time-summary">
         <h3 id={countdownHeadingId}>{t('Pickup countdown', '接领倒计时')}</h3>
-        <p role="status" className="pickup-status">
-          {value ? (
-            <PickupEstimateValue key={value.getTime()} expectedAt={value} />
-          ) : (
-            t('No estimate set.', '尚未设置预计到园时间。')
-          )}
-        </p>
+        {!arrived && (
+          <p role="status" className="pickup-status">
+            {value ? (
+              <PickupEstimateValue key={value.getTime()} expectedAt={value} />
+            ) : (
+              t('No estimate set.', '尚未设置预计到园时间。')
+            )}
+          </p>
+        )}
       </div>
 
       {selection !== 'custom' && (
@@ -170,15 +174,20 @@ export function PickupTimePicker({
               aria-labelledby={confirmationHeadingId}
             >
               <h4 id={confirmationHeadingId}>
-                {value
+                {arrived
                   ? t(
-                      `Set a new ${selection}-minute countdown?`,
-                      `将倒计时重新设为 ${selection} 分钟？`,
+                      `Replace the arrival with a ${selection}-minute countdown?`,
+                      `将到园登记改为 ${selection} 分钟倒计时？`,
                     )
-                  : t(
-                      `Start a ${selection}-minute countdown?`,
-                      `开始 ${selection} 分钟的倒计时？`,
-                    )}
+                  : value
+                    ? t(
+                        `Set a new ${selection}-minute countdown?`,
+                        `将倒计时重新设为 ${selection} 分钟？`,
+                      )
+                    : t(
+                        `Start a ${selection}-minute countdown?`,
+                        `开始 ${selection} 分钟的倒计时？`,
+                      )}
               </h4>
               <div className="pickup-time-buttons">
                 <button

@@ -32,9 +32,11 @@ On another computer, use your own project path and Node.js installation. If depe
 
 Run `npm run build` followed by `npm run preview`, then open `http://localhost:4173/admin` on the computer running Vite. The local admin preview has the teacher, parent and student directories, role access, and the screen gallery at `/preview`.
 
-Open `/test` from the local admin view or screen gallery. The three sample caregivers can all select Avery Lane. Jordan Lane can also select River Keen, Taylor Oak can select Blair Oak, and Alex Chen can select Finley Brooks and Harper Shaw. Add another sample caregiver in **Test admin directory**, assign a student, then switch to that account in the third caregiver pane. **Reset test data** restores the current test session.
+Open `/test` from the local admin view or screen gallery. All three sample caregivers can select Avery Lane, Blair Oak, Finley Brooks, Harper Shaw and River Keen. Add another sample caregiver in **Test admin directory**, assign a student, then switch to that account in the third caregiver pane. **Reset test data** restores the current test session.
 
-Use the parent dropdown and confirm the child before setting the pickup countdown. Added children stay in the dropdown with an **Added** label and keep their own pickup cards. Use **Change child** to replace a card or **Remove child** to take it out of your list. The caregiver who registers an arrival can cancel it or switch it back to a countdown by confirming a new estimate.
+In the parent view, select **Add child** to open **Your children**, then choose a child and confirm. The list closes and each added child's pickup card stays on the page. Added children are marked **Added** when you reopen the list. Use **Change child** to replace a card or **Remove child** to take it out of your list. In the demo, authorized caregivers share one pickup status per child and can cancel an arrival or change it back to a countdown by confirming a new estimate.
+
+Select **Profile** to edit the parent's name and optional email. Profile edits stay in the current preview session.
 
 Select **中文** or **English** in the header to switch the interface on any page. The browser remembers your language choice.
 
@@ -46,9 +48,9 @@ In **Monthly attendance**, select **Export PDF**, then **Download PDF** to save 
 
 In **Role access**, enter an address reachable by the phones and TV to generate the teacher and parent QR codes and the TV link. With the loopback preview still running for admin access, start the synthetic Wi-Fi preview with `npm run preview -- --host <Wi-Fi IPv4 address> --port 4173 --strictPort --bypass-lock` and use `http://<Wi-Fi IPv4 address>:4173` in the form. The shared preview exposes standalone teacher and parent views and a read-only TV view. Firebase sign-in, role enforcement and cross-device data sync are planned for later phases.
 
-To try a shared attendance and pickup flow locally, use the **Open** buttons under **Role access** and the browser’s Back button to move between role views in the same tab. Attendance changes for the preloaded students also sync between tabs in the same browser at the same site address. Keep a demo tab open to share those changes with a newly opened TV tab.
+To try a shared attendance and pickup flow locally, use the **Open** buttons under **Role access** and the browser’s Back button to move between role views in the same tab. Attendance and pickup changes for the preloaded students also sync between tabs in the same browser at the same site address. Keep a demo tab open so a newly opened tab can load the current state. Use the three independent caregiver panels in `/test` to try shared pickup actions across demo accounts.
 
-Enter a sample name to open the teacher preview. Use **Pickup** for compact cards with arrival times and countdowns, or **Attendance** for a student grid with status filters. When a pickup becomes due or the parent reports arrival or pickup, the checked-in child moves to the amber **Awaiting clock-out** group. Teachers confirm the handoff and clock out after verifying the pickup person's identity in person. Parents can report a completed pickup with **I picked up my child**.
+Enter a sample name to open the teacher preview. Use **Pickup** for arrival and countdown cards, or **Attendance** for student status filters. Expected pickup cards offer **Confirm pickup** throughout the countdown. If check-in was missed, the confirmation can record both check-in and clock-out after the teacher verifies attendance, checks the pickup person’s identity in person, and completes the handoff. **Sign out** returns to the name form and hides pickup and attendance. The amber **Awaiting clock-out** group also flags pickups that become due or are reported by a caregiver.
 
 At midnight in the school's Los Angeles time zone, the preview opens a new attendance day and clears yesterday's active pickups. Standalone role previews open with all 12 sample students awaiting check-in. Use `/test` for prefilled attendance and pickup examples. The teacher and TV views show students awaiting check-in in gray, checked-in students in green, and picked-up students in lavender. Clocking in a picked-up student again requires confirmation.
 
@@ -108,9 +110,11 @@ npm run dev -- --host 127.0.0.1
 
 依次运行 `npm run build` 和 `npm run preview`，然后在运行 Vite 的电脑上打开 `http://localhost:4173/admin`。本机管理预览有教师、家长、学生名册和各端入口，也可进入 `/preview` 浏览页面模板。
 
-开发联调时，从本机管理端或页面预览打开 `/test`。三位示例接领人都可以选择 Avery Lane。Jordan Lane 另可选择 River Keen，Taylor Oak 另可选择 Blair Oak，Alex Chen 另可选择 Finley Brooks 和 Harper Shaw。要测试第四位接领人，可在 **测试管理名册** 新建示例账号并关联学生，再在家长 3 面板切换到该账号。点击 **重置测试数据** 可恢复当前测试会话。
+开发联调时，从本机管理端或页面预览打开 `/test`。三位示例接领人的名单各有五名孩子，分别是 Avery Lane、Blair Oak、Finley Brooks、Harper Shaw 和 River Keen。要测试第四位接领人，可在 **测试管理名册** 新建示例账号并关联学生，再在家长 3 面板切换到该账号。点击 **重置测试数据** 可恢复当前测试会话。
 
-家长从下拉名单选孩子并确认后，即可设置倒计时。已经加入的孩子仍留在下拉名单，并标记 **已添加**。每个加入的孩子有独立接领卡，卡片顶部可换孩子或移除。发起到园登记的接领人可取消登记，或确认新的预计时间来恢复倒计时。
+家长点击 **添加孩子** 后展开 **我的孩子**，从下拉名单选择并确认。确认后名单收起，每个加入的孩子都有独立接领卡。再次打开名单时，已选的孩子会标记 **已添加**。卡片顶部可换孩子或移除。演示中，同一孩子的获授权接领人共用一份接领状态，都可以取消到园登记，或确认新的预计时间来恢复倒计时。
+
+点击 **个人资料** 可修改家长姓名和选填邮箱，资料保存在当前预览会话中。
 
 任意页面的顶部都可以点击 **中文** 或 **English** 切换界面语言。浏览器会记住语言选择。
 
@@ -122,9 +126,9 @@ npm run dev -- --host 127.0.0.1
 
 在 **各端入口** 填写手机和电视能访问的预览地址，即可生成教师与家长各自的二维码及 TV 链接。保持本机管理预览运行，另开终端执行 `npm run preview -- --host <Wi-Fi IPv4 地址> --port 4173 --strictPort --bypass-lock`，再在表单填入 `http://<Wi-Fi IPv4 地址>:4173`。共享地址上的教师和家长各有独立页面，TV 页面只读。Firebase 登录、角色授权和跨设备数据同步留待后续阶段。
 
-体验同一份考勤和接领流程时，通过 **各端入口** 的打开按钮进入角色页，再用浏览器的返回按钮回到管理页。预置学生的考勤也会在同一浏览器、同一网站地址的标签页之间同步。保留一个演示标签页，新开的 TV 标签页即可读取现有考勤变化。
+体验同一份考勤和接领流程时，通过 **各端入口** 的打开按钮进入角色页，再用浏览器的返回按钮回到管理页。预置学生的考勤和接领会在同一浏览器、同一网站地址的标签页之间同步。保留一个演示标签页，新开的标签页即可读取当前状态。可用 `/test` 的三个家长面板测试不同账号对同一孩子的操作。
 
-教师端填写示例姓名后，可在 **接领** 和 **考勤** 之间切换。已签到的学生在预计时间到了、家长登记到园或确认已经接走后，会进入琥珀色的 **待签退** 分类。老师当面核验身份并完成交接后确认签退。家长可通过 **我已接走孩子** 登记完成接领。
+教师端填写示例姓名后，可在 **接领** 和 **考勤** 之间切换。预计接领卡片在整个倒计时期间提供 **确认接领**。如果漏签到，老师核实孩子当天在园、当面核验接领人身份并完成交接后，可在同一个确认框里补签到并签退。点击 **退出** 返回姓名入口并隐藏接领与考勤。预计时间到了、家长登记到园或确认接走时，琥珀色的 **待签退** 继续提供提醒。
 
 园所按洛杉矶时区在每天午夜开启新一天的考勤，同时清除上一天的接领提醒。独立角色预览初次打开时，12 名示例学生都需要签到。`/test` 提供预填的考勤和接领示例。教师端和 TV 使用灰色表示待签到、绿色表示已签到、淡紫色表示已接走。为已接走的学生再次签到时，须先核对姓名并确认。
 

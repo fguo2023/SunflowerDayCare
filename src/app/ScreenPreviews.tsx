@@ -1,4 +1,8 @@
 import { Link } from 'react-router';
+import {
+  ParentProfileForm,
+  type ParentProfileDetails,
+} from '../features/pickup/ParentProfile';
 import { useLocale } from './locale';
 
 const screens = [
@@ -163,9 +167,13 @@ export function SignInPreview() {
 export function ProfilePreview({
   childrenList,
   schoolAddress,
+  profile,
+  onSaveProfile,
 }: {
   childrenList: { id: string; name: string; classroom: string }[];
   schoolAddress: string;
+  profile?: ParentProfileDetails;
+  onSaveProfile: (profile: ParentProfileDetails) => void;
 }) {
   const { t } = useLocale();
   return (
@@ -175,22 +183,11 @@ export function ProfilePreview({
         className="panel preview-profile"
         aria-labelledby="account-heading"
       >
-        <div className="child-identity">
-          <span className="child-initials" aria-hidden="true">
-            JL
-          </span>
-          <div>
-            <h2 id="account-heading">Jordan Lane</h2>
-            <p className="page-intro">
-              {t('Demo parent account', '演示家长账号')}
-            </p>
-          </div>
-        </div>
+        <h2 id="account-heading">{t('Demo parent account', '演示家长账号')}</h2>
+        {profile && (
+          <ParentProfileForm profile={profile} onSave={onSaveProfile} />
+        )}
         <dl className="profile-details">
-          <div>
-            <dt>{t('Email address', '电子邮箱')}</dt>
-            <dd>family@example.test</dd>
-          </div>
           <div>
             <dt>{t('School', '园所')}</dt>
             <dd>{t('Sunflower Daycare', '向日葵幼儿园')}</dd>

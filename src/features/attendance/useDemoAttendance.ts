@@ -103,15 +103,15 @@ export function useDemoAttendance(
 
   const updateAttendance = useCallback(
     (update: (records: DemoAttendance) => DemoAttendance) => {
-      if (day !== schoolDayAt(Date.now())) return;
+      if (day !== schoolDayAt(Date.now())) return false;
       const previous = current.current[day] ?? emptyAttendance;
       const next = update(previous);
-      if (previous === next) return;
+      if (previous === next) return false;
 
       current.current = { ...current.current, [day]: next };
       setAttendanceByDay(current.current);
       const connection = sync.current;
-      if (!sharedChildIds || connection?.day !== day) return;
+      if (!sharedChildIds || connection?.day !== day) return true;
 
       // Only IDs shared by the demo roster refer to the same child in every tab.
       const changes: AttendanceChanges = {};
@@ -132,6 +132,7 @@ export function useDemoAttendance(
           changes,
         } satisfies AttendanceMessage);
       }
+      return true;
     },
     [day, sharedChildIds],
   );
