@@ -36,13 +36,15 @@ Open `/test` from the local admin view or screen gallery. All three sample careg
 
 In the parent view, select **Add child** to open **Your children**, then choose a child and confirm. The list closes and each added child's pickup card stays on the page. Added children are marked **Added** when you reopen the list. Use **Change child** to replace a card or **Remove child** to take it out of your list. In the demo, authorized caregivers share one pickup status per child and can cancel an arrival or change it back to a countdown by confirming a new estimate.
 
+Refreshing a standalone preview tab restores preset child cards and any confirmed countdown for the current school day. Midnight clears the old countdown and keeps the selected child cards ready for a new estimate. Reset the workbench to start its separate demo again.
+
 Select **Profile** to edit the parent's name and optional email. Profile edits stay in the current preview session.
 
 Select **中文** or **English** in the header to switch the interface on any page. The browser remembers your language choice.
 
 The sunflower theme uses warm cream panels, golden buttons, and rounded Nunito type. Chinese headings and primary controls use ZCOOL KuaiLe.
 
-The header and TV board show their own device's local date and time. **Monthly attendance** in the local admin view shows daily counts on a calendar and a bar for each student's days attended. Select a date for its attendance details or use **Today** to return to the current Los Angeles school date. Demo history is held in memory for the open preview session.
+The header and TV board show their own device's local date and time. **Monthly attendance** in the local admin view shows daily counts on a calendar and a bar for each student's days attended. Select a date for its attendance details or use **Today** to return to the current Los Angeles school date. The browser saves the preset students’ demo attendance by date in the standalone preview. Use the same browser and site address to reopen the history. Workbench data and attendance for custom demo students last for the current session.
 
 In **Monthly attendance**, select **Export PDF**, then **Download PDF** to save the displayed month's daily attendance table and student chart in one file. The browser generates the file locally in the current interface language.
 
@@ -50,9 +52,9 @@ In **Role access**, enter an address reachable by the phones and TV to generate 
 
 To try a shared attendance and pickup flow locally, use the **Open** buttons under **Role access** and the browser’s Back button to move between role views in the same tab. Attendance and pickup changes for the preloaded students also sync between tabs in the same browser at the same site address. Keep a demo tab open so a newly opened tab can load the current state. Use the three independent caregiver panels in `/test` to try shared pickup actions across demo accounts.
 
-Enter a sample name to open the teacher preview. Use **Pickup** for arrival and countdown cards, or **Attendance** for student status filters. Expected pickup cards offer **Confirm pickup** throughout the countdown. If check-in was missed, the confirmation can record both check-in and clock-out after the teacher verifies attendance, checks the pickup person’s identity in person, and completes the handoff. **Sign out** returns to the name form and hides pickup and attendance. The amber **Awaiting clock-out** group also flags pickups that become due or are reported by a caregiver.
+Enter a sample name to open the teacher preview. Use **Pickup** for arrival and countdown cards, or **Attendance** for student status filters. In **Attendance**, open a checked-in student’s card to confirm pickup and clock out even if the caregiver skipped arrival registration. Expected pickup cards also offer **Confirm pickup** throughout the countdown. If check-in was missed, the confirmation can record both check-in and clock-out after the teacher verifies attendance, checks the pickup person’s identity in person, and completes the handoff. **Sign out** returns to the name form and hides pickup and attendance. The amber **Awaiting clock-out** group also flags pickups that become due or are reported by a caregiver.
 
-At midnight in the school's Los Angeles time zone, the preview opens a new attendance day and clears yesterday's active pickups. Standalone role previews open with all 12 sample students awaiting check-in. Use `/test` for prefilled attendance and pickup examples. The teacher and TV views show students awaiting check-in in gray, checked-in students in green, and picked-up students in lavender. Clocking in a picked-up student again requires confirmation.
+At midnight in the school's Los Angeles time zone, the teacher and TV previews open a new attendance day with every active student awaiting check-in. Yesterday's pickups leave the current board and the admin calendar retains recorded attendance. A date with no attendance starts with all 12 preset students awaiting check-in. Use `/test` for prefilled attendance and pickup examples. The teacher and TV views show students awaiting check-in in gray, checked-in students in green, and picked-up students in lavender. Clocking in a picked-up student again requires confirmation.
 
 ## Verification
 
@@ -114,13 +116,15 @@ npm run dev -- --host 127.0.0.1
 
 家长点击 **添加孩子** 后展开 **我的孩子**，从下拉名单选择并确认。确认后名单收起，每个加入的孩子都有独立接领卡。再次打开名单时，已选的孩子会标记 **已添加**。卡片顶部可换孩子或移除。演示中，同一孩子的获授权接领人共用一份接领状态，都可以取消到园登记，或确认新的预计时间来恢复倒计时。
 
+在同一标签页刷新独立预览时，已选的预置孩子卡片和当天已确认的倒计时会恢复。零点清除旧倒计时，保留孩子卡片，家长可以重新选时间。联调工作台使用独立的测试会话。
+
 点击 **个人资料** 可修改家长姓名和选填邮箱，资料保存在当前预览会话中。
 
 任意页面的顶部都可以点击 **中文** 或 **English** 切换界面语言。浏览器会记住语言选择。
 
 各端采用奶油底色、向日葵金黄按钮和圆润的 Nunito 字体。中文标题和主要按钮使用站酷快乐体。
 
-页面顶部和 TV 看板显示各自设备的本地日期与时间。本机管理端的 **月度出勤总结** 用月历显示每天签到人数，并用柱状图显示每位学生的签到天数。点击日期可查看当天记录，点 **今天** 回到当前园所日期。演示历史保存在当前打开的预览会话内。
+页面顶部和 TV 看板显示各自设备的本地日期与时间。本机管理端的 **月度出勤总结** 用月历显示每天签到人数，并用柱状图显示每位学生的签到天数。点击日期可查看当天记录，点 **今天** 回到当前园所日期。独立预览中，预置学生的考勤按日期保存在当前浏览器中，用同一浏览器和网站地址重开管理端仍可查看。联调工作台和自建示例学生的考勤保存在当前会话内。
 
 在 **月度出勤总结** 中点击 **导出 PDF**，生成后点 **下载 PDF** 保存。文件包含所选月份的每日签到表、合计和学生出勤柱状图，使用当前界面语言，由浏览器在本机生成。
 
@@ -128,9 +132,9 @@ npm run dev -- --host 127.0.0.1
 
 体验同一份考勤和接领流程时，通过 **各端入口** 的打开按钮进入角色页，再用浏览器的返回按钮回到管理页。预置学生的考勤和接领会在同一浏览器、同一网站地址的标签页之间同步。保留一个演示标签页，新开的标签页即可读取当前状态。可用 `/test` 的三个家长面板测试不同账号对同一孩子的操作。
 
-教师端填写示例姓名后，可在 **接领** 和 **考勤** 之间切换。预计接领卡片在整个倒计时期间提供 **确认接领**。如果漏签到，老师核实孩子当天在园、当面核验接领人身份并完成交接后，可在同一个确认框里补签到并签退。点击 **退出** 返回姓名入口并隐藏接领与考勤。预计时间到了、家长登记到园或确认接走时，琥珀色的 **待签退** 继续提供提醒。
+教师端填写示例姓名后，可在 **接领** 和 **考勤** 之间切换。家长漏点到园时，老师可以从 **考勤** 的已签到卡片打开 **确认接领并签退**。预计接领卡片在整个倒计时期间也提供 **确认接领**。如果漏签到，老师核实孩子当天在园、当面核验接领人身份并完成交接后，可在同一个确认框里补签到并签退。点击 **退出** 返回姓名入口并隐藏接领与考勤。预计时间到了、家长登记到园或确认接走时，琥珀色的 **待签退** 继续提供提醒。
 
-园所按洛杉矶时区在每天午夜开启新一天的考勤，同时清除上一天的接领提醒。独立角色预览初次打开时，12 名示例学生都需要签到。`/test` 提供预填的考勤和接领示例。教师端和 TV 使用灰色表示待签到、绿色表示已签到、淡紫色表示已接走。为已接走的学生再次签到时，须先核对姓名并确认。
+园所按洛杉矶时区在每天午夜开启新一天的考勤。教师端和 TV 将在册学生显示为待签到，上一天的接领提醒退出当前看板，签到和签退记录保留在管理员月历。没有考勤记录的日期从 12 名预置学生待签到开始。`/test` 提供预填的考勤和接领示例。教师端和 TV 使用灰色表示待签到、绿色表示已签到、淡紫色表示已接走。为已接走的学生再次签到时，须先核对姓名并确认。
 
 ### 验证
 

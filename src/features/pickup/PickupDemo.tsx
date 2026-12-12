@@ -489,12 +489,19 @@ export function ParentView({
         <Heading id={pickupHeadingId}>
           {testParentName ?? t('School pickup', '接孩子')}
         </Heading>
-        <p>
-          {t(
-            'Start your pickup countdown. Tap I’m here when you reach the school.',
-            '设置接领倒计时。到园后，点击「我到了」。',
-          )}
-        </p>
+        {familyChildren.length > 0 && (
+          <p>
+            {pickupChildren.length > 0
+              ? t(
+                  'Start your pickup countdown. Tap I’m here when you reach the school.',
+                  '设置接领倒计时。到园后，点击「我到了」。',
+                )
+              : t(
+                  'Add a child to set your pickup countdown.',
+                  '添加孩子后即可设置还有几分钟到园。',
+                )}
+          </p>
+        )}
         <div className="board-links">
           {familyChildren.length > 0 && (
             <button
@@ -644,7 +651,7 @@ function PickupCardAction({
     <>
       {pickupClockOut &&
         (canMakeUpOnConfirm ||
-          canConfirmPickup(pickupClockOut.records[child.id], true)) && (
+          canConfirmPickup(pickupClockOut.records[child.id])) && (
           <ClockOutAction
             child={child}
             makeUpCheckIn={canMakeUpOnConfirm}

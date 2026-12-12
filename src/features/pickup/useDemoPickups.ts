@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DemoChild, DemoPickup, DemoPickupState } from './PickupDemo';
+import type { DemoChild, DemoPickupState } from './PickupDemo';
+import {
+  readDemoPickups,
+  saveDemoPickups,
+  type PickupChange,
+} from './demoPickupSession';
 import { schoolDayAt } from './schoolPickupTime';
-
-type PickupChange = {
-  revision: number;
-  source: string;
-  arrival?: Pick<DemoPickup, 'arrivedAt' | 'status'>;
-  expectedAt?: Date;
-};
 
 type PickupMessage =
   | { type: 'request' }
@@ -15,34 +13,62 @@ type PickupMessage =
 
 const emptyPickups: DemoPickupState = { pickups: [], pickupPlans: [] };
 
+function applyChange(
+  state: DemoPickupState,
+  child: DemoChild,
+  change: PickupChange,
+): DemoPickupState {
+  const pickups = state.pickups.filter(
+    (pickup) => pickup.child.id !== child.id,
+  );
+  const pickupPlans = state.pickupPlans.filter(
+    (plan) => plan.child.id !== child.id,
+  );
+  if (change.arrival) pickups.push({ child, ...change.arrival });
+  if (change.expectedAt)
+    pickupPlans.push({ child, expectedAt: change.expectedAt });
+  return { pickups, pickupPlans };
+}
+
 export function useDemoPickups(
   day: string,
   initialize: () => DemoPickupState,
   sharedChildren: ReadonlyMap<string, DemoChild> | undefined,
 ) {
-  const [daily, setDaily] = useState(() => ({ day, state: initialize() }));
+  const [initial] = useState(() => {
+    const changes = sharedChildren
+      ? readDemoPickups(day, sharedChildren.keys())
+      : new Map<string, PickupChange>();
+    let state = initialize();
+    for (const [id, change] of changes) {
+      const child = sharedChildren?.get(id);
+      if (child) state = applyChange(state, child, change);
+    }
+    return { daily: { day, state }, changes };
+  });
+  const [daily, setDaily] = useState(initial.daily);
   const current = useRef(daily);
+  const session = useRef({ day, changes: initial.changes });
+  const source = useRef('');
   const sync = useRef<{
     day: string;
     channel: BroadcastChannel;
-    source: string;
-    changes: Map<string, PickupChange>;
   } | null>(null);
 
   useEffect(() => {
-    if (!sharedChildren || typeof window.BroadcastChannel !== 'function')
-      return;
+    if (!sharedChildren) return;
+    if (session.current.day !== day) {
+      session.current = { day, changes: new Map() };
+      saveDemoPickups(day, session.current.changes);
+    }
+    source.current ||= Math.random().toString(36);
+    if (typeof window.BroadcastChannel !== 'function') return;
 
     const channel = new window.BroadcastChannel(
       `sunflower-connect-preview-pickups:${day}`,
     );
-    const changes = new Map<string, PickupChange>();
-    sync.current = {
-      day,
-      channel,
-      source: Math.random().toString(36),
-      changes,
-    };
+    const changes = session.current.changes;
+    sync.current = { day, channel };
 
     channel.onmessage = ({ data }: MessageEvent<PickupMessage>) => {
       if (day !== schoolDayAt(Date.now())) return;
@@ -73,19 +99,13 @@ export function useDemoPickups(
           continue;
 
         changes.set(id, change);
-        const pickups = next.pickups.filter((pickup) => pickup.child.id !== id);
-        const pickupPlans = next.pickupPlans.filter(
-          (plan) => plan.child.id !== id,
-        );
-        if (change.arrival) pickups.push({ child, ...change.arrival });
-        if (change.expectedAt)
-          pickupPlans.push({ child, expectedAt: change.expectedAt });
-        next = { pickups, pickupPlans };
+        next = applyChange(next, child, change);
       }
       if (next === previous) return;
 
       current.current = { day, state: next };
       setDaily(current.current);
+      saveDemoPickups(day, changes);
     };
     channel.postMessage({ type: 'request' } satisfies PickupMessage);
 
@@ -104,10 +124,10 @@ export function useDemoPickups(
 
     current.current = { day, state: next };
     setDaily(current.current);
-    const connection = sync.current;
-    if (!sharedChildren || connection?.day !== day) return;
+    if (!sharedChildren || session.current.day !== day) return;
 
     // Share only the preset child's state, without names or caregiver details.
+    const known = session.current.changes;
     const changes: Record<string, PickupChange> = {};
     for (const id of sharedChildren.keys()) {
       const arrival = next.pickups.find((pickup) => pickup.child.id === id);
@@ -122,22 +142,26 @@ export function useDemoPickups(
         continue;
 
       const change: PickupChange = {
-        revision: (connection.changes.get(id)?.revision ?? 0) + 1,
-        source: connection.source,
+        revision: (known.get(id)?.revision ?? 0) + 1,
+        source: source.current,
         arrival: arrival && {
           arrivedAt: arrival.arrivedAt,
           status: arrival.status,
         },
         expectedAt,
       };
-      connection.changes.set(id, change);
+      known.set(id, change);
       changes[id] = change;
     }
     if (Object.keys(changes).length > 0) {
-      connection.channel.postMessage({
-        type: 'changes',
-        changes,
-      } satisfies PickupMessage);
+      saveDemoPickups(day, known);
+      const connection = sync.current;
+      if (connection?.day === day) {
+        connection.channel.postMessage({
+          type: 'changes',
+          changes,
+        } satisfies PickupMessage);
+      }
     }
   }
 

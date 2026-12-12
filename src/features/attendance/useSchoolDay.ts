@@ -15,10 +15,12 @@ export function useSchoolDay() {
 
     reconcile();
     window.addEventListener('focus', reconcile);
+    window.addEventListener('pageshow', reconcile);
     document.addEventListener('visibilitychange', reconcile);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('focus', reconcile);
+      window.removeEventListener('pageshow', reconcile);
       document.removeEventListener('visibilitychange', reconcile);
     };
   }, []);

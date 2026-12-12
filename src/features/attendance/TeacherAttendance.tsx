@@ -99,7 +99,8 @@ export function TeacherAttendance({
                 data-status={group.key}
                 key={child.id}
               >
-                {group.key === 'awaitingClockOut' ? (
+                {group.key === 'awaitingClockOut' ||
+                group.key === 'checkedIn' ? (
                   <ClockOutAction
                     child={child}
                     onClockOut={onClockOut}
@@ -107,6 +108,9 @@ export function TeacherAttendance({
                   >
                     <strong>{child.name}</strong>
                     <span>{localize(group.label)}</span>
+                    <span>
+                      {t('Confirm pickup and clock out', '确认接领并签退')}
+                    </span>
                   </ClockOutAction>
                 ) : group.key === 'pickedUp' && rosterIds.has(child.id) ? (
                   <ClockInAgainAction
@@ -114,7 +118,7 @@ export function TeacherAttendance({
                     onClockIn={onClockIn}
                     showName
                   />
-                ) : group.key !== 'checkedIn' && rosterIds.has(child.id) ? (
+                ) : rosterIds.has(child.id) ? (
                   <button
                     type="button"
                     className="teacher-student-action"

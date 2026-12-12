@@ -513,13 +513,15 @@ test('shows attendance filters and uses the TV order for teacher cards', () => {
     '<li class="teacher-student" data-status="pickedUp"',
     '<li class="teacher-student" data-status="notArrived"',
   ]);
-  expect(markup).not.toContain('确认接领并为 Present Student 签退');
+  expect(markup).toContain('aria-label="确认接领并为 Present Student 签退"');
+  expect(markup).toContain('确认接领并签退');
   expect(markup).toContain('aria-label="签到 Absent Student"');
   expect(markup).toContain(
     'aria-haspopup="dialog" aria-label="再次签到 Picked Up Student"',
   );
   expect(markup).not.toContain('确定为 Picked Up Student 再次签到吗？');
-  expect(markup).not.toContain('aria-label="为 Absent Student 签退"');
+  expect(markup).not.toContain('确认接领并为 Absent Student 签退');
+  expect(markup).not.toContain('确认接领并为 Picked Up Student 签退');
 });
 
 test('prioritizes an unrecorded check-in with a pickup over handed-off or absent children', () => {

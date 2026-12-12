@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router';
 import { AdminDirectory } from '../features/admin/AdminDirectory';
 import {
@@ -23,6 +23,11 @@ import {
 } from '../features/attendance/demoAttendance';
 import { useDemoAttendance } from '../features/attendance/useDemoAttendance';
 import { useSchoolDay } from '../features/attendance/useSchoolDay';
+import {
+  readDemoFamilies,
+  saveDemoFamilies,
+  type DemoFamilies,
+} from '../features/pickup/demoPickupSession';
 import type { ParentProfileDetails } from '../features/pickup/ParentProfile';
 import {
   createDemoAttendance,
@@ -54,6 +59,7 @@ const sharedDemoChildren = new Map(
   [familyChild, ...staffDemoChildren].map((child) => [child.id, child]),
 );
 const sharedDemoChildIds = new Set(sharedDemoChildren.keys());
+const demoGuardianIds = Object.values(demoParents).map(({ id }) => id);
 
 type AppProps = {
   allowManagementPreviews: boolean;
@@ -96,17 +102,22 @@ function DemoApp({
   const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
     'pickup',
   );
-  const [attendance, updateAttendance, attendanceByDay] = useDemoAttendance(
-    schoolDay,
-    () => (isTest ? createDemoAttendance() : {}),
-    isTest ? undefined : sharedDemoChildIds,
-  );
+  const [attendance, updateAttendance, attendanceByDay, archiveUnavailable] =
+    useDemoAttendance(
+      schoolDay,
+      () => (isTest ? createDemoAttendance() : {}),
+      isTest ? undefined : sharedDemoChildIds,
+    );
   const [directory, setDirectory] = useState(() =>
     createDemoDirectory([familyChild, ...staffDemoChildren]),
   );
-  const [families, setFamilies] = useState<
-    Record<string, string[] | undefined>
-  >({});
+  const [families, setFamilies] = useState<DemoFamilies>(() =>
+    isTest ? {} : readDemoFamilies(demoGuardianIds, sharedDemoChildIds),
+  );
+  useEffect(() => {
+    if (!isTest)
+      saveDemoFamilies(families, demoGuardianIds, sharedDemoChildIds);
+  }, [families, isTest]);
   const [parentProfiles, setParentProfiles] = useState<
     Record<string, ParentProfileDetails | undefined>
   >({});
@@ -202,15 +213,12 @@ function DemoApp({
 
   function clockOut(childId: string, makeUpCheckIn = false) {
     const now = Date.now();
-    const hasExpectedPickup = upcoming.some(
-      ({ child }) => child.id === childId,
-    );
-    const hasPickup =
-      hasExpectedPickup || queue.some(({ child }) => child.id === childId);
+    const hasExpectedPickup =
+      makeUpCheckIn && upcoming.some(({ child }) => child.id === childId);
     const clockedOut = updateAttendance((current) =>
       confirmPickup(current, childId, now, {
-        hasPickup,
-        makeUpCheckIn: makeUpCheckIn && hasExpectedPickup,
+        hasPickup: hasExpectedPickup,
+        makeUpCheckIn,
       }),
     );
     if (clockedOut) {
@@ -645,6 +653,7 @@ function DemoApp({
                     <AttendanceHistory
                       today={schoolDay}
                       attendanceByDay={attendanceByDay}
+                      archiveUnavailable={archiveUnavailable}
                       students={students}
                     />
                   </>

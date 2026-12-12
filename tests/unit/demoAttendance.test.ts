@@ -8,6 +8,48 @@ import {
   keepParentCollection,
   reportParentCollection,
 } from '../../src/features/attendance/demoAttendance';
+import {
+  loadStoredAttendance,
+  storeAttendanceChange,
+} from '../../src/features/attendance/demoAttendanceStorage';
+
+test('saves preset student attendance per school date and ignores unrelated or invalid data', () => {
+  const entries = new Map<string, string>();
+  const storage = {
+    get length() {
+      return entries.size;
+    },
+    key: (index: number) => Array.from(entries.keys())[index] ?? null,
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => entries.set(key, value),
+  };
+  const clockIn = { revision: 1, record: { clockInAt: 1_000 } };
+  const clockOut = {
+    revision: 2,
+    record: {
+      clockInAt: 1_000,
+      clockOut: { at: 2_000, method: 'manual' as const },
+    },
+  };
+  storeAttendanceChange(storage, '2026-12-11', 'avery', clockIn);
+  storeAttendanceChange(storage, '2026-12-11', 'blair', clockIn);
+  storeAttendanceChange(storage, '2026-12-11', 'avery', clockOut);
+  storeAttendanceChange(storage, '2026-12-12', 'avery', clockIn);
+  storeAttendanceChange(storage, '2026-12-12', 'custom', clockIn);
+  const prefix = 'sunflower-connect-demo-attendance:v1:';
+  storage.setItem(
+    `${prefix}2026-12-12:blair`,
+    '{"revision":1,"record":{"clockInAt":"invalid"}}',
+  );
+  storage.setItem('unrelated', JSON.stringify(clockIn));
+  const archive = loadStoredAttendance(storage, new Set(['avery', 'blair']));
+
+  expect(archive).toEqual({
+    '2026-12-11': { avery: clockOut, blair: clockIn },
+    '2026-12-12': { avery: clockIn },
+  });
+  expect(archive['2026-12-13']).toBeUndefined();
+});
 
 test('a report from another tab combines with the current visit and stays behind when the child returns', () => {
   const checkedIn = { clockInAt: 1_000 };
@@ -35,10 +77,26 @@ test('a pickup estimate enters the awaiting clock-out status when the countdown 
 
 test('a pickup plan permits teacher confirmation before the awaiting clock-out status', () => {
   const { avery } = clockInChild({}, 'avery', 1_000);
-  expect(canConfirmPickup(avery, true)).toBe(true);
+  expect(canConfirmPickup(avery)).toBe(true);
   expect(awaitingClockOut(avery, false, new Date(10_000), 2_000)).toBe(false);
-  expect(canConfirmPickup(avery, false)).toBe(false);
-  expect(canConfirmPickup(undefined, true)).toBe(false);
+  expect(canConfirmPickup(undefined)).toBe(false);
+});
+
+test('a teacher can confirm handoff for a checked-in child without a parent pickup', () => {
+  const checkedIn = clockInChild({}, 'avery', 1_000);
+  const options = { hasPickup: false, makeUpCheckIn: false };
+  expect(confirmPickup(checkedIn, 'blair', 2_000, options)).toBe(checkedIn);
+  expect(awaitingClockOut(checkedIn.avery, false, undefined, 2_000)).toBe(
+    false,
+  );
+
+  const signedOut = confirmPickup(checkedIn, 'avery', 2_000, options);
+  expect(signedOut.avery).toEqual({
+    clockInAt: 1_000,
+    handoffAt: 2_000,
+    clockOut: { at: 2_000, method: 'manual' },
+  });
+  expect(confirmPickup(signedOut, 'avery', 3_000, options)).toBe(signedOut);
 });
 
 test('makes up a missed check-in and clocks out atomically after teacher confirmation', () => {

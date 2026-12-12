@@ -11,10 +11,12 @@ import type { DemoAttendanceByDay } from './demoAttendance';
 export function AttendanceHistory({
   today,
   attendanceByDay,
+  archiveUnavailable,
   students,
 }: {
   today: string;
   attendanceByDay: DemoAttendanceByDay;
+  archiveUnavailable?: boolean;
   students: AttendanceReportStudent[];
 }) {
   const { t } = useLocale();
@@ -58,6 +60,14 @@ export function AttendanceHistory({
         <h2 id="attendance-history-heading" ref={historyHeading}>
           {t('Attendance history', '每日签到记录')}
         </h2>
+        {archiveUnavailable && (
+          <p className="pickup-status" role="status">
+            {t(
+              'Browser storage is unavailable. Keep this preview open to retain unsaved attendance.',
+              '浏览器暂时无法保存考勤。请保持预览打开，以保留未保存的记录。',
+            )}
+          </p>
+        )}
         <label className="family-field history-date">
           {t('School date (Los Angeles)', '考勤日期（洛杉矶）')}
           <input
@@ -103,11 +113,15 @@ export function AttendanceHistory({
                           <SchoolTime at={clockInAt} />
                         </p>
                       )}
-                      {clockOutAt !== undefined && (
+                      {clockOutAt !== undefined ? (
                         <p>
                           {t('Clock-out', '签退')}{' '}
                           <SchoolTime at={clockOutAt} />
                         </p>
+                      ) : (
+                        day < today && (
+                          <p>{t('No clock-out recorded', '未记录签退')}</p>
+                        )
                       )}
                     </div>
                   </li>

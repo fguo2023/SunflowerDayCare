@@ -57,17 +57,8 @@ export function reportParentCollection(
   return { ...records, [childId]: { ...entry, parentCollectedAt: now } };
 }
 
-export function canConfirmPickup(
-  entry: AttendanceEntry | undefined,
-  hasPickup: boolean,
-) {
-  return (
-    entry?.clockInAt !== undefined &&
-    !entry.clockOut &&
-    (hasPickup ||
-      entry.parentCollectedAt !== undefined ||
-      entry.handoffAt !== undefined)
-  );
+export function canConfirmPickup(entry: AttendanceEntry | undefined) {
+  return entry?.clockInAt !== undefined && !entry.clockOut;
 }
 
 export function awaitingClockOut(
@@ -76,9 +67,12 @@ export function awaitingClockOut(
   expectedAt: Date | undefined,
   now: number,
 ) {
-  return canConfirmPickup(
-    entry,
-    hasArrived || (expectedAt !== undefined && expectedAt.getTime() <= now),
+  return (
+    canConfirmPickup(entry) &&
+    (hasArrived ||
+      (expectedAt !== undefined && expectedAt.getTime() <= now) ||
+      entry?.parentCollectedAt !== undefined ||
+      entry?.handoffAt !== undefined)
   );
 }
 
@@ -108,7 +102,7 @@ export function confirmPickup(
   { hasPickup, makeUpCheckIn }: { hasPickup: boolean; makeUpCheckIn: boolean },
 ): DemoAttendance {
   const entry = records[childId];
-  if (canConfirmPickup(entry, hasPickup)) {
+  if (canConfirmPickup(entry)) {
     return clockOutChild(records, childId, now);
   }
   if (!hasPickup || !makeUpCheckIn || entry?.clockOut) return records;
