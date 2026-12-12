@@ -67,6 +67,11 @@ export function ScreenPreviews() {
             '打开任意页面，使用示例资料体验。',
           )}
         </p>
+        <p>
+          <Link to="/test" target="_blank" rel="noreferrer">
+            {t('Open the test workspace', '打开联调测试工作台')}
+          </Link>
+        </p>
       </section>
 
       <ul
@@ -117,7 +122,12 @@ export function SignInPreview() {
       aria-labelledby="sign-in-heading"
     >
       <div className="sign-in-art" aria-hidden="true">
-        <span>✿</span>
+        <img
+          src={`${import.meta.env.BASE_URL}icons/sunflower-192.png`}
+          alt=""
+          width={112}
+          height={112}
+        />
       </div>
       <div className="sign-in-content">
         <h1 id="sign-in-heading">{t('Sign in', '登录')}</h1>

@@ -1,15 +1,3 @@
-:root {
-  color: #272b23;
-  background: #f8f7f2;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  --ink: #272b23;
-  --muted: #525b4f;
-  --border: #deded2;
-  --green: #355b3a;
-  --yellow: #f5c542;
-}
-
 *,
 *::before,
 *::after {
@@ -32,7 +20,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid #68531f;
+  outline: 3px solid var(--green);
   outline-offset: 4px;
 }
 
@@ -45,12 +33,23 @@ p {
 }
 
 h1 {
-  font-family: Georgia, serif;
   font-size: clamp(2.4rem, 5vw, 4.1rem);
-  font-weight: 500;
-  letter-spacing: -0.045em;
+  font-weight: 900;
+  letter-spacing: -0.035em;
   line-height: 1.06;
   overflow-wrap: anywhere;
+}
+
+h2,
+h3,
+h4 {
+  font-weight: 850;
+}
+
+html:lang(zh-CN) :is(h1, h2, h3, .primary-button, .secondary-button) {
+  font-family: var(--font-display-chinese);
+  font-weight: 400;
+  letter-spacing: normal;
 }
 
 h2,
@@ -77,8 +76,8 @@ h2,
 }
 
 .site-header {
-  background: #fffef9;
-  border-block-end: 1px solid var(--border);
+  background: linear-gradient(100deg, var(--surface), var(--surface-soft));
+  border-block-end: 2px solid var(--border);
 }
 
 .site-header-inner,
@@ -104,23 +103,18 @@ h2,
   min-height: 2.75rem;
   color: var(--ink);
   font-size: 1.06rem;
-  font-weight: 750;
+  font-weight: 900;
   letter-spacing: -0.025em;
   text-decoration: none;
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
   flex: none;
-  place-items: center;
   width: 2.35rem;
   height: 2.35rem;
-  border-radius: 0.8rem;
-  background: var(--yellow);
-  color: #523c19;
-  font-family: Georgia, serif;
-  font-size: 1.65rem;
-  line-height: 1;
+  border-radius: 0.65rem;
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .header-tools {
@@ -135,15 +129,19 @@ h2,
   padding-inline: 0.8rem;
 }
 
-.queue-count {
-  width: fit-content;
-  padding: 0.28rem 0.72rem;
-  border: 1px solid #d9e2d3;
-  border-radius: 2rem;
-  background: #eef2e9;
-  color: #35553a;
-  font-size: 0.83rem;
-  font-weight: 700;
+.device-clock {
+  display: grid;
+  align-content: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.device-clock strong {
+  color: var(--ink);
+  font-size: 1rem;
 }
 
 .workspace {
@@ -168,7 +166,6 @@ h2,
 .page-intro,
 .child-identity p,
 .pickup-note p,
-.arrival-time,
 .pickup-status {
   color: var(--muted);
 }
@@ -179,8 +176,8 @@ h2,
   gap: 0.8rem;
   min-height: 13rem;
   padding: clamp(1.35rem, 5vw, 3rem);
-  border: 1px solid #e8b437;
-  border-radius: 1.4rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 1.6rem;
   background:
     radial-gradient(
       circle at 102% 114%,
@@ -194,8 +191,9 @@ h2,
       #fff5c46b 47% 48%,
       transparent 48%
     ),
-    linear-gradient(110deg, #f9dc83, var(--yellow));
-  color: #362915;
+    linear-gradient(115deg, var(--pollen), var(--yellow));
+  color: var(--ink);
+  box-shadow: 0 0.4rem 1rem var(--warm-shadow);
 }
 
 .pickup-hero p {
@@ -206,19 +204,55 @@ h2,
 .pickup-note,
 .pickup-board {
   border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: #fffef9;
+  border-radius: 1.25rem;
+  background: var(--surface);
   padding: clamp(1rem, 3vw, 1.55rem);
+}
+
+.panel {
+  box-shadow: 0 0.2rem 0.65rem var(--warm-shadow);
 }
 
 .parent-panel,
 .parent-actions {
   display: grid;
-  gap: 1rem;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-.child-identity,
-.queue-heading {
+.parent-pickup-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 0.85rem;
+}
+
+.parent-child-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.parent-list-actions button {
+  min-height: 2.75rem;
+  padding-inline: 0.65rem;
+  font-size: 0.88rem;
+}
+
+.parent-actions .pickup-time-confirmation {
+  flex-basis: 100%;
+  margin-block-start: 0;
+}
+
+.parent-panel .pickup-time-panel {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.child-identity {
   display: flex;
   align-items: center;
   gap: 0.85rem;
@@ -236,8 +270,8 @@ h2,
   height: 3.15rem;
   place-items: center;
   border-radius: 0.75rem;
-  background: #e7eee1;
-  color: var(--green);
+  background: var(--pollen);
+  color: var(--ink);
   font-size: 0.94rem;
   font-weight: 750;
 }
@@ -249,14 +283,6 @@ h2,
   display: grid;
   gap: 0.65rem;
   min-width: 0;
-}
-
-.family-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem 1rem;
 }
 
 .family-form {
@@ -280,9 +306,9 @@ h2,
   min-width: 0;
   min-height: 3rem;
   padding-inline: 0.65rem;
-  border: 1px solid #c8d4c3;
+  border: 1px solid var(--border-warm);
   border-radius: 0.65rem;
-  background: #f5f8f3;
+  background: var(--field);
   color: var(--ink);
   font-size: 1rem;
   font-weight: 500;
@@ -296,17 +322,17 @@ h2,
 .primary-button,
 .secondary-button {
   min-height: 3rem;
-  border: 1px solid transparent;
-  border-radius: 0.65rem;
+  border: 1px solid var(--yellow-edge);
+  border-radius: 0.85rem;
   padding: 0.55rem 1rem;
-  background: var(--green);
-  color: white;
-  font-weight: 700;
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 850;
   cursor: pointer;
 }
 
 .primary-button:hover:enabled {
-  background: #26452a;
+  background: var(--yellow-hover);
 }
 
 .primary-button:disabled {
@@ -316,13 +342,14 @@ h2,
 }
 
 .secondary-button {
-  border-color: #c8d4c3;
-  background: #f5f8f3;
-  color: var(--green);
+  border-color: var(--border-warm);
+  background: var(--surface-soft);
+  color: var(--ink);
 }
 
-.secondary-button:hover {
-  background: #e7eee1;
+.secondary-button:hover:enabled,
+a.secondary-button:hover {
+  background: var(--pollen);
 }
 
 .pickup-custom-button {
@@ -367,8 +394,8 @@ h2,
 }
 
 .pickup-minute-options button[aria-pressed='true'] {
-  border-color: #a9bea3;
-  background: #e7eee1;
+  border-color: var(--yellow-edge);
+  background: var(--sunlight);
 }
 
 .pickup-time-confirmation {
@@ -376,12 +403,12 @@ h2,
   gap: 0.75rem;
   margin-block-start: 0.8rem;
   padding: 0.85rem;
-  border: 1px solid #d8c790;
+  border: 1px solid var(--border-warm);
   border-radius: 0.65rem;
-  background: #fff9ec;
+  background: var(--surface-soft);
 }
 
-.pickup-time-confirmation h3 {
+.pickup-time-confirmation h4 {
   font-size: 1rem;
 }
 
@@ -408,7 +435,8 @@ h2,
 }
 
 .pickup-note {
-  background: #f1f3ea;
+  background: var(--leaf-light);
+  border-color: var(--leaf-border);
 }
 
 .school-address {
@@ -432,9 +460,9 @@ h2,
   width: 100%;
   min-height: 5rem;
   padding: 0.65rem 0.75rem;
-  border: 1px solid #c8d4c3;
+  border: 1px solid var(--border-warm);
   border-radius: 0.65rem;
-  background: #f5f8f3;
+  background: var(--field);
   color: var(--ink);
   resize: vertical;
 }
@@ -470,9 +498,8 @@ h2,
 }
 
 .directory-groups button[aria-pressed='true'] {
-  border-color: #a9bea3;
-  background: #e7eee1;
-  color: #25492f;
+  border-color: var(--yellow-edge);
+  background: var(--sunlight);
 }
 
 .directory-toolbar button {
@@ -483,7 +510,7 @@ h2,
   padding: 0.95rem;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
-  background: #f8f9f4;
+  background: var(--field);
 }
 
 .directory-notice {
@@ -515,6 +542,23 @@ h2,
   overflow-wrap: anywhere;
 }
 
+.directory-guardians {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.45rem 0.65rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+}
+
+.directory-guardians label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .directory-row h3,
 .directory-editor h3 {
   font-size: 1rem;
@@ -531,8 +575,8 @@ h2,
 }
 
 .directory-status[data-active='true'] {
-  background: #e3eee0;
-  color: #25492f;
+  background: var(--leaf-light);
+  color: var(--green);
 }
 
 .board-heading {
@@ -557,9 +601,190 @@ h2,
 
 .attendance-panel,
 .attendance-roster,
-.clock-out-confirmation {
+.attendance-history {
   display: grid;
   gap: 0.65rem;
+}
+
+.history-date {
+  justify-self: start;
+}
+
+.attendance-summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.attendance-export-actions {
+  align-items: center;
+}
+
+.attendance-month-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.attendance-month-controls .month-arrow {
+  min-width: 2.75rem;
+  padding: 0;
+  font-size: 1.4rem;
+}
+
+.attendance-month-controls button:last-child {
+  padding-inline: 0.55rem;
+}
+
+.attendance-month-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.attendance-month-controls time {
+  font-weight: 700;
+  text-align: center;
+}
+
+.attendance-report-layout,
+.attendance-calendar-pane,
+.attendance-chart {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.attendance-calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0.12rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.attendance-calendar th {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.attendance-calendar td {
+  padding: 0;
+}
+
+.attendance-calendar-day {
+  display: grid;
+  align-content: center;
+  gap: 0.12rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--field);
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1.1;
+}
+
+.attendance-calendar-day span {
+  color: var(--green);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.attendance-calendar-day[aria-current='date'] {
+  border-color: var(--green);
+  font-weight: 700;
+}
+
+.attendance-calendar-day[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+
+.attendance-calendar-day[aria-pressed='true'] span {
+  color: inherit;
+}
+
+.attendance-calendar-day:focus-visible {
+  outline-offset: -1px;
+}
+
+.attendance-calendar-day:disabled {
+  color: var(--muted);
+  background: var(--paper);
+  cursor: default;
+}
+
+.attendance-month-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.45rem;
+  background: var(--leaf-light);
+  color: var(--green);
+}
+
+.attendance-day-detail,
+.attendance-chart {
+  padding-block-start: 0.8rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.attendance-bars {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attendance-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.24rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.attendance-bar-count {
+  color: var(--green);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.attendance-bar-track {
+  grid-column: 1 / -1;
+  height: 0.55rem;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: var(--leaf-light);
+}
+
+.attendance-bar-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--leaf);
+}
+
+@media (min-width: 48rem) {
+  .attendance-report-layout {
+    grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+    gap: 1.4rem;
+  }
+
+  .attendance-chart {
+    padding-block-start: 0;
+    padding-inline-start: 1.4rem;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--border);
+  }
 }
 
 .teacher-registration {
@@ -574,6 +799,94 @@ h2,
 
 .registered-teacher-name {
   overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.teacher-session {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.teacher-session button {
+  flex-shrink: 0;
+}
+
+.teacher-views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.teacher-views [aria-pressed='true'] {
+  border-color: var(--yellow-edge);
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.attendance-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.attendance-filters button {
+  min-height: 2.75rem;
+  padding-inline: 0.6rem;
+  border-radius: 0.55rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.attendance-filters [aria-pressed='true'] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.teacher-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(6.5rem, 17%)), 1fr)
+  );
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teacher-student {
+  display: grid;
+  border-radius: 0.6rem;
+}
+
+.teacher-student-action {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.15rem;
+  min-height: 3.25rem;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+button.teacher-student-action {
+  cursor: pointer;
+}
+
+button.teacher-student-action:hover {
+  background: #25251a0d;
+}
+
+.teacher-student-action span {
+  font-size: 0.75rem;
 }
 
 .attendance-roster {
@@ -591,8 +904,20 @@ h2,
   border-block-start: 1px solid var(--border);
 }
 
-.attendance-child,
-.clock-out-confirmation {
+.history-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding-block-start: 0.65rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.history-row .attendance-child {
+  min-width: 0;
+}
+
+.attendance-child {
   grid-column: 1 / -1;
 }
 
@@ -602,7 +927,7 @@ h2,
 }
 
 .attendance-status,
-.clock-out-confirmation {
+.attendance-confirmation-dialog p {
   color: var(--muted);
   font-size: 0.92rem;
 }
@@ -612,10 +937,9 @@ h2,
   font-weight: 700;
 }
 
-.tv-attendance,
-.tv-roster {
+.tv-attendance {
   display: grid;
-  gap: clamp(0.4rem, 1.35vh, 1.15rem);
+  gap: clamp(0.25rem, 1vh, 0.85rem);
 }
 
 .tv-attendance-heading {
@@ -623,6 +947,9 @@ h2,
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem 0.9rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.75rem;
+  background: var(--surface-soft);
 }
 
 .tv-attendance-heading h1 {
@@ -646,13 +973,20 @@ h2,
 }
 
 .tv-attendance-counts li,
-.tv-student {
-  --status-background: #eeede5;
-  --status-border: #d9d7c9;
-  --status-text: #4a493d;
+.tv-student,
+.teacher-student,
+.attendance-filters button {
+  --status-background: #eeefed;
+  --status-border: #d9ddd8;
+  --status-accent: #9da49f;
+  --status-text: #4d5550;
   border: 1px solid var(--status-border);
   background: var(--status-background);
   color: var(--status-text);
+}
+
+.teacher-student {
+  border-inline-start: 0.25rem solid var(--status-accent);
 }
 
 .tv-attendance-counts li {
@@ -660,74 +994,142 @@ h2,
   padding: 0.2rem 0.55rem;
 }
 
-.tv-student[data-status='checkedIn'],
-.tv-attendance-counts [data-status='checkedIn'] {
-  --status-background: #e7efe0;
-  --status-border: #c9d9bf;
-  --status-text: #28452e;
+:is(
+  .tv-student,
+  .tv-attendance-counts li,
+  .teacher-student,
+  .attendance-filters button
+)[data-status='awaitingClockOut'] {
+  --status-background: #fff0c8;
+  --status-border: #e6c46d;
+  --status-accent: #9a641c;
+  --status-text: #624410;
 }
 
-.tv-student[data-status='notArrived'],
-.tv-attendance-counts [data-status='notArrived'] {
-  --status-background: #fff4d8;
-  --status-border: #e9d7a8;
-  --status-text: #55401f;
+:is(
+  .tv-student,
+  .tv-attendance-counts li,
+  .teacher-student,
+  .attendance-filters button
+)[data-status='checkedIn'] {
+  --status-background: #e5f0e6;
+  --status-border: #c7dac9;
+  --status-accent: #33804b;
+  --status-text: #234830;
 }
 
-.tv-attendance-heading .language-toggle {
+:is(
+  .tv-student,
+  .tv-attendance-counts li,
+  .teacher-student,
+  .attendance-filters button
+)[data-status='needsCheckIn'] {
+  --status-background: #e9edfa;
+  --status-border: #c9d4ec;
+  --status-accent: #5575ad;
+  --status-text: #243e6d;
+}
+
+:is(
+  .tv-student,
+  .tv-attendance-counts li,
+  .teacher-student,
+  .attendance-filters button
+)[data-status='pickedUp'] {
+  --status-background: #f0e8f5;
+  --status-border: #dacbe1;
+  --status-accent: #91639e;
+  --status-text: #533064;
+}
+
+.tv-header-tools {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 0.5rem;
   grid-column: 2;
   grid-row: 1;
+}
+
+.tv-header-tools .device-clock {
+  text-align: end;
+  font-size: clamp(0.75rem, 1.9vh, 1.15rem);
+}
+
+.tv-header-tools .device-clock strong {
+  font-size: clamp(0.95rem, 3vh, 1.9rem);
+}
+
+.tv-header-tools .language-toggle {
   min-height: 2.75rem;
   padding-inline: 0.7rem;
 }
 
 .tv-roster {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: grid;
+  gap: clamp(0.12rem, 0.4vh, 0.35rem);
 }
 
 .tv-student {
   display: grid;
-  align-content: start;
-  gap: clamp(0.15rem, 0.7vh, 0.45rem);
-  min-height: clamp(4rem, 17.5vh, 12rem);
-  padding: clamp(0.45rem, 1.55vh, 1.1rem);
-  border-radius: 0.75rem;
-  line-height: 1.2;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 1.45fr);
+  align-items: center;
+  column-gap: clamp(0.3rem, 2vw, 2rem);
+  min-height: clamp(1.4rem, 6.15vh, 4.2rem);
+  padding: clamp(0.1rem, 0.5vh, 0.32rem) clamp(0.45rem, 1.2vw, 1.1rem);
+  border-inline-start: clamp(0.2rem, 0.55vw, 0.55rem) solid var(--status-accent);
+  border-radius: clamp(0.25rem, 0.65vw, 0.55rem);
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
+.tv-student[data-status='pickedUp'] {
+  min-height: clamp(1.2rem, 4.3vh, 3rem);
+}
+
 .tv-student-name {
-  font-size: clamp(1rem, 3.9vh, 2.55rem);
+  font-size: clamp(1rem, 4.25vh, 2.85rem);
+}
+
+.tv-student[data-status='pickedUp'] .tv-student-name {
+  font-size: clamp(0.8rem, 2.65vh, 1.8rem);
 }
 
 .tv-student-status,
 .tv-pickup-detail {
-  font-size: clamp(0.75rem, 2.2vh, 1.45rem);
+  font-size: clamp(0.7rem, 2.25vh, 1.5rem);
 }
 
-.tv-pickup-detail {
-  display: grid;
-  gap: 0.1rem;
-  border-top: 1px solid var(--status-border);
-  padding-top: clamp(0.15rem, 0.7vh, 0.45rem);
+.tv-pickup-detail,
+.tv-expected-time {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.12rem 0.55rem;
+}
+
+.tv-countdown,
+.tv-pickup-arrival strong {
+  border-radius: 0.3rem;
+  background: var(--yellow);
+  color: var(--ink);
+  padding: 0.15em 0.4em;
 }
 
 .tv-countdown {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  font-size: clamp(1.1rem, 4.5vh, 3.2rem);
+  min-inline-size: 3.3em;
+  font-size: clamp(1rem, 4.35vh, 3rem);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
   white-space: nowrap;
 }
 
-.tv-pickup-estimate {
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 0.35rem;
-}
-
+.tv-pickup-arrival strong,
 .tv-pickup-detail[data-due='true'] .tv-countdown {
-  color: #68400f;
+  background: var(--sunset);
+  color: var(--ink);
 }
 
 @media (min-width: 36rem) and (min-aspect-ratio: 4/3) {
@@ -740,20 +1142,23 @@ h2,
     grid-row: 1;
   }
 
-  .tv-attendance-heading .language-toggle {
+  .tv-header-tools {
     grid-column: 3;
-  }
-
-  .tv-roster {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
   }
 }
 
 @media (min-width: 36rem) and (min-aspect-ratio: 4/3) and (max-height: 28rem) {
-  .tv-student {
-    gap: 0.125rem;
-    padding: 0.35rem 0.45rem;
+  .workspace-display {
+    padding-block: 0.4rem;
+  }
+
+  .tv-attendance-heading {
+    padding-block: 0.12rem;
+  }
+
+  .tv-header-tools .language-toggle {
+    min-height: 1.9rem;
+    padding-block: 0.2rem;
   }
 
   .tv-student-status,
@@ -762,100 +1167,103 @@ h2,
   }
 }
 
-.clock-out-confirmation {
-  padding: 0.85rem;
+.attendance-confirmation-dialog {
+  width: min(100% - 2rem, 28rem);
+  padding: 1rem;
   border: 1px solid var(--border);
-  border-radius: 0.65rem;
-  background: #fff9ec;
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  color: var(--ink);
 }
 
-.queue-list {
+.attendance-confirmation-dialog[open] {
   display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 0.65rem;
 }
 
-.queue-heading {
-  flex-wrap: wrap;
-  justify-content: space-between;
+.attendance-confirmation-dialog::backdrop {
+  background: #422b1973;
 }
 
 .board-section {
   display: grid;
-  gap: 0.75rem;
-  margin-block-start: 0.4rem;
+  gap: 0.45rem;
 }
 
-.expected-pickup {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: 0.75rem 1rem;
+.board-section h3 {
+  font-size: 0.95rem;
 }
 
-.expected-pickup .board-child {
-  grid-column: 1 / -1;
-}
-
-.board-child {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  min-width: 0;
-}
-
-.expected-time,
-.pickup-countdown {
-  font-size: 0.875rem;
-}
-
-.expected-time {
-  color: var(--muted);
-}
-
-.expected-time time {
-  font-weight: 650;
-}
-
-.pickup-countdown {
-  display: grid;
-  justify-self: end;
-  min-width: min(8.5rem, 100%);
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.65rem;
-  background: #e7eee1;
-  color: #25492f;
-  text-align: right;
-}
-
-.pickup-countdown[data-due='true'] {
-  background: #fae9b6;
-  color: #55421c;
-}
-
-.pickup-countdown strong {
-  font-size: clamp(1.35rem, 4vw, 1.8rem);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.22;
-}
-
-.arrival-time {
-  font-size: clamp(0.92rem, 2vw, 1.25rem);
+.queue-count {
+  margin-inline-start: 0.25rem;
+  padding-inline: 0.4rem;
+  border-radius: 1rem;
+  background: var(--sunlight);
+  color: var(--ink);
+  font-size: 0.85em;
 }
 
 .pickup-board {
   display: grid;
-  gap: 1rem;
-  padding: clamp(1.05rem, 4vw, 2.25rem);
-  border-color: #cddacb;
-  background: #edf2e7;
+  gap: 0.8rem;
+  border-color: var(--border-warm);
+  background: var(--surface-soft);
 }
 
-.pickup-board .pickup-countdown strong {
-  font-size: clamp(1.55rem, 4vw, 2.25rem);
+.pickup-card {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.pickup-card h4 {
+  padding: 0.1rem 0.15rem;
+  color: var(--ink);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.pickup-card > button {
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.pickup-card-time {
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 0.45rem;
+  background: #e9edfa;
+  color: #243e6d;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.pickup-card-time[data-phase='due'] {
+  background: var(--pollen);
+  color: var(--ink);
+}
+
+.pickup-card-time[data-phase='arrived'] {
+  background: var(--sunset);
+  color: var(--ink);
+}
+
+.pickup-card-time strong {
+  font-size: clamp(1.15rem, 4vw, 1.6rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.12;
+}
+
+.pickup-card-time time {
+  font-weight: 650;
 }
 
 @media (min-width: 42rem) {
@@ -883,20 +1291,6 @@ h2,
 
   .family-fields {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .parent-actions {
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    justify-items: start;
-  }
-
-  .expected-pickup {
-    grid-template-columns: minmax(0, 1fr) auto minmax(9rem, max-content);
-  }
-
-  .expected-pickup .board-child {
-    grid-column: auto;
   }
 }
 

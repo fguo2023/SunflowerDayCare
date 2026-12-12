@@ -18,17 +18,39 @@ A lightweight daycare pickup PWA for Sunflower Daycare. Architecture baseline v1
 
 In Windows PowerShell, you can run `npm.cmd ci` and `npm.cmd run dev`. After installing Node.js, reopen VS Code so its integrated terminal picks up the updated `PATH`.
 
+### Git Bash on Windows
+
+On this Windows machine, use the portable copy of Node.js in `$TEMP` to start Vite from Git Bash.
+
+```bash
+cd /c/Users/guofe/Projects/SunflowerDayCare
+export PATH="$(cygpath -u "$TEMP")/sunflower-phase01-node-v24.24.0/node-v24.24.0-win-x64:$PATH"
+npm run dev -- --host 127.0.0.1
+```
+
+On another computer, use your own project path and Node.js installation. If dependencies are missing, run `npm ci` from the project directory before starting. Open the address printed by Vite, usually `http://127.0.0.1:5173/admin` for the admin view.
+
 Run `npm run build` followed by `npm run preview`, then open `http://localhost:4173/admin` on the computer running Vite. The local admin preview has the teacher, parent and student directories, role access, and the screen gallery at `/preview`.
+
+Open `/test` from the local admin view or screen gallery. The three sample caregivers can all select Avery Lane. Jordan Lane can also select River Keen, Taylor Oak can select Blair Oak, and Alex Chen can select Finley Brooks and Harper Shaw. Add another sample caregiver in **Test admin directory**, assign a student, then switch to that account in the third caregiver pane. **Reset test data** restores the current test session.
+
+Use the parent dropdown and confirm the child before setting the pickup countdown. Added children stay in the dropdown with an **Added** label and keep their own pickup cards. Use **Change child** to replace a card or **Remove child** to take it out of your list. The caregiver who registers an arrival can cancel it or switch it back to a countdown by confirming a new estimate.
 
 Select **中文** or **English** in the header to switch the interface on any page. The browser remembers your language choice.
 
+The sunflower theme uses warm cream panels, golden buttons, and rounded Nunito type. Chinese headings and primary controls use ZCOOL KuaiLe.
+
+The header and TV board show their own device's local date and time. **Monthly attendance** in the local admin view shows daily counts on a calendar and a bar for each student's days attended. Select a date for its attendance details or use **Today** to return to the current Los Angeles school date. Demo history is held in memory for the open preview session.
+
+In **Monthly attendance**, select **Export PDF**, then **Download PDF** to save the displayed month's daily attendance table and student chart in one file. The browser generates the file locally in the current interface language.
+
 In **Role access**, enter an address reachable by the phones and TV to generate the teacher and parent QR codes and the TV link. With the loopback preview still running for admin access, start the synthetic Wi-Fi preview with `npm run preview -- --host <Wi-Fi IPv4 address> --port 4173 --strictPort --bypass-lock` and use `http://<Wi-Fi IPv4 address>:4173` in the form. The shared preview exposes standalone teacher and parent views and a read-only TV view. Firebase sign-in, role enforcement and cross-device data sync are planned for later phases.
 
-To try a shared attendance and pickup flow locally, use the **Open** buttons under **Role access** and the browser’s Back button to move between role views in the same tab. Reloading or opening a separate tab starts a fresh demo.
+To try a shared attendance and pickup flow locally, use the **Open** buttons under **Role access** and the browser’s Back button to move between role views in the same tab. Attendance changes for the preloaded students also sync between tabs in the same browser at the same site address. Keep a demo tab open to share those changes with a newly opened TV tab.
 
-The teacher preview asks for a sample name before showing attendance. Teachers can clock a child out after confirming the handoff. The attendance record contains the child's timestamps and clock-out method. Admin can add a teacher to the sample directory using a name alone.
+Enter a sample name to open the teacher preview. Use **Pickup** for compact cards with arrival times and countdowns, or **Attendance** for a student grid with status filters. When a pickup becomes due or the parent reports arrival or pickup, the checked-in child moves to the amber **Awaiting clock-out** group. Teachers confirm the handoff and clock out after verifying the pickup person's identity in person. Parents can report a completed pickup with **I picked up my child**.
 
-The TV preview shows 12 sample students on a 16:9 board. Checked-in students are first, and pickup arrivals and countdowns appear on each child's card.
+At midnight in the school's Los Angeles time zone, the preview opens a new attendance day and clears yesterday's active pickups. Standalone role previews open with all 12 sample students awaiting check-in. Use `/test` for prefilled attendance and pickup examples. The teacher and TV views show students awaiting check-in in gray, checked-in students in green, and picked-up students in lavender. Clocking in a picked-up student again requires confirmation.
 
 ## Verification
 
@@ -72,17 +94,39 @@ Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应�
 
 在 Windows PowerShell 中也可运行 `npm.cmd ci` 和 `npm.cmd run dev`。安装 Node.js 后，请退出并重新打开 VS Code，让集成终端读取更新后的 `PATH`。
 
+#### Windows Git Bash 启动方式
+
+在当前 Windows 电脑上，可以在 Git Bash 中使用 `$TEMP` 里的便携版 Node.js 启动 Vite。
+
+```bash
+cd /c/Users/guofe/Projects/SunflowerDayCare
+export PATH="$(cygpath -u "$TEMP")/sunflower-phase01-node-v24.24.0/node-v24.24.0-win-x64:$PATH"
+npm run dev -- --host 127.0.0.1
+```
+
+换一台电脑时，请使用那台电脑的项目路径和 Node.js 安装位置。如果还没安装依赖，先在项目目录运行 `npm ci`。启动后以 Vite 输出的地址为准，管理端通常是 `http://127.0.0.1:5173/admin`。
+
 依次运行 `npm run build` 和 `npm run preview`，然后在运行 Vite 的电脑上打开 `http://localhost:4173/admin`。本机管理预览有教师、家长、学生名册和各端入口，也可进入 `/preview` 浏览页面模板。
+
+开发联调时，从本机管理端或页面预览打开 `/test`。三位示例接领人都可以选择 Avery Lane。Jordan Lane 另可选择 River Keen，Taylor Oak 另可选择 Blair Oak，Alex Chen 另可选择 Finley Brooks 和 Harper Shaw。要测试第四位接领人，可在 **测试管理名册** 新建示例账号并关联学生，再在家长 3 面板切换到该账号。点击 **重置测试数据** 可恢复当前测试会话。
+
+家长从下拉名单选孩子并确认后，即可设置倒计时。已经加入的孩子仍留在下拉名单，并标记 **已添加**。每个加入的孩子有独立接领卡，卡片顶部可换孩子或移除。发起到园登记的接领人可取消登记，或确认新的预计时间来恢复倒计时。
 
 任意页面的顶部都可以点击 **中文** 或 **English** 切换界面语言。浏览器会记住语言选择。
 
+各端采用奶油底色、向日葵金黄按钮和圆润的 Nunito 字体。中文标题和主要按钮使用站酷快乐体。
+
+页面顶部和 TV 看板显示各自设备的本地日期与时间。本机管理端的 **月度出勤总结** 用月历显示每天签到人数，并用柱状图显示每位学生的签到天数。点击日期可查看当天记录，点 **今天** 回到当前园所日期。演示历史保存在当前打开的预览会话内。
+
+在 **月度出勤总结** 中点击 **导出 PDF**，生成后点 **下载 PDF** 保存。文件包含所选月份的每日签到表、合计和学生出勤柱状图，使用当前界面语言，由浏览器在本机生成。
+
 在 **各端入口** 填写手机和电视能访问的预览地址，即可生成教师与家长各自的二维码及 TV 链接。保持本机管理预览运行，另开终端执行 `npm run preview -- --host <Wi-Fi IPv4 地址> --port 4173 --strictPort --bypass-lock`，再在表单填入 `http://<Wi-Fi IPv4 地址>:4173`。共享地址上的教师和家长各有独立页面，TV 页面只读。Firebase 登录、角色授权和跨设备数据同步留待后续阶段。
 
-体验同一份演示数据时，通过 **各端入口** 的打开按钮进入角色页，再用浏览器的返回按钮回到管理页。刷新或打开新标签页会重置演示数据。
+体验同一份考勤和接领流程时，通过 **各端入口** 的打开按钮进入角色页，再用浏览器的返回按钮回到管理页。预置学生的考勤也会在同一浏览器、同一网站地址的标签页之间同步。保留一个演示标签页，新开的 TV 标签页即可读取现有考勤变化。
 
-教师端填写一个示例姓名即可进入考勤。老师确认交接后可以为孩子签退，学生考勤记录只保存签到、交接、签退时间和签退方式。管理端新增教师时也只需填写姓名。
+教师端填写示例姓名后，可在 **接领** 和 **考勤** 之间切换。已签到的学生在预计时间到了、家长登记到园或确认已经接走后，会进入琥珀色的 **待签退** 分类。老师当面核验身份并完成交接后确认签退。家长可通过 **我已接走孩子** 登记完成接领。
 
-TV 预览用 16:9 看板展示 12 名示例学生，已签到的孩子排在最前面。家长到达状态和接领倒计时显示在对应孩子的卡片上。
+园所按洛杉矶时区在每天午夜开启新一天的考勤，同时清除上一天的接领提醒。独立角色预览初次打开时，12 名示例学生都需要签到。`/test` 提供预填的考勤和接领示例。教师端和 TV 使用灰色表示待签到、绿色表示已签到、淡紫色表示已接走。为已接走的学生再次签到时，须先核对姓名并确认。
 
 ### 验证
 

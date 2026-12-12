@@ -1,0 +1,75 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useLocale } from '../../app/locale';
+
+export function AttendanceConfirmationAction({
+  className = 'primary-button',
+  label,
+  question,
+  instruction,
+  confirmLabel,
+  onConfirm,
+  children,
+}: {
+  className?: string;
+  label: string;
+  question: string;
+  instruction?: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useLocale();
+  const [confirming, setConfirming] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const instructionId = useId();
+
+  useEffect(() => {
+    if (confirming && !dialog.current?.open) dialog.current?.showModal();
+  }, [confirming]);
+
+  return (
+    <>
+      <button
+        className={className}
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={label}
+        onClick={() => setConfirming(true)}
+      >
+        {children}
+      </button>
+      {confirming && (
+        <dialog
+          ref={dialog}
+          className="attendance-confirmation-dialog"
+          aria-labelledby={titleId}
+          aria-describedby={instruction ? instructionId : undefined}
+          onClose={() => setConfirming(false)}
+        >
+          <h3 id={titleId}>{question}</h3>
+          {instruction && <p id={instructionId}>{instruction}</p>}
+          <div className="board-links">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => dialog.current?.close()}
+            >
+              {t('Cancel', '取消')}
+            </button>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => {
+                dialog.current?.close();
+                onConfirm();
+              }}
+            >
+              {confirmLabel}
+            </button>
+          </div>
+        </dialog>
+      )}
+    </>
+  );
+}

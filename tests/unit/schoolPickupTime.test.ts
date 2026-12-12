@@ -1,10 +1,31 @@
 import { expect, test } from 'vitest';
 import {
   formatPickupCountdown,
+  nextSchoolMidnight,
+  schoolDayAt,
   pickupEstimateFromMinutes,
   pickupMinutesRemaining,
   pickupSecondsRemaining,
 } from '../../src/features/pickup/schoolPickupTime';
+
+test.each([
+  ['2026-12-13T07:59:59.999Z', '2026-12-13T08:00:00.000Z'],
+  ['2026-03-08T08:00:00.000Z', '2026-03-09T07:00:00.000Z'],
+  ['2026-11-01T07:00:00.000Z', '2026-11-02T08:00:00.000Z'],
+])(
+  'opens the next school day at Los Angeles midnight from %s',
+  (now, midnight) => {
+    const boundary = nextSchoolMidnight(Date.parse(now));
+    expect(boundary).toBe(Date.parse(midnight));
+    expect(schoolDayAt(boundary - 1)).toBe(schoolDayAt(Date.parse(now)));
+    expect(schoolDayAt(boundary)).not.toBe(schoolDayAt(boundary - 1));
+  },
+);
+
+test('gives date inputs the school calendar date in ISO order', () => {
+  expect(schoolDayAt(Date.parse('2026-12-13T07:59:59Z'))).toBe('2026-12-12');
+  expect(schoolDayAt(Date.parse('2026-12-13T08:00:00Z'))).toBe('2026-12-13');
+});
 
 test('adds the selected duration from the moment the parent starts the estimate', () => {
   const now = Date.parse('2026-12-12T07:55:23Z');

@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
 import {
+  authorizedDemoStudentIds,
+  createDemoDirectory,
+  demoParents,
   directoryName,
   saveDirectoryEntry,
   updateDirectoryStatus,
@@ -48,4 +51,66 @@ test('an update cannot change the category of an existing directory record', () 
       email: 'family@example.test',
     }),
   ).toBe(directory);
+});
+
+test('only active parents can select the active students assigned to them', () => {
+  const directory = createDemoDirectory([]);
+  const linked = saveDirectoryEntry(directory, 'student-2', {
+    role: 'student',
+    firstName: 'Sample',
+    lastName: 'Student',
+    classroom: 'Clover Room',
+    guardianIds: [demoParents.first.id, 'demo-teacher', demoParents.first.id],
+  });
+  expect(authorizedDemoStudentIds(linked, demoParents.first.id)).toEqual(
+    new Set(['student-2']),
+  );
+  expect(authorizedDemoStudentIds(linked, demoParents.second.id)).toEqual(
+    new Set(),
+  );
+  const inactiveParent = updateDirectoryStatus(
+    linked,
+    demoParents.first.id,
+    false,
+  );
+  const inactiveStudent = updateDirectoryStatus(linked, 'student-2', false);
+  expect(
+    authorizedDemoStudentIds(inactiveParent, demoParents.first.id),
+  ).toEqual(new Set());
+  expect(
+    authorizedDemoStudentIds(inactiveStudent, demoParents.first.id),
+  ).toEqual(new Set());
+});
+
+test('supports four authorized caregivers for one child and revokes each authorization independently', () => {
+  const fourthId = 'demo-parent-4';
+  const directory = saveDirectoryEntry(createDemoDirectory([]), fourthId, {
+    role: 'parent',
+    name: 'Demo Grandparent',
+    email: 'grandparent@example.test',
+  });
+  const guardianIds = [
+    ...Object.values(demoParents).map(({ id }) => id),
+    fourthId,
+  ];
+  const student = {
+    role: 'student' as const,
+    firstName: 'Sample',
+    lastName: 'Student',
+    classroom: 'Sunflower Room',
+    guardianIds,
+  };
+  const linked = saveDirectoryEntry(directory, 'student-1', student);
+  for (const id of guardianIds)
+    expect(authorizedDemoStudentIds(linked, id)).toEqual(
+      new Set(['student-1']),
+    );
+  const updated = saveDirectoryEntry(linked, 'student-1', {
+    ...student,
+    guardianIds: guardianIds.slice(0, 3),
+  });
+  expect(authorizedDemoStudentIds(updated, fourthId)).toEqual(new Set());
+  expect(authorizedDemoStudentIds(updated, demoParents.third.id)).toEqual(
+    new Set(['student-1']),
+  );
 });

@@ -5,11 +5,18 @@ import App from '../../src/app/App';
 import { LocaleProvider, type Locale } from '../../src/app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
+import { AttendanceHistory } from '../../src/features/attendance/AttendanceHistory';
+import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
+import { clockInChild } from '../../src/features/attendance/demoAttendance';
 import {
   createDemoPickupPlans,
   createDemoPickups,
   createFamilyChild,
+  familyChild,
+  ParentView,
   PickupBoard,
+  rescheduleDemoPickup,
+  type DemoPickupState,
 } from '../../src/features/pickup/PickupDemo';
 
 function renderRoute(
@@ -31,6 +38,7 @@ function renderRoute(
 
 test.each([
   ['/preview', 'Screen previews', '页面预览'],
+  ['/test', 'Test workspace', '联调测试工作台'],
   ['/login', 'Sign in', '登录'],
   ['/parent', 'School pickup', '接孩子'],
   ['/teacher', 'Teacher', '教师端'],
@@ -48,9 +56,9 @@ test.each([
   expect(chineseMarkup).toContain('lang="en" aria-label="Switch to English"');
 });
 
-test('localizes countdown controls, the TV roster and school settings', () => {
-  expect(renderRoute('/parent', 'zh-CN')).toContain('5 分钟');
-  expect(renderRoute('/display', 'zh-CN')).toContain('未到园');
+test('localizes child selection, the TV roster and school settings', () => {
+  expect(renderRoute('/parent', 'zh-CN')).toContain('确认选择');
+  expect(renderRoute('/display', 'zh-CN')).toContain('缺席');
   expect(renderRoute('/teacher', 'zh-CN')).toContain('进入考勤');
   expect(renderRoute('/admin', 'zh-CN')).toContain('保存地址');
 });
@@ -64,6 +72,7 @@ test('links to every design screen from the preview index', () => {
     '/display',
     '/profile',
     '/admin',
+    '/test',
   ]) {
     expect(preview).toContain(`href="${route}"`);
   }
@@ -78,6 +87,7 @@ test('role views have no navigation to other roles or management previews', () =
       '/display',
       '/admin',
       '/preview',
+      '/test',
       '/profile',
       '/login',
     ]) {
@@ -89,12 +99,157 @@ test('role views have no navigation to other roles or management previews', () =
 });
 
 test('the shared preview host does not open the management routes directly', () => {
-  for (const route of ['/admin', '/preview', '/login', '/profile']) {
+  for (const route of ['/admin', '/preview', '/login', '/profile', '/test']) {
     const markup = renderRoute(route, 'en', false);
     expect(markup).toContain('Management preview is unavailable');
     expect(markup).not.toContain('Directory category');
     expect(markup).not.toContain('data:image/svg+xml');
   }
+});
+
+test('exposes daily history only on the local admin route', () => {
+  expect(renderRoute('/admin', 'zh-CN')).toContain('每日签到记录');
+  expect(renderRoute('/admin', 'zh-CN')).toContain('月度出勤总结');
+  expect(renderRoute('/admin', 'zh-CN')).toContain('导出 PDF');
+  expect(renderRoute('/admin')).toContain('School date (Los Angeles)');
+  expect(renderRoute('/admin', 'en', false)).not.toContain(
+    'attendance-history',
+  );
+  expect(renderRoute('/admin', 'en', false)).not.toContain(
+    'attendance-summary',
+  );
+  for (const route of ['/teacher', '/parent', '/display', '/test']) {
+    expect(renderRoute(route)).not.toContain('attendance-history');
+    expect(renderRoute(route)).not.toContain('attendance-summary');
+    expect(renderRoute(route)).not.toContain('attendance-chart');
+    expect(renderRoute(route)).not.toContain('Export PDF');
+  }
+});
+
+test('summarizes a leap month in the calendar and chart, counting each student once per day', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <AttendanceHistory
+        today="2028-02-29"
+        students={[
+          { id: 'avery', name: 'Avery Lane', classroom: '' },
+          { id: 'casey', name: 'Casey Rivers', classroom: '' },
+        ]}
+        attendanceByDay={{
+          '2028-02-27': { casey: { parentCollectedAt: 5000 } },
+          '2028-02-28': { avery: { firstClockInAt: 1000, clockInAt: 2000 } },
+          '2028-02-29': {
+            avery: { clockInAt: 3000 },
+            casey: { clockInAt: 4000 },
+          },
+          '2028-03-01': { casey: { clockInAt: 5000 } },
+        }}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('February 2028');
+  expect(markup).toMatch(/datetime="2028-02-27">27<\/time><span>0<\/span>/i);
+  expect(markup).toMatch(/datetime="2028-02-28">28<\/time><span>1<\/span>/i);
+  expect(markup).toMatch(/datetime="2028-02-29">29<\/time><span>2<\/span>/i);
+  expect(markup).toContain('Monthly attendance total <strong>3</strong>');
+  expect(markup).toContain('<span>—</span>');
+  expect(markup).not.toContain('2028-03-01');
+  const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
+  expect(chart).toContain(
+    'Avery Lane</strong><span class="attendance-bar-count">2 days',
+  );
+  expect(chart).toContain(
+    'Casey Rivers</strong><span class="attendance-bar-count">1 day',
+  );
+});
+
+test('lists only actual check-ins for the selected day and preserves the first check-in', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <AttendanceHistory
+        today="2026-12-12"
+        students={[
+          { id: 'avery', name: 'Avery Lane', classroom: '' },
+          { id: 'rowan', name: 'Rowan Park', classroom: '' },
+          { id: 'casey', name: 'Casey Rivers', classroom: '' },
+        ]}
+        attendanceByDay={{
+          '2026-12-11': { casey: { clockInAt: 1000 } },
+          '2026-12-12': {
+            avery: { clockInAt: 2000, firstClockInAt: 1000 },
+            rowan: { parentCollectedAt: 1000 },
+          },
+        }}
+      />
+    </LocaleProvider>,
+  );
+  const details = markup.slice(
+    markup.indexOf('id="attendance-history"'),
+    markup.indexOf('id="attendance-chart"'),
+  );
+  expect(details).toContain('1 student checked in');
+  expect(details).toContain('Avery Lane');
+  expect(details).toContain('First check-in');
+  expect(details).toContain('Latest check-in');
+  expect(details).not.toContain('Rowan Park');
+  expect(details).not.toContain('Casey Rivers');
+});
+
+test('renders three caregivers with a shared child alongside teacher and TV in the test workspace', () => {
+  const workspace = renderRoute('/test');
+  expect(workspace).toContain(
+    'id="test-parent" class="test-pane" aria-label="Parent 1"',
+  );
+  expect(workspace).toContain(
+    'id="test-parent-2" class="test-pane" aria-label="Parent 2"',
+  );
+  expect(workspace).toContain(
+    'id="test-parent-3" class="test-pane" aria-label="Parent 3"',
+  );
+  expect(workspace).toContain(
+    'id="test-teacher" class="test-pane" aria-label="Teacher"',
+  );
+  expect(workspace).toContain(
+    'id="test-display" class="test-pane" aria-label="TV"',
+  );
+  expect(workspace).toContain('Continue to attendance');
+  expect(workspace).not.toContain('Confirm countdown');
+  expect(workspace).not.toContain('5 min');
+  expect(workspace).toContain('Time remaining for Casey R.');
+  expect(workspace).toContain('Reset test data');
+  expect(workspace.match(/<h1\b/g)).toHaveLength(1);
+  const first = workspace.slice(
+    workspace.indexOf('id="test-parent"'),
+    workspace.indexOf('id="test-parent-2"'),
+  );
+  const second = workspace.slice(
+    workspace.indexOf('id="test-parent-2"'),
+    workspace.indexOf('id="test-parent-3"'),
+  );
+  const third = workspace.slice(
+    workspace.indexOf('id="test-parent-3"'),
+    workspace.indexOf('id="test-teacher"'),
+  );
+  expect(first).toContain('Jordan Lane');
+  expect(first).toContain('Avery Lane');
+  expect(first).toContain('River Keen');
+  expect(first).not.toContain('Blair Oak');
+  expect(second).toContain('Taylor Oak');
+  expect(second).toContain('Blair Oak');
+  expect(second).toContain('Avery Lane');
+  expect(second).not.toContain('River Keen');
+  expect(third).toContain('Alex Chen');
+  expect(third).toContain('Avery Lane');
+  expect(third).toContain('Finley Brooks');
+  expect(third).toContain('Harper Shaw');
+  expect(third).not.toContain('Blair Oak');
+  const ids = Array.from(
+    workspace.matchAll(/\sid="([^"]+)"/g),
+    (match) => match[1],
+  );
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(renderRoute('/admin')).toContain('href="/test"');
+  expect(renderRoute('/parent')).not.toContain('Reset test data');
 });
 
 test('the admin panel provides separate role codes and an address for the TV', () => {
@@ -135,16 +290,28 @@ test('disables messaging from previews, parent pages and the direct URL', () => 
   expect(bookmark).not.toContain('<textarea');
 });
 
-test('puts checked-in children first on the 12-student TV board with inline pickups', () => {
-  const markup = renderRoute('/display');
+test('puts arrivals and the shortest pickup countdowns first on the 12-student TV board', () => {
+  const workspace = renderRoute('/test');
+  const markup = workspace.slice(workspace.indexOf('id="test-display"'));
   const statuses = Array.from(
     markup.matchAll(/<li class="tv-student" data-status="([^"]+)"/g),
     (match) => match[1],
   );
   expect(statuses).toEqual([
-    ...Array(6).fill('checkedIn'),
-    ...Array(4).fill('notArrived'),
+    'awaitingClockOut',
+    ...Array(5).fill('checkedIn'),
     ...Array(2).fill('pickedUp'),
+    ...Array(4).fill('notArrived'),
+  ]);
+  const names = Array.from(
+    markup.matchAll(/<strong class="tv-student-name">([^<]+)<\/strong>/g),
+    (match) => match[1],
+  );
+  expect(names.slice(0, 4)).toEqual([
+    'Rowan P.',
+    'Harper S.',
+    'Finley B.',
+    'Casey R.',
   ]);
   expect(markup).not.toContain('TV display');
   expect(markup).not.toContain('Pickup queue');
@@ -156,6 +323,15 @@ test('puts checked-in children first on the 12-student TV board with inline pick
   expect(markup).not.toContain('Casey Rivers');
   expect(markup).not.toContain('Sunflower Room');
   expect(markup).not.toContain('Daycare pickup address');
+  expect(markup).not.toContain('<button');
+});
+
+test('a standalone TV preview starts with the complete roster awaiting check-in', () => {
+  const markup = renderRoute('/display');
+  expect(
+    markup.match(/<li class="tv-student" data-status="notArrived"/g),
+  ).toHaveLength(12);
+  expect(markup).not.toContain('Pickup arrived');
   expect(markup.match(/<button\b/g)).toHaveLength(1);
   expect(markup).toContain('language-toggle');
 });
@@ -166,6 +342,34 @@ test('offers the school address editor only on the admin page', () => {
   expect(renderRoute('/admin')).toContain('Daycare pickup address');
   expect(renderRoute('/admin')).toContain('Save address');
   expect(renderRoute('/parent')).not.toContain('Save address');
+});
+
+test('moves a normally checked-in student out of the absent section and updates the totals', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendanceDisplay
+        roster={[
+          { id: 'casey', displayName: 'Casey R.' },
+          { id: 'avery', displayName: 'Avery L.' },
+        ]}
+        records={clockInChild({}, 'avery', 1000)}
+        arrivals={[]}
+        upcoming={[]}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('data-status="checkedIn">已签到 <strong>1</strong>');
+  expect(markup).toContain('data-status="notArrived">缺席 <strong>1</strong>');
+  const rows = Array.from(
+    markup.matchAll(
+      /class="tv-student" data-status="([^"]+)"><strong[^>]*>([^<]+)/g,
+    ),
+    (match) => match.slice(1),
+  );
+  expect(rows).toEqual([
+    ['checkedIn', 'Avery L.'],
+    ['notArrived', 'Casey R.'],
+  ]);
 });
 
 test('offers the admin directory from the preview and keeps its editing UI on the admin page', () => {
@@ -198,23 +402,130 @@ test('does not offer clock-in from parent or TV views', () => {
   expect(renderRoute('/display')).not.toContain('Clock in Avery Lane');
 });
 
-test('shows full names on the teacher pickup board and a separate countdown', () => {
+test('shows a teacher check-in action for a missing check-in alongside the countdown', () => {
   const teacher = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <PickupBoard
         queue={createDemoPickups()}
         upcoming={createDemoPickupPlans()}
+        makeUpCheckIn={{ ids: new Set(['casey']), onCheckIn: () => {} }}
       />
     </LocaleProvider>,
   );
   expect(teacher).toContain('Expected pickups');
   expect(teacher).toContain('Time remaining for Casey Rivers');
+  expect(teacher).toContain('Confirm Casey Rivers is at school and check in');
+  expect(teacher).not.toContain('Confirm Rowan Park is at school and check in');
   expect(teacher).not.toContain('Time remaining for Rowan Park');
   expect(teacher).not.toContain('Mark ready');
   expect(teacher).not.toContain('Complete demo pickup');
 });
 
-test('lists completed handoffs separately from children who have yet to arrive', () => {
+test('offers pickup confirmation only for a checked-in child who has an arrival or a finished countdown', () => {
+  const now = Date.now();
+  const avery = createFamilyChild('avery', {
+    firstName: 'Avery',
+    lastName: 'Lane',
+    classroom: '',
+  });
+  const casey = createFamilyChild('casey', {
+    firstName: 'Casey',
+    lastName: 'Rivers',
+    classroom: '',
+  });
+  const river = createFamilyChild('river', {
+    firstName: 'River',
+    lastName: 'Keen',
+    classroom: '',
+  });
+  const [arrival] = createDemoPickups();
+  if (!arrival) throw new Error('Expected a demo arrival');
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <PickupBoard
+        queue={[arrival]}
+        upcoming={[
+          { child: avery, expectedAt: new Date(now - 1_000) },
+          { child: casey, expectedAt: new Date(now + 60_000) },
+          { child: river, expectedAt: new Date(now - 1_000) },
+        ]}
+        dueClockOut={{
+          records: {
+            avery: { clockInAt: now - 60_000 },
+            casey: { clockInAt: now - 60_000 },
+            [arrival.child.id]: { clockInAt: now - 60_000 },
+          },
+          onClockOut: () => {},
+        }}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain(
+    'aria-label="Confirm pickup and clock out Avery Lane"',
+  );
+  expect(markup).toContain(
+    'aria-label="Confirm pickup and clock out Rowan Park"',
+  );
+  expect(markup).not.toContain('Confirm pickup and clock out Casey Rivers');
+  expect(markup).not.toContain('Confirm pickup and clock out River Keen');
+  expect(markup).not.toContain('Has Avery Lane been picked up?');
+});
+
+test('shows attendance filters and uses the TV order for teacher cards', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <TeacherAttendance
+        roster={[
+          { id: 'absent', name: 'Absent Student' },
+          { id: 'done', name: 'Picked Up Student' },
+          { id: 'present', name: 'Present Student' },
+        ]}
+        records={{
+          done: {
+            clockInAt: 1,
+            handoffAt: 2,
+            clockOut: { at: 2, method: 'manual' },
+          },
+          present: { clockInAt: 1 },
+        }}
+        arrivals={[]}
+        upcoming={[]}
+        onClockIn={() => {}}
+        onClockOut={() => {}}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('aria-pressed="true">全部 <strong>3</strong>');
+  expect(markup).toMatch(/data-status="checkedIn" aria-pressed="false">已签到/);
+  expect(markup).toMatch(/data-status="pickedUp" aria-pressed="false">已接走/);
+  expect(markup).toMatch(/data-status="notArrived" aria-pressed="false">缺席/);
+  expect(
+    markup.match(/<li class="teacher-student" data-status="[^"]+"/g),
+  ).toEqual([
+    '<li class="teacher-student" data-status="checkedIn"',
+    '<li class="teacher-student" data-status="pickedUp"',
+    '<li class="teacher-student" data-status="notArrived"',
+  ]);
+  expect(markup).not.toContain('确认接领并为 Present Student 签退');
+  expect(markup).toContain('aria-label="签到 Absent Student"');
+  expect(markup).toContain(
+    'aria-haspopup="dialog" aria-label="再次签到 Picked Up Student"',
+  );
+  expect(markup).not.toContain('确定为 Picked Up Student 再次签到吗？');
+  expect(markup).not.toContain('aria-label="为 Absent Student 签退"');
+});
+
+test('prioritizes an unrecorded check-in with a pickup over handed-off or absent children', () => {
+  const completedChild = createFamilyChild('rowan', {
+    firstName: 'Rowan',
+    lastName: 'Park',
+    classroom: '',
+  });
+  const pendingChild = createFamilyChild('casey', {
+    firstName: 'Casey',
+    lastName: 'Rivers',
+    classroom: '',
+  });
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <AttendanceDisplay
@@ -222,6 +533,7 @@ test('lists completed handoffs separately from children who have yet to arrive',
           { id: 'avery', displayName: 'Avery L.' },
           { id: 'rowan', displayName: 'Rowan P.' },
           { id: 'casey', displayName: 'Casey R.' },
+          { id: 'river', displayName: 'River K.' },
         ]}
         records={{
           avery: { clockInAt: 1000, handoffAt: 2000 },
@@ -231,24 +543,58 @@ test('lists completed handoffs separately from children who have yet to arrive',
             clockOut: { at: 2000, method: 'manual' },
           },
         }}
-        arrivals={[]}
-        upcoming={[]}
+        arrivals={[
+          {
+            child: completedChild,
+            arrivedAt: new Date(1500),
+            status: 'arrived',
+          },
+        ]}
+        upcoming={[{ child: pendingChild, expectedAt: new Date(2000) }]}
       />
     </LocaleProvider>,
   );
   expect(markup).toMatch(
-    /data-status="notArrived"><strong[^>]*>Casey R\.<\/strong>/,
+    /data-status="needsCheckIn"><strong[^>]*>Casey R\.<\/strong>/,
   );
   expect(markup).toMatch(
-    /data-status="pickedUp"><strong[^>]*>Avery L\.<\/strong>[^]*?Awaiting clock-out/,
+    /data-status="notArrived"><strong[^>]*>River K\.<\/strong>/,
+  );
+  expect(markup).toMatch(
+    /data-status="awaitingClockOut"><strong[^>]*>Avery L\.<\/strong>[^]*?Awaiting clock-out/,
   );
   expect(markup).toMatch(
     /data-status="pickedUp"><strong[^>]*>Rowan P\.<\/strong>[^]*?Clocked out/,
   );
+  expect(markup).not.toContain('Pickup arrived');
+  expect(markup).toContain('Time remaining for Casey R.');
+  expect(markup.indexOf('>Casey R.</strong>')).toBeLessThan(
+    markup.indexOf('>Rowan P.</strong>'),
+  );
+  expect(markup.indexOf('>Rowan P.</strong>')).toBeLessThan(
+    markup.indexOf('>River K.</strong>'),
+  );
 });
 
 test('places minute-based pickup estimates on the parent route only', () => {
-  const parent = renderRoute('/parent');
+  expect(renderRoute('/parent')).not.toContain('Pickup countdown');
+  const parent = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <ParentView
+        familyChildren={[familyChild]}
+        pickupChildren={[
+          { child: familyChild, status: undefined, pickupTime: null },
+        ]}
+        schoolAddress=""
+        onSelectChild={() => {}}
+        onRemoveChild={() => {}}
+        onArrive={() => {}}
+        onCollected={() => {}}
+        onCancel={() => {}}
+        onSavePickupTime={() => {}}
+      />
+    </LocaleProvider>,
+  );
   expect(parent).toContain('Pickup countdown');
   expect(parent).toContain('How many minutes until you arrive?');
   expect(parent).toContain('15 min');
@@ -260,10 +606,54 @@ test('places minute-based pickup estimates on the parent route only', () => {
   expect(renderRoute('/display')).not.toContain('Custom minutes');
 });
 
+test('renders a separate pickup card and remove button for each selected child', () => {
+  const sibling = createFamilyChild('river', {
+    firstName: 'River',
+    lastName: 'Keen',
+    classroom: 'Clover Room',
+  });
+  const parent = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <ParentView
+        familyChildren={[familyChild, sibling]}
+        pickupChildren={[
+          { child: familyChild, status: 'arrived', pickupTime: null },
+          { child: sibling, status: undefined, pickupTime: null },
+        ]}
+        schoolAddress=""
+        onSelectChild={() => {}}
+        onRemoveChild={() => {}}
+        onArrive={() => {}}
+        onCollected={() => {}}
+        onCancel={() => {}}
+        onSavePickupTime={() => {}}
+      />
+    </LocaleProvider>,
+  );
+  const cards = parent.split('<section class="panel parent-panel"').slice(1);
+  expect(cards).toHaveLength(2);
+  expect(cards[0]).toContain('Avery Lane</h2>');
+  expect(cards[0]).toContain('Remove child Avery Lane from the pickup list');
+  expect(cards[0]).toContain('Cancel arrival');
+  expect(cards[1]).toContain('River Keen</h2>');
+  expect(cards[1]).toContain('Remove child River Keen from the pickup list');
+  expect(cards[1]).toContain('I’m here');
+  expect(cards[1]).not.toContain('Cancel arrival');
+  expect(parent.match(/>Pickup countdown<\/h3>/g)).toHaveLength(2);
+  expect(parent).toMatch(
+    /<option[^>]*value="avery"[^>]*>Avery Lane[^<]*Added<\/option>/,
+  );
+  expect(parent).toMatch(
+    /<option[^>]*value="river"[^>]*>River Keen[^<]*Added<\/option>/,
+  );
+});
+
 test('shows the family roster and keeps submitted surnames abbreviated on TV', () => {
   const parent = renderRoute('/parent');
-  expect(parent).toContain('Add child');
   expect(parent).toContain('Select child');
+  expect(parent).toContain('Confirm selection');
+  expect(parent).not.toContain('First name');
+  expect(parent).not.toContain('Blair Oak');
   expect(
     createFamilyChild('demo-1', {
       firstName: 'Robin',
@@ -285,5 +675,51 @@ test('shows the family roster and keeps submitted surnames abbreviated on TV', (
     name: 'Cedar',
     displayName: 'Cedar',
     initials: 'C',
+  });
+});
+
+test('reschedules an arrived student without clearing another arrival or reopening a completed pickup', () => {
+  const state: DemoPickupState = {
+    pickups: [
+      ...createDemoPickups(),
+      { child: familyChild, status: 'arrived', arrivedAt: new Date(10_000) },
+    ],
+    pickupPlans: [{ child: familyChild, expectedAt: new Date(20_000) }],
+  };
+  const expectedAt = new Date(300_000);
+  expect(rescheduleDemoPickup(state, familyChild, expectedAt)).toEqual({
+    pickups: [state.pickups[0]],
+    pickupPlans: [{ child: familyChild, expectedAt }],
+  });
+  const completed: DemoPickupState = {
+    ...state,
+    pickups: [{ ...state.pickups[1], status: 'completed' }],
+  };
+  expect(rescheduleDemoPickup(completed, familyChild, expectedAt)).toBe(
+    completed,
+  );
+});
+
+test('only the caregiver who registered an arrival can replace it with a countdown', () => {
+  const state: DemoPickupState = {
+    pickups: [
+      {
+        child: familyChild,
+        status: 'arrived',
+        arrivedAt: new Date(10_000),
+        guardianId: 'caregiver-1',
+      },
+    ],
+    pickupPlans: [],
+  };
+  const expectedAt = new Date(300_000);
+  expect(
+    rescheduleDemoPickup(state, familyChild, expectedAt, 'caregiver-2'),
+  ).toBe(state);
+  expect(
+    rescheduleDemoPickup(state, familyChild, expectedAt, 'caregiver-1'),
+  ).toEqual({
+    pickups: [],
+    pickupPlans: [{ child: familyChild, expectedAt }],
   });
 });

@@ -1,5 +1,31 @@
 export const schoolTimeZone = 'America/Los_Angeles';
 
+const schoolDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: schoolTimeZone,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+export function schoolDayAt(at: number) {
+  const { year, month, day } = Object.fromEntries(
+    schoolDate.formatToParts(at).map(({ type, value }) => [type, value]),
+  );
+  return `${year}-${month}-${day}`;
+}
+
+export function nextSchoolMidnight(now: number) {
+  const today = schoolDayAt(now);
+  let start = now;
+  let end = now + 36 * 60 * 60 * 1_000;
+  while (end - start > 1) {
+    const middle = Math.floor((start + end) / 2);
+    if (schoolDayAt(middle) === today) start = middle;
+    else end = middle;
+  }
+  return end;
+}
+
 export function pickupEstimateFromMinutes(minutes: number, now: number) {
   return new Date(now + minutes * 60_000);
 }

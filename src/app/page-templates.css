@@ -21,7 +21,7 @@
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: 0.8rem;
-  background: #f5f8f3;
+  background: var(--field);
 }
 
 .role-code {
@@ -61,15 +61,16 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: #fffef9;
+  border-radius: 1.25rem;
+  background: var(--surface);
   color: var(--ink);
   text-decoration: none;
+  box-shadow: 0 0.2rem 0.75rem var(--warm-shadow);
 }
 
 .preview-card:hover {
-  border-color: #a9bea3;
-  background: #f8faf4;
+  border-color: var(--border-warm);
+  background: var(--field);
 }
 
 .preview-card-body {
@@ -93,15 +94,15 @@
   height: 2rem;
   place-items: center;
   border-radius: 50%;
-  background: #e7eee1;
-  color: var(--green);
+  background: var(--pollen);
+  color: var(--ink);
   font-size: 1.18rem;
   font-weight: 750;
 }
 
 .preview-art {
-  --art-bg: #f3e8bd;
-  --art-mark: #dce8d4;
+  --art-bg: var(--surface-soft);
+  --art-mark: var(--sunlight);
   display: grid;
   min-height: 9rem;
   place-items: center;
@@ -111,29 +112,29 @@
 
 .preview-art-parent,
 .preview-art-admin {
-  --art-bg: #f5e5a9;
-  --art-mark: #f4d476;
+  --art-bg: var(--pollen);
+  --art-mark: var(--yellow);
 }
 
 .preview-art-teacher,
 .preview-art-display {
-  --art-bg: #dce9d7;
-  --art-mark: #c6dbbb;
+  --art-bg: var(--leaf-light);
+  --art-mark: var(--pollen);
 }
 
 .preview-art-messages,
 .preview-art-profile {
-  --art-bg: #e7ebe3;
-  --art-mark: #e8dbab;
+  --art-bg: var(--surface-soft);
+  --art-mark: var(--sunset);
 }
 
 .preview-window {
   width: min(72%, 15rem);
   padding: 0.55rem;
-  border: 1px solid #d3d9cb;
+  border: 1px solid var(--border);
   border-radius: 0.65rem;
-  background: #fffef9;
-  box-shadow: 0 0.4rem 0.8rem #394b3419;
+  background: var(--surface);
+  box-shadow: 0 0.4rem 0.8rem var(--warm-shadow);
 }
 
 .preview-toolbar {
@@ -147,7 +148,7 @@
   width: 28%;
   height: 0.22rem;
   border-radius: 0.4rem;
-  background: #a3b49a;
+  background: var(--leaf);
 }
 
 .preview-toolbar span:last-child {
@@ -165,9 +166,9 @@
 .preview-sketch span {
   display: block;
   position: relative;
-  border: 1px solid #deded2;
+  border: 1px solid var(--border);
   border-radius: 0.28rem;
-  background: #f8f7f2;
+  background: var(--field);
 }
 
 .preview-sketch span::after {
@@ -176,7 +177,7 @@
   width: 30%;
   height: 0.15rem;
   border-radius: 0.25rem;
-  background: #b3c0a2;
+  background: var(--leaf-border);
   content: '';
 }
 
@@ -197,12 +198,17 @@
 
 .preview-art-display .preview-sketch span,
 .preview-art-teacher .preview-sketch span {
-  background: #e9f1e5;
+  background: var(--leaf-light);
+}
+
+.preview-art-display .preview-sketch span:first-child,
+.preview-art-teacher .preview-sketch span:first-child {
+  background: var(--art-mark);
 }
 
 .preview-art-display .preview-sketch span::after,
 .preview-art-teacher .preview-sketch span::after {
-  box-shadow: 3rem 0 #c1d4b9;
+  box-shadow: 3rem 0 var(--leaf-border);
 }
 
 .preview-art-parent .preview-sketch {
@@ -226,10 +232,11 @@
   display: grid;
   min-height: 9rem;
   place-items: center;
-  background: radial-gradient(circle, #f9df97 25%, #f5c542 92%);
-  color: #624624;
-  font-size: clamp(4rem, 14vw, 7rem);
-  line-height: 1;
+  background: radial-gradient(circle, var(--pollen) 25%, var(--yellow) 92%);
+}
+
+.sign-in-art img {
+  border-radius: 1.6rem;
 }
 
 .sign-in-content,
@@ -318,7 +325,7 @@
   padding: 0.65rem;
   border: 1px solid var(--border);
   border-radius: 0.6rem;
-  background: #f8f7f2;
+  background: var(--field);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -326,8 +333,8 @@
 
 .message-list button:hover,
 .message-list button[aria-pressed='true'] {
-  border-color: #a9bea3;
-  background: #e7eee1;
+  border-color: var(--border-warm);
+  background: var(--pollen);
 }
 
 .thread-role {
@@ -355,15 +362,15 @@
   padding: 0.65rem 0.85rem;
   border: 1px solid var(--border);
   border-radius: 0.8rem;
-  background: #f5f3e9;
+  background: var(--surface-soft);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .message-history li[data-from-parent='true'] {
   justify-self: end;
-  border-color: #d3e0cc;
-  background: #edf3e9;
+  border-color: var(--leaf-border);
+  background: var(--leaf-light);
 }
 
 .message-meta {
@@ -383,9 +390,9 @@
   width: 100%;
   min-height: 4.5rem;
   padding: 0.65rem;
-  border: 1px solid #c8d4c3;
+  border: 1px solid var(--border-warm);
   border-radius: 0.65rem;
-  background: #f8f9f4;
+  background: var(--field);
   color: var(--ink);
   resize: vertical;
 }
@@ -405,5 +412,110 @@
 
   .message-layout {
     grid-template-columns: minmax(11.5rem, 0.7fr) minmax(0, 1.65fr);
+  }
+}
+.workspace.workspace-test {
+  width: min(100% - 2rem, 108rem);
+}
+
+.test-directory summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.test-directory[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.test-panes,
+.test-pane {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.test-pane {
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  scroll-margin-block-start: 0.8rem;
+}
+
+.test-pane > h2,
+.test-pane .tv-attendance-heading h2 {
+  font-size: 1.3rem;
+}
+
+.test-pane .pickup-hero {
+  min-height: auto;
+  padding: 1rem;
+}
+
+.test-pane .pickup-board,
+.test-pane .panel {
+  padding: 0.8rem;
+}
+
+.test-pane .tv-attendance-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.test-pane .tv-attendance-counts {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-size: 0.75rem;
+}
+
+.test-pane .tv-header-tools {
+  grid-column: 2;
+}
+
+.test-pane .tv-student {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
+  gap: 0.3rem;
+  min-height: 2.1rem;
+  padding: 0.3rem;
+}
+
+.test-pane .tv-student-name {
+  font-size: 1rem;
+}
+
+.test-pane .tv-student[data-status='pickedUp'] .tv-student-name,
+.test-pane .tv-student-status,
+.test-pane .tv-pickup-detail {
+  font-size: 0.75rem;
+}
+
+.test-pane .tv-countdown {
+  font-size: 1rem;
+}
+
+@media (min-width: 48rem) {
+  .test-panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .test-pane:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 82rem) {
+  .test-panes {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .test-pane {
+    grid-column: span 2;
+    max-block-size: max(24rem, calc(100dvh - 14rem));
+    overflow: auto;
+  }
+
+  .test-pane:nth-last-child(-n + 2) {
+    grid-column: span 3;
   }
 }

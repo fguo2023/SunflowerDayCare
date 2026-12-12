@@ -1,0 +1,236 @@
+import type { ReactNode } from 'react';
+import { useLocale } from '../../app/locale';
+import { AttendancePdfExport } from './AttendancePdfExport';
+import {
+  adjacentMonth,
+  monthStart,
+  summarizeAttendanceMonth,
+  type AttendanceReportStudent,
+} from './attendanceReport';
+import type { DemoAttendanceByDay } from './demoAttendance';
+
+const monthOptions = {
+  year: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+} as const;
+const dayOptions = { dateStyle: 'full', timeZone: 'UTC' } as const;
+const weekdayNames = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  'zh-CN': ['日', '一', '二', '三', '四', '五', '六'],
+};
+const formats = {
+  en: {
+    month: new Intl.DateTimeFormat('en-US', monthOptions),
+    day: new Intl.DateTimeFormat('en-US', dayOptions),
+  },
+  'zh-CN': {
+    month: new Intl.DateTimeFormat('zh-CN', monthOptions),
+    day: new Intl.DateTimeFormat('zh-CN', dayOptions),
+  },
+};
+
+export function AttendanceMonthSummary({
+  today,
+  day,
+  month,
+  attendanceByDay,
+  students,
+  onSelectDay,
+  onBrowseMonth,
+  children,
+}: {
+  today: string;
+  day: string;
+  month: string;
+  attendanceByDay: DemoAttendanceByDay;
+  students: AttendanceReportStudent[];
+  onSelectDay: (day: string) => void;
+  onBrowseMonth: (month: string) => void;
+  children: ReactNode;
+}) {
+  const { locale, t } = useLocale();
+  const firstWeekday = monthStart(month).getUTCDay();
+  const nextMonth = adjacentMonth(month, 1);
+  const report = summarizeAttendanceMonth(
+    month,
+    today,
+    attendanceByDay,
+    students,
+    locale,
+  );
+  const { dates, recordedDays, total, chartStudents } = report;
+  const weekdays = weekdayNames[locale];
+  const weeks = Array.from({
+    length: Math.ceil((dates.length + firstWeekday) / weekdays.length),
+  });
+
+  return (
+    <section
+      className="panel attendance-history"
+      id="attendance-summary"
+      aria-labelledby="attendance-summary-heading"
+    >
+      <header className="attendance-summary-header">
+        <h2 id="attendance-summary-heading">
+          {t('Monthly attendance', '月度出勤总结')}
+        </h2>
+        <AttendancePdfExport report={report} />
+      </header>
+      <div
+        className="attendance-month-controls"
+        role="group"
+        aria-label={t('Select report month', '选择统计月份')}
+      >
+        <button
+          className="secondary-button month-arrow"
+          type="button"
+          aria-label={t('Previous month', '上个月')}
+          onClick={() => onBrowseMonth(adjacentMonth(month, -1))}
+        >
+          ‹
+        </button>
+        <time dateTime={month} aria-live="polite">
+          {formats[locale].month.format(monthStart(month))}
+        </time>
+        <button
+          className="secondary-button month-arrow"
+          type="button"
+          aria-label={t('Next month', '下个月')}
+          disabled={nextMonth > today.slice(0, 7)}
+          onClick={() => onBrowseMonth(nextMonth)}
+        >
+          ›
+        </button>
+        <button
+          className="secondary-button"
+          type="button"
+          aria-controls="attendance-history"
+          onClick={() => onSelectDay(today)}
+        >
+          {t('Today', '今天')}
+        </button>
+      </div>
+      <div className="attendance-report-layout">
+        <div className="attendance-calendar-pane">
+          <table
+            className="attendance-calendar"
+            aria-label={t('Attendance calendar', '出勤月历')}
+          >
+            <thead>
+              <tr>
+                {weekdays.map((weekday) => (
+                  <th scope="col" key={weekday}>
+                    {weekday}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((_, week) => (
+                <tr key={week}>
+                  {weekdays.map((weekday, weekdayIndex) => {
+                    const cell =
+                      dates[
+                        week * weekdays.length + weekdayIndex - firstWeekday
+                      ];
+                    if (!cell) return <td key={weekday} />;
+
+                    const { date, dayNumber, count } = cell;
+                    const dateLabel = formats[locale].day.format(
+                      new Date(`${date}T00:00:00Z`),
+                    );
+                    const countLabel =
+                      count === undefined
+                        ? t('no record', '暂无记录')
+                        : t(`${count} checked in`, `${count} 人签到`);
+                    return (
+                      <td key={weekday}>
+                        <button
+                          className="attendance-calendar-day"
+                          type="button"
+                          aria-label={`${dateLabel} · ${date > today ? t('upcoming', '未到日期') : countLabel}`}
+                          aria-controls="attendance-history"
+                          aria-current={date === today ? 'date' : undefined}
+                          aria-pressed={date === day}
+                          disabled={date > today}
+                          onClick={() => onSelectDay(date)}
+                        >
+                          <time dateTime={date}>{dayNumber}</time>
+                          <span>{date <= today && (count ?? '—')}</span>
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="attendance-month-total">
+            {t('Monthly attendance total', '本月累计出勤人次')}{' '}
+            <strong>{total}</strong>
+          </p>
+          {dates.some(
+            ({ date, count }) => date <= today && count === undefined,
+          ) && (
+            <p className="pickup-status">
+              {t(
+                '— means there is no record in this preview session.',
+                '— 表示本次演示没有该日记录。',
+              )}
+            </p>
+          )}
+          {children}
+        </div>
+        <section
+          className="attendance-chart"
+          id="attendance-chart"
+          aria-labelledby="attendance-chart-heading"
+        >
+          <h3 id="attendance-chart-heading">
+            {t('Attendance by student', '学生出勤柱状图')}
+          </h3>
+          <p className="pickup-status">
+            {t(
+              `${recordedDays} ${recordedDays === 1 ? 'day' : 'days'} tracked this month`,
+              `本月已统计 ${recordedDays} 天`,
+            )}
+          </p>
+          {students.length > 0 ? (
+            <ul
+              className="attendance-bars"
+              role="list"
+              aria-label={t(
+                'Days attended by each student',
+                '每位学生的出勤天数',
+              )}
+            >
+              {chartStudents.map(({ id, name, count }) => (
+                <li className="attendance-bar" key={id}>
+                  <strong>{name}</strong>
+                  <span className="attendance-bar-count">
+                    {t(
+                      `${count} ${count === 1 ? 'day' : 'days'}`,
+                      `${count} 天`,
+                    )}
+                  </span>
+                  <div className="attendance-bar-track" aria-hidden="true">
+                    <span
+                      style={{
+                        width: `${(count / Math.max(1, recordedDays)) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="pickup-status">
+              {t('No students in the roster.', '学生名册暂无记录。')}
+            </p>
+          )}
+        </section>
+      </div>
+    </section>
+  );
+}

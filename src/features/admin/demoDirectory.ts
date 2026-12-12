@@ -16,10 +16,37 @@ type StudentDetails = {
   firstName: string;
   lastName: string;
   classroom: string;
+  guardianIds?: string[];
 };
 
 export type DirectoryDetails = TeacherDetails | ParentDetails | StudentDetails;
 export type DirectoryEntry = DirectoryDetails & { id: string; active: boolean };
+
+export const demoParents = {
+  first: {
+    id: 'demo-parent',
+    name: 'Jordan Lane',
+    email: 'family@example.test',
+  },
+  second: {
+    id: 'demo-parent-2',
+    name: 'Taylor Oak',
+    email: 'oak@example.test',
+  },
+  third: {
+    id: 'demo-parent-3',
+    name: 'Alex Chen',
+    email: 'chen@example.test',
+  },
+};
+
+const demoStudentGuardians: Record<string, string[]> = {
+  avery: [demoParents.first.id, demoParents.second.id, demoParents.third.id],
+  river: [demoParents.first.id],
+  blair: [demoParents.second.id],
+  finley: [demoParents.third.id],
+  harper: [demoParents.third.id],
+};
 
 export function createDemoDirectory(
   students: (Omit<StudentDetails, 'role'> & { id: string })[],
@@ -31,22 +58,45 @@ export function createDemoDirectory(
       name: 'Jamie Rivera',
       active: true,
     },
-    {
-      id: 'demo-parent',
-      role: 'parent',
-      name: 'Jordan Lane',
-      email: 'family@example.test',
+    ...Object.values(demoParents).map((parent) => ({
+      ...parent,
+      role: 'parent' as const,
       active: true,
-    },
+    })),
     ...students.map(({ id, firstName, lastName, classroom }) => ({
       id,
       role: 'student' as const,
       firstName,
       lastName,
       classroom,
+      guardianIds: demoStudentGuardians[id] ?? [],
       active: true,
     })),
   ];
+}
+
+export function authorizedDemoStudentIds(
+  directory: DirectoryEntry[],
+  guardianId: string,
+) {
+  if (
+    !directory.some(
+      ({ id, role, active }) =>
+        id === guardianId && role === 'parent' && active,
+    )
+  ) {
+    return new Set<string>();
+  }
+
+  return new Set(
+    directory.flatMap((entry) =>
+      entry.role === 'student' &&
+      entry.active &&
+      entry.guardianIds?.includes(guardianId)
+        ? [entry.id]
+        : [],
+    ),
+  );
 }
 
 export function directoryName(entry: DirectoryDetails) {
@@ -61,10 +111,23 @@ export function saveDirectoryEntry(
   details: DirectoryDetails,
 ) {
   const existing = directory.find((entry) => entry.id === id);
-  if (!existing) return [...directory, { ...details, id, active: true }];
-  if (existing.role !== details.role) return directory;
+  if (existing && existing.role !== details.role) return directory;
+  const guardianIds =
+    details.role === 'student' ? details.guardianIds : undefined;
+  const record =
+    details.role === 'student' && guardianIds
+      ? {
+          ...details,
+          guardianIds: directory.flatMap((entry) =>
+            entry.role === 'parent' && guardianIds.includes(entry.id)
+              ? [entry.id]
+              : [],
+          ),
+        }
+      : details;
+  if (!existing) return [...directory, { ...record, id, active: true }];
   return directory.map((entry) =>
-    entry.id === id ? { ...details, id, active: entry.active } : entry,
+    entry.id === id ? { ...record, id, active: entry.active } : entry,
   );
 }
 

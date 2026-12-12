@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
   pickupEstimateFromMinutes,
@@ -92,6 +92,8 @@ export function PickupTimePicker({
 }) {
   const { t } = useLocale();
   const [selection, setSelection] = useState<number | 'custom' | null>(null);
+  const countdownHeadingId = useId();
+  const confirmationHeadingId = useId();
   const customButtonRef = useRef<HTMLButtonElement>(null);
   const presetButtonRef = useRef<HTMLButtonElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
@@ -119,8 +121,8 @@ export function PickupTimePicker({
 
   return (
     <section
-      className="panel pickup-time-panel"
-      aria-labelledby="pickup-time-heading"
+      className="pickup-time-panel"
+      aria-labelledby={countdownHeadingId}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && typeof selection === 'number') {
           event.preventDefault();
@@ -129,7 +131,7 @@ export function PickupTimePicker({
       }}
     >
       <div className="pickup-time-summary">
-        <h2 id="pickup-time-heading">{t('Pickup countdown', '接领倒计时')}</h2>
+        <h3 id={countdownHeadingId}>{t('Pickup countdown', '接领倒计时')}</h3>
         <p role="status" className="pickup-status">
           {value ? (
             <PickupEstimateValue key={value.getTime()} expectedAt={value} />
@@ -165,9 +167,9 @@ export function PickupTimePicker({
           {typeof selection === 'number' && (
             <section
               className="pickup-time-confirmation"
-              aria-labelledby="pickup-confirmation-heading"
+              aria-labelledby={confirmationHeadingId}
             >
-              <h3 id="pickup-confirmation-heading">
+              <h4 id={confirmationHeadingId}>
                 {value
                   ? t(
                       `Set a new ${selection}-minute countdown?`,
@@ -177,7 +179,7 @@ export function PickupTimePicker({
                       `Start a ${selection}-minute countdown?`,
                       `开始 ${selection} 分钟的倒计时？`,
                     )}
-              </h3>
+              </h4>
               <div className="pickup-time-buttons">
                 <button
                   ref={cancelButtonRef}

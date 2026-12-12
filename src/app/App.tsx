@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router';
 import { AdminDirectory } from '../features/admin/AdminDirectory';
 import {
+  authorizedDemoStudentIds,
   createDemoDirectory,
+  demoParents,
   saveDirectoryEntry,
   updateDirectoryStatus,
   type DirectoryDetails,
@@ -10,19 +12,20 @@ import {
 import { RoleAccess } from '../features/admin/RoleAccess';
 import { SchoolSettings } from '../features/admin/SchoolSettings';
 import { AttendanceDisplay } from '../features/attendance/AttendanceDisplay';
+import { AttendanceHistory } from '../features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../features/attendance/AttendancePanel';
+import { TeacherAttendance } from '../features/attendance/TeacherAttendance';
 import { TeacherRegistration } from '../features/attendance/TeacherRegistration';
 import {
-  autoClockOutDelay,
+  awaitingClockOut,
   clockInChild,
   clockOutChild,
-  clockOutDueChildren,
-  confirmAttendanceHandoff,
-  nextAutoClockOut,
-  type ClockOutTiming,
-  type DemoAttendance,
+  reportParentCollection,
 } from '../features/attendance/demoAttendance';
+import { useDemoAttendance } from '../features/attendance/useDemoAttendance';
+import { useSchoolDay } from '../features/attendance/useSchoolDay';
 import {
+  arrivalRegisteredByAnother,
   createDemoAttendance,
   createDemoPickupPlans,
   createDemoPickups,
@@ -30,36 +33,94 @@ import {
   familyChild,
   ParentView,
   PickupBoard,
+  rescheduleDemoPickup,
   staffDemoChildren,
 } from '../features/pickup/PickupDemo';
-import type { ChildDetails } from '../features/pickup/PickupDemo';
+import { schoolDayAt } from '../features/pickup/schoolPickupTime';
+import type {
+  DemoChild,
+  DemoPickupState,
+  ParentPickupChild,
+} from '../features/pickup/PickupDemo';
 import { LanguageToggle, useLocale } from './locale';
+import { DeviceClock } from './DeviceClock';
 import {
   ProfilePreview,
   ScreenPreviews,
   SignInPreview,
 } from './ScreenPreviews';
+import { TestWorkspace } from './TestWorkspace';
 
-export default function App({
-  allowManagementPreviews,
-  previewOrigin,
-}: {
+const sharedDemoChildIds = new Set(
+  [familyChild, ...staffDemoChildren].map(({ id }) => id),
+);
+
+const emptyPickupState: DemoPickupState = { pickups: [], pickupPlans: [] };
+
+type AppProps = {
   allowManagementPreviews: boolean;
   previewOrigin: string;
-}) {
+};
+
+export default function App(props: AppProps) {
+  const isTestRoute = useMatch('/test') !== null;
+  const [testRun, setTestRun] = useState(0);
+  const openTest = isTestRoute && props.allowManagementPreviews;
+
+  return (
+    <DemoApp
+      key={openTest ? `test-${testRun}` : 'preview'}
+      {...props}
+      onResetTest={openTest ? () => setTestRun((run) => run + 1) : undefined}
+    />
+  );
+}
+
+function DemoApp({
+  allowManagementPreviews,
+  previewOrigin,
+  onResetTest,
+}: AppProps & { onResetTest?: () => void }) {
   const { t } = useLocale();
   const isDisplay = useMatch('/display') !== null;
-  const [pickups, setPickups] = useState(createDemoPickups);
-  const [pickupPlans, setPickupPlans] = useState(createDemoPickupPlans);
+  const isTest = onResetTest !== undefined;
+  const schoolDay = useSchoolDay();
+  const [dailyPickup, setDailyPickup] = useState(() => ({
+    day: schoolDay,
+    state: isTest
+      ? { pickups: createDemoPickups(), pickupPlans: createDemoPickupPlans() }
+      : emptyPickupState,
+  }));
+  const { pickups, pickupPlans } =
+    dailyPickup.day === schoolDay ? dailyPickup.state : emptyPickupState;
+  function setPickupState(update: (state: DemoPickupState) => DemoPickupState) {
+    if (schoolDay !== schoolDayAt(Date.now())) return;
+    setDailyPickup((current) => {
+      const state =
+        current.day === schoolDay ? current.state : emptyPickupState;
+      const updated = update(state);
+      return updated === state ? current : { day: schoolDay, state: updated };
+    });
+  }
   const [schoolAddress, setSchoolAddress] = useState('');
   const [teacherName, setTeacherName] = useState('');
-  const [attendance, setAttendance] =
-    useState<DemoAttendance>(createDemoAttendance);
+  const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
+    'pickup',
+  );
+  const [attendance, updateAttendance, attendanceByDay] = useDemoAttendance(
+    schoolDay,
+    () => (isTest ? createDemoAttendance() : {}),
+    isTest ? undefined : sharedDemoChildIds,
+  );
   const [directory, setDirectory] = useState(() =>
     createDemoDirectory([familyChild, ...staffDemoChildren]),
   );
-  const [familyChildIds, setFamilyChildIds] = useState([familyChild.id]);
-  const [selectedChildId, setSelectedChildId] = useState(familyChild.id);
+  const [families, setFamilies] = useState<
+    Record<string, string[] | undefined>
+  >({});
+  const [thirdTestGuardian, setThirdTestGuardian] = useState(
+    demoParents.third.id,
+  );
   const nextDirectoryId = useRef(1);
   const students = directory.flatMap((entry) =>
     entry.role === 'student'
@@ -69,36 +130,35 @@ export default function App({
   const studentsById = new Map(
     students.map((student) => [student.id, student]),
   );
-  const familyChildren = students.filter(
-    ({ id, active }) => active && familyChildIds.includes(id),
-  );
-  const selectedChild =
-    familyChildren.find(({ id }) => id === selectedChildId) ??
-    familyChildren.at(0);
-  const selectedPickup = pickups.find(
-    (pickup) => pickup.child.id === selectedChild?.id,
-  );
-  const selectedPlan = pickupPlans.find(
-    ({ child }) => child.id === selectedChild?.id,
-  );
-  const selectedHandoff =
-    selectedChild !== undefined &&
-    attendance[selectedChild.id]?.handoffAt !== undefined;
   const queue = pickups
-    .filter((pickup) => pickup.status === 'arrived')
+    .filter(
+      ({ child, status }) =>
+        status === 'arrived' &&
+        attendance[child.id]?.parentCollectedAt === undefined &&
+        !attendance[child.id]?.clockOut,
+    )
     .map((pickup) => ({
       ...pickup,
       child: studentsById.get(pickup.child.id) ?? pickup.child,
     }));
   const attendanceRoster = students.filter(({ id, active }) => {
     const entry = attendance[id];
-    return active || (entry && !entry.clockOut);
+    return active || (entry?.clockInAt !== undefined && !entry.clockOut);
   });
+  const reportedPickups = attendanceRoster
+    .flatMap((child) => {
+      const entry = attendance[child.id];
+      return entry?.parentCollectedAt !== undefined && !entry.clockOut
+        ? [{ child, reportedAt: entry.parentCollectedAt }]
+        : [];
+    })
+    .sort((a, b) => a.reportedAt - b.reportedAt);
   const upcoming = pickupPlans
     .filter(
       ({ child }) =>
         studentsById.get(child.id)?.active &&
         attendance[child.id]?.handoffAt === undefined &&
+        attendance[child.id]?.parentCollectedAt === undefined &&
         !pickups.some(
           (pickup) =>
             pickup.child.id === child.id && pickup.status !== 'cancelled',
@@ -109,45 +169,26 @@ export default function App({
       child: studentsById.get(plan.child.id) ?? plan.child,
     }))
     .sort((a, b) => a.expectedAt.getTime() - b.expectedAt.getTime());
-
-  useEffect(() => {
-    const deadline = nextAutoClockOut(attendance);
-    if (deadline === undefined) return;
-
-    let timer: number;
-    const reconcile = () => {
-      window.clearTimeout(timer);
-      const now = Date.now();
-      if (now < deadline) {
-        timer = window.setTimeout(
-          reconcile,
-          Math.min(deadline - now, autoClockOutDelay),
-        );
-      } else {
-        setAttendance((current) => clockOutDueChildren(current, now));
-      }
-    };
-
-    timer = window.setTimeout(
-      reconcile,
-      Math.max(0, Math.min(deadline - Date.now(), autoClockOutDelay)),
-    );
-    window.addEventListener('focus', reconcile);
-    document.addEventListener('visibilitychange', reconcile);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', reconcile);
-      document.removeEventListener('visibilitychange', reconcile);
-    };
-  }, [attendance]);
+  const pendingCheckInIds = new Set(
+    [...queue, ...upcoming, ...reportedPickups]
+      .map(({ child }) => child.id)
+      .filter(
+        (id) =>
+          studentsById.get(id)?.active &&
+          attendance[id]?.clockInAt === undefined,
+      ),
+  );
 
   function clockIn(childId: string) {
     const entry = attendance[childId];
-    if (!studentsById.get(childId)?.active || (entry && !entry.clockOut))
+    if (
+      !studentsById.get(childId)?.active ||
+      (entry?.clockInAt !== undefined && !entry.clockOut)
+    )
       return;
 
     const now = Date.now();
-    setAttendance((current) => clockInChild(current, childId, now));
+    updateAttendance((current) => clockInChild(current, childId, now));
     if (
       entry?.handoffAt !== undefined ||
       pickups.some(
@@ -155,29 +196,31 @@ export default function App({
           pickup.child.id === childId && pickup.status === 'completed',
       )
     ) {
-      setPickups((current) =>
-        current.filter(
+      setPickupState((current) => ({
+        pickups: current.pickups.filter(
           (pickup) =>
             pickup.child.id !== childId || pickup.status === 'arrived',
         ),
-      );
-      setPickupPlans((current) =>
-        current.filter(({ child }) => child.id !== childId),
-      );
+        pickupPlans: current.pickupPlans.filter(
+          ({ child }) => child.id !== childId,
+        ),
+      }));
     }
   }
 
-  function clockOut(childId: string, timing: ClockOutTiming) {
-    const entry = attendance[childId];
+  function clockOut(childId: string) {
     const now = Date.now();
-    if (!entry || entry.clockOut || now < entry.clockInAt) return;
-
-    setAttendance((current) => {
-      const handedOff = confirmAttendanceHandoff(current, childId, now);
-      return timing === 'now'
-        ? clockOutChild(handedOff, childId, now)
-        : handedOff;
-    });
+    const arrived = queue.some(({ child }) => child.id === childId);
+    const expectedAt = upcoming.find(
+      ({ child }) => child.id === childId,
+    )?.expectedAt;
+    if (!awaitingClockOut(attendance[childId], arrived, expectedAt, now))
+      return;
+    updateAttendance((current) =>
+      awaitingClockOut(current[childId], arrived, expectedAt, now)
+        ? clockOutChild(current, childId, now)
+        : current,
+    );
     resolvePickup(childId, 'completed');
   }
 
@@ -193,53 +236,282 @@ export default function App({
     setDirectory((current) => updateDirectoryStatus(current, id, active));
     if (active || !studentsById.has(id)) return;
 
-    setPickupPlans((current) => current.filter(({ child }) => child.id !== id));
+    setPickupState((current) => ({
+      ...current,
+      pickupPlans: current.pickupPlans.filter(({ child }) => child.id !== id),
+    }));
   }
 
-  function addChild(details: ChildDetails) {
-    const id = savePerson({ role: 'student', ...details });
-    setFamilyChildIds((current) => [...current, id]);
-    setSelectedChildId(id);
+  function getFamilyChildren(guardianId: string) {
+    const authorized = authorizedDemoStudentIds(directory, guardianId);
+    return students.filter(({ id }) => authorized.has(id));
   }
 
-  function savePickupTime(expectedAt: Date) {
-    if (!selectedChild) return;
-
-    setPickupPlans((current) => [
-      ...current.filter((plan) => plan.child.id !== selectedChild.id),
-      { child: selectedChild, expectedAt },
-    ]);
+  function selectChild(
+    guardianId: string,
+    childId: string,
+    replaceChildId?: string,
+  ) {
+    const authorized = authorizedDemoStudentIds(directory, guardianId);
+    if (!authorized.has(childId)) return;
+    setFamilies((current) => {
+      const childIds = (current[guardianId] ?? []).filter((id) =>
+        authorized.has(id),
+      );
+      if (
+        childIds.includes(childId) ||
+        (replaceChildId && !childIds.includes(replaceChildId))
+      )
+        return current;
+      const next = replaceChildId
+        ? childIds.map((id) => (id === replaceChildId ? childId : id))
+        : [...childIds, childId];
+      return { ...current, [guardianId]: next };
+    });
   }
 
-  function recordArrival() {
-    if (!selectedChild || selectedHandoff) return;
+  function savePickupTime(
+    child: DemoChild,
+    expectedAt: Date,
+    guardianId: string,
+  ) {
+    const entry = attendance[child.id];
+    if (
+      entry?.handoffAt !== undefined ||
+      entry?.parentCollectedAt !== undefined
+    )
+      return;
+    setPickupState((current) =>
+      rescheduleDemoPickup(current, child, expectedAt, guardianId),
+    );
+  }
+
+  function recordArrival(child: DemoChild, guardianId: string) {
+    const entry = attendance[child.id];
+    if (
+      entry?.handoffAt !== undefined ||
+      entry?.parentCollectedAt !== undefined
+    )
+      return;
 
     const arrivedAt = new Date();
-    setPickups((current) => {
-      const existing = current.find(
-        (pickup) => pickup.child.id === selectedChild.id,
+    setPickupState((current) => {
+      const existing = current.pickups.find(
+        (pickup) => pickup.child.id === child.id,
       );
       if (existing && existing.status !== 'cancelled') return current;
 
-      return [
-        ...current.filter((pickup) => pickup.child.id !== selectedChild.id),
-        { child: selectedChild, arrivedAt, status: 'arrived' },
-      ];
+      return {
+        ...current,
+        pickups: [
+          ...current.pickups.filter((pickup) => pickup.child.id !== child.id),
+          { child, arrivedAt, status: 'arrived', guardianId },
+        ],
+      };
     });
   }
 
-  function resolvePickup(childId: string, status: 'cancelled' | 'completed') {
-    setPickups((current) => {
-      const arrival = current.find(
+  function resolvePickup(
+    childId: string,
+    status: 'cancelled' | 'completed',
+    guardianId?: string,
+  ) {
+    setPickupState((current) => {
+      const arrival = current.pickups.find(
         (pickup) => pickup.child.id === childId && pickup.status === 'arrived',
       );
-      return arrival
-        ? current.map((pickup) =>
-            pickup === arrival ? { ...pickup, status } : pickup,
-          )
+      return arrival &&
+        (status === 'completed' ||
+          !arrivalRegisteredByAnother(arrival, guardianId))
+        ? {
+            ...current,
+            pickups: current.pickups.map((pickup) =>
+              pickup === arrival ? { ...pickup, status } : pickup,
+            ),
+          }
         : current;
     });
   }
+
+  function renderParent(guardianId: string) {
+    const familyChildren = getFamilyChildren(guardianId);
+    const guardian = directory.find(
+      (entry) => entry.id === guardianId && entry.role === 'parent',
+    );
+    const authorizedIds = new Set(familyChildren.map(({ id }) => id));
+    const pickupChildren = (
+      families[guardianId] ?? []
+    ).flatMap<ParentPickupChild>((id) => {
+      const child = studentsById.get(id);
+      if (!child || !authorizedIds.has(id)) return [];
+      const entry = attendance[id];
+      const pickup = pickups.find((pickup) => pickup.child.id === id);
+      const status = entry?.clockOut
+        ? 'completed'
+        : entry?.parentCollectedAt !== undefined
+          ? 'collected'
+          : pickup?.status;
+      const pickupTime =
+        pickupPlans.find((plan) => plan.child.id === id)?.expectedAt ?? null;
+      const sharedArrival =
+        status === 'arrived' && arrivalRegisteredByAnother(pickup, guardianId);
+      return [{ child, status, pickupTime, sharedArrival }];
+    });
+
+    return (
+      <ParentView
+        key={`${schoolDay}-${guardianId}`}
+        familyChildren={familyChildren}
+        pickupChildren={pickupChildren}
+        schoolAddress={schoolAddress}
+        onSelectChild={(childId, replaceChildId) =>
+          selectChild(guardianId, childId, replaceChildId)
+        }
+        onRemoveChild={(childId) =>
+          setFamilies((current) => ({
+            ...current,
+            [guardianId]: (current[guardianId] ?? []).filter(
+              (id) => id !== childId,
+            ),
+          }))
+        }
+        onArrive={(child) => recordArrival(child, guardianId)}
+        onCollected={(childId) => {
+          updateAttendance((current) =>
+            reportParentCollection(current, childId, Date.now()),
+          );
+        }}
+        onCancel={(childId) => resolvePickup(childId, 'cancelled', guardianId)}
+        onSavePickupTime={(child, time) =>
+          savePickupTime(child, time, guardianId)
+        }
+        testParentName={
+          isTest && guardian?.role === 'parent' ? guardian.name : undefined
+        }
+      />
+    );
+  }
+
+  function renderThirdTestParent() {
+    const testGuardians = directory.flatMap((person) =>
+      person.role === 'parent' &&
+      person.id !== demoParents.first.id &&
+      person.id !== demoParents.second.id &&
+      (person.active || person.id === demoParents.third.id)
+        ? [person]
+        : [],
+    );
+    const guardianId = testGuardians.some(({ id }) => id === thirdTestGuardian)
+      ? thirdTestGuardian
+      : demoParents.third.id;
+    return (
+      <>
+        {testGuardians.length > 1 && (
+          <label className="family-field">
+            {t('Test caregiver account', '测试接领人账号')}
+            <select
+              value={guardianId}
+              onChange={(event) =>
+                setThirdTestGuardian(event.currentTarget.value)
+              }
+            >
+              {testGuardians.map(({ id, name }) => (
+                <option value={id} key={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {renderParent(guardianId)}
+      </>
+    );
+  }
+  const TeacherHeading = isTest ? 'h2' : 'h1';
+  const teacherView = (
+    <>
+      <TeacherHeading>{t('Teacher', '教师端')}</TeacherHeading>
+      {teacherName ? (
+        <>
+          <div className="teacher-session">
+            <p className="registered-teacher-name">{teacherName}</p>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setTeacherName('')}
+            >
+              {t('Change name', '更换姓名')}
+            </button>
+          </div>
+          <nav
+            className="teacher-views"
+            aria-label={t('Teacher views', '教师视图')}
+          >
+            <button
+              className="secondary-button"
+              type="button"
+              aria-controls="teacher-pickup-view"
+              aria-pressed={teacherTab === 'pickup'}
+              onClick={() => setTeacherTab('pickup')}
+            >
+              {t('Pickup', '接领')}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              aria-controls="teacher-attendance-view"
+              aria-pressed={teacherTab === 'attendance'}
+              onClick={() => setTeacherTab('attendance')}
+            >
+              {t('Attendance', '考勤')}
+            </button>
+          </nav>
+          <div id="teacher-pickup-view" hidden={teacherTab !== 'pickup'}>
+            <PickupBoard
+              key={schoolDay}
+              queue={queue}
+              upcoming={upcoming}
+              reportedPickups={reportedPickups}
+              makeUpCheckIn={{ ids: pendingCheckInIds, onCheckIn: clockIn }}
+              dueClockOut={{ records: attendance, onClockOut: clockOut }}
+            />
+          </div>
+          <div
+            id="teacher-attendance-view"
+            hidden={teacherTab !== 'attendance'}
+          >
+            <TeacherAttendance
+              key={schoolDay}
+              roster={attendanceRoster}
+              records={attendance}
+              arrivals={queue}
+              upcoming={upcoming}
+              onClockIn={clockIn}
+              onClockOut={clockOut}
+            />
+          </div>
+        </>
+      ) : (
+        <TeacherRegistration onRegister={setTeacherName} />
+      )}
+    </>
+  );
+  const displayView = (
+    <AttendanceDisplay
+      roster={attendanceRoster}
+      records={attendance}
+      arrivals={queue}
+      upcoming={upcoming}
+      embedded={isTest}
+    />
+  );
+  const directoryView = (
+    <AdminDirectory
+      directory={directory}
+      onSave={savePerson}
+      onStatusChange={changePersonStatus}
+    />
+  );
 
   return (
     <div className="app-shell">
@@ -250,95 +522,41 @@ export default function App({
         <header className="site-header">
           <div className="site-header-inner">
             <span className="brand">
-              <span className="brand-mark" aria-hidden="true">
-                ✿
-              </span>
+              <img
+                className="brand-mark"
+                src={`${import.meta.env.BASE_URL}icons/sunflower-64.png`}
+                alt=""
+                width={38}
+                height={38}
+              />
               Sunflower Connect
             </span>
             <div className="header-tools">
+              <DeviceClock />
               <LanguageToggle />
             </div>
           </div>
         </header>
       )}
 
-      <div className={isDisplay ? 'workspace workspace-display' : 'workspace'}>
+      <div
+        className={
+          isTest
+            ? 'workspace workspace-test'
+            : isDisplay
+              ? 'workspace workspace-display'
+              : 'workspace'
+        }
+      >
         <main className="content" id="main-content" tabIndex={-1}>
           <Routes>
             <Route index element={<Navigate to="/parent" replace />} />
             <Route
               path="/parent"
-              element={
-                <ParentView
-                  familyChildren={familyChildren}
-                  selectedChild={selectedChild}
-                  pickup={selectedPickup}
-                  handoffConfirmed={selectedHandoff}
-                  pickupTime={selectedPlan?.expectedAt ?? null}
-                  schoolAddress={schoolAddress}
-                  onAddChild={addChild}
-                  onSelectChild={setSelectedChildId}
-                  onArrive={recordArrival}
-                  onCancel={() => {
-                    if (selectedChild)
-                      resolvePickup(selectedChild.id, 'cancelled');
-                  }}
-                  onSavePickupTime={savePickupTime}
-                />
-              }
+              element={renderParent(demoParents.first.id)}
             />
-            <Route
-              path="/teacher"
-              element={
-                <>
-                  <h1>{t('Teacher', '教师端')}</h1>
-                  {teacherName ? (
-                    <>
-                      <section
-                        className="panel board-heading"
-                        aria-labelledby="teacher-name-heading"
-                      >
-                        <div>
-                          <h2 id="teacher-name-heading">
-                            {t('Teacher name', '教师姓名')}
-                          </h2>
-                          <p className="registered-teacher-name">
-                            {teacherName}
-                          </p>
-                        </div>
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          onClick={() => setTeacherName('')}
-                        >
-                          {t('Change name', '更换姓名')}
-                        </button>
-                      </section>
-                      <AttendancePanel
-                        roster={attendanceRoster}
-                        records={attendance}
-                        onClockIn={clockIn}
-                        onClockOut={clockOut}
-                      />
-                      <PickupBoard queue={queue} upcoming={upcoming} />
-                    </>
-                  ) : (
-                    <TeacherRegistration onRegister={setTeacherName} />
-                  )}
-                </>
-              }
-            />
-            <Route
-              path="/display"
-              element={
-                <AttendanceDisplay
-                  roster={attendanceRoster}
-                  records={attendance}
-                  arrivals={queue}
-                  upcoming={upcoming}
-                />
-              }
-            />
+            <Route path="/teacher" element={teacherView} />
+            <Route path="/display" element={displayView} />
             <Route
               element={
                 allowManagementPreviews ? (
@@ -351,6 +569,22 @@ export default function App({
               }
             >
               <Route path="/preview" element={<ScreenPreviews />} />
+              <Route
+                path="/test"
+                element={
+                  onResetTest && (
+                    <TestWorkspace
+                      firstParent={renderParent(demoParents.first.id)}
+                      secondParent={renderParent(demoParents.second.id)}
+                      thirdParent={renderThirdTestParent()}
+                      teacher={teacherView}
+                      display={displayView}
+                      directory={directoryView}
+                      onReset={onResetTest}
+                    />
+                  )
+                }
+              />
               <Route
                 path="/admin"
                 element={
@@ -384,19 +618,35 @@ export default function App({
                         >
                           {t('Attendance', '考勤')}
                         </a>
+                        <a
+                          className="secondary-button settings-link"
+                          href="#attendance-summary"
+                        >
+                          {t('Monthly attendance', '月度出勤总结')}
+                        </a>
+                        <a
+                          className="secondary-button settings-link"
+                          href="#attendance-history"
+                        >
+                          {t('Attendance history', '每日签到记录')}
+                        </a>
                         <Link
                           className="secondary-button settings-link"
                           to="/preview"
                         >
                           {t('Screen previews', '页面预览')}
                         </Link>
+                        <Link
+                          className="secondary-button settings-link"
+                          to="/test"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {t('Test workspace', '联调测试工作台')}
+                        </Link>
                       </div>
                     </header>
-                    <AdminDirectory
-                      directory={directory}
-                      onSave={savePerson}
-                      onStatusChange={changePersonStatus}
-                    />
+                    {directoryView}
                     <RoleAccess initialOrigin={previewOrigin} />
                     <SchoolSettings
                       address={schoolAddress}
@@ -407,6 +657,11 @@ export default function App({
                       records={attendance}
                       onClockIn={clockIn}
                     />
+                    <AttendanceHistory
+                      today={schoolDay}
+                      attendanceByDay={attendanceByDay}
+                      students={students}
+                    />
                   </>
                 }
               />
@@ -415,7 +670,7 @@ export default function App({
                 path="/profile"
                 element={
                   <ProfilePreview
-                    childrenList={familyChildren}
+                    childrenList={getFamilyChildren(demoParents.first.id)}
                     schoolAddress={schoolAddress}
                   />
                 }

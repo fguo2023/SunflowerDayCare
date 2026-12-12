@@ -2,7 +2,7 @@
 
 目标是新增经常性成本为 0 美元。使用未开通计费的 Spark 套餐、现有设备、默认的 `web.app` 地址和私有 GitHub 仓库，工作流运行时间控制在 GitHub Actions 的包含额度内。上线前须核实现行配额。参见 [Firebase 定价](https://firebase.google.com/pricing)、[Firestore 配额](https://firebase.google.com/docs/firestore/quotas)和 [GitHub 计费说明](https://docs.github.com/en/billing)。
 
-规划基准尚未在线核实，采用 Firestore 每日 50,000 次读取、20,000 次写入、20,000 次删除及 1 GiB 存储。接领、聊天和安全规则依赖的读取共用配额。超出配额后，免费套餐可能停止提供服务。
+2026 年 12 月 12 日核对了 Firestore Standard 免费配额。符合免费额度的数据库可存储 1 GiB 数据，每日有 50,000 次文档读取、20,000 次文档写入和 20,000 次文档删除。接领、聊天和安全规则依赖的读取共用配额。Firestore 免费配额按存储量和操作量计算，考勤的正式保留期限由园方批准。启用内置 TTL 删除需要计费。以 12 名学生、每人每天一条考勤记录估算，31 天最多 372 条，项目整体用量仍需在试点中测量。[Firestore 官方配额](https://firebase.google.com/docs/firestore/quotas#free-quota)
 
 例如，30 名儿童每天各产生 10 条消息，合计每日 300 条，保留 2,100 条。按每条 1 KiB 计算，未计索引的原始数据约为 2 MiB。算上会话摘要更新，每天约有 600 次写入。按每条消息读取 10 次估算，每天约有 3,000 次读取。每天约删除 300 条消息。接领功能每天 150 次写入、1,500 次读取仅为示例。应测量实际用量，把重连、安全规则读取、清理查询和多个显示屏纳入统计。
 

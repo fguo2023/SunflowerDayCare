@@ -4,6 +4,8 @@ import { BrowserRouter } from 'react-router';
 import App from './app/App';
 import { LocaleProvider } from './app/locale';
 import { isLoopbackHost } from './app/previewAccess';
+import '@fontsource-variable/nunito';
+import './app/theme.css';
 import './app/app.css';
 import './app/page-templates.css';
 
