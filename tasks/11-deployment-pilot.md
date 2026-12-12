@@ -1,12 +1,15 @@
-# Phase 11 — Deployment Pilot
+# 第 11 阶段 · 部署与试点
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Prepare CI and approved Spark deployment; train staff and pilot with synthetic then approved real accounts. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Owner approves deployment, fallback, retention and incident plan; pilot results recorded.
+阅读 `AGENTS.md` 和相关文档。准备持续集成和经批准的 Spark 部署。培训工作人员，先用合成账号试点，再使用经批准的真实账号。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+项目所有者批准部署、备用流程、数据保留和事件响应方案。记录试点结果。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

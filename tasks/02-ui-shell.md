@@ -1,12 +1,71 @@
-# Phase 02 — Ui Shell
+# 第 02 阶段 · 界面框架
 
-Status: NOT STARTED
+状态：已完成（2026-12-11）
 
-## Codex task
-Read AGENTS.md and relevant docs. Create responsive routes and synthetic demo screens; accessible navigation and role-specific layouts. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Parent, teacher and display demos work on mobile/desktop; no live data.
+阅读 `AGENTS.md` 和相关文档。创建响应式路由及使用合成数据的演示页面。提供无障碍导航及按角色区分的布局。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+家长端、教师端和显示屏演示均可在移动设备和桌面设备上运行，并且不使用真实业务数据。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。
+
+| 检查 | 实际结果 |
+| --- | --- |
+| `npm ci` | 通过。安装了 140 个软件包，npm 报告 0 个已知漏洞。 |
+| `npm run lint` | 通过。 |
+| `npm run typecheck` | 通过。 |
+| `npm test` | 通过 6 个测试，覆盖页面路由及只读显示屏。 |
+| `npm run format:check` | 通过。 |
+| `npm run build` | 通过，生成 `dist/`。 |
+| `npm run dev` 和 Chrome 浏览器检查 | 通过。360 和 1440 像素宽度下验证了键盘导航、到达、取消、身份核验后完成接领、只读队列及横向溢出。也验证了直接打开各路由。 |
+
+改动包括应用路由和样式（`src/app/`）、演示接领页面（`src/features/pickup/`）、入口（`src/main.tsx`）、单元测试、依赖锁文件和 README 的启动说明。当前阶段没有阻塞项。演示状态仅存在于当前标签页内，账号、服务端授权和多设备同步尚未接入。下一步为第 03 阶段的本地 Firebase 模拟器。
+
+## 补充 · 家长端预计接领时间
+
+家长可通过 iPhone 和 iPad 的滚轮，或 Android 和桌面端的下拉选项，选择园所时区的预计接领时间并保存。时间在当前标签页内可修改，刷新后重置。实际到达仍由家长通过“I’m here”单独登记。
+
+- Lint、类型检查、格式检查、7 项单元测试和构建均通过。
+- 通过 Chromium 的 Android 和 iPhone 设备模拟及 WebKit 的 iPhone 设备模拟，验证了选时、保存、取消编辑、到达登记及刷新重置。iPhone 模拟还验证了滚轮居中、边界值和键盘选择。
+
+## 补充 · 教师端接领倒计时
+
+教师端按预计接领时间排序，每个待接领儿童的倒计时每秒更新。预计时间对应园所当天，达到零后提示预计时间已到。家长登记到达后，该儿童从准备列表移入到达队列。
+
+- Lint、类型检查、格式检查、12 项单元测试和构建均通过。单元测试覆盖归零、园所日期和夏令时切换。
+- 桌面 Chromium 验证了独立倒计时、顺序、逐秒更新、归零、修改时间、到达、取消到达和完成接领。iPhone WebKit 模拟验证了滚轮选时、保存、倒计时和移动布局。
+
+## 补充 · 园所地址与 TV 倒计时演示
+
+教师端可进入园所设置，填写及修改演示地址。家长端显示保存后的地址。TV 演示使用手动填写的预计时间，显示姓名简写、预计时间和倒计时。预计时间归零后仍需家长单独登记到达。演示数据限当前标签页。
+
+- Lint、类型检查、格式检查、14 项单元测试和构建均通过。
+- 桌面 Chrome 和 iPhone WebKit 模拟验证了地址校验、保存、修改、家长端显示，以及 TV 倒计时、归零和实际到达后的切换。
+- 真实定位估时需要审批路线服务、位置数据处理方式和成本。正式的园所设置权限及跨设备 TV 同步依赖 Firebase 后续阶段。
+
+## 补充 · 共用接领看板与 Ready 状态
+
+园所管理保留网页入口。教师端与 TV 共用接领看板。教师可为待接领或已到达的儿童标记 Ready，也可撤销。状态会随儿童从预计接领列表移入已到达队列。TV 只读显示 Ready 和姓名简写。完成接领仍要求当面核验身份。演示状态在当前标签页共享。
+
+- Lint、类型检查、格式检查、15 项单元测试和构建均通过。
+- 桌面 Chrome 和 iPhone WebKit 模拟验证了独立标记、撤销、TV 只读状态、到达迁移、身份核验门槛、完成接领及网页地址设置。
+
+## 补充 · 多个孩子与家长接领选项
+
+家长端可添加虚构的孩子、切换当前孩子，并分别保存预计接领时间和登记到达。**Pickup with a time** 打开手动选时，**Pickup with my location** 在用户点击后请求一次浏览器定位，再进入手动选时。定位回调不保留或传送坐标。正式儿童资料和监护人授权须由园方审核，自动路线估时还需获批的路线服务。
+
+- Lint、类型检查、格式检查、16 项单元测试和构建均通过。
+- 桌面 Chrome 使用模拟坐标验证了定位成功、定位不可用及切换孩子后的状态隔离。iPhone WebKit 模拟验证了拒绝定位后继续选时。两种浏览器均验证了多孩子切换、独立到达状态及 TV 姓名简写。
+
+## 补充 · 考勤签到和签退
+
+管理端和教师端的 Attendance 区可为名单中的孩子签到。教师可以当面核验并确认交接后直接签退，也可在接领队列完成交接后签退。完成交接满一小时仍未手动签退时，演示记录自动签退。签到、实际交接及签退时间分别显示。签到、预计到达、到达通知和 Ready 状态都不会启动自动签退计时。
+
+- Lint、类型检查、格式检查、22 项单元测试和构建均通过。
+- 桌面 Chrome 和 iPhone WebKit 模拟使用虚拟时钟验证了管理端和教师端签到、无电子到达通知时手动签退、身份核验、一小时边界、自动签退和重新签到。
+- 考勤记录只在当前标签页内。正式考勤需要事先确认权限、保留政策及可靠的后台执行方式。

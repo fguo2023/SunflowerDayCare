@@ -1,12 +1,15 @@
-# Phase 07 — Pwa
+# 第 07 阶段 · PWA
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Add manifest, icons, static cache and update flow; installation guide. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Installed mode tested on actual iOS/Android; no private cache; offline warning.
+阅读 `AGENTS.md` 和相关文档。添加应用清单、图标、静态资源缓存、更新流程和安装指南。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+在 iOS 和 Android 真机上验证安装模式和离线提示，并确认未缓存私密数据。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

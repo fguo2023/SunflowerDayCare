@@ -1,4 +1,9 @@
-# PWA
-Use vite-plugin-pwa, manifest with name/short_name, start_url, scope, standalone display, theme/background colors, 192/512 icons including maskable variant, Apple touch icon. HTTPS via Hosting. QR points to public login/onboarding URL, never contains credentials or student IDs. iOS Safari Share > Add to Home Screen (Open as Web App where offered); Android Chrome Install/Add to Home Screen; show manual instructions if install prompt unavailable. Installation optional; browser works too.
+# 渐进式网页应用（PWA）
 
-Cache only static app shell/assets, never Auth/Firestore responses or private data. No durable Firestore offline persistence. Detect stale snapshots and pending writes; use online-only transactions for pickup/chat, reconcile ambiguous outcomes. Update prompt after safe idle point, never interrupt submission. Test installed mode, reload, logout, update, offline and reconnect on actual iOS/Android and target display. Smart TV browser/audio support not guaranteed; use existing tablet/PC if incompatible.
+使用 `vite-plugin-pwa`。在清单文件中配置 `name`、`short_name`、`start_url`、`scope`、`standalone` 显示模式、主题色和背景色。提供 192 和 512 像素图标，包括可遮罩图标及 Apple 触控图标。通过 Firebase Hosting 提供 HTTPS。
+
+二维码指向公开的登录或入门页面，禁止包含凭据或儿童 ID。iOS Safari 使用“分享”菜单中的“添加到主屏幕”，支持时选择“作为网页应用打开”。Android Chrome 使用“安装”或“添加到主屏幕”。如果安装提示不可用，展示手动安装步骤。安装可选，也可直接在浏览器中使用。
+
+只缓存静态应用框架和资源，禁止缓存 Auth 或 Firestore 的响应及私密数据。禁止启用 Firestore 持久化离线缓存。检测过时的快照和待提交的写入，接领和聊天仅在线时通过事务提交，并核对结果不明的操作。等当前操作安全结束后再提示更新，更新不得中断正在提交的操作。
+
+在 iOS 和 Android 真机及目标显示屏上测试安装模式、重新加载、退出登录、更新、离线和重连。智能电视的浏览器及音频支持情况视设备而定。如不兼容，使用现有平板或电脑。

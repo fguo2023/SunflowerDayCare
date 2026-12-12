@@ -1,12 +1,15 @@
-# Phase 09 — Cleanup
+# 第 09 阶段 · 清理
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Implement emulator-tested bounded deletion script, dry run and proposed scheduled workflow disabled until approval. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Only expired messages deleted; retry safe; IAM and scheduling reviewed; no pickup deletion.
+阅读 `AGENTS.md` 和相关文档。实现删除范围受限的清理脚本，并在模拟器中测试。支持预演模式，拟定定时工作流并在批准前保持禁用。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+只删除过期消息，能够安全重试。完成 IAM 和调度审查，保留接领记录。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

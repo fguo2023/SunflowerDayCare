@@ -1,4 +1,15 @@
-# UI design
-Provisional brand: Sunflower Connect, tagline Connecting families. Simplifying pickup. Palette sunflower yellow #F5C542, brown #80532D, green #527A52, cream #FFF9EC; verify contrast, use dark text on yellow. English UI. Mobile-first, large touch targets, keyboard accessible, no color-only status.
+# 界面设计
 
-Routes: /login, /parent, /teacher, /display, /messages, /profile; /admin later. Parent sees authorized children, large I'm here button, pending/server-confirmed/error states, cancel and pickup completion. Identity comes from signed-in account, not a selectable impersonation dropdown. Teacher sees chronological queue and explicit identity verification confirmation before completion. Display full-screen, minimal names, arrival status, last confirmed sync, prominent offline banner; sound enable button required due to autoplay restrictions. Deduplicate sound by request ID; initial snapshot/reconnect should not replay old arrivals. No chat or history on display. Chat list, conversation, timestamps, unread state, 7-day notice, 1,000-character input, send/error state. Use synthetic names in demos. Never say teacher notified until server commit; distinguish commit from teacher acknowledgement.
+暂定品牌为 Sunflower Connect，英文标语为“Connecting families. Simplifying pickup.”（联系家园，让接领更简单）。配色包括向日葵黄 `#F5C542`、棕色 `#80532D`、绿色 `#527A52` 和奶油色 `#FFF9EC`。须验证色彩对比度，在黄色背景上使用深色文字。界面使用英文，优先适配移动端，提供便于触控的点击区域，支持键盘访问，并用文字或图标辅助传达状态。
+
+路由为 `/login`、`/parent`、`/teacher`、`/display`、`/messages`、`/profile` 和 `/admin`。当前 `/admin` 用于演示园所地址设置。
+
+- **家长端**展示有权接领的儿童、醒目的“我到了”（`I'm here`）按钮、待确认状态、服务端已确认状态和错误状态，并支持取消请求和查看接领完成状态。演示允许录入虚构的儿童姓名和可选的班级，并切换孩子。正式接领权限以登录账号及园方确认的监护人授权为准。
+- **预计接领时间（家长端演示）**为选中的孩子保存当天的太平洋时间。iPhone 和 iPad 使用滚轮，Android 和桌面端使用下拉选项。点击 **Pickup with my location** 后向浏览器请求一次定位。定位成功或失败后均可继续手动选时，坐标随回调丢弃。刷新页面后演示数据重置。
+- **教师端**与 TV 共用接领看板的布局。教师可查看完整姓名和班级，按预计接领时间安排准备，并用 **Mark ready** 标记穿衣等准备工作已完成。倒计时归零时显示预计时间已到。家长登记实际到达后，孩子和 Ready 状态一起移入按到达时间排序的队列。完成接领前，工作人员仍须当面核验身份。
+- **园所设置（演示）**为网页管理界面，从教师端进入，可编辑接领地址。保存后家长端显示更新的地址。正式上线时由服务端校验园所和设置权限。
+- **考勤（演示）**教师端和网页管理端都提供 **Clock in**。教师当面核验身份并确认交接后，可以在考勤栏 **Clock out**，也可以完成接领后等待一小时由演示自动签退。记录区分别显示签到、交接、手动或自动签退的时间。
+- **显示屏**全屏展示最少的姓名信息、到达状态、最近一次确认同步的时间和醒目的离线提示。TV 演示按只读方式显示姓名简写、预计时间、倒计时和 Ready 状态。正式接入准备状态和预计到达数据前，须验证显示屏账号的读取范围。受自动播放限制，应提供手动启用提示音的按钮。按请求 ID 去重，首次读取快照和重连时不重播旧的到达提示音。显示屏不展示聊天、历史记录或家长位置。
+- **聊天**包含会话列表、对话、时间戳、未读状态、七天保留提示、最多 1,000 个字符的输入框，以及发送和错误状态。
+
+演示使用合成姓名。服务端提交成功前不得显示“已通知教师”。界面须区分服务端已提交和教师已确认收到。

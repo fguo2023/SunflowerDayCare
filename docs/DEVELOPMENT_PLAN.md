@@ -1,26 +1,27 @@
-# Development plan
-Execute tasks in numeric order. Each task is a separate reviewable change. Record actual test commands/results, files changed, risks, and next step. Do not mark complete until acceptance passes. Security rules and emulator tests precede real data. Release 1.0 pickup; Release 1.1 chat; later admin portal, optional push and second school rollout.
+# 开发计划
 
-- [x] Phase 01: [project-setup](../tasks/01-project-setup.md) — npm ci, lint, typecheck, unit test and build pass; README commands work.
+按编号顺序执行任务。每项任务作为可独立审查的变更。记录实际运行的测试命令及结果、改动文件、风险和下一步。达到验收标准后才能标记完成。导入真实数据前须落实安全规则并通过模拟器测试。1.0 版提供接领功能，1.1 版提供聊天功能。管理门户、可选的推送通知和第二个园所后续再安排。
 
-- [ ] Phase 02: [ui-shell](../tasks/02-ui-shell.md) — Parent, teacher and display demos work on mobile/desktop; no live data.
+- [x] 第 01 阶段 · [项目初始化](../tasks/01-project-setup.md) — `npm ci`、lint、类型检查、单元测试和构建均通过，README 中的命令可以运行。
 
-- [ ] Phase 03: [firebase-emulator](../tasks/03-firebase-emulator.md) — Local app connects only to emulator; repeatable seed; no production access.
+- [x] 第 02 阶段 · [界面框架](../tasks/02-ui-shell.md) — 家长端、教师端和显示屏演示已通过手机和桌面宽度的 Chrome 检查，全部使用虚构数据。
 
-- [ ] Phase 04: [auth-and-security](../tasks/04-auth-and-security.md) — Cross-tenant, revoked, unauthenticated and escalation attempts denied.
+- [ ] 第 03 阶段 · [Firebase 模拟器](../tasks/03-firebase-emulator.md) — 本地应用仅连接模拟器，初始数据可重复导入，且不访问生产环境。
 
-- [ ] Phase 05: [pickup](../tasks/05-pickup.md) — Concurrent guardians cannot create duplicate active requests; invalid transitions denied.
+- [ ] 第 04 阶段 · [身份验证与安全](../tasks/04-auth-and-security.md) — 拒绝跨租户访问、权限已撤销的访问、未通过身份验证的访问及权限提升尝试。
 
-- [ ] Phase 06: [teacher-display](../tasks/06-teacher-display.md) — Two clients synchronize; display cannot write; reconnect does not replay old sounds.
+- [ ] 第 05 阶段 · [接领](../tasks/05-pickup.md) — 多位监护人同时操作时无法创建重复的有效请求，且无效的状态转换会被拒绝。
 
-- [ ] Phase 07: [pwa](../tasks/07-pwa.md) — Installed mode tested on actual iOS/Android; no private cache; offline warning.
+- [ ] 第 06 阶段 · [教师端与显示屏](../tasks/06-teacher-display.md) — 两个客户端保持同步，显示屏无写入权限，重连不重播旧提示音。
 
-- [ ] Phase 08: [messaging](../tasks/08-messaging.md) — Unauthorized participants denied; expiry rule/query behavior proven or blocker escalated.
+- [ ] 第 07 阶段 · [PWA](../tasks/07-pwa.md) — 在 iOS 和 Android 真机上测试安装模式，验证离线提示并确认未缓存私密数据。
 
-- [ ] Phase 09: [cleanup](../tasks/09-cleanup.md) — Only expired messages deleted; retry safe; IAM and scheduling reviewed; no pickup deletion.
+- [ ] 第 08 阶段 · [消息](../tasks/08-messaging.md) — 拒绝未获授权的参与者，验证到期规则和查询的行为，或提报阻塞项。
 
-- [ ] Phase 10: [release-testing](../tasks/10-release-testing.md) — All release gates pass or documented blockers prevent deployment.
+- [ ] 第 09 阶段 · [清理](../tasks/09-cleanup.md) — 只删除已过期的消息，能够安全重试。完成 IAM 和调度审查，保留接领记录。
 
-- [ ] Phase 11: [deployment-pilot](../tasks/11-deployment-pilot.md) — Owner approves deployment, fallback, retention and incident plan; pilot results recorded.
+- [ ] 第 10 阶段 · [发布测试](../tasks/10-release-testing.md) — 通过全部发布检查。有阻塞项时记录并暂停部署。
 
-- [ ] Phase 12: [future-admin](../tasks/12-future-admin.md) — Separate approved scope; no billing or cross-tenant regression.
+- [ ] 第 11 阶段 · [部署与试点](../tasks/11-deployment-pilot.md) — 项目所有者批准部署、备用流程、数据保留和事件响应方案，并记录试点结果。
+
+- [ ] 第 12 阶段 · [后续管理功能](../tasks/12-future-admin.md) — 工作范围单独审批，不引入计费，也不破坏已有的跨租户隔离。

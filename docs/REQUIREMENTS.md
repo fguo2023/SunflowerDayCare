@@ -1,20 +1,26 @@
-# Requirements
-## Context and scope
-Sunflower Daycare currently serves 12 children; design for 30 children across one or two locations and approximately 100 users. English UI initially. Installable web app via QR code on iOS/Android; browser on staff tablets, PCs and compatible smart displays. No app-store distribution in v1. Target $0 incremental cloud cost using existing hardware.
+# 需求
 
-## Functional requirements
-| ID | Requirement | Acceptance |
-|---|---|---|
-| R1 | Invite-only access | Authenticated users without active school membership see no school data |
-| R2 | Guardian pickup | Authorized guardian selects own child and taps I'm here; server confirms before success |
-| R3 | Duplicate prevention | Concurrent arrivals for same child produce at most one active request |
-| R4 | Teacher queue | Active arrivals appear live, ordered by arrival time; staff complete after identity verification |
-| R5 | Cancellation | Requesting guardian can cancel an active request; terminal states cannot be changed |
-| R6 | Display | Staff-only read-only queue; minimal child/guardian label; sound opt-in; stale/offline warning |
-| R7 | Messaging | Private one-to-one text chat among permitted same-school accounts; seven-day history |
-| R8 | Administration | Initially trusted operator provisions accounts, memberships and guardian grants; later admin portal |
-| R9 | PWA | QR onboarding, home-screen installation, update handling, responsive layout |
-| R10 | Resilience | No false success on disconnect; manual pickup fallback always available |
+## 背景与范围
 
-## Nonfunctional requirements
-Target live update under 2 seconds on normal network (measure, not SLA). Accessibility: keyboard, visible focus, readable contrast, screen-reader labels and status announcements. No GPS, SMS, attachments, public profiles, group chat, background push or native app in MVP. Pickup history retention is separate and requires school approval. No real student data until security and privacy release gates pass.
+Sunflower Daycare 目前服务 12 名儿童。设计容量为一个或两个园所、30 名儿童及约 100 名用户。初期界面使用英文。iOS 和 Android 用户可扫码安装网页应用。工作人员可在平板、电脑及兼容的智能显示屏上通过浏览器使用。v1 不通过应用商店分发。目标是利用现有硬件，将新增云服务成本控制在 0 美元。
+
+## 功能需求
+
+| 编号 | 需求 | 验收标准 |
+| --- | --- | --- |
+| R1 | 仅限受邀用户访问 | 即使已通过身份验证，没有有效园所成员资格的用户也无法访问园所数据 |
+| R2 | 监护人接领 | 获授权的监护人选择自己有权接领的儿童并点击“我到了”（`I'm here`），界面收到服务端确认后才显示成功 |
+| R3 | 防止重复请求 | 针对同一儿童的并发到达操作最多产生一个有效请求 |
+| R4 | 教师端队列 | 有效到达请求按到达时间实时展示，工作人员核验身份后完成接领 |
+| R5 | 取消 | 发起请求的监护人可以取消有效请求，终态不可修改 |
+| R6 | 显示屏 | 仅供工作人员查看只读队列，显示最少的儿童和监护人标识信息，提示音需手动启用，并在数据过时或离线时发出提示 |
+| R7 | 消息 | 同一园所内获授权的账号可进行一对一私密文字聊天，历史记录保留七天 |
+| R8 | 管理 | 初期由可信运营人员开设账号、配置成员资格和监护人授权，日后提供管理门户 |
+| R9 | PWA | 支持扫码入门、添加到主屏幕、应用更新和响应式布局 |
+| R10 | 容错 | 断网时不误报成功，人工接领流程始终可用 |
+
+## 非功能需求
+
+正常网络下，实时更新的目标为 2 秒以内。须实测，该目标不构成 SLA。无障碍要求包括键盘操作、清晰可见的焦点、易读的对比度、屏幕阅读器可识别的标签及状态通知。
+
+MVP 不包含 GPS、短信、附件、公开资料页、群聊、后台推送或原生应用。接领历史的保留政策须单独取得园方批准。安全与隐私发布检查通过前，禁止使用真实儿童数据。

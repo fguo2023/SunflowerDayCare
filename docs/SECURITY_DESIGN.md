@@ -1,18 +1,21 @@
-# Security and privacy
-Default deny all unmatched paths. Auth alone is insufficient: check active school and active membership on every protected operation. Roles and grants are trusted-operator managed, never client self-editable. Parent discovery uses own studentRefs and direct student gets checked against grants. Staff access scoped to school; display account can only read minimal active queue. Admin portal deferred; initially use restricted console operators with MFA and no shared credentials.
+# 安全与隐私
 
-| Operation | Parent | Teacher | Display | Admin |
-|---|---|---|---|---|
-| Read own authorized child | yes | school scope | no | school scope |
-| Create arrival | own authorized child | no | no | no |
-| Cancel arrival | own request | no | no | policy TBD |
-| Complete arrival | no | yes | no | yes |
-| Read active queue | no broad list | yes | minimal only | yes |
-| Chat | permitted participant | permitted participant | no | permitted participant only |
-| Manage membership/grants | no | no | no | trusted operator initially |
+默认拒绝所有未匹配的路径。每次受保护的操作均须验证身份，并检查园所是否启用、成员资格是否有效。由可信运营人员管理角色和授权，客户端不能自行修改。家长通过自己的 `studentRefs` 查找儿童。直接读取儿童文档时，安全规则会校验对应的授权。工作人员的访问范围限于所属园所，显示屏账号只能读取有效队列所需的最少信息。暂缓建设管理门户，初期由权限受限的控制台运营人员管理，要求使用多因素身份验证（MFA），且不得共用凭据。
 
-Rules must enforce field allowlists, types, lengths, immutable IDs, server timestamps, state transitions and atomic lock invariants. Deny arbitrary list queries; Firestore rules are not filters. Test query shapes and access-call limits. No global admin read of private chat by default; privileged cloud operators technically retain access, disclose appropriately. No end-to-end encryption claim.
+| 操作 | 家长 | 教师 | 显示屏 | 管理员 |
+| --- | --- | --- | --- | --- |
+| 读取儿童记录 | 自己有权访问的儿童 | 本园范围内 | 不允许 | 本园范围内 |
+| 提交到达请求 | 自己有权接领的儿童 | 不允许 | 不允许 | 不允许 |
+| 取消到达请求 | 仅自己发起的请求 | 不允许 | 不允许 | 政策待定 |
+| 完成接领请求 | 不允许 | 允许 | 不允许 | 允许 |
+| 读取有效队列 | 不允许查询完整队列 | 允许 | 限最少必要信息 | 允许 |
+| 聊天 | 获授权的参与者 | 获授权的参与者 | 不允许 | 仅限获授权的参与者 |
+| 管理成员资格和授权 | 不允许 | 不允许 | 不允许 | 初期仅限可信运营人员 |
 
-Threat tests: unauthenticated access, cross-tenant reads/writes, inactive account, revoked guardian, spoofed sender, role escalation, forged timestamps, duplicate pickup, standalone lock mutation, unauthorized conversation, expired messages, display write, malformed payload. Render text as text (no HTML injection). Avoid logging names/messages/tokens. No durable private cache; clear state on logout and tenant switch. Shared display is physically staff-only, auto-lock policy agreed with school. Use verified email and trusted enrollment; public Auth signup may still create unprivileged identities, so membership is the actual gate. Review abuse/quota exhaustion risk on Spark; no guarantee against denial of service.
+安全规则须校验字段允许列表、字段类型和长度、不可变 ID、服务端时间戳、状态转换及锁的原子性约束。拒绝任意列表查询。Firestore 安全规则不会为查询过滤结果。测试查询条件和安全规则读取文档的调用次数限制。默认不授予管理员全局读取私密聊天的权限。具备特权的云资源运营人员在技术上仍可访问，须适当披露。不得声称聊天采用端到端加密。
 
-Release requires school consent, privacy notice, access revocation process, incident response, retention approval and manual identity verification. Never use chat for emergencies or mandatory records.
+威胁测试覆盖未通过身份验证的访问、跨租户读写、停用账号、权限已撤销的监护人、冒充发送者、角色提升、伪造时间戳、重复接领、单独修改锁文档、访问未经授权的会话、过期消息、显示屏账号写入和格式不合法的载荷。
+
+用户文本须按纯文本渲染，禁止作为 HTML 注入。避免记录姓名、消息和令牌。禁止持久化缓存私密数据，退出登录和切换租户时清除状态。共享显示屏须放置在仅工作人员可接触的位置，自动锁定策略须与园方确认。使用已验证的邮箱和可信登记流程。即使公开的 Auth 注册功能创建无权限账号，实际访问权限仍取决于有效成员资格。评估 Spark 套餐下的滥用与配额耗尽风险，系统无法保证抵御拒绝服务。
+
+发布前须取得园方同意，准备隐私声明、访问权限撤销流程、事件响应方案和经批准的数据保留政策，并落实人工身份核验。聊天不得用于紧急情况或必须留存的记录。

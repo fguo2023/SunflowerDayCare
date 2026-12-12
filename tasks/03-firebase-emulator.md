@@ -1,12 +1,15 @@
-# Phase 03 — Firebase Emulator
+# 第 03 阶段 · Firebase 模拟器
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Configure Auth/Firestore emulators, typed adapters and synthetic two-school seed. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Local app connects only to emulator; repeatable seed; no production access.
+阅读 `AGENTS.md` 和相关文档。配置 Auth 和 Firestore 模拟器，编写类型化适配器，并为两个园所创建合成初始数据。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+本地应用只连接模拟器。初始数据可重复导入，且应用不访问生产环境。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

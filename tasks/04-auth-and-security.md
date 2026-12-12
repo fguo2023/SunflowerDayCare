@@ -1,12 +1,15 @@
-# Phase 04 — Auth And Security
+# 第 04 阶段 · 身份验证与安全
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Implement login/logout, trusted enrollment, role guards, default-deny rules and adversarial tests. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Cross-tenant, revoked, unauthenticated and escalation attempts denied.
+阅读 `AGENTS.md` 和相关文档。实现登录、退出、可信登记、角色守卫和默认拒绝的安全规则，并编写对抗性测试。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+跨租户访问、权限已撤销的访问、未通过身份验证的访问及权限提升尝试均被拒绝。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

@@ -1,4 +1,13 @@
-# Deployment and operations
-Local: npm ci; npm run dev; firebase emulators:start --only auth,firestore (use demo project ID and explicit emulator config). CI: npm ci, lint, typecheck, unit tests, emulator security tests, Playwright, build. Use least permissions, pinned actions, no production secrets on pull requests. Firebase config values are not authorization secrets; privileged keys are. Validate environment selection and fail closed if emulator config missing in tests.
+# 部署与运维
 
-Production only after explicit approval: create Spark project (ID sunflower-connect subject to availability), choose Firestore region with school, enable email/password Auth, configure authorized domains, deploy reviewed rules/indexes and Hosting SPA rewrite. Use manual deployment first, then protected workflow with approval. Never deploy test-mode rules. Provision synthetic pilot accounts first, then verified real users after privacy approval. Roll back Hosting release and compatible rules separately; document migrations. Monitor quota, cleanup job, errors and account revocation. No managed backup assumed; school must approve recovery/retention approach and manual fallback. No live project created by this kit.
+## 本地和持续集成
+
+本地依次运行 `npm ci`、`npm run dev` 和 `firebase emulators:start --only auth,firestore`，使用演示项目 ID 和明确指定的模拟器配置。
+
+持续集成（CI）运行 `npm ci`、lint、类型检查、单元测试、模拟器安全测试、Playwright 和构建。遵循最小权限原则，固定 GitHub Actions 版本，禁止在拉取请求中使用生产密钥。Firebase 配置值无需作为授权密钥保密，特权密钥必须保密。验证环境选择。测试缺少模拟器配置时应停止运行并报错。
+
+## 生产环境
+
+获得明确批准后方可执行以下操作。创建 Spark 项目（拟用 ID 为 `sunflower-connect`，以可用性为准），与园方共同选择 Firestore 区域，启用邮箱和密码登录，配置获授权的网域，部署经审查的安全规则、索引及 Hosting 的单页应用路由重写规则。
+
+先手动部署，再使用设有审批和保护措施的工作流。严禁部署测试模式的规则。先为试点开设合成账号，隐私事项获批后再为身份已核验的真实用户开设账号。分别回滚 Hosting 版本及与之兼容的规则，并记录迁移步骤。监控配额、清理任务、错误和账号权限撤销情况。规划未假定有托管备份，园方须批准恢复方案、数据保留方式及人工备用流程。本项目模板未创建任何实际 Firebase 项目。

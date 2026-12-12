@@ -1,12 +1,15 @@
-# Phase 05 — Pickup
+# 第 05 阶段 · 接领
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Implement atomic active lock and request transaction, cancellation and server acknowledgement. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Concurrent guardians cannot create duplicate active requests; invalid transitions denied.
+阅读 `AGENTS.md` 和相关文档。实现原子创建有效请求锁和接领请求的事务，以及取消和服务端确认流程。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+多位监护人同时操作时无法创建重复的有效请求。无效的状态转换会被拒绝。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

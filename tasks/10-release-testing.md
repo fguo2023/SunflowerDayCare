@@ -1,12 +1,15 @@
-# Phase 10 — Release Testing
+# 第 10 阶段 · 发布测试
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Run security, unit, integration and E2E suites; measure latency and quota usage; review privacy. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-All release gates pass or documented blockers prevent deployment.
+阅读 `AGENTS.md` 和相关文档。运行安全、单元、集成及端到端测试，测量延迟和配额用量，并审查隐私事项。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+通过全部发布检查。如有阻塞项，须记录并暂停部署。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

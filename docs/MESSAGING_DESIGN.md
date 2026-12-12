@@ -1,10 +1,19 @@
-# Messaging and seven-day retention
-Release 1.1: one-to-one text only, parent↔teacher/admin and staff↔staff; parent↔parent disabled unless explicitly approved. Same school only, active participants, no display accounts. Initially operator creates allowed conversations; client cannot arbitrarily add participants. No attachments, typing indicators, presence or group chat. Max 1,000 characters. Load 30 recent messages, paginate, listen only to open conversation and bounded conversation summaries. Store last-read timestamp per participant; no message previews in summaries.
+# 消息与七天保留期
 
-## Retention
-Set createdAt with serverTimestamp; expiresAt must equal createdAt + 7 days (rules validate against request.time + duration.value(7,'d')). Client obtains approximate server-aligned time and submits expiry; exact equality with server request time is not generally achievable from a client. Therefore implement and test a bounded tolerance contract (e.g. expiry no later than request.time + 7 days and no earlier than that minus 60 seconds), or derive retention from createdAt alone. Prefer createdAt as canonical retention clock; expiry is a validated cleanup index. Document final choice before implementation.
+1.1 版仅支持一对一文字聊天，适用于家长与教师或管理员之间，以及工作人员之间。家长之间的聊天须经明确批准才可启用。会话仅限同一园所内拥有有效成员资格的参与者，显示屏账号无权参与。初期由运营人员创建符合条件的会话，客户端不得任意添加参与者。不提供附件、输入状态提示、在线状态或群聊。每条消息最多 1,000 个字符。
 
-Hide expired messages in UI, including already-loaded messages via timer; no persistent private cache. Firestore rules are not filters: a moving request.time cutoff can reject otherwise valid list queries. Prototype emulator tests for bounded query + time rule before shipping. Do not silently weaken rules or claim strict server-side seven-day invisibility if it cannot be proven. If strict enforcement is infeasible on Spark, stop for owner decision (trusted backend or explicitly accepted delayed deletion). 
+加载最近 30 条消息，旧消息分页加载。只监听当前打开的会话和范围受限的会话摘要。为每位参与者保存最后已读时间戳，摘要不包含消息预览。
 
-## Physical deletion
-Do not enable native TTL or scheduled Cloud Functions on Spark. Proposed GitHub Actions scheduled daily UTC job uses Admin SDK and collection-group query for expired messages, paginated batches (e.g. 200), idempotent retries, bounded execution and count-only logs. Prefer short-lived OIDC/WIF if compatible with project and approved; verify setup and costs. Otherwise require explicit approval for a restricted credential stored only in GitHub secrets, rotated and never committed. IAM may grant broader database access than message paths; document blast radius. No automatic production credential provisioning. Test against emulator first; dry run and manual dispatch before enabling schedule. Alert owner on failure and check last successful run. Daily schedule implies physical deletion may lag up to a day or longer on failure; no exact 168-hour guarantee. Do not delete pickup records. Clean obsolete conversation metadata separately only with approved policy. No background push in MVP; live chat requires connected app.
+## 保留规则
+
+使用 `serverTimestamp` 设置 `createdAt`。`expiresAt` 必须等于 `createdAt` 加七天，安全规则按 `request.time + duration.value(7,'d')` 验证。客户端获取与服务端大致同步的时间，然后提交到期时间。客户端通常无法精确匹配服务端处理请求的时间。因此，应实现并测试有明确边界的允许偏差，例如到期时间不得晚于 `request.time` 加七天，也不得比该上限早超过 60 秒。也可以仅根据 `createdAt` 计算保留期。优先将 `createdAt` 作为保留期的时间基准，并用校验过的到期字段建立清理索引。实施前记录最终方案。
+
+界面须隐藏过期消息，并通过计时器隐藏已经加载但随后过期的消息。禁止持久化缓存私密数据。Firestore 安全规则不会为查询过滤结果，基于 `request.time` 的动态截止时间可能导致原本有效的列表查询被拒绝。发布前用模拟器验证范围受限的查询和时间规则能否配合。不得擅自放宽规则，也不得在无法证明的情况下声称服务端可严格阻止读取超过七天的消息。如果 Spark 套餐无法严格执行该限制，暂停并请项目所有者在采用可信后端和明确接受延迟删除之间做决定。
+
+## 实际删除
+
+禁止在 Spark 套餐中启用原生 TTL 或定时 Cloud Functions。拟采用每天按 UTC 时间运行的 GitHub Actions 任务，使用 Admin SDK 对已过期消息执行集合组查询，分页分批处理（例如每批 200 条），支持幂等重试，限制任务执行范围，并且日志只记录数量。
+
+如果项目兼容且方案获批，优先使用短期 OIDC/WIF 凭据，并核实配置和成本。否则，须明确批准后才能使用受限凭据。此类凭据只能存于 GitHub Secrets，须定期轮换，严禁提交至仓库。IAM 可能授予超出消息路径的数据库访问权限，须记录可能受影响的范围。禁止自动创建生产凭据。
+
+先在模拟器中测试。开启定时运行前，先以预演模式验证并手动触发运行。失败时通知项目所有者，并检查最近一次成功运行的时间。每天一次的调度可能使实际删除延迟最多一天，失败时可能更久，无法保证在恰好 168 小时后删除。仅在数据保留政策获批后，才可按该政策另行清理过时的会话元数据。禁止删除接领记录。MVP 不提供后台推送，应用须保持连接才能实时聊天。

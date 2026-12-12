@@ -1,12 +1,15 @@
-# Phase 06 — Teacher Display
+# 第 06 阶段 · 教师端与显示屏
 
-Status: NOT STARTED
+状态：未开始
 
-## Codex task
-Read AGENTS.md and relevant docs. Implement live queue, verified completion, minimal display, sound opt-in and stale handling. Do not implement later phases.
+## Codex 任务
 
-## Acceptance criteria
-Two clients synchronize; display cannot write; reconnect does not replay old sounds.
+阅读 `AGENTS.md` 和相关文档。实现实时队列、身份核验后的完成流程、最小化信息展示、手动启用提示音，以及数据过时的处理。本次仅实施当前阶段。
 
-## Verification
-Run relevant lint/typecheck/tests/build; record commands and actual outcomes. Add regression tests for changed behavior. Report blockers and assumptions. Update decision log and task status after review.
+## 验收标准
+
+两个客户端保持同步。显示屏无写入权限，重连时不会重播旧提示音。
+
+## 验证
+
+运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。

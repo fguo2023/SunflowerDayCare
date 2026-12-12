@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明)
 
-A lightweight daycare pickup and communication PWA for Sunflower Daycare. Architecture baseline v1.1. The project setup provides a minimal React page for local development.
+A lightweight daycare pickup and communication PWA for Sunflower Daycare. Architecture baseline v1.1. The local demo includes parent, teacher, and display views backed by fictional data in the current tab.
 
 ## Start here
 1. Install Node.js 24 LTS with npm 11, and Git. Phase 01 was verified with Node.js 24.24.0 and npm 11.21.3. Use a private Git repository.
@@ -13,8 +13,12 @@ A lightweight daycare pickup and communication PWA for Sunflower Daycare. Archit
    npm run dev
    ```
 
-3. Open the local URL printed by Vite. Stop the development server with `Ctrl+C`.
+3. Open the local URL printed by Vite, usually `http://localhost:5173`. Stop the development server with `Ctrl+C`. Run `npm run dev` to start it again. Repeat `npm ci` after the lockfile changes.
 4. Follow [the development plan](docs/DEVELOPMENT_PLAN.md) for subsequent phases. Firebase emulators and a compatible Java JDK are needed in Phase 03. Use the local emulators and synthetic data until all release gates pass. Creating a real Firebase project and deploying to production require owner approval.
+
+In Windows PowerShell, you can run `npm.cmd ci` and `npm.cmd run dev`. After installing Node.js, reopen VS Code so its integrated terminal picks up the updated `PATH`.
+
+To try pickup, open **Parent** and select **I’m here**. Open **Display** to see the read-only queue. In **Teacher**, acknowledge the in-person identity check before completing the demo pickup. Return to **Parent** to see the completed state. Reloading the page resets the demo.
 
 ## Verification
 
@@ -26,7 +30,7 @@ npm run format:check
 npm run build
 ```
 
-Use `npm run format` to format Phase 01 source and configuration files. Use `npm run preview` after building to serve `dist/` locally.
+Use `npm run format` to format source and configuration files. Use `npm run preview` after building to serve `dist/` locally.
 
 ## Documents
 - REQUIREMENTS: scope and acceptance criteria
@@ -41,7 +45,7 @@ Project name and branding are provisional.
 
 ## 中文说明
 
-Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应用（PWA），用于协调接孩子的流程和家园沟通。架构基线为 v1.1。目前项目提供一个用于本地开发的基础 React 页面。项目名称和品牌暂定。
+Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应用（PWA），用于协调接孩子的流程和家园沟通。架构基线为 v1.1。本地演示包含家长端、教师端和接领显示屏，使用当前浏览器标签页中的虚构数据。项目名称和品牌暂定。
 
 ### 快速开始
 
@@ -53,8 +57,12 @@ Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应�
    npm run dev
    ```
 
-3. 在浏览器中打开 Vite 输出的本地地址。按 `Ctrl+C` 停止开发服务器。
+3. 在浏览器中打开 Vite 输出的本地地址，通常为 `http://localhost:5173`。按 `Ctrl+C` 停止开发服务器。下次启动运行 `npm run dev` 即可，锁文件更新后再运行 `npm ci`。
 4. 后续阶段请参阅[开发计划](docs/DEVELOPMENT_PLAN.md)。第 03 阶段需要 Firebase 模拟器和兼容的 Java JDK。在通过全部发布检查前，请使用本地模拟器和合成测试数据。创建实际的 Firebase 项目或部署至生产环境前，须获得项目所有者批准。
+
+在 Windows PowerShell 中也可运行 `npm.cmd ci` 和 `npm.cmd run dev`。安装 Node.js 后，请退出并重新打开 VS Code，让集成终端读取更新后的 `PATH`。
+
+体验接领流程时，在 **Parent** 点击 **I’m here**，切换到 **Display** 查看只读队列。再切到 **Teacher**，勾选当面核验身份后完成演示接领。返回 **Parent** 可查看完成状态。刷新页面会重置演示数据。
 
 ### 验证
 
@@ -66,7 +74,7 @@ npm run format:check
 npm run build
 ```
 
-运行 `npm run format` 可格式化第 01 阶段的源代码和配置文件。构建完成后，运行 `npm run preview` 可在本地预览 `dist/` 中的构建产物。
+运行 `npm run format` 可格式化源代码和配置文件。构建完成后，运行 `npm run preview` 可在本地预览 `dist/` 中的构建产物。
 
 ### 项目文档
 
