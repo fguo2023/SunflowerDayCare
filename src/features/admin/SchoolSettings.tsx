@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocale } from '../../app/locale';
 
 export function SchoolSettings({
   address,
@@ -7,14 +8,19 @@ export function SchoolSettings({
   address: string;
   onSave: (address: string) => void;
 }) {
+  const { t } = useLocale();
   const [draft, setDraft] = useState(address);
   const [feedback, setFeedback] = useState<'saved' | 'empty' | null>(null);
 
   return (
-    <>
-      <h1>School settings</h1>
+    <section
+      className="panel school-settings"
+      id="school-settings"
+      aria-labelledby="school-settings-heading"
+    >
+      <h2 id="school-settings-heading">{t('School settings', '园所设置')}</h2>
       <form
-        className="panel school-settings"
+        className="school-settings"
         onSubmit={(event) => {
           event.preventDefault();
           const nextAddress = draft.trim();
@@ -29,10 +35,13 @@ export function SchoolSettings({
         }}
       >
         <label className="school-address-label" htmlFor="school-address">
-          Daycare pickup address
+          {t('Daycare pickup address', '园所接领地址')}
         </label>
         <p className="pickup-status" id="school-address-help">
-          Enter a sample address for the parent pickup view in this demo tab.
+          {t(
+            'Enter a sample address for the parent pickup view in this demo tab.',
+            '填写示例地址后，当前演示标签页的家长端会显示该地址。',
+          )}
         </p>
         <textarea
           id="school-address"
@@ -48,14 +57,21 @@ export function SchoolSettings({
             setFeedback(null);
           }}
         />
-        {feedback === 'empty' && <p role="alert">Enter a pickup address.</p>}
+        {feedback === 'empty' && (
+          <p role="alert">{t('Enter a pickup address.', '请输入接领地址。')}</p>
+        )}
         {feedback === 'saved' && (
-          <p role="status">Pickup address saved for this demo tab.</p>
+          <p role="status">
+            {t(
+              'Pickup address saved for this demo tab.',
+              '接领地址已保存到当前演示标签页。',
+            )}
+          </p>
         )}
         <button className="primary-button" type="submit">
-          Save address
+          {t('Save address', '保存地址')}
         </button>
       </form>
-    </>
+    </section>
   );
 }

@@ -8,6 +8,12 @@ import {
   nextAutoClockOut,
 } from '../../src/features/attendance/demoAttendance';
 
+test('cannot confirm a handoff or clock out without a clock-in', () => {
+  const records = {};
+  expect(confirmAttendanceHandoff(records, 'avery', 1000)).toBe(records);
+  expect(clockOutChild(records, 'avery', 1000)).toBe(records);
+});
+
 test('a clock-in alone cannot create an automatic clock-out', () => {
   const records = clockInChild({}, 'avery', 1_000);
   expect(nextAutoClockOut(records)).toBeUndefined();
@@ -32,14 +38,18 @@ test('closes at one hour after confirmed handoff even if processed late', () => 
   });
 });
 
-test('keeps a manual clock-out and starts a fresh record on the next clock-in', () => {
+test('records the attendance timestamps without an operator and starts fresh on the next clock-in', () => {
   const records = confirmAttendanceHandoff(
     clockInChild({}, 'avery', 1_000),
     'avery',
     2_000,
   );
   const manual = clockOutChild(records, 'avery', 3_000);
-  expect(manual.avery?.clockOut).toEqual({ at: 3_000, method: 'manual' });
+  expect(manual.avery).toEqual({
+    clockInAt: 1_000,
+    handoffAt: 2_000,
+    clockOut: { at: 3_000, method: 'manual' },
+  });
   expect(clockOutDueChildren(manual, 2 * autoClockOutDelay)).toBe(manual);
   expect(clockInChild(manual, 'avery', 2 * autoClockOutDelay).avery).toEqual({
     clockInAt: 2 * autoClockOutDelay,

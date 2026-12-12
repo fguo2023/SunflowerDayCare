@@ -1,216 +1,87 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocale } from '../../app/locale';
 import {
-  getSchoolTime,
-  resolveSchoolPickupTime,
-  schoolClock,
+  pickupEstimateFromMinutes,
+  pickupMinutesRemaining,
 } from './schoolPickupTime';
+import { usePickupClock } from './usePickupClock';
 
-const fields = [
-  {
-    key: 'hour',
-    label: 'Hour',
-    options: Array.from({ length: 12 }, (_, i) => String(i + 1)),
-  },
-  {
-    key: 'minute',
-    label: 'Minute',
-    options: Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')),
-  },
-  { key: 'period', label: 'AM or PM', options: ['AM', 'PM'] },
-] as const;
+const presets = [5, 10, 15, 20, 30, 45, 60, 90];
 
-function prefersTimeWheel() {
-  if (typeof navigator === 'undefined') return false;
+function PickupEstimateValue({ expectedAt }: { expectedAt: Date }) {
+  const { t } = useLocale();
+  const now = usePickupClock();
+  const remaining = pickupMinutesRemaining(expectedAt, now);
 
-  return (
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  );
+  return remaining > 0
+    ? t(`${remaining} min remaining`, `还剩 ${remaining} 分钟`)
+    : t('Estimated arrival time reached.', '预计到园时间已到。');
 }
 
-type TimeControlProps = {
-  label: string;
-  options: readonly string[];
-  value: string;
-  onChange: (value: string) => void;
-};
-
-function TimeSelect({ label, options, value, onChange }: TimeControlProps) {
-  return (
-    <label className="time-control">
-      {label}
-      <select
-        value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function TimeWheel({ label, options, value, onChange }: TimeControlProps) {
-  const id = useId();
-  const wheelRef = useRef<HTMLDivElement>(null);
-  const initialIndex = useRef(options.indexOf(value));
-
-  useLayoutEffect(() => {
-    const wheel = wheelRef.current;
-    const row = wheel?.firstElementChild;
-    if (wheel && row)
-      wheel.scrollTop =
-        initialIndex.current * row.getBoundingClientRect().height;
-  }, []);
-
-  function choose(index: number) {
-    const wheel = wheelRef.current;
-    const row = wheel?.firstElementChild;
-    if (!wheel || !row) return;
-
-    wheel.scrollTop = index * row.getBoundingClientRect().height;
-    onChange(options[index]);
-  }
-
-  function handleKeys(event: KeyboardEvent<HTMLDivElement>) {
-    let index = options.indexOf(value);
-    switch (event.key) {
-      case 'ArrowUp':
-        index = Math.max(0, index - 1);
-        break;
-      case 'ArrowDown':
-        index = Math.min(options.length - 1, index + 1);
-        break;
-      case 'Home':
-        index = 0;
-        break;
-      case 'End':
-        index = options.length - 1;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    choose(index);
-  }
-
-  return (
-    <div className="time-control">
-      <span id={`${id}-label`}>{label}</span>
-      <div
-        ref={wheelRef}
-        className="time-wheel"
-        role="listbox"
-        aria-labelledby={`${id}-label`}
-        aria-activedescendant={`${id}-${value}`}
-        tabIndex={0}
-        onKeyDown={handleKeys}
-        onScroll={({ currentTarget }) => {
-          const row = currentTarget.firstElementChild;
-          if (!row) return;
-
-          const index = Math.round(
-            currentTarget.scrollTop / row.getBoundingClientRect().height,
-          );
-          const option = options[index];
-          if (option !== undefined && option !== value) onChange(option);
-        }}
-      >
-        {options.map((option, index) => (
-          <div
-            key={option}
-            id={`${id}-${option}`}
-            className="time-wheel-option"
-            role="option"
-            aria-selected={option === value}
-            onClick={() => choose(index)}
-          >
-            {option}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PickupTimeEditor({
+function CustomMinutesEditor({
   value,
-  onSave,
+  onConfirm,
   onCancel,
 }: {
   value: Date | null;
-  onSave: (time: Date) => void;
+  onConfirm: (minutes: number) => void;
   onCancel: () => void;
 }) {
-  const [draft, setDraft] = useState(() => getSchoolTime(value ?? new Date()));
-  const [invalidTime, setInvalidTime] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
-  const TimeControl = prefersTimeWheel() ? TimeWheel : TimeSelect;
+  const { t } = useLocale();
+  const [minutes, setMinutes] = useState(() =>
+    value ? Math.max(1, pickupMinutesRemaining(value, Date.now())) : 15,
+  );
+  const stepperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    formRef.current
-      ?.querySelector<HTMLElement>('select, [role="listbox"]')
-      ?.focus();
+    stepperRef.current?.focus();
   }, []);
 
   return (
     <form
-      ref={formRef}
       className="pickup-time-editor"
       onSubmit={(event) => {
         event.preventDefault();
-        const expectedAt = resolveSchoolPickupTime(draft, new Date());
-        if (expectedAt) onSave(expectedAt);
-        else setInvalidTime(true);
+        onConfirm(minutes);
       }}
     >
-      <p className="pickup-status">Choose a time for today in Pacific Time.</p>
       <div
-        className="pickup-time-fields"
+        ref={stepperRef}
+        className="pickup-minute-stepper"
         role="group"
-        aria-label="School pickup time in Pacific Time"
+        aria-label={t('Adjust arrival minutes', '调整到园时间')}
+        tabIndex={-1}
       >
-        {fields.map(({ key, label, options }) => (
-          <TimeControl
-            key={key}
-            label={label}
-            options={options}
-            value={draft[key]}
-            onChange={(next) => {
-              setDraft((time) => ({ ...time, [key]: next }));
-              setInvalidTime(false);
-            }}
-          />
-        ))}
+        <button
+          className="secondary-button"
+          type="button"
+          aria-label={t('Subtract one minute', '减少 1 分钟')}
+          disabled={minutes === 1}
+          onClick={() => setMinutes((current) => Math.max(1, current - 1))}
+        >
+          −
+        </button>
+        <output>{t(`${minutes} min`, `${minutes} 分钟`)}</output>
+        <button
+          className="secondary-button"
+          type="button"
+          aria-label={t('Add one minute', '增加 1 分钟')}
+          onClick={() => setMinutes((current) => current + 1)}
+        >
+          +
+        </button>
       </div>
-      {invalidTime && (
-        <p role="alert">
-          Choose another time. This time is skipped today when the clocks
-          change.
-        </p>
-      )}
       <div className="pickup-time-buttons">
         <button className="secondary-button" type="button" onClick={onCancel}>
-          Cancel
+          {t('Cancel', '取消')}
         </button>
         <button className="primary-button" type="submit">
-          Save time
+          {t('Start countdown', '开始倒计时')}
         </button>
       </div>
     </form>
   );
 }
-
-const locationMessages = {
-  requesting: 'Waiting for your device’s location…',
-  received: 'Location received. Choose an estimated pickup time for this demo.',
-  denied: 'Location permission was declined. You can choose a pickup time.',
-  unavailable: 'Location is unavailable here. You can choose a pickup time.',
-};
 
 export function PickupTimePicker({
   value,
@@ -219,116 +90,131 @@ export function PickupTimePicker({
   value: Date | null;
   onSave: (time: Date) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [locationStatus, setLocationStatus] = useState<
-    keyof typeof locationMessages | null
-  >(null);
-  const locationRequest = useRef(0);
-  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const { t } = useLocale();
+  const [selection, setSelection] = useState<number | 'custom' | null>(null);
+  const customButtonRef = useRef<HTMLButtonElement>(null);
+  const presetButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
 
   useEffect(() => {
-    if (editing || !returnFocus.current) return;
-    editButtonRef.current?.focus();
-    returnFocus.current = false;
-  }, [editing]);
+    if (typeof selection === 'number') {
+      cancelButtonRef.current?.focus({ preventScroll: true });
+    } else if (selection === null && returnFocus.current) {
+      (presetButtonRef.current ?? customButtonRef.current)?.focus();
+      returnFocus.current = false;
+      presetButtonRef.current = null;
+    }
+  }, [selection]);
 
   function closeEditor() {
     returnFocus.current = true;
-    setEditing(false);
-    setLocationStatus(null);
+    setSelection(null);
   }
 
-  function editManually() {
-    locationRequest.current += 1;
-    setLocationStatus(null);
-    setEditing(true);
-  }
-
-  function requestLocation() {
-    const request = ++locationRequest.current;
-
-    function finish(status: 'received' | 'denied' | 'unavailable') {
-      if (request !== locationRequest.current) return;
-      setLocationStatus(status);
-      setEditing(true);
-    }
-
-    const geolocation = navigator.geolocation;
-    if (!window.isSecureContext || !geolocation) {
-      finish('unavailable');
-      return;
-    }
-
-    setLocationStatus('requesting');
-    geolocation.getCurrentPosition(
-      () => finish('received'),
-      (error) =>
-        finish(
-          error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable',
-        ),
-      { maximumAge: 0, timeout: 10_000 },
-    );
+  function startCountdown(minutes: number) {
+    onSave(pickupEstimateFromMinutes(minutes, Date.now()));
+    closeEditor();
   }
 
   return (
     <section
       className="panel pickup-time-panel"
       aria-labelledby="pickup-time-heading"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && typeof selection === 'number') {
+          event.preventDefault();
+          closeEditor();
+        }
+      }}
     >
       <div className="pickup-time-summary">
-        <h2 id="pickup-time-heading">Expected pickup time</h2>
+        <h2 id="pickup-time-heading">{t('Pickup countdown', '接领倒计时')}</h2>
         <p role="status" className="pickup-status">
-          {value
-            ? `${schoolClock.format(value)} Pacific Time`
-            : 'No time set · Pacific Time'}
+          {value ? (
+            <PickupEstimateValue key={value.getTime()} expectedAt={value} />
+          ) : (
+            t('No estimate set.', '尚未设置预计到园时间。')
+          )}
         </p>
       </div>
 
-      {!editing && (
-        <div className="pickup-methods">
+      {selection !== 'custom' && (
+        <>
+          <fieldset className="pickup-presets">
+            <legend>
+              {t('How many minutes until you arrive?', '您还有几分钟到园？')}
+            </legend>
+            <div className="pickup-minute-options">
+              {presets.map((minutes) => (
+                <button
+                  className="secondary-button"
+                  key={minutes}
+                  type="button"
+                  aria-pressed={selection === minutes}
+                  onClick={(event) => {
+                    presetButtonRef.current = event.currentTarget;
+                    setSelection(minutes);
+                  }}
+                >
+                  {t(`${minutes} min`, `${minutes} 分钟`)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {typeof selection === 'number' && (
+            <section
+              className="pickup-time-confirmation"
+              aria-labelledby="pickup-confirmation-heading"
+            >
+              <h3 id="pickup-confirmation-heading">
+                {value
+                  ? t(
+                      `Set a new ${selection}-minute countdown?`,
+                      `将倒计时重新设为 ${selection} 分钟？`,
+                    )
+                  : t(
+                      `Start a ${selection}-minute countdown?`,
+                      `开始 ${selection} 分钟的倒计时？`,
+                    )}
+              </h3>
+              <div className="pickup-time-buttons">
+                <button
+                  ref={cancelButtonRef}
+                  className="secondary-button"
+                  type="button"
+                  onClick={closeEditor}
+                >
+                  {t('Cancel', '取消')}
+                </button>
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() => startCountdown(selection)}
+                >
+                  {t('Confirm countdown', '确认倒计时')}
+                </button>
+              </div>
+            </section>
+          )}
           <button
-            ref={editButtonRef}
-            className="primary-button"
+            ref={customButtonRef}
+            className="secondary-button pickup-custom-button"
             type="button"
-            onClick={editManually}
+            onClick={() => {
+              presetButtonRef.current = null;
+              setSelection('custom');
+            }}
           >
-            {value ? 'Change pickup time' : 'Pickup with a time'}
+            {t('Custom minutes', '自定义分钟数')}
           </button>
-          <button
-            className="secondary-button"
-            type="button"
-            aria-describedby="pickup-location-help"
-            disabled={locationStatus === 'requesting'}
-            onClick={requestLocation}
-          >
-            Pickup with my location
-          </button>
-        </div>
+        </>
       )}
 
-      {!editing && (
-        <p
-          className="pickup-location-note pickup-status"
-          id="pickup-location-help"
-        >
-          Location is optional. This demo discards the coordinates and uses a
-          manually chosen pickup time.
-        </p>
-      )}
-      {locationStatus && (
-        <p className="pickup-location-note pickup-status" role="status">
-          {locationMessages[locationStatus]}
-        </p>
-      )}
-
-      {editing && (
-        <PickupTimeEditor
+      {selection === 'custom' && (
+        <CustomMinutesEditor
           value={value}
-          onSave={(time) => {
-            onSave(time);
-            closeEditor();
-          }}
+          onConfirm={startCountdown}
           onCancel={closeEditor}
         />
       )}

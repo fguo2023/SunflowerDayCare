@@ -1,16 +1,13 @@
 import { useState } from 'react';
-import { schoolClock } from '../pickup/schoolPickupTime';
-import { autoClockOutAt, type DemoAttendance } from './demoAttendance';
+import { useLocale } from '../../app/locale';
+import { SchoolTime } from '../pickup/SchoolTime';
+import {
+  autoClockOutAt,
+  type ClockOutTiming,
+  type DemoAttendance,
+} from './demoAttendance';
 
 type AttendanceChild = { id: string; name: string; classroom: string };
-
-function AttendanceTime({ at }: { at: number }) {
-  return (
-    <time dateTime={new Date(at).toISOString()}>
-      {schoolClock.format(at)} PT
-    </time>
-  );
-}
 
 function ClockOutAction({
   child,
@@ -19,16 +16,19 @@ function ClockOutAction({
 }: {
   child: AttendanceChild;
   handoffConfirmed: boolean;
-  onClockOut: (childId: string) => void;
+  onClockOut: (childId: string, timing: ClockOutTiming) => void;
 }) {
+  const { t } = useLocale();
   const [confirming, setConfirming] = useState(false);
 
   if (confirming && !handoffConfirmed) {
     return (
       <div className="clock-out-confirmation">
         <p>
-          Confirm that you verified the pickup person’s identity in person and
-          handed over the child.
+          {t(
+            'Confirm that you verified the pickup person’s identity in person and handed over the child.',
+            '请确认您已当面核验接领人的身份，并已完成孩子的交接。',
+          )}
         </p>
         <div className="board-links">
           <button
@@ -37,14 +37,21 @@ function ClockOutAction({
             autoFocus
             onClick={() => setConfirming(false)}
           >
-            Cancel
+            {t('Cancel', '取消')}
+          </button>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => onClockOut(child.id, 'after-delay')}
+          >
+            {t('Clock out in 1 hour', '1 小时后自动签退')}
           </button>
           <button
             className="primary-button"
             type="button"
-            onClick={() => onClockOut(child.id)}
+            onClick={() => onClockOut(child.id, 'now')}
           >
-            Confirm clock out
+            {t('Confirm clock out', '确认签退')}
           </button>
         </div>
       </div>
@@ -55,13 +62,13 @@ function ClockOutAction({
     <button
       className="primary-button"
       type="button"
-      aria-label={`Clock out ${child.name}`}
+      aria-label={t(`Clock out ${child.name}`, `为 ${child.name} 签退`)}
       onClick={() => {
-        if (handoffConfirmed) onClockOut(child.id);
+        if (handoffConfirmed) onClockOut(child.id, 'now');
         else setConfirming(true);
       }}
     >
-      Clock out
+      {t('Clock out', '签退')}
     </button>
   );
 }
@@ -75,20 +82,28 @@ export function AttendancePanel({
   roster: AttendanceChild[];
   records: DemoAttendance;
   onClockIn: (childId: string) => void;
-  onClockOut?: (childId: string) => void;
+  onClockOut?: (childId: string, timing: ClockOutTiming) => void;
 }) {
+  const { t } = useLocale();
   return (
     <section
       className="panel attendance-panel"
       id="attendance"
       aria-labelledby="attendance-heading"
     >
-      <h2 id="attendance-heading">Attendance</h2>
-      <p className="pickup-status">
-        Clock out after pickup. The demo automatically clocks out one hour after
-        a confirmed handoff.
-      </p>
-      <ul className="attendance-roster" aria-label="Attendance roster">
+      <h2 id="attendance-heading">{t('Attendance', '考勤')}</h2>
+      {onClockOut && (
+        <p className="pickup-status">
+          {t(
+            'After pickup, confirm the handoff to clock out now or in one hour.',
+            '完成接领后，请确认交接，再选择立即签退或一小时后自动签退。',
+          )}
+        </p>
+      )}
+      <ul
+        className="attendance-roster"
+        aria-label={t('Attendance roster', '考勤名单')}
+      >
         {roster.map((child) => {
           const entry = records[child.id];
           const clockedIn = entry && !entry.clockOut;
@@ -105,41 +120,46 @@ export function AttendancePanel({
                 {entry ? (
                   <>
                     <p>
-                      Clocked in at <AttendanceTime at={entry.clockInAt} />
+                      {t('Clocked in at ', '签到时间 ')}
+                      <SchoolTime at={entry.clockInAt} />
                     </p>
                     {entry.handoffAt !== undefined && (
                       <p>
-                        Pickup completed at{' '}
-                        <AttendanceTime at={entry.handoffAt} />
+                        {t('Pickup completed at ', '交接时间 ')}
+                        <SchoolTime at={entry.handoffAt} />
                       </p>
                     )}
                     {entry.clockOut ? (
                       <p className="attendance-result">
                         {entry.clockOut.method === 'automatic'
-                          ? 'Automatically clocked out at '
-                          : 'Clocked out at '}
-                        <AttendanceTime at={entry.clockOut.at} />
+                          ? t('Automatically clocked out at ', '自动签退时间 ')
+                          : t('Clocked out at ', '签退时间 ')}
+                        <SchoolTime at={entry.clockOut.at} />
                       </p>
                     ) : (
                       deadline !== undefined && (
                         <p>
-                          Auto clock-out at <AttendanceTime at={deadline} />
+                          {t('Auto clock-out at ', '预计自动签退时间 ')}
+                          <SchoolTime at={deadline} />
                         </p>
                       )
                     )}
                   </>
                 ) : (
-                  <p>Awaiting clock-in</p>
+                  <p>{t('Awaiting clock-in', '等待签到')}</p>
                 )}
               </div>
               {!clockedIn ? (
                 <button
                   className="primary-button"
                   type="button"
-                  aria-label={`Clock in ${child.name}`}
+                  aria-label={t(
+                    `Clock in ${child.name}`,
+                    `为 ${child.name} 签到`,
+                  )}
                   onClick={() => onClockIn(child.id)}
                 >
-                  Clock in
+                  {t('Clock in', '签到')}
                 </button>
               ) : (
                 onClockOut && (

@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明)
 
-A lightweight daycare pickup and communication PWA for Sunflower Daycare. Architecture baseline v1.1. The local demo includes parent, teacher, and display views backed by fictional data in the current tab.
+A lightweight daycare pickup PWA for Sunflower Daycare. Architecture baseline v1.1. The local demo includes parent, teacher, and display views backed by fictional data in the current tab. Messaging development is deferred until after the app goes into use.
 
 ## Start here
 1. Install Node.js 24 LTS with npm 11, and Git. Phase 01 was verified with Node.js 24.24.0 and npm 11.21.3. Use a private Git repository.
@@ -18,7 +18,17 @@ A lightweight daycare pickup and communication PWA for Sunflower Daycare. Archit
 
 In Windows PowerShell, you can run `npm.cmd ci` and `npm.cmd run dev`. After installing Node.js, reopen VS Code so its integrated terminal picks up the updated `PATH`.
 
-To try pickup, open **Parent** and select **I’m here**. Open **Display** to see the read-only queue. In **Teacher**, acknowledge the in-person identity check before completing the demo pickup. Return to **Parent** to see the completed state. Reloading the page resets the demo.
+Run `npm run build` followed by `npm run preview`, then open `http://localhost:4173/admin` on the computer running Vite. The local admin preview has the teacher, parent and student directories, role access, and the screen gallery at `/preview`.
+
+Select **中文** or **English** in the header to switch the interface on any page. The browser remembers your language choice.
+
+In **Role access**, enter an address reachable by the phones and TV to generate the teacher and parent QR codes and the TV link. With the loopback preview still running for admin access, start the synthetic Wi-Fi preview with `npm run preview -- --host <Wi-Fi IPv4 address> --port 4173 --strictPort --bypass-lock` and use `http://<Wi-Fi IPv4 address>:4173` in the form. The shared preview exposes standalone teacher and parent views and a read-only TV view. Firebase sign-in, role enforcement and cross-device data sync are planned for later phases.
+
+To try a shared attendance and pickup flow locally, use the **Open** buttons under **Role access** and the browser’s Back button to move between role views in the same tab. Reloading or opening a separate tab starts a fresh demo.
+
+The teacher preview asks for a sample name before showing attendance. Teachers can clock a child out after confirming the handoff. The attendance record contains the child's timestamps and clock-out method. Admin can add a teacher to the sample directory using a name alone.
+
+The TV preview shows 12 sample students on a 16:9 board. Checked-in students are first, and pickup arrivals and countdowns appear on each child's card.
 
 ## Verification
 
@@ -45,7 +55,7 @@ Project name and branding are provisional.
 
 ## 中文说明
 
-Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应用（PWA），用于协调接孩子的流程和家园沟通。架构基线为 v1.1。本地演示包含家长端、教师端和接领显示屏，使用当前浏览器标签页中的虚构数据。项目名称和品牌暂定。
+Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应用（PWA），用于协调接孩子的流程。架构基线为 v1.1。本地演示包含家长端、教师端和接领显示屏，使用当前浏览器标签页中的虚构数据。消息功能等软件投入使用后再开发。项目名称和品牌暂定。
 
 ### 快速开始
 
@@ -62,7 +72,17 @@ Sunflower Connect 是为 Sunflower Daycare 设计的轻量级渐进式网页应�
 
 在 Windows PowerShell 中也可运行 `npm.cmd ci` 和 `npm.cmd run dev`。安装 Node.js 后，请退出并重新打开 VS Code，让集成终端读取更新后的 `PATH`。
 
-体验接领流程时，在 **Parent** 点击 **I’m here**，切换到 **Display** 查看只读队列。再切到 **Teacher**，勾选当面核验身份后完成演示接领。返回 **Parent** 可查看完成状态。刷新页面会重置演示数据。
+依次运行 `npm run build` 和 `npm run preview`，然后在运行 Vite 的电脑上打开 `http://localhost:4173/admin`。本机管理预览有教师、家长、学生名册和各端入口，也可进入 `/preview` 浏览页面模板。
+
+任意页面的顶部都可以点击 **中文** 或 **English** 切换界面语言。浏览器会记住语言选择。
+
+在 **各端入口** 填写手机和电视能访问的预览地址，即可生成教师与家长各自的二维码及 TV 链接。保持本机管理预览运行，另开终端执行 `npm run preview -- --host <Wi-Fi IPv4 地址> --port 4173 --strictPort --bypass-lock`，再在表单填入 `http://<Wi-Fi IPv4 地址>:4173`。共享地址上的教师和家长各有独立页面，TV 页面只读。Firebase 登录、角色授权和跨设备数据同步留待后续阶段。
+
+体验同一份演示数据时，通过 **各端入口** 的打开按钮进入角色页，再用浏览器的返回按钮回到管理页。刷新或打开新标签页会重置演示数据。
+
+教师端填写一个示例姓名即可进入考勤。老师确认交接后可以为孩子签退，学生考勤记录只保存签到、交接、签退时间和签退方式。管理端新增教师时也只需填写姓名。
+
+TV 预览用 16:9 看板展示 12 名示例学生，已签到的孩子排在最前面。家长到达状态和接领倒计时显示在对应孩子的卡片上。
 
 ### 验证
 

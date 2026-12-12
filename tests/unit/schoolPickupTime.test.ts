@@ -1,34 +1,32 @@
 import { expect, test } from 'vitest';
 import {
   formatPickupCountdown,
+  pickupEstimateFromMinutes,
+  pickupMinutesRemaining,
   pickupSecondsRemaining,
-  resolveSchoolPickupTime,
 } from '../../src/features/pickup/schoolPickupTime';
 
-test('resolves the selected time on the current school date', () => {
-  const now = new Date('2026-12-12T02:00:00Z');
-  const expectedAt = resolveSchoolPickupTime(
-    { hour: '4', minute: '27', period: 'PM' },
-    now,
-  );
-  expect(expectedAt?.toISOString()).toBe('2026-12-12T00:27:00.000Z');
-  expect(pickupSecondsRemaining(expectedAt!, now.getTime())).toBe(0);
+test('adds the selected duration from the moment the parent starts the estimate', () => {
+  const now = Date.parse('2026-12-12T07:55:23Z');
+  const expectedAt = pickupEstimateFromMinutes(10, now);
+  expect(expectedAt.toISOString()).toBe('2026-12-12T08:05:23.000Z');
+  expect(pickupSecondsRemaining(expectedAt, now)).toBe(600);
 });
 
-test('rejects a local time skipped during the spring clock change', () => {
-  const now = new Date('2026-03-08T16:00:00Z');
-  expect(
-    resolveSchoolPickupTime({ hour: '2', minute: '30', period: 'AM' }, now),
-  ).toBeNull();
+test('keeps the full countdown across a school clock change', () => {
+  const now = Date.parse('2026-03-08T09:55:00Z');
+  const expectedAt = pickupEstimateFromMinutes(15, now);
+  expect(expectedAt.toISOString()).toBe('2026-03-08T10:10:00.000Z');
+  expect(pickupSecondsRemaining(expectedAt, now)).toBe(900);
 });
 
-test('uses the next occurrence when the clock repeats a time', () => {
-  const now = new Date('2026-11-01T08:45:00Z');
-  const expectedAt = resolveSchoolPickupTime(
-    { hour: '1', minute: '30', period: 'AM' },
-    now,
-  );
-  expect(expectedAt?.toISOString()).toBe('2026-11-01T09:30:00.000Z');
+test('rounds the parent countdown to remaining minutes and stops at zero', () => {
+  const now = Date.parse('2026-12-11T23:20:00Z');
+  const expectedAt = pickupEstimateFromMinutes(15, now);
+  expect(pickupMinutesRemaining(expectedAt, now + 59_999)).toBe(15);
+  expect(pickupMinutesRemaining(expectedAt, now + 60_000)).toBe(14);
+  expect(pickupMinutesRemaining(expectedAt, now + 899_999)).toBe(1);
+  expect(pickupMinutesRemaining(expectedAt, now + 900_000)).toBe(0);
 });
 
 test('counts down to zero and formats hour-long ETAs', () => {

@@ -1,4 +1,5 @@
 export const autoClockOutDelay = 60 * 60 * 1_000;
+export type ClockOutTiming = 'now' | 'after-delay';
 
 type AttendanceEntry = {
   clockInAt: number;
