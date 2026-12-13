@@ -70,6 +70,12 @@ npm run build
 
 Use `npm run format` to format source and configuration files. Use `npm run preview` after building to serve `dist/` locally.
 
+### Firebase emulator tests
+
+Install Java 21 and Firebase CLI, then run `npm run firebase:test`. It starts the local Auth and Firestore emulators, seeds fictional records for two schools, verifies authentication and default access denial, and shuts the emulators down.
+
+To inspect the seeded records, keep `npm run firebase:emulators` running in one terminal and run `npm run firebase:verify` in another. Open the [Emulator Suite UI](http://127.0.0.1:4000). The SDK test client uses the demo project `demo-sunflower-connect`; the parent, teacher and TV screens continue using the existing preview data while role rules and pickup integration are developed.
+
 ## Documents
 - REQUIREMENTS: scope and acceptance criteria
 - ARCHITECTURE / TECH_STACK: boundaries and tooling
@@ -151,6 +157,21 @@ npm run build
 ```
 
 运行 `npm run format` 可格式化源代码和配置文件。构建完成后，运行 `npm run preview` 可在本地预览 `dist/` 中的构建产物。
+
+#### Firebase 模拟器测试
+
+安装 Java 21 和 Firebase CLI 后，在项目目录运行 `npm run firebase:test`。命令会启动本机 Auth 与 Firestore 模拟器，导入两个虚构园所的示例数据，验证登录与默认拒绝的规则，然后关闭模拟器。
+
+本机的便携 Java 21 位于 `%LOCALAPPDATA%\SunflowerConnect\Java21`。在 Git Bash 中按上方的 Node.js 方式进入项目后，可为当前终端选用已验证的 Java 版本。
+
+```bash
+export JAVA_HOME="$(cygpath -w "$(cygpath -u "$LOCALAPPDATA")/SunflowerConnect/Java21/jdk-21.0.13.1+2")"
+export PATH="$(cygpath -u "$JAVA_HOME")/bin:$PATH"
+java -version
+npm run firebase:test
+```
+
+需要浏览示例数据时，在一个终端运行 `npm run firebase:emulators`，另开终端运行 `npm run firebase:verify`，再打开[模拟器管理页](http://127.0.0.1:4000)。SDK 测试客户端使用演示项目 `demo-sunflower-connect`。家长、教师和 TV 界面现阶段继续使用原有预览数据，业务同步将在角色规则与接领阶段接入。
 
 ### 项目文档
 

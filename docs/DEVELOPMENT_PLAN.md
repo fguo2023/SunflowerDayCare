@@ -6,7 +6,7 @@
 
 - [x] 第 02 阶段 · [界面框架](../tasks/02-ui-shell.md) — 家长端、教师端和显示屏演示已通过手机和桌面宽度的 Chrome 检查，全部使用虚构数据。
 
-- [ ] 第 03 阶段 · [Firebase 模拟器](../tasks/03-firebase-emulator.md) — 本地应用仅连接模拟器，初始数据可重复导入，且不访问生产环境。
+- [x] 第 03 阶段 · [Firebase 模拟器](../tasks/03-firebase-emulator.md) — 测试客户端仅连接本机 Auth 和 Firestore，两个园所的合成数据可重复导入，默认规则拒绝客户端读写。
 
 - [ ] 第 04 阶段 · [身份验证与安全](../tasks/04-auth-and-security.md) — 拒绝跨租户访问、权限已撤销的访问、未通过身份验证的访问及权限提升尝试。
 

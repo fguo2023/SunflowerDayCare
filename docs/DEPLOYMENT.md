@@ -2,7 +2,7 @@
 
 ## 本地和持续集成
 
-本地依次运行 `npm ci`、`npm run dev` 和 `firebase emulators:start --only auth,firestore`，使用演示项目 ID 和明确指定的模拟器配置。
+本地运行 `npm ci` 安装依赖，运行 `npm run dev` 查看现有界面预览。运行 `npm run firebase:test` 启动 Auth 和 Firestore 模拟器并执行集成测试。需要保持模拟器运行时使用 `npm run firebase:emulators`，再用 `npm run firebase:verify` 导入并验证合成数据。命令指定演示项目 `demo-sunflower-connect`，配置中的模拟器仅监听本机。
 
 持续集成（CI）运行 `npm ci`、lint、类型检查、单元测试、模拟器安全测试、Playwright 和构建。遵循最小权限原则，固定 GitHub Actions 版本，禁止在拉取请求中使用生产密钥。Firebase 配置值无需作为授权密钥保密，特权密钥必须保密。验证环境选择。测试缺少模拟器配置时应停止运行并报错。
 
