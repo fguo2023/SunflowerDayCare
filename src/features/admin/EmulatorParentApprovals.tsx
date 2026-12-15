@@ -19,7 +19,8 @@ import {
 import { createStudent, renameStudent } from './studentRoster';
 import { AdminNavigation } from './AdminNavigation';
 import { RoleAccess } from './RoleAccess';
-import { OpeningTimeSettings, SchoolSettings } from './SchoolSettings';
+import { SchoolSettings } from './SchoolSettings';
+import { OpeningTimeSettings } from './OpeningTimeSettings';
 import { saveSchoolAddress, watchSchoolAddress } from './schoolAddress';
 import { saveOpeningTime, watchOpeningTime } from './schoolOpeningTime';
 

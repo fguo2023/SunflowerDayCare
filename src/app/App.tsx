@@ -11,10 +11,8 @@ import {
   type DirectoryDetails,
 } from '../features/admin/demoDirectory';
 import { RoleAccess } from '../features/admin/RoleAccess';
-import {
-  OpeningTimeSettings,
-  SchoolSettings,
-} from '../features/admin/SchoolSettings';
+import { SchoolSettings } from '../features/admin/SchoolSettings';
+import { OpeningTimeSettings } from '../features/admin/OpeningTimeSettings';
 import { AttendanceDisplay } from '../features/attendance/AttendanceDisplay';
 import { AttendanceHistory } from '../features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../features/attendance/AttendancePanel';

@@ -4,12 +4,7 @@ import {
   setDoc,
   type DocumentReference,
 } from 'firebase/firestore';
-
-const openingTimePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-export function isValidOpeningTime(value: string) {
-  return openingTimePattern.test(value);
-}
+import { isValidOpeningTime } from './openingTime';
 
 export function watchOpeningTime(
   school: DocumentReference,
