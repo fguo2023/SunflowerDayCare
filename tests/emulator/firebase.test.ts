@@ -579,6 +579,17 @@ test('school staff share daily attendance and cannot forge its dates or transiti
             student.id,
           ),
         ),
+        deleteDoc(
+          doc(
+            db,
+            'schools',
+            school.id,
+            'displayClockOutDays',
+            day,
+            'records',
+            student.id,
+          ),
+        ),
       ]);
     });
   }
@@ -821,6 +832,9 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
       batch.delete(
         doc(schoolRef, 'displayAttendanceDays', day, 'records', student.id),
       );
+      batch.delete(
+        doc(schoolRef, 'displayClockOutDays', day, 'records', student.id),
+      );
       for (const requestId of requestIds)
         batch.delete(doc(schoolRef, 'pickupRequests', requestId));
       await batch.commit();
@@ -964,6 +978,12 @@ test('guardians share a server-timed countdown with only the school display, and
       for (const path of [tv.path, teacherRecord.path, student.path])
         batch.delete(doc(db, path));
       batch.delete(doc(schoolRef, 'displayRoster', student.id));
+      batch.delete(
+        doc(schoolRef, 'displayAttendanceDays', day, 'records', student.id),
+      );
+      batch.delete(
+        doc(schoolRef, 'displayClockOutDays', day, 'records', student.id),
+      );
       for (const { uid } of guardians) {
         batch.delete(doc(db, 'users', uid));
         batch.delete(doc(schoolRef, 'parentApplications', uid));

@@ -14,7 +14,10 @@ import {
 } from '../pickup/firebasePickupRequests';
 import type { DemoAttendance } from './demoAttendance';
 import { AttendanceDisplay, type DisplayChild } from './AttendanceDisplay';
-import { watchDisplayAttendance } from './firebaseAttendance';
+import {
+  watchDisplayAttendance,
+  watchDisplayClockOuts,
+} from './firebaseAttendance';
 import { useSchoolDay } from './useSchoolDay';
 
 const { auth, firestore } = createEmulatorClient('sunflower-local-display');
@@ -27,6 +30,8 @@ export default function EmulatorDisplayRoster() {
     { id: string; label: string }[] | 'offline' | 'failed'
   >('offline');
   const [attendance, setAttendance] = useState<Feed<DemoAttendance>>('offline');
+  const [lastClockOuts, setLastClockOuts] =
+    useState<Feed<ReadonlyMap<string, number>>>('offline');
   const [pickups, setPickups] = useState<Feed<ActivePickup[]>>('offline');
   const [estimates, setEstimates] =
     useState<Feed<ReadonlyMap<string, Date>>>('offline');
@@ -36,6 +41,7 @@ export default function EmulatorDisplayRoster() {
   function reconnect() {
     setStudents('offline');
     setAttendance('offline');
+    setLastClockOuts('offline');
     setPickups('offline');
     setEstimates('offline');
     setAttempt((current) => current + 1);
@@ -113,26 +119,42 @@ export default function EmulatorDisplayRoster() {
   useEffect(() => {
     if (!Array.isArray(students)) {
       setAttendance('offline');
+      setLastClockOuts('offline');
       return;
     }
     setAttendance('offline');
-    return watchDisplayAttendance(
+    setLastClockOuts('offline');
+    const ids = students.map(({ id }) => id);
+    const stopAttendance = watchDisplayAttendance(
       school,
       day,
-      students.map(({ id }) => id),
+      ids,
       (records) => setAttendance(records ?? 'offline'),
       () => setAttendance('failed'),
     );
+    const stopClockOuts = watchDisplayClockOuts(
+      school,
+      day,
+      ids,
+      (records) => setLastClockOuts(records ?? 'offline'),
+      () => setLastClockOuts('failed'),
+    );
+    return () => {
+      stopAttendance();
+      stopClockOuts();
+    };
   }, [students, day]);
 
   const failed =
     students === 'failed' ||
     attendance === 'failed' ||
+    lastClockOuts === 'failed' ||
     pickups === 'failed' ||
     estimates === 'failed';
   const connecting =
     students === 'offline' ||
     attendance === 'offline' ||
+    lastClockOuts === 'offline' ||
     pickups === 'offline' ||
     estimates === 'offline';
   if (failed || connecting) {
@@ -205,6 +227,7 @@ export default function EmulatorDisplayRoster() {
       records={attendanceRecords}
       arrivals={arrivals}
       upcoming={upcoming}
+      lastClockOuts={lastClockOuts as ReadonlyMap<string, number>}
     />
   );
 }

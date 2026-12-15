@@ -177,5 +177,6 @@ test('only the staff confirmation writes the clock-out, and a new visit starts f
   expect(clockInChild(signedOut, 'avery', 7_300_000).avery).toEqual({
     clockInAt: 7_300_000,
     firstClockInAt: 1_000,
+    lastClockOutAt: 7_200_000,
   });
 });

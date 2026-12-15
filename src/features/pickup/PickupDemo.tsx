@@ -596,10 +596,15 @@ export function PickupBoard({
   pickupClockOut?: PickupClockOut;
 }) {
   const { t } = useLocale();
+  const isPending = ({ child }: { child: DemoChild }) =>
+    !pickupClockOut?.records[child.id]?.clockOut;
+  const pendingArrivals = queue.filter(isPending);
+  const pendingUpcoming = upcoming.filter(isPending);
+  const pendingReports = reportedPickups.filter(isPending);
   return (
     <section className="pickup-board" aria-labelledby="pickup-board-heading">
       <h2 id="pickup-board-heading">{t('Pickup queue', '接领队列')}</h2>
-      {reportedPickups.length > 0 && (
+      {pendingReports.length > 0 && (
         <section
           className="board-section"
           aria-labelledby="reported-pickups-heading"
@@ -612,7 +617,7 @@ export function PickupBoard({
             role="list"
             aria-labelledby="reported-pickups-heading"
           >
-            {reportedPickups.map(({ child, reportedAt }) => (
+            {pendingReports.map(({ child, reportedAt }) => (
               <li className="pickup-card" key={child.id}>
                 <h4>{child.name}</h4>
                 <div className="pickup-card-time" data-phase="due">
@@ -637,15 +642,15 @@ export function PickupBoard({
       <section className="board-section" aria-labelledby="arrivals-heading">
         <h3 id="arrivals-heading">
           {t('Arrived', '接领人已到园')}{' '}
-          <span className="queue-count">{queue.length}</span>
+          <span className="queue-count">{pendingArrivals.length}</span>
         </h3>
-        {queue.length > 0 && (
+        {pendingArrivals.length > 0 && (
           <ol
             className="teacher-grid"
             role="list"
             aria-label={t('Pickup arrivals', '接领人到达名单')}
           >
-            {queue.map(({ child, arrivedAt }) => (
+            {pendingArrivals.map(({ child, arrivedAt }) => (
               <li className="pickup-card" key={child.id}>
                 <h4>{child.name}</h4>
                 <div className="pickup-card-time" data-phase="arrived">
@@ -669,9 +674,9 @@ export function PickupBoard({
         <h3 id="expected-pickups-heading">
           {t('Expected pickups', '预计接领')}
         </h3>
-        {upcoming.length > 0 ? (
+        {pendingUpcoming.length > 0 ? (
           <ExpectedPickupList
-            upcoming={upcoming}
+            upcoming={pendingUpcoming}
             makeUpCheckIn={makeUpCheckIn}
             pickupClockOut={pickupClockOut}
           />

@@ -2,6 +2,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useMatch } from 'react-router';
 import { useLocale } from '../../app/locale';
+import { watchSchoolAddress } from '../admin/schoolAddress';
 import {
   emulatorBrowser,
   localSchoolId,
@@ -286,6 +287,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   const day = useSchoolDay();
   const [profile, setProfile] = useState<ParentProfileDetails>();
   const [children, setChildren] = useState<FamilyChild[]>();
+  const [schoolAddress, setSchoolAddress] = useState<string>();
   const [pickupStates, setPickupStates] =
     useState<ReadonlyMap<string, ParentPickupState>>();
   const [estimates, setEstimates] =
@@ -317,9 +319,11 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       fail,
     );
     const stopChildren = watchParentChildren(school, uid, setChildren, fail);
+    const stopAddress = watchSchoolAddress(school, setSchoolAddress, fail);
     return () => {
       stopProfile();
       stopChildren();
+      stopAddress();
     };
   }, [uid]);
 
@@ -413,7 +417,13 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       </p>
     );
   }
-  if (!children || !pickupStates || !estimates || !attendance) {
+  if (
+    !children ||
+    !pickupStates ||
+    !estimates ||
+    !attendance ||
+    schoolAddress === undefined
+  ) {
     return (
       <p role="status">
         {t(
@@ -476,7 +486,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       <ParentView
         familyChildren={demoChildren}
         pickupChildren={pickupChildren}
-        schoolAddress=""
+        schoolAddress={schoolAddress}
         profile={profile}
         showProfileInitially={profileRoute !== null}
         profileServerBacked

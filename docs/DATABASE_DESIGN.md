@@ -6,11 +6,14 @@
 | --- | --- |
 | `users/{uid}` | `schoolIds`（由运营人员管理）、`displayName`、`contactEmail`（可选） |
 | `schools/{sid}` | `name`、`timezone`、`active`、`parentEnrollmentOpen`（由运营人员管理） |
+| `schools/{sid}/settings/pickup` | `address`（本机模拟器的园所接领地址）；本园管理员可写，获授权家长可读。 |
+| `schools/{sid}/settings/opening` | `openingTime`（`HH:mm`，洛杉矶当地时间，每天相同）；仅本园有效管理员读写。尚未设置时文档不存在。 |
 | `schools/{sid}/parentApplications/{uid}` | `displayName`、注册使用的 `email`、`status`（`pending` 或 `linked`）、`submittedAt`、首次关联的 `firstStudentId`、`reviewedAt` 和 `reviewedBy` |
 | `schools/{sid}/members/{uid}` | `role`（`PARENT`、`TEACHER`、`DISPLAY` 或 `ADMIN`）、`displayName`、`active` |
 | `schools/{sid}/students/{studentId}` | `displayName`、`active` |
 | `schools/{sid}/attendanceDays/{day}/records/{studentId}` | `firstClockInAt`、`clockInAt`、`clockOutAt`。`day` 使用洛杉矶园所日期。 |
 | `schools/{sid}/displayAttendanceDays/{day}/records/{studentId}` | 仅含 `status`（`checkedIn` 或 `pickedUp`）的展示投影，与考勤变更原子写入。本园工作人员及显示屏可读取当天投影；家长仅可直接读取自己获授权孩子的当天状态。 |
+| `schools/{sid}/displayClockOutDays/{day}/records/{studentId}` | 仅含当天最近一次 `clockOutAt`；签退时与考勤原子写入，重新签到后保留。仅本园工作人员及显示屏可读取，家长不可读取。 |
 | `schools/{sid}/pickupEstimateDays/{day}/records/{studentId}` | `minutes`（1 至 1,440 的整数）、`submittedAt`（服务端时间）。每个孩子每天使用一条预计到园记录。 |
 | `schools/{sid}/displayRoster/{studentId}` | `label`（姓名简写）、`active`。管理员新增或更名时与学生记录一并写入。 |
 | `schools/{sid}/guardians/{studentId}/grants/{uid}` | `authorized`、`relationship` |
@@ -33,6 +36,8 @@
 
 管理员和教师订阅同一份名册及当天考勤。签到、签退和再次签到通过事务校验当前状态，并使用服务端时间。再次签到保留当天首次签到时间。日切换后读取新的日期路径，历史数据保留政策仍按发布流程确定。
 
+本机管理员可查看包括当天在内最近 365 个园所日期的考勤。报表按选定月份逐日从服务端读取，并生成 PDF；最早月份可能仅覆盖部分日期。365 天是访问范围，不是数据保留或删除期限。
+
 ## 本机接领倒计时
 
 家长和显示屏以服务端提交时间加上家长确认的分钟数计算同一个预计到园时间。同一孩子的获授权接领人共用当天这条记录。教师签退与移除该孩子倒计时在同一个事务中执行。
@@ -44,6 +49,8 @@
 显示屏目前可读取本园启用学生的姓名简写及当天的最小考勤状态投影。接领阶段的显示屏队列只读取有效请求锁。显示标签应与已获授权的源文档核验，并在能够安全获取前省略。家长只能读取自己的请求，以及自己获授权孩子的单条有效请求锁；不能列出队列或读取其他监护人的请求。遇到重复的到达请求时，只提示已有有效请求，避免泄露另一位监护人的身份。
 
 显示屏先订阅启用学生的简写名册，再逐个订阅这些学生的当天考勤状态。由于规则需要核验每位学生的名册状态，不能直接查询整个考勤投影集合；无考勤投影的学生仍按待签到展示。每位学生需要单独的监听器，读操作随启用名册人数增长。
+
+显示屏逐人实时订阅最后签退时间，并仅展示服务端确认的结果。已有的当天签退记录由工作人员界面在读取时补齐时间投影；如旧记录已再次签到且未保存上次签退时间，无法恢复该时间。投影访问范围不改变数据保留政策。
 
 ## 查询与索引
 

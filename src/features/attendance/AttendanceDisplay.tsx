@@ -17,6 +17,7 @@ export function AttendanceDisplay({
   arrivals,
   upcoming,
   embedded = false,
+  lastClockOuts,
 }: {
   roster: DisplayChild[];
   records: DemoAttendance;
@@ -27,6 +28,7 @@ export function AttendanceDisplay({
   }[];
   upcoming: { child: DisplayChild; expectedAt: Date }[];
   embedded?: boolean;
+  lastClockOuts?: ReadonlyMap<string, number>;
 }) {
   const { t, localize } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
@@ -82,6 +84,10 @@ export function AttendanceDisplay({
             const remaining = expectedAt
               ? pickupSecondsRemaining(expectedAt, now)
               : 0;
+            const lastClockOut =
+              lastClockOuts === undefined
+                ? (records[id]?.clockOut?.at ?? records[id]?.lastClockOutAt)
+                : lastClockOuts.get(id);
             return (
               <li className="tv-student" data-status={key} key={id}>
                 <strong className="tv-student-name">{displayName}</strong>
@@ -89,6 +95,12 @@ export function AttendanceDisplay({
                   {localize(label)}
                   {key === 'pickedUp' && ` · ${t('Clocked out', '已签退')}`}
                 </p>
+                {lastClockOut !== undefined && (
+                  <p className="tv-student-status">
+                    {t('Last clock-out', '最后签退')}{' '}
+                    <SchoolTime at={lastClockOut} shortZone />
+                  </p>
+                )}
                 {reportedAt !== undefined ? (
                   <div className="tv-pickup-detail tv-pickup-arrival">
                     <SchoolTime at={reportedAt} shortZone />

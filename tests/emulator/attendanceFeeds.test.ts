@@ -16,9 +16,16 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import {
+  backfillDisplayClockOut,
   saveAttendance,
   watchDisplayAttendance,
+  watchDisplayClockOuts,
 } from '../../src/features/attendance/firebaseAttendance';
+import { loadAttendanceMonth } from '../../src/features/attendance/EmulatorAttendanceReports';
+import {
+  saveOpeningTime,
+  watchOpeningTime,
+} from '../../src/features/admin/schoolOpeningTime';
 import {
   hasPickupReopened,
   submitPickupArrival,
@@ -116,6 +123,43 @@ test('a parent can plan another pickup only after staff check the child in again
     .firestore();
   const parentSchool = doc(parentDb, 'schools', schoolId);
   const adminSchool = doc(adminDb, 'schools', schoolId);
+  const displayDb = environment
+    .authenticatedContext('DISPLAY', { email_verified: true })
+    .firestore();
+  const displaySchool = doc(displayDb, 'schools', schoolId);
+  const clockOut = doc(
+    displaySchool,
+    'displayClockOutDays',
+    day,
+    'records',
+    'cycle',
+  );
+  await backfillDisplayClockOut(adminSchool, day, 'cycle');
+  expect((await getDocFromServer(clockOut)).data()?.clockOutAt.toMillis()).toBe(
+    2000,
+  );
+  const updates = vi.fn();
+  const errors = vi.fn();
+  const stopClockOuts = watchDisplayClockOuts(
+    displaySchool,
+    day,
+    ['cycle'],
+    updates,
+    errors,
+  );
+  await vi.waitFor(() =>
+    expect(updates).toHaveBeenLastCalledWith(new Map([['cycle', 2000]])),
+  );
+  await expect(
+    getDocFromServer(
+      doc(parentSchool, 'displayClockOutDays', day, 'records', 'cycle'),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    setDoc(doc(adminSchool, 'displayClockOutDays', day, 'records', 'cycle'), {
+      clockOutAt: Timestamp.fromMillis(3000),
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
   const status = doc(
     parentSchool,
     'displayAttendanceDays',
@@ -174,6 +218,9 @@ test('a parent can plan another pickup only after staff check the child in again
   expect((await getDocFromServer(status)).data()).toEqual({
     status: 'checkedIn',
   });
+  expect((await getDocFromServer(clockOut)).data()?.clockOutAt.toMillis()).toBe(
+    2000,
+  );
   expect(await hasPickupReopened(parentSchool, day, 'cycle', 'completed')).toBe(
     true,
   );
@@ -197,6 +244,17 @@ test('a parent can plan another pickup only after staff check the child in again
     { clockInAt: attendance.clockInAt.toMillis() },
     'ADMIN',
   );
+  const lastClockOut = (await getDocFromServer(clockOut))
+    .data()
+    ?.clockOutAt.toMillis();
+  expect(lastClockOut).toBeGreaterThan(2000);
+  await vi.waitFor(() =>
+    expect(updates).toHaveBeenLastCalledWith(
+      new Map([['cycle', lastClockOut]]),
+    ),
+  );
+  expect(errors).not.toHaveBeenCalled();
+  stopClockOuts();
   expect((await getDocFromServer(status)).data()).toEqual({
     status: 'pickedUp',
   });
@@ -273,6 +331,7 @@ test('school staff and display can subscribe to their current-day feeds', async 
             { status: 'pickedUp' },
           );
         });
+
         await vi.waitFor(() =>
           expect(updates).toHaveBeenLastCalledWith({
             active: {
@@ -298,6 +357,26 @@ test('school staff and display can subscribe to their current-day feeds', async 
       ).rejects.toMatchObject({ code: 'permission-denied' });
       await expect(
         getDocFromServer(
+          doc(school, 'displayClockOutDays', day, 'records', 'inactive'),
+        ),
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(
+        getDocsFromServer(
+          collection(school, 'displayClockOutDays', day, 'records'),
+        ),
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(
+        getDocFromServer(
+          doc(school, 'displayClockOutDays', '2000-01-01', 'records', 'active'),
+        ),
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(
+        setDoc(doc(school, 'displayClockOutDays', day, 'records', 'active'), {
+          clockOutAt: Timestamp.now(),
+        }),
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(
+        getDocFromServer(
           doc(
             db,
             'schools',
@@ -316,4 +395,188 @@ test('school staff and display can subscribe to their current-day feeds', async 
       ).rejects.toMatchObject({ code: 'permission-denied' });
     }
   }
+});
+
+test('only the school administrator may read the last 365 school days of attendance', async () => {
+  const date = new Date(`${day}T00:00:00Z`);
+  const dateBefore = (days: number) => {
+    const copy = new Date(date);
+    copy.setUTCDate(copy.getUTCDate() - days);
+    return copy.toISOString().slice(0, 10);
+  };
+  await environment.withSecurityRulesDisabled(async (context) => {
+    for (const dateId of [dateBefore(364), dateBefore(365), dateBefore(-1)]) {
+      await setDoc(
+        doc(
+          context.firestore(),
+          'schools',
+          schoolId,
+          'attendanceDays',
+          dateId,
+          'records',
+          'sample',
+        ),
+        {
+          firstClockInAt: Timestamp.now(),
+          clockInAt: Timestamp.now(),
+          clockOutAt: null,
+        },
+      );
+    }
+  });
+  const db = (role: string) =>
+    environment
+      .authenticatedContext(role, { email_verified: true })
+      .firestore();
+  const records = (role: string, dateId: string) =>
+    collection(
+      db(role),
+      'schools',
+      schoolId,
+      'attendanceDays',
+      dateId,
+      'records',
+    );
+  expect(
+    (await getDocsFromServer(records('ADMIN', dateBefore(364)))).size,
+  ).toBe(1);
+  const report = await loadAttendanceMonth(
+    doc(db('ADMIN'), 'schools', schoolId),
+    dateBefore(364).slice(0, 7),
+    day,
+  );
+  expect(report[dateBefore(364)]?.sample?.clockInAt).toEqual(
+    expect.any(Number),
+  );
+  expect(report[dateBefore(365)]).toBeUndefined();
+  for (const role of ['TEACHER', 'PARENT', 'DISPLAY']) {
+    await expect(
+      getDocsFromServer(records(role, dateBefore(1))),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  }
+  for (const dateId of [dateBefore(365), dateBefore(-1)]) {
+    await expect(
+      getDocsFromServer(records('ADMIN', dateId)),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  }
+  await expect(
+    getDocsFromServer(
+      collection(
+        db('ADMIN'),
+        'schools',
+        'another-school',
+        'attendanceDays',
+        day,
+        'records',
+      ),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+});
+
+test('only an active school administrator may save the parent-visible pickup address', async () => {
+  const db = (role: string) =>
+    environment
+      .authenticatedContext(role, { email_verified: true })
+      .firestore();
+  const setting = (role: string) =>
+    doc(db(role), 'schools', schoolId, 'settings', 'pickup');
+  await setDoc(setting('ADMIN'), {
+    address: '123 Synthetic Street\nExample City',
+  });
+
+  expect((await getDocFromServer(setting('PARENT'))).data()).toEqual({
+    address: '123 Synthetic Street\nExample City',
+  });
+  await expect(
+    setDoc(setting('PARENT'), { address: 'Changed' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    setDoc(setting('ADMIN'), { address: '   ' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    setDoc(setting('ADMIN'), { address: 'Valid', extra: true }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    getDocFromServer(
+      doc(db('ADMIN'), 'schools', 'another-school', 'settings', 'pickup'),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+});
+
+test('opening time is saved only by an active school administrator without changing check-in', async () => {
+  const db = (role: string) =>
+    environment
+      .authenticatedContext(role, { email_verified: true })
+      .firestore();
+  const adminSchool = doc(db('ADMIN'), 'schools', schoolId);
+  const setting = (role: string) =>
+    doc(db(role), 'schools', schoolId, 'settings', 'opening');
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const batch = writeBatch(context.firestore());
+    batch.set(doc(school, 'members', 'INACTIVE'), {
+      role: 'ADMIN',
+      active: false,
+    });
+    batch.set(doc(school, 'students', 'opening-test'), {
+      displayName: 'Sample Student',
+      active: true,
+    });
+    batch.set(doc(school, 'displayRoster', 'opening-test'), {
+      label: 'Sample S.',
+      active: true,
+    });
+    await batch.commit();
+  });
+  await saveOpeningTime(adminSchool, '23:59');
+  expect((await getDocFromServer(setting('ADMIN'))).data()).toEqual({
+    openingTime: '23:59',
+  });
+  const updates = vi.fn();
+  const errors = vi.fn();
+  const stop = watchOpeningTime(adminSchool, updates, errors);
+  try {
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith('23:59'));
+    await saveOpeningTime(adminSchool, '08:30');
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith('08:30'));
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+  for (const role of ['TEACHER', 'PARENT', 'DISPLAY', 'INACTIVE']) {
+    await expect(getDocFromServer(setting(role))).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    await expect(
+      setDoc(setting(role), { openingTime: '09:00' }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  }
+  for (const value of ['24:00', '12:60', '9:00', '']) {
+    await expect(
+      setDoc(setting('ADMIN'), { openingTime: value }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  }
+  await expect(
+    setDoc(setting('ADMIN'), { openingTime: '09:00', extra: true }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    getDocFromServer(
+      doc(db('ADMIN'), 'schools', 'another-school', 'settings', 'opening'),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await saveAttendance(
+    doc(db('TEACHER'), 'schools', schoolId),
+    day,
+    'opening-test',
+    'in',
+    undefined,
+    'TEACHER',
+  );
+  expect(
+    (
+      await getDocFromServer(
+        doc(adminSchool, 'attendanceDays', day, 'records', 'opening-test'),
+      )
+    ).exists(),
+  ).toBe(true);
 });

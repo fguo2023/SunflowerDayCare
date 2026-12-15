@@ -11,7 +11,10 @@ import {
   type DirectoryDetails,
 } from '../features/admin/demoDirectory';
 import { RoleAccess } from '../features/admin/RoleAccess';
-import { SchoolSettings } from '../features/admin/SchoolSettings';
+import {
+  OpeningTimeSettings,
+  SchoolSettings,
+} from '../features/admin/SchoolSettings';
 import { AttendanceDisplay } from '../features/attendance/AttendanceDisplay';
 import { AttendanceHistory } from '../features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../features/attendance/AttendancePanel';
@@ -107,6 +110,7 @@ function DemoApp({
     resetVersion,
   );
   const [schoolAddress, setSchoolAddress] = useState('');
+  const [openingTime, setOpeningTime] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
     'pickup',
@@ -639,6 +643,10 @@ function DemoApp({
                         <SchoolSettings
                           address={schoolAddress}
                           onSave={setSchoolAddress}
+                        />
+                        <OpeningTimeSettings
+                          openingTime={openingTime}
+                          onSave={setOpeningTime}
                         />
                       </div>
                       <div hidden={adminTab !== 'reports'}>

@@ -6,6 +6,7 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import { EmulatorAttendance } from '../attendance/EmulatorAttendance';
+import { EmulatorAttendanceReports } from '../attendance/EmulatorAttendanceReports';
 import {
   useStudentRoster,
   type SchoolStudent as Student,
@@ -17,6 +18,10 @@ import {
 } from '../pickup/parentAccountData';
 import { createStudent, renameStudent } from './studentRoster';
 import { AdminNavigation } from './AdminNavigation';
+import { RoleAccess } from './RoleAccess';
+import { OpeningTimeSettings, SchoolSettings } from './SchoolSettings';
+import { saveSchoolAddress, watchSchoolAddress } from './schoolAddress';
+import { saveOpeningTime, watchOpeningTime } from './schoolOpeningTime';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -38,8 +43,16 @@ export default function EmulatorParentApprovals() {
 function Approvals({ reviewerUid }: { reviewerUid: string }) {
   const { t } = useLocale();
   const [view, setView] = useState<
-    'pickup' | 'attendance' | 'students' | 'pending' | 'linked'
+    | 'pickup'
+    | 'attendance'
+    | 'students'
+    | 'pending'
+    | 'linked'
+    | 'access'
+    | 'settings'
+    | 'reports'
   >('pickup');
+  const [schoolAddress, setSchoolAddress] = useState<string>();
   const [applications, setApplications] = useState<Application[]>();
   const students = useStudentRoster(school);
   const [failed, setFailed] = useState(false);
@@ -62,6 +75,11 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
     );
     return stopApplications;
   }, []);
+
+  useEffect(
+    () => watchSchoolAddress(school, setSchoolAddress, () => setFailed(true)),
+    [],
+  );
 
   if (failed || students === 'denied') {
     return (
@@ -99,6 +117,9 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
           { id: 'students', label: t('Students', '学生名册') },
           { id: 'pending', label: t('Pending parents', '待关联家长') },
           { id: 'linked', label: t('Linked parents', '已关联家长') },
+          { id: 'access', label: t('Role access', '各端入口') },
+          { id: 'settings', label: t('School settings', '园所设置') },
+          { id: 'reports', label: t('Reports', '出勤报表') },
         ]}
       />
       <div hidden={view !== 'pickup' && view !== 'attendance'}>
@@ -147,7 +168,60 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
           />
         ))}
       </div>
+      <div hidden={view !== 'access'}>
+        <RoleAccess initialOrigin={window.location.origin} />
+        <p className="pickup-status">
+          {t(
+            'This emulator connects only to services on this computer; links for other devices cannot connect to these local emulators.',
+            '此模拟器仅连接本机服务；其他设备无法通过这些入口连接本机模拟器。',
+          )}
+        </p>
+      </div>
+      <div hidden={view !== 'settings'}>
+        {schoolAddress === undefined ? (
+          <p role="status">
+            {t('Loading school settings…', '正在读取园所设置…')}
+          </p>
+        ) : (
+          <SchoolSettings
+            address={schoolAddress}
+            onSave={(address) => saveSchoolAddress(school, address)}
+            serverBacked
+          />
+        )}
+        {view === 'settings' && <OpeningTimePanel />}
+      </div>
+      {view === 'reports' && (
+        <EmulatorAttendanceReports school={school} students={students} />
+      )}
     </>
+  );
+}
+
+function OpeningTimePanel() {
+  const { t } = useLocale();
+  const [time, setTime] = useState<string>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => watchOpeningTime(school, setTime, () => setFailed(true)), []);
+
+  if (failed) {
+    return (
+      <p role="alert">
+        {t('Could not load opening time.', '无法读取开园时间。')}
+      </p>
+    );
+  }
+  if (time === undefined) {
+    return (
+      <p role="status">{t('Loading opening time…', '正在读取开园时间…')}</p>
+    );
+  }
+  return (
+    <OpeningTimeSettings
+      openingTime={time}
+      onSave={(value) => saveOpeningTime(school, value)}
+    />
   );
 }
 

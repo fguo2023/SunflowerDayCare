@@ -3,6 +3,7 @@ type AttendanceEntry = {
   firstClockInAt?: number;
   parentCollectedAt?: number;
   handoffAt?: number;
+  lastClockOutAt?: number;
   clockOut?: { at: number; method: 'manual' | 'automatic' };
 };
 
@@ -42,6 +43,7 @@ export function clockInChild(
       ? {
           clockInAt: now,
           firstClockInAt: entry.firstClockInAt ?? entry.clockInAt,
+          lastClockOutAt: entry.clockOut.at,
         }
       : { ...entry, clockInAt: now },
   };

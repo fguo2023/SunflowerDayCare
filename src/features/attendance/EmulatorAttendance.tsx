@@ -16,7 +16,11 @@ import {
 import { AttendancePanel } from './AttendancePanel';
 import { TeacherAttendance } from './TeacherAttendance';
 import type { DemoAttendance } from './demoAttendance';
-import { saveAttendance, watchAttendance } from './firebaseAttendance';
+import {
+  backfillDisplayClockOut,
+  saveAttendance,
+  watchAttendance,
+} from './firebaseAttendance';
 import { useSchoolDay } from './useSchoolDay';
 import type { SchoolStudent } from './useStudentRoster';
 
@@ -60,6 +64,16 @@ function DayAttendance({
     'pickup',
   );
   const saving = useRef(false);
+  const backfilled = useRef(new Set<string>());
+  const mounted = useRef(false);
+  const [backfillFailed, setBackfillFailed] = useState(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const fail = () => setDenied(true);
@@ -77,6 +91,20 @@ function DayAttendance({
       stopEstimates();
     };
   }, [school, day]);
+
+  useEffect(() => {
+    if (!records) return;
+    for (const [id, record] of Object.entries(records)) {
+      if (!record?.clockOut) continue;
+      const key = `${id}:${record.clockOut.at}`;
+      if (backfilled.current.has(key)) continue;
+      backfilled.current.add(key);
+      void backfillDisplayClockOut(school, day, id).catch(() => {
+        backfilled.current.delete(key);
+        if (mounted.current) setBackfillFailed(true);
+      });
+    }
+  }, [records, school, day]);
 
   async function update(studentId: string, action: 'in' | 'out') {
     if (saving.current || !records) return;
@@ -207,6 +235,14 @@ function DayAttendance({
           {t(
             'Attendance could not be updated. Check the current status and try again.',
             '考勤更新未完成，请查看当前状态后重试。',
+          )}
+          {backfillFailed && (
+            <p role="alert">
+              {t(
+                'Could not synchronize earlier clock-out times to the display. Refresh to retry.',
+                '无法同步已有签退时间到显示屏，请刷新后重试。',
+              )}
+            </p>
           )}
         </p>
       )}

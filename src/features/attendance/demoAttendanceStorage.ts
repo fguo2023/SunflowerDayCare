@@ -34,12 +34,17 @@ function decodeAttendanceChange(value: string | null) {
       firstClockInAt,
       parentCollectedAt,
       handoffAt,
+      lastClockOutAt,
       clockOut,
     } = record;
     if (
-      [clockInAt, firstClockInAt, parentCollectedAt, handoffAt].some(
-        (time) => time !== undefined && !Number.isFinite(time),
-      ) ||
+      [
+        clockInAt,
+        firstClockInAt,
+        parentCollectedAt,
+        handoffAt,
+        lastClockOutAt,
+      ].some((time) => time !== undefined && !Number.isFinite(time)) ||
       (clockOut !== undefined &&
         (!Number.isFinite(clockOut?.at) ||
           (clockOut.method !== 'manual' && clockOut.method !== 'automatic')))
@@ -53,6 +58,7 @@ function decodeAttendanceChange(value: string | null) {
         firstClockInAt,
         parentCollectedAt,
         handoffAt,
+        lastClockOutAt,
         clockOut,
       },
     };
@@ -111,8 +117,14 @@ export function storeAttendanceChange(
   { revision, record }: AttendanceChange,
   version = 0,
 ) {
-  const { clockInAt, firstClockInAt, parentCollectedAt, handoffAt, clockOut } =
-    record;
+  const {
+    clockInAt,
+    firstClockInAt,
+    parentCollectedAt,
+    handoffAt,
+    lastClockOutAt,
+    clockOut,
+  } = record;
   const value = JSON.stringify({
     revision,
     record: {
@@ -120,6 +132,7 @@ export function storeAttendanceChange(
       firstClockInAt,
       parentCollectedAt,
       handoffAt,
+      lastClockOutAt,
       clockOut: clockOut && { at: clockOut.at, method: clockOut.method },
     },
   });

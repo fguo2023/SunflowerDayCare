@@ -4,6 +4,7 @@ import {
   onSnapshot,
   runTransaction,
   serverTimestamp,
+  Timestamp,
   type DocumentReference,
 } from 'firebase/firestore';
 import { pickupEstimateDocument } from '../pickup/firebasePickupEstimates';
@@ -16,6 +17,66 @@ function attendanceRecords(school: DocumentReference, day: string) {
 
 function displayAttendanceRecords(school: DocumentReference, day: string) {
   return collection(school, 'displayAttendanceDays', day, 'records');
+}
+
+function displayClockOutRecords(school: DocumentReference, day: string) {
+  return collection(school, 'displayClockOutDays', day, 'records');
+}
+
+export function watchDisplayClockOuts(
+  school: DocumentReference,
+  day: string,
+  studentIds: readonly string[],
+  onRecords: (records: ReadonlyMap<string, number> | undefined) => void,
+  onError: () => void,
+) {
+  const records = new Map<string, number>();
+  const serverReady = new Set<string>();
+  if (studentIds.length === 0) onRecords(new Map());
+  const stops = studentIds.map((studentId) =>
+    onSnapshot(
+      doc(displayClockOutRecords(school, day), studentId),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.hasPendingWrites) return;
+        if (snapshot.metadata.fromCache) {
+          serverReady.delete(studentId);
+          onRecords(undefined);
+          return;
+        }
+        const time: unknown = snapshot.data()?.clockOutAt;
+        if (time !== undefined && !(time instanceof Timestamp)) {
+          onError();
+          return;
+        }
+        if (time instanceof Timestamp) records.set(studentId, time.toMillis());
+        else records.delete(studentId);
+        serverReady.add(studentId);
+        if (serverReady.size === studentIds.length) onRecords(new Map(records));
+      },
+      onError,
+    ),
+  );
+  return () => stops.forEach((stop) => stop());
+}
+
+export async function backfillDisplayClockOut(
+  school: DocumentReference,
+  day: string,
+  studentId: string,
+) {
+  const attendance = doc(attendanceRecords(school, day), studentId);
+  const display = doc(displayClockOutRecords(school, day), studentId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const [attendanceSnapshot, displaySnapshot] = await Promise.all([
+      transaction.get(attendance),
+      transaction.get(display),
+    ]);
+    const time: unknown = attendanceSnapshot.data()?.clockOutAt;
+    if (!displaySnapshot.exists() && time instanceof Timestamp) {
+      transaction.set(display, { clockOutAt: time });
+    }
+  });
 }
 
 export function watchDisplayAttendance(
@@ -109,6 +170,7 @@ export async function saveAttendance(
 ) {
   const record = doc(attendanceRecords(school, day), studentId);
   const displayRecord = doc(displayAttendanceRecords(school, day), studentId);
+  const displayClockOut = doc(displayClockOutRecords(school, day), studentId);
   const activePickup = doc(school, 'activePickups', studentId);
   await runTransaction(school.firestore, async (transaction) => {
     const [currentSnapshot, pickupSnapshot, displaySnapshot] =
@@ -143,6 +205,7 @@ export async function saveAttendance(
         : undefined;
       transaction.update(record, { clockOutAt: serverTimestamp() });
       transaction.set(displayRecord, { status: 'pickedUp' });
+      transaction.set(displayClockOut, { clockOutAt: serverTimestamp() });
       transaction.delete(pickupEstimateDocument(school, day, studentId));
       if (
         pickupRequest &&

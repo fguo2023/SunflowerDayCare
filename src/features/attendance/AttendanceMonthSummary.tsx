@@ -39,6 +39,7 @@ export function AttendanceMonthSummary({
   onSelectDay,
   onBrowseMonth,
   children,
+  minimumDay,
 }: {
   today: string;
   day: string;
@@ -48,6 +49,7 @@ export function AttendanceMonthSummary({
   onSelectDay: (day: string) => void;
   onBrowseMonth: (month: string) => void;
   children: ReactNode;
+  minimumDay?: string;
 }) {
   const { locale, t } = useLocale();
   const firstWeekday = monthStart(month).getUTCDay();
@@ -86,6 +88,10 @@ export function AttendanceMonthSummary({
           className="secondary-button month-arrow"
           type="button"
           aria-label={t('Previous month', '上个月')}
+          disabled={
+            minimumDay !== undefined &&
+            adjacentMonth(month, -1) < minimumDay.slice(0, 7)
+          }
           onClick={() => onBrowseMonth(adjacentMonth(month, -1))}
         >
           ‹
@@ -113,6 +119,14 @@ export function AttendanceMonthSummary({
       </div>
       <div className="attendance-report-layout">
         <div className="attendance-calendar-pane">
+          {minimumDay && month === minimumDay.slice(0, 7) && (
+            <p className="pickup-status">
+              {t(
+                `Report starts on ${minimumDay}.`,
+                `报表从 ${minimumDay} 开始统计。`,
+              )}
+            </p>
+          )}
           <table
             className="attendance-calendar"
             aria-label={t('Attendance calendar', '出勤月历')}
@@ -153,7 +167,10 @@ export function AttendanceMonthSummary({
                           aria-controls="attendance-history"
                           aria-current={date === today ? 'date' : undefined}
                           aria-pressed={date === day}
-                          disabled={date > today}
+                          disabled={
+                            date > today ||
+                            (minimumDay !== undefined && date < minimumDay)
+                          }
                           onClick={() => onSelectDay(date)}
                         >
                           <time dateTime={date}>{dayNumber}</time>
@@ -174,10 +191,15 @@ export function AttendanceMonthSummary({
             ({ date, count }) => date <= today && count === undefined,
           ) && (
             <p className="pickup-status">
-              {t(
-                '— means there is no record in this preview session.',
-                '— 表示本次演示没有该日记录。',
-              )}
+              {minimumDay
+                ? t(
+                    '— means the date is outside the report range.',
+                    '— 表示该日期不在报表范围内。',
+                  )
+                : t(
+                    '— means there is no record in this preview session.',
+                    '— 表示本次演示没有该日记录。',
+                  )}
             </p>
           )}
           {children}

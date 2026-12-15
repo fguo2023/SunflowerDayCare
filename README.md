@@ -80,6 +80,8 @@ To inspect the seeded records, keep `npm run firebase:emulators` running in one 
 
 With the emulators running, start `npm run dev:firebase`. Open [Parent](http://127.0.0.1:5174/parent) to register with a fictional name and email. The app automatically submits the application for school approval. Open [Admin](http://127.0.0.1:5174/admin) in a separate browser session and sign in as `admin.school-01@example.test` with `sunflower-emulator-fixture`. Verify the caregiver against school records, match the application number shown on their signed-in parent page, and approve the student link. The parent page updates live. The seeded account `parent.school-01@example.test` uses the same test password and starts with two linked children. Open [Teacher](http://127.0.0.1:5174/teacher) and enter the test access code `sunflower-emulator-fixture`; no username is required. These credentials are for the local emulator only. In this local mode, confirmed pickup countdowns update the display through Firestore.
 
+The local Firebase admin tabs include role links, school pickup address and attendance reports. Authorized parents can read the address; administrators can view and export attendance for the last 365 school dates. This access window does not set a retention period. The emulator only connects to this computer, so its links cannot connect other devices to the local emulator. Restart the emulator when Firestore rules change.
+
 ## Documents
 - REQUIREMENTS: scope and acceptance criteria
 - ARCHITECTURE / TECH_STACK: boundaries and tooling
@@ -206,6 +208,10 @@ npm run dev:local
 打开[本机显示屏](http://127.0.0.1:5174/display)即可查看实时名册。网页会自动连接本机只读演示账号。管理员新增或改名后，显示屏自动更新姓名简写。
 
 打开[本机教师端](http://127.0.0.1:5174/teacher)，输入测试访问码 `sunflower-emulator-fixture`，无需填写账号；访问码仅供本机模拟器使用。管理员新增或更名的学生会自动显示。教师和管理员均可签到，以及在当面核验接领人身份并完成交接后确认签退。两端按洛杉矶园所日期切换考勤。
+
+本机 Firebase 管理端提供「各端入口」「园所设置」和「出勤报表」标签。园所接领地址由管理员保存，获授权家长可读取；管理员可查看和导出最近 365 个园所日期的出勤报表。该查看范围不决定数据保留期限。本机模拟器仅能由此电脑连接，其他设备不能通过本机回环地址使用。Firestore 规则变更后须重启模拟器。
+
+园所设置可保存每天相同的开园时间（洛杉矶时间）；目前仅保存，暂不限制教师或管理员签到。
 
 家长在孩子卡片选择还有几分钟到园，并点击「确认倒计时」。Firestore 保存后，[本机显示屏](http://127.0.0.1:5174/display)会自动更新，并按预计到园时间排列学生。修改预计时间会覆盖当天该孩子的倒计时。教师确认签退后，显示屏移除倒计时。家长资料、孩子关联和倒计时使用演示项目 `demo-sunflower-connect` 的 Firestore 模拟器，供运行 Vite 的电脑测试。
 

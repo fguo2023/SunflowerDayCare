@@ -4,6 +4,9 @@ import { expect, test } from 'vitest';
 import App from '../../src/app/App';
 import { LocaleProvider, type Locale } from '../../src/app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
+import { createEmulatorClient } from '../../src/config/firebaseEmulator';
+import { OpeningTimeSettings } from '../../src/features/admin/SchoolSettings';
+import { isValidOpeningTime } from '../../src/features/admin/schoolOpeningTime';
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
 import { AttendanceHistory } from '../../src/features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
@@ -38,6 +41,29 @@ function renderRoute(
     </MemoryRouter>,
   );
 }
+
+test('reuses an initialized emulator client when its module reloads', () => {
+  const first = createEmulatorClient('synthetic-reload-test');
+  const second = createEmulatorClient('synthetic-reload-test');
+  expect(second.auth).toBe(first.auth);
+  expect(second.firestore).toBe(first.firestore);
+});
+
+test('opening time accepts only daily 24-hour times and states check-in is not restricted', () => {
+  expect(isValidOpeningTime('00:00')).toBe(true);
+  expect(isValidOpeningTime('23:59')).toBe(true);
+  for (const time of ['', '24:00', '09:60', '9:00']) {
+    expect(isValidOpeningTime(time)).toBe(false);
+  }
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <OpeningTimeSettings openingTime="08:30" onSave={() => undefined} />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('开园时间');
+  expect(markup).toContain('value="08:30"');
+  expect(markup).toContain('目前此设置不会限制签到');
+});
 
 test.each([
   ['/preview', 'Screen previews', '页面预览'],
@@ -414,7 +440,9 @@ test('admin preview separates pickup, attendance and management into navigable v
   expect(admin).toContain('>Role access</button>');
   expect(admin).toContain('>School settings</button>');
   expect(admin).toContain('>Reports</button>');
-  expect(admin).toMatch(/<div hidden=""><section class="panel attendance-panel"/);
+  expect(admin).toMatch(
+    /<div hidden=""><section class="panel attendance-panel"/,
+  );
 });
 
 test('admin attendance offers the same confirmation action only for checked-in students', () => {
@@ -596,6 +624,60 @@ test('shows attendance filters and uses the TV order for teacher cards', () => {
   expect(markup).not.toContain('确定为 Picked Up Student 再次签到吗？');
   expect(markup).not.toContain('确认接领并为 Absent Student 签退');
   expect(markup).not.toContain('确认接领并为 Picked Up Student 签退');
+});
+
+test('pickup board hides signed-out students even if pickup feeds are stale', () => {
+  const completed = createFamilyChild('done', {
+    firstName: 'Completed',
+    lastName: 'Child',
+    classroom: '',
+  });
+  const waiting = createFamilyChild('waiting', {
+    firstName: 'Waiting',
+    lastName: 'Child',
+    classroom: '',
+  });
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <PickupBoard
+        queue={[
+          { child: completed, arrivedAt: new Date(1000), status: 'arrived' },
+          { child: waiting, arrivedAt: new Date(1000), status: 'arrived' },
+        ]}
+        upcoming={[{ child: completed, expectedAt: new Date(3000) }]}
+        reportedPickups={[{ child: completed, reportedAt: 1000 }]}
+        pickupClockOut={{
+          records: {
+            done: { clockInAt: 1000, clockOut: { at: 2000, method: 'manual' } },
+            waiting: { clockInAt: 1000 },
+          },
+          onClockOut: () => undefined,
+        }}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).not.toContain('Completed Child');
+  expect(markup).toContain('Waiting Child');
+});
+
+test('display shows the last clock-out time for each child, including after check-in', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <AttendanceDisplay
+        roster={[
+          { id: 'one', displayName: 'Sample One' },
+          { id: 'two', displayName: 'Sample Two' },
+        ]}
+        records={{ one: { clockInAt: 3000 }, two: { clockInAt: 3000 } }}
+        arrivals={[]}
+        upcoming={[]}
+        lastClockOuts={new Map([['one', 2000]])}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('Last clock-out');
+  expect(markup).toContain('dateTime="1970-01-01T00:00:02.000Z"');
+  expect(markup.match(/Last clock-out/g)).toHaveLength(1);
 });
 
 test('prioritizes an unrecorded check-in with a pickup over handed-off or absent children', () => {
