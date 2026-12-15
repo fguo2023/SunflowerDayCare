@@ -4,24 +4,43 @@ import {
   sendEmailVerification,
   signInWithEmailAndPassword,
   signOut,
+  updateProfile,
+  type Auth,
 } from 'firebase/auth';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
-import { emulatorBrowser } from '../../config/firebaseEmulatorBrowser';
+import {
+  emulatorBrowser,
+  localSchoolId,
+} from '../../config/firebaseEmulatorBrowser';
 
-const { auth } = emulatorBrowser;
+async function checkEmailVerification(auth: Auth) {
+  const user = auth.currentUser;
+  if (!user) return false;
+  await user.reload();
+  if (!user.emailVerified || auth.currentUser !== user) return false;
+  await user.getIdToken(true);
+  return true;
+}
 
 export default function EmulatorAccountAccess({
   role,
+  auth = emulatorBrowser.auth,
   children,
 }: {
-  role: 'parent' | 'admin';
-  children: (uid: string, email: string) => ReactNode;
+  role: 'parent' | 'admin' | 'teacher';
+  auth?: Auth;
+  children: (
+    uid: string,
+    email: string,
+    displayName: string | null,
+  ) => ReactNode;
 }) {
   const { t } = useLocale();
   const [account, setAccount] = useState<{
     uid: string;
     email: string;
+    displayName: string | null;
     verified: boolean;
   } | null>();
   const [registering, setRegistering] = useState(false);
@@ -44,11 +63,17 @@ export default function EmulatorAccountAccess({
         setAccount({
           uid: user.uid,
           email: user.email,
+          displayName: user.displayName,
           verified: claims.email_verified === true,
         });
       } catch {
         if (event !== version) return;
-        setAccount({ uid: user.uid, email: user.email, verified: false });
+        setAccount({
+          uid: user.uid,
+          email: user.email,
+          displayName: user.displayName,
+          verified: false,
+        });
         setFeedback('action-error');
       }
     });
@@ -56,7 +81,10 @@ export default function EmulatorAccountAccess({
       version += 1;
       stop();
     };
-  }, []);
+  }, [auth]);
+
+  const awaitingStaffVerification =
+    role !== 'parent' && account?.verified === false;
 
   async function run(action: () => Promise<void>, error: typeof feedback) {
     setFeedback(undefined);
@@ -79,30 +107,31 @@ export default function EmulatorAccountAccess({
   const heading =
     role === 'parent'
       ? t('Parent account', '家长账号')
-      : t('Admin access', '管理员入口');
+      : role === 'teacher'
+        ? t('Teacher access', '教师入口')
+        : t('Admin access', '管理员入口');
+  const signOutButton = (
+    <button
+      className="secondary-button"
+      type="button"
+      disabled={busy}
+      onClick={() =>
+        void run(async () => {
+          await signOut(auth);
+          setRegistering(false);
+        }, 'action-error')
+      }
+    >
+      {t('Sign out', '退出登录')}
+    </button>
+  );
 
   return (
     <>
       <section className="pickup-hero">
         <h1>{heading}</h1>
         <p>{t('Local Firebase test', '本机 Firebase 测试')}</p>
-        {account && (
-          <div className="board-links">
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await signOut(auth);
-                  setRegistering(false);
-                }, 'action-error')
-              }
-            >
-              {t('Sign out', '退出登录')}
-            </button>
-          </div>
-        )}
+        {account && <div className="board-links">{signOutButton}</div>}
       </section>
       {account === undefined && (
         <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
@@ -120,13 +149,32 @@ export default function EmulatorAccountAccess({
               event.preventDefault();
               if (busy) return;
               const fields = new FormData(event.currentTarget);
-              const email = String(fields.get('email') ?? '').trim();
+              const displayName = String(
+                fields.get('displayName') ?? '',
+              ).trim();
+              const email =
+                role === 'teacher'
+                  ? `teacher.${localSchoolId}@example.test`
+                  : String(fields.get('email') ?? '').trim();
               const password = String(fields.get('password') ?? '');
+              if (registering && !displayName) return;
               void run(async () => {
                 if (registering) {
-                  await createUserWithEmailAndPassword(auth, email, password);
+                  const { user } = await createUserWithEmailAndPassword(
+                    auth,
+                    email,
+                    password,
+                  );
                   try {
-                    await sendVerification();
+                    await updateProfile(user, { displayName });
+                    if (auth.currentUser === user) {
+                      setAccount({
+                        uid: user.uid,
+                        email: user.email ?? email,
+                        displayName,
+                        verified: user.emailVerified,
+                      });
+                    }
                   } catch {
                     setFeedback('action-error');
                   }
@@ -136,18 +184,34 @@ export default function EmulatorAccountAccess({
               }, 'auth-error');
             }}
           >
+            {registering && (
+              <label className="family-field">
+                {t('Name (required)', '姓名（必填）')}
+                <input
+                  name="displayName"
+                  autoComplete="name"
+                  maxLength={100}
+                  required
+                  pattern=".*\S.*"
+                />
+              </label>
+            )}
+            {role !== 'teacher' && (
+              <label className="family-field">
+                {t('Login email', '登录邮箱')}
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  maxLength={254}
+                  required
+                />
+              </label>
+            )}
             <label className="family-field">
-              {t('Login email', '登录邮箱')}
-              <input
-                name="email"
-                type="email"
-                autoComplete="username"
-                maxLength={254}
-                required
-              />
-            </label>
-            <label className="family-field">
-              {t('Password', '密码')}
+              {role === 'teacher'
+                ? t('Teacher access code', '教师访问码')
+                : t('Password', '密码')}
               <input
                 name="password"
                 type="password"
@@ -156,6 +220,14 @@ export default function EmulatorAccountAccess({
                 required
               />
             </label>
+            {registering && (
+              <p className="pickup-status">
+                {t(
+                  'The school will review your name and login email before linking any children.',
+                  '注册后，园方会核验您的身份及登录账号，再为您关联孩子。',
+                )}
+              </p>
+            )}
             <div className="board-links">
               <button className="primary-button" disabled={busy} type="submit">
                 {registering
@@ -181,7 +253,7 @@ export default function EmulatorAccountAccess({
           </form>
         </section>
       )}
-      {account && !account.verified && (
+      {awaitingStaffVerification && (
         <section className="panel family-panel">
           <h2>{t('Verify your email', '验证邮箱')}</h2>
           <p>
@@ -197,11 +269,8 @@ export default function EmulatorAccountAccess({
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  const user = auth.currentUser;
-                  if (!user) return;
-                  await user.reload();
-                  await user.getIdToken(true);
-                  if (!user.emailVerified) setFeedback('not-verified');
+                  if (!(await checkEmailVerification(auth)))
+                    setFeedback('not-verified');
                 }, 'action-error')
               }
             >
@@ -239,17 +308,19 @@ export default function EmulatorAccountAccess({
           )}
         </p>
       )}
-      {feedback === 'verification-sent' && account && !account.verified && (
+      {feedback === 'verification-sent' && awaitingStaffVerification && (
         <p role="status">
           {t('Verification link generated.', '验证链接已生成。')}
         </p>
       )}
-      {feedback === 'not-verified' && account && !account.verified && (
+      {feedback === 'not-verified' && awaitingStaffVerification && (
         <p role="status">
           {t('This email is awaiting verification.', '该邮箱尚待验证。')}
         </p>
       )}
-      {account?.verified && children(account.uid, account.email)}
+      {account &&
+        !awaitingStaffVerification &&
+        children(account.uid, account.email, account.displayName)}
     </>
   );
 }

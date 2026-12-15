@@ -1,7 +1,9 @@
 import { FirebaseError } from 'firebase/app';
 import {
+  collection,
   doc,
   getDocFromServer,
+  onSnapshot,
   runTransaction,
   serverTimestamp,
   type DocumentReference,
@@ -9,7 +11,93 @@ import {
 } from 'firebase/firestore';
 import type { ParentProfileDetails } from './ParentProfile';
 
-type FamilyChild = { id: string; name: string };
+export type FamilyChild = { id: string; name: string };
+
+export function watchParentChildren(
+  school: DocumentReference,
+  uid: string,
+  onChildren: (children: FamilyChild[] | undefined) => void,
+  onError: () => void,
+) {
+  const subscriptions = new Map<
+    string,
+    { name?: string; ready: boolean; stop: () => void }
+  >();
+
+  function stopChildren() {
+    for (const subscription of subscriptions.values()) subscription.stop();
+    subscriptions.clear();
+  }
+
+  function publish() {
+    const children: FamilyChild[] = [];
+    let loading = false;
+    for (const [id, child] of subscriptions) {
+      if (!child.ready) loading = true;
+      if (child.name !== undefined) children.push({ id, name: child.name });
+    }
+    onChildren(
+      loading && children.length === 0
+        ? undefined
+        : children.sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }
+
+  const stopRefs = onSnapshot(
+    collection(school, 'members', uid, 'studentRefs'),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.metadata.fromCache) {
+        stopChildren();
+        onChildren(undefined);
+        return;
+      }
+
+      const ids = new Set(snapshot.docs.map(({ id }) => id));
+      for (const [id, child] of subscriptions) {
+        if (!ids.has(id)) {
+          child.stop();
+          subscriptions.delete(id);
+        }
+      }
+      for (const id of ids) {
+        if (subscriptions.has(id)) continue;
+        const child: { name?: string; ready: boolean; stop: () => void } = {
+          ready: false,
+          stop: onSnapshot(
+            doc(school, 'students', id),
+            { includeMetadataChanges: true },
+            (student) => {
+              if (student.metadata.fromCache || subscriptions.get(id) !== child)
+                return;
+              const name = student.data()?.displayName;
+              child.name = typeof name === 'string' ? name : undefined;
+              child.ready = true;
+              publish();
+            },
+            (error) => {
+              if (subscriptions.get(id) !== child) return;
+              child.name = undefined;
+              child.ready = true;
+              publish();
+              if (error.code !== 'permission-denied') onError();
+            },
+          ),
+        };
+        subscriptions.set(id, child);
+      }
+      publish();
+    },
+    () => {
+      stopChildren();
+      onError();
+    },
+  );
+  return () => {
+    stopRefs();
+    stopChildren();
+  };
+}
 
 export async function readParentChildren(
   school: DocumentReference,
@@ -77,16 +165,29 @@ export async function submitParentApplication(
   });
 }
 
-export async function linkParentStudent(
+const guardianGrant = { authorized: true, relationship: 'guardian' };
+
+function studentLink(
   school: DocumentReference,
   uid: string,
   studentId: string,
 ) {
+  return {
+    grant: doc(school, 'guardians', studentId, 'grants', uid),
+    reference: doc(school, 'members', uid, 'studentRefs', studentId),
+  };
+}
+
+export async function linkParentStudent(
+  school: DocumentReference,
+  uid: string,
+  studentId: string,
+  reviewerUid: string,
+) {
   const db = school.firestore;
   const application = doc(school, 'parentApplications', uid);
   const member = doc(school, 'members', uid);
-  const grant = doc(school, 'guardians', studentId, 'grants', uid);
-  const reference = doc(member, 'studentRefs', studentId);
+  const { grant, reference } = studentLink(school, uid, studentId);
 
   await runTransaction(db, async (transaction) => {
     const applicant = (await transaction.get(application)).data();
@@ -100,9 +201,41 @@ export async function linkParentStudent(
       transaction.update(application, {
         status: 'linked',
         firstStudentId: studentId,
+        reviewedAt: serverTimestamp(),
+        reviewedBy: reviewerUid,
       });
     }
-    transaction.set(grant, { authorized: true, relationship: 'guardian' });
+    transaction.set(grant, guardianGrant);
     transaction.set(reference, { studentId });
+  });
+}
+
+export async function changeParentStudent(
+  school: DocumentReference,
+  uid: string,
+  studentId: string,
+  replacementId?: string,
+) {
+  if (replacementId === studentId) throw new Error('Choose another student.');
+  const current = studentLink(school, uid, studentId);
+  const replacement = replacementId
+    ? studentLink(school, uid, replacementId)
+    : undefined;
+
+  await runTransaction(school.firestore, async (transaction) => {
+    if (replacement && replacementId) {
+      const [oldLink, newLink] = await Promise.all([
+        transaction.get(current.reference),
+        transaction.get(replacement.reference),
+      ]);
+      if (!oldLink.exists() && newLink.exists()) return;
+      if (!oldLink.exists() || newLink.exists()) {
+        throw new Error('The student links changed before the replacement.');
+      }
+      transaction.set(replacement.grant, guardianGrant);
+      transaction.set(replacement.reference, { studentId: replacementId });
+    }
+    transaction.delete(current.grant);
+    transaction.delete(current.reference);
   });
 }

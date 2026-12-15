@@ -10,6 +10,7 @@
   "packageManager": "npm@11.21.3",
   "scripts": {
     "dev": "vite",
+    "dev:local": "firebase emulators:exec --project demo-sunflower-connect --only auth,firestore --ui \"npm run firebase:verify && npm run dev:firebase\"",
     "dev:firebase": "vite --mode firebase-emulator --host 127.0.0.1 --port 5174 --strictPort",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",

@@ -76,7 +76,9 @@ Install Java 21 and Firebase CLI, then run `npm run firebase:test`. It starts th
 
 To inspect the seeded records, keep `npm run firebase:emulators` running in one terminal and run `npm run firebase:verify` in another. Open the [Emulator Suite UI](http://127.0.0.1:4000).
 
-With the emulators running, start `npm run dev:firebase`. Open [Parent](http://127.0.0.1:5174/parent) to register a fictional account, follow the email verification link printed by the Auth emulator, then submit a child-link application. Open [Admin](http://127.0.0.1:5174/admin) in a separate browser session and sign in as `admin.school-01@example.test` with `sunflower-emulator-fixture`. Select a student from the pending application and repeat for additional children. The parent page updates live. The seeded account `parent.school-01@example.test` uses the same test password and starts with two linked children. This mode runs on the local machine only. Child links and profile changes use Firestore, and pickup countdowns are a UI preview.
+`npm run dev:local` starts the Auth and Firestore emulators, verifies and seeds the demo project, and starts the web app in one terminal. Use this command when the local services are stopped. The [display page](http://127.0.0.1:5174/display) connects automatically using its local read-only demo identity.
+
+With the emulators running, start `npm run dev:firebase`. Open [Parent](http://127.0.0.1:5174/parent) to register with a fictional name and email. The app automatically submits the application for school approval. Open [Admin](http://127.0.0.1:5174/admin) in a separate browser session and sign in as `admin.school-01@example.test` with `sunflower-emulator-fixture`. Verify the caregiver against school records, match the application number shown on their signed-in parent page, and approve the student link. The parent page updates live. The seeded account `parent.school-01@example.test` uses the same test password and starts with two linked children. In this local mode, confirmed pickup countdowns update the display through Firestore.
 
 ## Documents
 - REQUIREMENTS: scope and acceptance criteria
@@ -177,12 +179,35 @@ npm run firebase:test
 
 #### 本机 Firebase 家长登录和管理员关联
 
+当本机 Firebase 和 Vite 都已停止时，可在项目目录运行 `npm run dev:local`。这条命令会启动 Auth 和 Firestore 模拟器、导入并验证示例数据，再启动网页。运行后保持终端打开。
+
+这台 Windows 电脑使用便携工具时，在 Git Bash 运行以下命令。
+
+```bash
+cd /c/Users/guofe/Projects/SunflowerDayCare
+export PATH="$(cygpath -u "$LOCALAPPDATA")/SunflowerConnect/FirebaseCLI:$(cygpath -u "$TEMP")/sunflower-phase01-node-v24.24.0/node-v24.24.0-win-x64:$PATH"
+export JAVA_HOME="$(cygpath -w "$(cygpath -u "$LOCALAPPDATA")/SunflowerConnect/Java21/jdk-21.0.13.1+2")"
+export PATH="$(cygpath -u "$JAVA_HOME")/bin:$PATH"
+export XDG_CONFIG_HOME="$(cygpath -w "$(cygpath -u "$TEMP")/sunflower-connect-firebase-local")"
+npm run dev:local
+```
+
 1. 保持模拟器运行。另开终端运行 `npm run dev:firebase`，打开[家长端](http://127.0.0.1:5174/parent)。
-2. 用虚构的 `@example.test` 邮箱注册。打开 Auth 模拟器终端打印的验证链接，回到家长页点击「检查验证状态」。填写姓名并提交。已验证的登录邮箱会自动出现在管理员的待关联列表。
-3. 用另一个浏览器或隐私窗口打开[管理端](http://127.0.0.1:5174/admin)，使用 `admin.school-01@example.test` 登录，密码为 `sunflower-emulator-fixture`。从待关联申请选择学生并确认。可在「已关联的家长」继续为同一个家长加孩子。每位接领人使用独立账号，同一个孩子可以关联多位接领人。
+2. 用虚构姓名和 `@example.test` 邮箱注册。家长页面会自动提交关联申请，并显示用于园方核验的申请编号。
+3. 用另一个浏览器或隐私窗口打开[管理端](http://127.0.0.1:5174/admin)，使用 `admin.school-01@example.test` 登录，密码为 `sunflower-emulator-fixture`。按园方资料核验接领人身份并核对家长登录页面上的申请编号。选择学生，勾选核验确认，再点击「批准并关联学生」。可在「已关联的家长」继续添加孩子。每位接领人使用独立账号，同一个孩子可以关联多位接领人。
 4. 回到家长页，已关联的孩子会自动出现。也可用预先关联了两个孩子的 `parent.school-01@example.test` 直接登录，使用同一个示例密码。
 
-家长资料和孩子关联保存在演示项目 `demo-sunflower-connect` 的 Firestore 模拟器。此模式仅供运行 Vite 的电脑使用，倒计时可在家长页试用。接领通知和教师、电视同步留待接领阶段。
+要录入新学生，在管理端的「学生名册」点击「新增学生」，填姓名后保存。新学生会直接加入名册和家长关联下拉名单，等园方核验接领人后再建立关联。
+
+要更正姓名，点击学生所在行的「编辑姓名」并保存。学生仍使用原有 ID，获授权的家长页面会自动显示新姓名。
+
+「已关联的家长」默认收起，点击「关联学生」可展开。每名已关联学生旁可选择「更换」或「解除关联」。更换时选择新学生并核验接领授权，解除时确认对应家长与学生。变更会实时同步到涉及的家长页面。
+
+打开[本机显示屏](http://127.0.0.1:5174/display)即可查看实时名册。网页会自动连接本机只读演示账号。管理员新增或改名后，显示屏自动更新姓名简写。
+
+打开[本机教师端](http://127.0.0.1:5174/teacher)，输入测试访问码 `sunflower-emulator-fixture`。管理员新增或更名的学生会自动显示。教师可签到和签退，管理员可从「考勤」查看当天状态并签到。两端按洛杉矶园所日期切换考勤。
+
+家长在孩子卡片选择还有几分钟到园，并点击「确认倒计时」。Firestore 保存后，[本机显示屏](http://127.0.0.1:5174/display)会自动更新，并按预计到园时间排列学生。修改预计时间会覆盖当天该孩子的倒计时。教师确认签退后，显示屏移除倒计时。家长资料、孩子关联和倒计时使用演示项目 `demo-sunflower-connect` 的 Firestore 模拟器，供运行 Vite 的电脑测试。
 
 ### 项目文档
 

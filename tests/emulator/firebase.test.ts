@@ -6,13 +6,17 @@ import { deleteApp } from 'firebase/app';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDocFromServer,
   getDocsFromServer,
+  query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -21,6 +25,18 @@ import {
   firebaseEmulator,
 } from '../../src/config/firebaseEmulator';
 import {
+  createStudent,
+  renameStudent,
+} from '../../src/features/admin/studentRoster';
+import { studentDisplayLabel } from '../../src/features/attendance/studentDisplayLabel';
+import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
+import {
+  pickupEstimateDocument,
+  submitPickupEstimate,
+} from '../../src/features/pickup/firebasePickupEstimates';
+import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
+import {
+  changeParentStudent,
   linkParentStudent,
   readParentChildren,
   saveParentAccount,
@@ -78,7 +94,17 @@ test('seeds the same Auth accounts and Firestore documents on a second run', asy
         active: true,
       });
       expect(student.data()).toMatchObject({
-        displayName: school.studentName,
+        displayName: expect.any(String),
+        active: true,
+      });
+      expect(
+        (
+          await getDocFromServer(
+            doc(db, 'schools', school.id, 'displayRoster', sampleStudentId),
+          )
+        ).data(),
+      ).toEqual({
+        label: studentDisplayLabel(student.data()?.displayName),
         active: true,
       });
       for (const account of accounts.filter(
@@ -147,8 +173,8 @@ test('verified parents can read only authorized children and their own profile',
   expect(token.claims.aud).toBe(firebaseEmulator.projectId);
   expect(token.claims.email_verified).toBe(true);
 
-  expect((await getDocFromServer(ownStudent)).data()?.displayName).toBe(
-    ownSchool.studentName,
+  expect((await getDocFromServer(ownStudent)).data()?.displayName).toEqual(
+    expect.any(String),
   );
   expect(
     (
@@ -157,8 +183,10 @@ test('verified parents can read only authorized children and their own profile',
         extraStudents[0].id,
         extraStudents[1].id,
       ])
-    ).map(({ name }) => name),
-  ).toEqual([ownSchool.studentName, extraStudents[0].displayName]);
+    )
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual([sampleStudentId, extraStudents[0].id].sort());
   await expect(
     getDocsFromServer(collection(school, 'students')),
   ).rejects.toMatchObject({
@@ -211,51 +239,423 @@ test('verified parents can read only authorized children and their own profile',
   }
 });
 
-test('the school admin receives verified applications and can link multiple guardians and children', async () => {
+test('student writes synchronize an abbreviated roster readable only by the school display', async () => {
   const [school, otherSchool] = sampleSchools;
-  const schoolId = school.id;
-  const parents = ['rules-new-guardian-a', 'rules-new-guardian-b'];
-  const [first, second] = parents;
-  const verifiedEmail = (uid: string) => `${uid}@example.test`;
-  const parentClient = (uid: string, verified = true) =>
-    environment
-      .authenticatedContext(uid, {
-        email: verifiedEmail(uid),
-        email_verified: verified,
-      })
-      .firestore();
-  const [firstDb, secondDb] = parents.map((uid) => parentClient(uid));
-  const admin = (schoolId: string) =>
+  const client = (
+    schoolId: string,
+    role: (typeof accounts)[number]['role'],
+    emailVerified = true,
+  ) =>
     environment
       .authenticatedContext(
         accounts.find(
-          (account) =>
-            account.schoolId === schoolId && account.role === 'ADMIN',
+          (account) => account.schoolId === schoolId && account.role === role,
+        )!.uid,
+        { email_verified: emailVerified },
+      )
+      .firestore();
+  const adminSchool = doc(client(school.id, 'ADMIN'), 'schools', school.id);
+  const parent = client(school.id, 'PARENT');
+  const tv = client(school.id, 'DISPLAY');
+  const tvRoster = collection(tv, 'schools', school.id, 'displayRoster');
+  const student = await createStudent(adminSchool, ' Sample Roster Student ');
+  const projection = doc(tvRoster, student.id);
+  const denied = { code: 'permission-denied' };
+
+  try {
+    expect((await getDocFromServer(student)).data()).toEqual({
+      displayName: 'Sample Roster Student',
+      active: true,
+    });
+    expect(
+      (
+        await getDocsFromServer(query(tvRoster, where('active', '==', true)))
+      ).docs
+        .find(({ id }) => id === student.id)
+        ?.data(),
+    ).toEqual({ label: 'Sample S.', active: true });
+    await expect(getDocsFromServer(tvRoster)).rejects.toMatchObject(denied);
+    await expect(getDocFromServer(doc(tv, student.path))).rejects.toMatchObject(
+      denied,
+    );
+    await expect(
+      getDocFromServer(doc(client(otherSchool.id, 'DISPLAY'), projection.path)),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      getDocFromServer(doc(parent, projection.path)),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      getDocFromServer(
+        doc(client(school.id, 'DISPLAY', false), projection.path),
+      ),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      updateDoc(projection, { label: 'Sample S.' }),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      updateDoc(doc(adminSchool, 'displayRoster', student.id), {
+        label: 'Sample Roster Student',
+      }),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      updateDoc(student, { displayName: 'Different Student' }),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      getDocFromServer(doc(parent, student.path)),
+    ).rejects.toMatchObject(denied);
+    const unauthorized = [
+      environment.unauthenticatedContext().firestore(),
+      parent,
+      client(school.id, 'TEACHER'),
+      client(school.id, 'DISPLAY'),
+      client(school.id, 'ADMIN', false),
+      client(otherSchool.id, 'ADMIN'),
+    ];
+    for (const db of unauthorized) {
+      const target = doc(collection(db, 'schools', school.id, 'students'));
+      await expect(
+        setDoc(target, { displayName: 'Sample Denied Student', active: true }),
+      ).rejects.toMatchObject(denied);
+      await expect(
+        updateDoc(doc(db, student.path), {
+          displayName: 'Sample Denied Rename',
+        }),
+      ).rejects.toMatchObject(denied);
+    }
+    const invalid = [
+      { displayName: '  ', active: true },
+      { displayName: 'A'.repeat(101), active: true },
+      { displayName: 'Sample Inactive', active: false },
+      {
+        displayName: 'Sample Invalid Field',
+        active: true,
+        guardianUid: 'forged-uid',
+      },
+    ];
+    for (const fields of invalid) {
+      await expect(
+        setDoc(doc(collection(adminSchool, 'students')), fields),
+      ).rejects.toMatchObject(denied);
+    }
+    await expect(
+      updateDoc(student, { displayName: '   ' }),
+    ).rejects.toMatchObject(denied);
+    await expect(updateDoc(student, { active: false })).rejects.toMatchObject(
+      denied,
+    );
+    await expect(
+      updateDoc(student, {
+        displayName: 'Sample Renamed',
+        guardianUid: 'forged-uid',
+      }),
+    ).rejects.toMatchObject(denied);
+    await renameStudent(adminSchool, student.id, ' Sample Renamed ');
+    expect((await getDocFromServer(student)).data()).toEqual({
+      displayName: 'Sample Renamed',
+      active: true,
+    });
+    expect((await getDocFromServer(projection)).data()).toEqual({
+      label: 'Sample R.',
+      active: true,
+    });
+  } finally {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await Promise.all([
+        deleteDoc(doc(context.firestore(), student.path)),
+        deleteDoc(doc(context.firestore(), projection.path)),
+      ]);
+    });
+  }
+});
+
+test('school staff share daily attendance and cannot forge its dates or transitions', async () => {
+  const [school, foreignSchool] = sampleSchools;
+  const client = (sid: string, role: (typeof accounts)[number]['role']) =>
+    environment
+      .authenticatedContext(
+        accounts.find(
+          (account) => account.schoolId === sid && account.role === role,
         )!.uid,
         { email_verified: true },
       )
       .firestore();
-  const adminDb = admin(schoolId);
-  const otherAdmin = admin(otherSchool.id);
+  const adminSchool = doc(client(school.id, 'ADMIN'), 'schools', school.id);
+  const teacher = client(school.id, 'TEACHER');
+  const teacherSchool = doc(teacher, 'schools', school.id);
+  const day = schoolDayAt(Date.now());
+  const student = await createStudent(adminSchool, 'Sample Attendance Student');
+  const teacherRecord = doc(
+    teacherSchool,
+    'attendanceDays',
+    day,
+    'records',
+    student.id,
+  );
+  const adminRecord = doc(
+    adminSchool,
+    'attendanceDays',
+    day,
+    'records',
+    student.id,
+  );
+  const denied = { code: 'permission-denied' };
+
+  try {
+    expect(
+      (await getDocFromServer(doc(teacher, student.path))).data()?.displayName,
+    ).toBe('Sample Attendance Student');
+    await expect(
+      saveAttendance(teacherSchool, day, student.id, 'out', undefined),
+    ).rejects.toThrow();
+    await expect(
+      saveAttendance(teacherSchool, '2000-01-01', student.id, 'in', undefined),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      setDoc(teacherRecord, {
+        firstClockInAt: serverTimestamp(),
+        clockInAt: serverTimestamp(),
+        clockOutAt: serverTimestamp(),
+      }),
+    ).rejects.toMatchObject(denied);
+    for (const db of [
+      client(school.id, 'PARENT'),
+      client(school.id, 'DISPLAY'),
+      client(foreignSchool.id, 'TEACHER'),
+      environment.unauthenticatedContext().firestore(),
+    ]) {
+      const record = doc(db, teacherRecord.path);
+      await expect(getDocFromServer(record)).rejects.toMatchObject(denied);
+      await expect(
+        setDoc(record, {
+          firstClockInAt: serverTimestamp(),
+          clockInAt: serverTimestamp(),
+          clockOutAt: null,
+        }),
+      ).rejects.toMatchObject(denied);
+    }
+    await saveAttendance(adminSchool, day, student.id, 'in', undefined);
+    const initial = (await getDocFromServer(teacherRecord)).data()!;
+    expect(initial.clockOutAt).toBeNull();
+    await expect(
+      updateDoc(adminRecord, { clockOutAt: serverTimestamp() }),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      updateDoc(teacherRecord, { firstClockInAt: serverTimestamp() }),
+    ).rejects.toMatchObject(denied);
+    await saveAttendance(teacherSchool, day, student.id, 'out', {
+      clockInAt: initial.clockInAt.toMillis(),
+    });
+    const checkedOut = (await getDocFromServer(adminRecord)).data()!;
+    expect(checkedOut.clockOutAt.toMillis()).toBeGreaterThanOrEqual(
+      initial.clockInAt.toMillis(),
+    );
+    await expect(
+      saveAttendance(teacherSchool, day, student.id, 'out', {
+        clockInAt: initial.clockInAt.toMillis(),
+      }),
+    ).rejects.toThrow();
+    await saveAttendance(teacherSchool, day, student.id, 'in', {
+      clockInAt: initial.clockInAt.toMillis(),
+      clockOut: { at: checkedOut.clockOutAt.toMillis(), method: 'manual' },
+    });
+    const returned = (await getDocFromServer(adminRecord)).data()!;
+    expect(returned.firstClockInAt).toEqual(initial.firstClockInAt);
+    expect(returned.clockOutAt).toBeNull();
+  } finally {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await Promise.all([
+        deleteDoc(doc(db, teacherRecord.path)),
+        deleteDoc(doc(db, student.path)),
+        deleteDoc(doc(db, 'schools', school.id, 'displayRoster', student.id)),
+      ]);
+    });
+  }
+});
+
+test('guardians share a server-timed countdown with only the school display, and checkout clears it', async () => {
+  const [school, otherSchool] = sampleSchools;
+  const staff = (schoolId: string, role: (typeof accounts)[number]['role']) => {
+    const uid = accounts.find(
+      (account) => account.schoolId === schoolId && account.role === role,
+    )!.uid;
+    const db = environment
+      .authenticatedContext(uid, { email_verified: true })
+      .firestore();
+    return { uid, db, school: doc(db, 'schools', school.id) };
+  };
+  const admin = staff(school.id, 'ADMIN');
+  const display = staff(school.id, 'DISPLAY');
+  const otherDisplay = staff(otherSchool.id, 'DISPLAY');
+  const teacher = staff(school.id, 'TEACHER');
+  const guardians = [
+    'rules-estimate-guardian-a',
+    'rules-estimate-guardian-b',
+  ].map((uid) => {
+    const email = `${uid}@example.test`;
+    const db = environment
+      .authenticatedContext(uid, { email, email_verified: false })
+      .firestore();
+    return { uid, email, school: doc(db, 'schools', school.id) };
+  });
+  const [primary, secondary] = guardians;
+  const student = await createStudent(admin.school, 'Sample Estimate Student');
+  const day = schoolDayAt(Date.now());
+  const tv = pickupEstimateDocument(display.school, day, student.id);
+  const own = pickupEstimateDocument(primary.school, day, student.id);
+  const teacherRecord = doc(
+    teacher.school,
+    'attendanceDays',
+    day,
+    'records',
+    student.id,
+  );
+  const deny = { code: 'permission-denied' };
+
+  try {
+    await expect(
+      submitPickupEstimate(primary.school, day, student.id, 5),
+    ).rejects.toMatchObject(deny);
+    for (const guardian of guardians) {
+      await submitParentApplication(
+        guardian.school,
+        guardian.uid,
+        'Sample Estimate Guardian',
+        guardian.email,
+      );
+      await linkParentStudent(
+        admin.school,
+        guardian.uid,
+        student.id,
+        admin.uid,
+      );
+    }
+    await expect(
+      submitPickupEstimate(primary.school, '2000-01-01', student.id, 5),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      setDoc(own, { minutes: 5, submittedAt: Timestamp.fromMillis(0) }),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      setDoc(own, {
+        minutes: 5,
+        submittedAt: serverTimestamp(),
+        guardianUid: primary.uid,
+      }),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      submitPickupEstimate(primary.school, day, student.id, 0),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      submitPickupEstimate(display.school, day, student.id, 5),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      getDocFromServer(
+        pickupEstimateDocument(otherDisplay.school, day, student.id),
+      ),
+    ).rejects.toMatchObject(deny);
+    await expect(getDocsFromServer(own.parent)).rejects.toMatchObject(deny);
+
+    await submitPickupEstimate(primary.school, day, student.id, 5);
+    const initial = (await getDocsFromServer(tv.parent)).docs
+      .find(({ id }) => id === student.id)
+      ?.data();
+    expect(initial).toEqual({ minutes: 5, submittedAt: expect.any(Timestamp) });
+    expect(
+      (
+        await getDocFromServer(
+          pickupEstimateDocument(secondary.school, day, student.id),
+        )
+      ).data(),
+    ).toEqual(initial);
+    await submitPickupEstimate(secondary.school, day, student.id, 10);
+    expect((await getDocFromServer(tv)).data()).toMatchObject({ minutes: 10 });
+    expect((await getDocFromServer(own)).data()).toMatchObject({ minutes: 10 });
+    await expect(
+      deleteDoc(pickupEstimateDocument(teacher.school, day, student.id)),
+    ).rejects.toMatchObject(deny);
+
+    await saveAttendance(teacher.school, day, student.id, 'in', undefined);
+    const clockInAt = (await getDocFromServer(teacherRecord))
+      .data()!
+      .clockInAt.toMillis();
+    await expect(
+      updateDoc(teacherRecord, { clockOutAt: serverTimestamp() }),
+    ).rejects.toMatchObject(deny);
+    await saveAttendance(teacher.school, day, student.id, 'out', { clockInAt });
+    expect((await getDocFromServer(tv)).exists()).toBe(false);
+    await expect(
+      submitPickupEstimate(primary.school, day, student.id, 5),
+    ).rejects.toMatchObject(deny);
+  } finally {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      const schoolRef = doc(db, 'schools', school.id);
+      const batch = writeBatch(db);
+      for (const path of [tv.path, teacherRecord.path, student.path])
+        batch.delete(doc(db, path));
+      batch.delete(doc(schoolRef, 'displayRoster', student.id));
+      for (const { uid } of guardians) {
+        batch.delete(doc(db, 'users', uid));
+        batch.delete(doc(schoolRef, 'parentApplications', uid));
+        batch.delete(doc(schoolRef, 'members', uid));
+        batch.delete(doc(schoolRef, 'members', uid, 'studentRefs', student.id));
+        batch.delete(doc(schoolRef, 'guardians', student.id, 'grants', uid));
+      }
+      await batch.commit();
+    });
+  }
+});
+
+test('only the school admin can approve applications and grant children to unverified parent accounts', async () => {
+  const [school, otherSchool] = sampleSchools;
+  const schoolId = school.id;
+  const parents = ['rules-new-guardian-a', 'rules-new-guardian-b'];
+  const [first, second] = parents;
+  const loginEmail = (uid: string) => `${uid}@example.test`;
+  const parentClient = (uid: string) =>
+    environment
+      .authenticatedContext(uid, {
+        email: loginEmail(uid),
+        email_verified: false,
+      })
+      .firestore();
+  const [firstDb, secondDb] = parents.map((uid) => parentClient(uid));
+  const adminUid = (sid: string) =>
+    accounts.find(
+      (account) => account.schoolId === sid && account.role === 'ADMIN',
+    )!.uid;
+  const reviewerUid = adminUid(schoolId);
+  const admin = (uid: string, verified = true) =>
+    environment
+      .authenticatedContext(uid, { email_verified: verified })
+      .firestore();
+  const adminDb = admin(reviewerUid);
+  const otherAdmin = admin(adminUid(otherSchool.id));
   const application = (db: typeof firstDb, uid: string) =>
     doc(db, 'schools', schoolId, 'parentApplications', uid);
   const studentId = extraStudents[1].id;
   const anotherStudentId = extraStudents[2].id;
+  const replacementId = extraStudents[3].id;
   const deny = { code: 'permission-denied' };
 
   try {
     await expect(
       submitParentApplication(
-        doc(parentClient(first, false), 'schools', schoolId),
+        doc(
+          environment.unauthenticatedContext().firestore(),
+          'schools',
+          schoolId,
+        ),
         first,
         'Sample guardian A',
-        verifiedEmail(first),
+        loginEmail(first),
       ),
     ).rejects.toMatchObject(deny);
     await expect(
       setDoc(application(firstDb, first), {
         displayName: 'Sample guardian A',
-        email: verifiedEmail(second),
+        email: loginEmail(second),
         submittedAt: serverTimestamp(),
         status: 'pending',
       }),
@@ -264,20 +664,30 @@ test('the school admin receives verified applications and can link multiple guar
       doc(firstDb, 'schools', schoolId),
       first,
       'Sample guardian A',
-      verifiedEmail(first),
+      loginEmail(first),
     );
     await submitParentApplication(
       doc(secondDb, 'schools', schoolId),
       second,
       'Sample guardian B',
-      verifiedEmail(second),
+      loginEmail(second),
+    );
+    const initial = (
+      await getDocFromServer(application(adminDb, first))
+    ).data();
+    expect(initial).toMatchObject({
+      email: loginEmail(first),
+      status: 'pending',
+    });
+    await submitParentApplication(
+      doc(firstDb, 'schools', schoolId),
+      first,
+      'Sample guardian retried',
+      loginEmail(first),
     );
     expect(
       (await getDocFromServer(application(adminDb, first))).data(),
-    ).toMatchObject({
-      email: verifiedEmail(first),
-      status: 'pending',
-    });
+    ).toEqual(initial);
     await expect(
       getDocFromServer(application(firstDb, second)),
     ).rejects.toMatchObject(deny);
@@ -290,10 +700,31 @@ test('the school admin receives verified applications and can link multiple guar
       getDocFromServer(application(otherAdmin, first)),
     ).rejects.toMatchObject(deny);
     await expect(
-      linkParentStudent(doc(otherAdmin, 'schools', schoolId), first, studentId),
+      linkParentStudent(
+        doc(otherAdmin, 'schools', schoolId),
+        first,
+        studentId,
+        adminUid(otherSchool.id),
+      ),
     ).rejects.toMatchObject(deny);
     await expect(
-      linkParentStudent(doc(firstDb, 'schools', schoolId), first, studentId),
+      linkParentStudent(
+        doc(firstDb, 'schools', schoolId),
+        first,
+        studentId,
+        reviewerUid,
+      ),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      getDocFromServer(application(admin(reviewerUid, false), first)),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      updateDoc(application(firstDb, first), {
+        status: 'linked',
+        reviewedAt: serverTimestamp(),
+        reviewedBy: reviewerUid,
+        firstStudentId: studentId,
+      }),
     ).rejects.toMatchObject(deny);
     await expect(
       setDoc(doc(firstDb, 'schools', schoolId, 'members', first), {
@@ -328,6 +759,15 @@ test('the school admin receives verified applications and can link multiple guar
         doc(adminDb, 'schools', schoolId),
         first,
         'missing-student',
+        reviewerUid,
+      ),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      linkParentStudent(
+        doc(adminDb, 'schools', schoolId),
+        first,
+        studentId,
+        'forged-reviewer',
       ),
     ).rejects.toMatchObject(deny);
     expect(
@@ -338,17 +778,27 @@ test('the school admin receives verified applications and can link multiple guar
       doc(adminDb, 'schools', schoolId),
       first,
       studentId,
+      reviewerUid,
     );
     await linkParentStudent(
       doc(adminDb, 'schools', schoolId),
       first,
       anotherStudentId,
+      reviewerUid,
     );
     await linkParentStudent(
       doc(adminDb, 'schools', schoolId),
       second,
       studentId,
+      reviewerUid,
     );
+    expect(
+      (await getDocFromServer(application(adminDb, first))).data(),
+    ).toMatchObject({
+      status: 'linked',
+      reviewedBy: reviewerUid,
+      firstStudentId: studentId,
+    });
     expect(
       (
         await getDocsFromServer(
@@ -376,29 +826,71 @@ test('the school admin receives verified applications and can link multiple guar
       ]),
     ).toHaveLength(1);
 
-    await environment.withSecurityRulesDisabled(async (context) => {
-      await updateDoc(
-        doc(
-          context.firestore(),
-          'schools',
-          schoolId,
-          'guardians',
-          studentId,
-          'grants',
-          first,
-        ),
-        { authorized: false },
-      );
-    });
+    const adminSchool = doc(adminDb, 'schools', schoolId);
+    await expect(
+      deleteDoc(doc(adminSchool, 'members', first, 'studentRefs', studentId)),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      deleteDoc(doc(adminSchool, 'guardians', studentId, 'grants', first)),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      changeParentStudent(doc(firstDb, 'schools', schoolId), first, studentId),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      changeParentStudent(
+        doc(otherAdmin, 'schools', schoolId),
+        first,
+        studentId,
+      ),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      changeParentStudent(
+        adminSchool,
+        first,
+        anotherStudentId,
+        'missing-student',
+      ),
+    ).rejects.toMatchObject(deny);
     expect(
       await readParentChildren(doc(firstDb, 'schools', schoolId), [
-        studentId,
         anotherStudentId,
       ]),
-    ).toEqual([{ id: anotherStudentId, name: extraStudents[2].displayName }]);
+    ).toHaveLength(1);
+
+    await changeParentStudent(
+      adminSchool,
+      first,
+      anotherStudentId,
+      replacementId,
+    );
+    expect(
+      await readParentChildren(doc(firstDb, 'schools', schoolId), [
+        anotherStudentId,
+        replacementId,
+      ]),
+    ).toEqual([{ id: replacementId, name: expect.any(String) }]);
+
+    await changeParentStudent(adminSchool, first, studentId);
+    expect(
+      await readParentChildren(doc(firstDb, 'schools', schoolId), [studentId]),
+    ).toHaveLength(0);
     expect(
       await readParentChildren(doc(secondDb, 'schools', schoolId), [studentId]),
     ).toHaveLength(1);
+    await changeParentStudent(adminSchool, first, replacementId);
+    const ownLinks = collection(
+      firstDb,
+      'schools',
+      schoolId,
+      'members',
+      first,
+      'studentRefs',
+    );
+    expect((await getDocsFromServer(ownLinks)).size).toBe(0);
+    await linkParentStudent(adminSchool, first, studentId, reviewerUid);
+    expect(
+      (await getDocsFromServer(ownLinks)).docs.map(({ id }) => id),
+    ).toEqual([studentId]);
   } finally {
     await environment.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
@@ -408,7 +900,7 @@ test('the school admin receives verified applications and can link multiple guar
         batch.delete(application(db, uid));
         const member = doc(db, 'schools', schoolId, 'members', uid);
         batch.delete(member);
-        for (const id of [studentId, anotherStudentId]) {
+        for (const id of [studentId, anotherStudentId, replacementId]) {
           batch.delete(doc(member, 'studentRefs', id));
           batch.delete(
             doc(db, 'schools', schoolId, 'guardians', id, 'grants', uid),

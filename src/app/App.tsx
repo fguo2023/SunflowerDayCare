@@ -65,6 +65,8 @@ const demoGuardianIds = Object.values(demoParents).map(({ id }) => id);
 type AppProps = {
   allowManagementPreviews: boolean;
   adminAccount?: ReactNode;
+  firebaseDisplay?: ReactNode;
+  firebaseTeacher?: ReactNode;
   parentAccount?: ReactNode;
   previewOrigin: string;
 };
@@ -86,6 +88,8 @@ export default function App(props: AppProps) {
 function DemoApp({
   allowManagementPreviews,
   adminAccount,
+  firebaseDisplay,
+  firebaseTeacher,
   parentAccount,
   previewOrigin,
   onResetTest,
@@ -565,8 +569,8 @@ function DemoApp({
                 <Route path="/profile" element={parentAccount} />
               </>
             )}
-            <Route path="/teacher" element={teacherView} />
-            <Route path="/display" element={displayView} />
+            <Route path="/teacher" element={firebaseTeacher ?? teacherView} />
+            <Route path="/display" element={firebaseDisplay ?? displayView} />
             <Route
               element={
                 allowManagementPreviews ? (

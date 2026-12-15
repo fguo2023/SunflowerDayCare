@@ -18,6 +18,9 @@ export const firebaseEmulator = {
   firestorePort: 8080,
 } as const;
 
+export const demoEmulatorPassword = 'sunflower-emulator-fixture';
+export const localSchoolId = 'school-01';
+
 export function createEmulatorClient(
   name: string,
   persistence: Persistence = inMemoryPersistence,

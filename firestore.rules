@@ -1,9 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function verifiedOwner(uid) {
-      return request.auth != null && request.auth.uid == uid
-        && request.auth.token.email_verified == true;
+    function accountOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
 
     function hasRole(schoolId, role) {
@@ -20,12 +19,89 @@ service cloud.firestore {
     }
 
     function schoolAdmin(schoolId) {
-      return request.auth != null && verifiedOwner(request.auth.uid)
+      return request.auth != null && request.auth.token.email_verified == true
         && activeSchool(schoolId) && hasRole(schoolId, 'ADMIN');
+    }
+
+    function schoolDisplay(schoolId) {
+      return request.auth != null && request.auth.token.email_verified == true
+        && activeSchool(schoolId) && hasRole(schoolId, 'DISPLAY');
+    }
+
+    function schoolTeacher(schoolId) {
+      return request.auth != null && request.auth.token.email_verified == true
+        && activeSchool(schoolId) && hasRole(schoolId, 'TEACHER');
+    }
+
+    function twoDigits(value) {
+      return (value < 10 ? '0' : '') + string(value);
+    }
+
+    function isSchoolToday(day) {
+      // The local school follows Los Angeles time, including U.S. daylight saving.
+      let at = request.time;
+      let march = timestamp.date(at.year(), 3, 8);
+      let november = timestamp.date(at.year(), 11, 1);
+      let summerStart = march + duration.value((7 - march.dayOfWeek()) * 24 + 10, 'h');
+      let summerEnd = november + duration.value((7 - november.dayOfWeek()) * 24 + 9, 'h');
+      let local = at - duration.value(at >= summerStart && at < summerEnd ? 7 : 8, 'h');
+      return day == string(local.year()) + '-' + twoDigits(local.month()) + '-' + twoDigits(local.day());
+    }
+
+    function activeStudent(schoolId, studentId) {
+      return get(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data.active == true;
+    }
+
+    function canPlanPickup(schoolId, studentId) {
+      return request.auth != null && activeSchool(schoolId)
+        && approvedParent(schoolId) && activeStudent(schoolId, studentId)
+        && hasGuardianGrant(schoolId, studentId);
+    }
+
+    function canUpdatePickupEstimate(schoolId, day, studentId) {
+      let attendance = /databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId);
+      return !exists(attendance) || get(attendance).data.clockOutAt == null;
+    }
+
+    function attendanceFields() {
+      return request.resource.data.keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt']);
+    }
+
+    function studentLabel(name) {
+      let parts = name.trim().split(' +');
+      return parts.size() == 1
+        ? parts[0]
+        : parts[0] + ' ' + parts[parts.size() - 1][0] + '.';
+    }
+
+    function matchesDisplayStudent(student, display) {
+      return display.keys().hasOnly(['label', 'active'])
+        && display.label == studentLabel(student.displayName)
+        && display.active is bool && display.active == student.active;
+    }
+
+    function syncedDisplayStudent(schoolId, studentId) {
+      let display = getAfter(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId));
+      return matchesDisplayStudent(request.resource.data, display.data);
+    }
+
+    function approvedParent(schoolId) {
+      return hasRole(schoolId, 'PARENT') && (
+        request.auth.token.get('email_verified', false) == true || manuallyApproved(schoolId)
+      );
+    }
+
+    function manuallyApproved(schoolId) {
+      let application = get(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(request.auth.uid));
+      return application.data.status == 'linked' && application.data.reviewedAt is timestamp;
     }
 
     function applicant(schoolId, uid) {
       return exists(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(uid));
+    }
+
+    function linkedApplicant(schoolId, uid) {
+      return get(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(uid)).data.status == 'linked';
     }
 
     function enrolledParentAfter(schoolId, uid) {
@@ -52,26 +128,25 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if verifiedOwner(uid);
-      allow create: if verifiedOwner(uid)
+      allow get: if accountOwner(uid);
+      allow create: if accountOwner(uid)
         && request.resource.data.keys().hasOnly(['displayName', 'contactEmail'])
         && validProfile(request.resource.data);
-      allow update: if verifiedOwner(uid)
+      allow update: if accountOwner(uid)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['displayName', 'contactEmail'])
         && validProfile(request.resource.data);
     }
 
     match /schools/{schoolId} {
-      allow get: if request.auth != null && verifiedOwner(request.auth.uid)
-        && resource.data.active == true
-        && (hasRole(schoolId, 'PARENT') || hasRole(schoolId, 'ADMIN'));
+      allow get: if schoolAdmin(schoolId) || (request.auth != null
+        && resource.data.active == true && approvedParent(schoolId));
 
       match /parentApplications/{uid} {
-        allow get: if (verifiedOwner(uid) && activeSchool(schoolId))
+        allow get: if (accountOwner(uid) && activeSchool(schoolId))
           || schoolAdmin(schoolId);
         allow list: if schoolAdmin(schoolId);
-        allow create: if verifiedOwner(uid) && activeSchool(schoolId)
+        allow create: if accountOwner(uid) && activeSchool(schoolId)
           && get(/databases/$(database)/documents/schools/$(schoolId)).data.parentEnrollmentOpen == true
           && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid))
           && request.resource.data.keys().hasOnly(['displayName', 'email', 'status', 'submittedAt'])
@@ -82,16 +157,18 @@ service cloud.firestore {
           && request.resource.data.submittedAt == request.time;
         allow update: if schoolAdmin(schoolId)
           && resource.data.status == 'pending'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'firstStudentId'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'firstStudentId', 'reviewedAt', 'reviewedBy'])
           && request.resource.data.status == 'linked'
           && request.resource.data.firstStudentId is string
+          && request.resource.data.reviewedAt == request.time
+          && request.resource.data.reviewedBy == request.auth.uid
           && enrolledParentAfter(schoolId, uid)
           && grantAfter(schoolId, request.resource.data.firstStudentId, uid)
           && studentRefAfter(schoolId, request.resource.data.firstStudentId, uid);
       }
 
       match /members/{uid} {
-        allow get: if schoolAdmin(schoolId) || (verifiedOwner(uid) && activeSchool(schoolId));
+        allow get: if schoolAdmin(schoolId) || (accountOwner(uid) && activeSchool(schoolId));
         allow create: if schoolAdmin(schoolId) && applicant(schoolId, uid)
           && request.resource.data.keys().hasOnly(['role', 'active', 'displayName'])
           && request.resource.data.role == 'PARENT'
@@ -101,20 +178,82 @@ service cloud.firestore {
       }
 
       match /members/{uid}/studentRefs/{studentId} {
-        allow get, list: if schoolAdmin(schoolId) || (verifiedOwner(uid)
-          && activeSchool(schoolId) && hasRole(schoolId, 'PARENT'));
+        allow get, list: if schoolAdmin(schoolId) || (accountOwner(uid)
+          && activeSchool(schoolId) && approvedParent(schoolId));
         allow create, update: if schoolAdmin(schoolId) && applicant(schoolId, uid)
           && enrolledParentAfter(schoolId, uid)
           && request.resource.data.keys().hasOnly(['studentId'])
           && request.resource.data.studentId == studentId
           && grantAfter(schoolId, studentId, uid);
+        allow delete: if schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(uid));
       }
 
       match /students/{studentId} {
-        allow get: if schoolAdmin(schoolId) || (request.auth != null && verifiedOwner(request.auth.uid)
+        allow get: if schoolAdmin(schoolId) || schoolTeacher(schoolId) || (request.auth != null
           && resource.data.active == true && activeSchool(schoolId)
-          && hasRole(schoolId, 'PARENT') && hasGuardianGrant(schoolId, studentId));
-        allow list: if schoolAdmin(schoolId);
+          && approvedParent(schoolId) && hasGuardianGrant(schoolId, studentId));
+        allow list: if schoolAdmin(schoolId) || schoolTeacher(schoolId);
+        allow create: if schoolAdmin(schoolId)
+          && request.resource.data.keys().hasOnly(['displayName', 'active'])
+          && validName(request.resource.data.displayName)
+          && request.resource.data.active == true
+          && syncedDisplayStudent(schoolId, studentId);
+        allow update: if schoolAdmin(schoolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && validName(request.resource.data.displayName)
+          && syncedDisplayStudent(schoolId, studentId);
+      }
+
+      match /attendanceDays/{day}/records/{studentId} {
+        function attendanceStaff() {
+          return isSchoolToday(day) && (schoolAdmin(schoolId) || schoolTeacher(schoolId));
+        }
+
+        allow get, list: if attendanceStaff();
+        allow create: if attendanceStaff() && attendanceFields()
+          && activeStudent(schoolId, studentId)
+          && request.resource.data.firstClockInAt == request.time
+          && request.resource.data.clockInAt == request.time
+          && request.resource.data.clockOutAt == null;
+        allow update: if attendanceStaff() && attendanceFields()
+          && request.resource.data.firstClockInAt == resource.data.firstClockInAt
+          && (
+            (resource.data.clockOutAt == null
+              && schoolTeacher(schoolId)
+              && request.resource.data.clockInAt == resource.data.clockInAt
+              && request.resource.data.clockOutAt == request.time
+              && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/pickupEstimateDays/$(day)/records/$(studentId))
+              && request.time >= resource.data.clockInAt)
+            || (resource.data.clockOutAt is timestamp
+              && activeStudent(schoolId, studentId)
+              && request.resource.data.clockInAt == request.time
+              && request.resource.data.clockOutAt == null
+              && request.time >= resource.data.clockOutAt)
+          );
+      }
+
+      match /pickupEstimateDays/{day}/records/{studentId} {
+        allow get: if isSchoolToday(day)
+          && (schoolDisplay(schoolId) || canPlanPickup(schoolId, studentId));
+        allow list: if isSchoolToday(day) && schoolDisplay(schoolId);
+        allow create, update: if isSchoolToday(day) && canPlanPickup(schoolId, studentId)
+          && canUpdatePickupEstimate(schoolId, day, studentId)
+          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt'])
+          && request.resource.data.minutes is int
+          && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 1440
+          && request.resource.data.submittedAt == request.time;
+        allow delete: if isSchoolToday(day) && schoolTeacher(schoolId)
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == request.time;
+      }
+
+      match /displayRoster/{studentId} {
+        allow get, list: if schoolDisplay(schoolId) && resource.data.active == true;
+        allow create, update: if schoolAdmin(schoolId)
+          && matchesDisplayStudent(
+            getAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data,
+            request.resource.data
+          );
       }
 
       match /guardians/{studentId}/grants/{uid} {
@@ -125,6 +264,8 @@ service cloud.firestore {
           && request.resource.data.authorized == true
           && request.resource.data.relationship == 'guardian'
           && studentRefAfter(schoolId, studentId, uid);
+        allow delete: if schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)/studentRefs/$(studentId));
       }
     }
 

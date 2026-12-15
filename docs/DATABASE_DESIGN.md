@@ -6,9 +6,12 @@
 | --- | --- |
 | `users/{uid}` | `schoolIds`（由运营人员管理）、`displayName`、`contactEmail`（可选） |
 | `schools/{sid}` | `name`、`timezone`、`active`、`parentEnrollmentOpen`（由运营人员管理） |
-| `schools/{sid}/parentApplications/{uid}` | `displayName`、已验证的 `email`、`status`（`pending` 或 `linked`）、`submittedAt`、首次关联的 `firstStudentId` |
+| `schools/{sid}/parentApplications/{uid}` | `displayName`、注册使用的 `email`、`status`（`pending` 或 `linked`）、`submittedAt`、首次关联的 `firstStudentId`、`reviewedAt` 和 `reviewedBy` |
 | `schools/{sid}/members/{uid}` | `role`（`PARENT`、`TEACHER`、`DISPLAY` 或 `ADMIN`）、`displayName`、`active` |
 | `schools/{sid}/students/{studentId}` | `displayName`、`active` |
+| `schools/{sid}/attendanceDays/{day}/records/{studentId}` | `firstClockInAt`、`clockInAt`、`clockOutAt`。`day` 使用洛杉矶园所日期。 |
+| `schools/{sid}/pickupEstimateDays/{day}/records/{studentId}` | `minutes`（1 至 1,440 的整数）、`submittedAt`（服务端时间）。每个孩子每天使用一条预计到园记录。 |
+| `schools/{sid}/displayRoster/{studentId}` | `label`（姓名简写）、`active`。管理员新增或更名时与学生记录一并写入。 |
 | `schools/{sid}/guardians/{studentId}/grants/{uid}` | `authorized`、`relationship` |
 | `schools/{sid}/members/{uid}/studentRefs/{studentId}` | 由运营人员管理的儿童引用，供家长查找儿童。授权以授权记录为准。 |
 | `schools/{sid}/pickupRequests/{requestId}` | `studentId`、`guardianUid`、`status`、`arrivedAt`、`completedAt`、`completedBy`、`cancelledAt` |
@@ -23,11 +26,21 @@
 
 登录后，家长按自己的 `studentRefs` 查找已关联孩子。每次读取儿童文档时，以有效园所、成员资格、儿童状态和对应 `grant` 校验权限。授权与资料写入 Firestore 后，同一个账号在另一台设备登录可读取同一份数据。撤销授权时应同时更新或移除对应引用。
 
+管理员更换学生时，在同一事务中移除该家长的旧授权和学生引用，并建立新的一对记录。解除关联也成对删除。首次审批记录保留，家长仍可登录查看个人资料和该账号其余获授权的孩子。
+
+## 本机共享考勤
+
+管理员和教师订阅同一份名册及当天考勤。签到、签退和再次签到通过事务校验当前状态，并使用服务端时间。再次签到保留当天首次签到时间。日切换后读取新的日期路径，历史数据保留政策仍按发布流程确定。
+
+## 本机接领倒计时
+
+家长和显示屏以服务端提交时间加上家长确认的分钟数计算同一个预计到园时间。同一孩子的获授权接领人共用当天这条记录。教师签退与移除该孩子倒计时在同一个事务中执行。
+
 ## 接领请求的原子性约束
 
 使用事务创建 ID 不可更改的请求，以及以 `studentId` 为固定键的有效请求锁。安全规则通过 `getAfter`、`existsAfter` 和变更前的状态检查，要求两份文档一起变更。禁止单独创建或删除锁，也禁止使用与锁不匹配的请求 ID。完成或取消时，以原子操作更新请求并删除对应的锁。
 
-显示屏只读取有效请求锁。显示标签应与已获授权的源文档核验，并在能够安全获取前省略。家长只能读取自己的请求及有权访问的儿童记录，不能列出所有儿童。遇到重复的到达请求时，只提示已有有效请求，避免泄露另一位监护人的身份。
+显示屏目前可读取本园启用学生的姓名简写。接领阶段的显示屏队列只读取有效请求锁。显示标签应与已获授权的源文档核验，并在能够安全获取前省略。家长只能读取自己的请求及有权访问的儿童记录，不能列出所有儿童。遇到重复的到达请求时，只提示已有有效请求，避免泄露另一位监护人的身份。
 
 ## 查询与索引
 

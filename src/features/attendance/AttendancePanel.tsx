@@ -52,7 +52,7 @@ export function AttendancePanel({
   records: DemoAttendance;
   onClockIn: (childId: string) => void;
   today: string;
-  onResetToday: () => boolean;
+  onResetToday?: () => boolean;
 }) {
   const { t } = useLocale();
   return (
@@ -62,7 +62,9 @@ export function AttendancePanel({
       aria-labelledby="attendance-heading"
     >
       <h2 id="attendance-heading">{t('Attendance', '考勤')}</h2>
-      <ResetAttendanceAction key={today} onReset={onResetToday} />
+      {onResetToday && (
+        <ResetAttendanceAction key={today} onReset={onResetToday} />
+      )}
       <ul
         className="attendance-roster"
         aria-label={t('Attendance roster', '考勤名单')}

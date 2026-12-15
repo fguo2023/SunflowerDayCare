@@ -9,8 +9,18 @@ import {
   type Auth,
   type User,
 } from 'firebase/auth';
-import { doc, getDocFromServer, writeBatch } from 'firebase/firestore';
-import { firebaseEmulator } from '../../src/config/firebaseEmulator';
+import {
+  collection,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  demoEmulatorPassword,
+  firebaseEmulator,
+} from '../../src/config/firebaseEmulator';
+import { studentDisplayLabel } from '../../src/features/attendance/studentDisplayLabel';
 
 export const sampleSchools = [
   { id: 'school-01', name: 'Demo Sunflower', studentName: 'Sample Avery' },
@@ -23,7 +33,7 @@ export const extraStudents = [
   { id: 'student-04', displayName: 'Sample Harper' },
   { id: 'student-05', displayName: 'Sample River' },
 ] as const;
-export const emulatorPassword = 'sunflower-emulator-fixture';
+export { demoEmulatorPassword as emulatorPassword };
 export const schoolRoles = ['PARENT', 'TEACHER', 'DISPLAY', 'ADMIN'] as const;
 
 type School = (typeof sampleSchools)[number];
@@ -41,13 +51,17 @@ export function sampleAccountEmail(school: School, role: Role) {
 
 async function ensureAccount(auth: Auth, email: string) {
   try {
-    return await createUserWithEmailAndPassword(auth, email, emulatorPassword);
+    return await createUserWithEmailAndPassword(
+      auth,
+      email,
+      demoEmulatorPassword,
+    );
   } catch (error) {
     if (
       error instanceof FirebaseError &&
       error.code === 'auth/email-already-in-use'
     ) {
-      return signInWithEmailAndPassword(auth, email, emulatorPassword);
+      return signInWithEmailAndPassword(auth, email, demoEmulatorPassword);
     }
     throw error;
   }
@@ -99,22 +113,42 @@ export async function seedEmulatorFixtures(
     const db = context.firestore();
     const batch = writeBatch(db);
     for (const { id, name, studentName } of sampleSchools) {
-      batch.set(doc(db, 'schools', id), {
+      const school = doc(db, 'schools', id);
+      batch.set(school, {
         name,
         timezone: 'America/Los_Angeles',
         active: true,
         parentEnrollmentOpen: true,
       });
-      batch.set(doc(db, 'schools', id, 'students', sampleStudentId), {
-        displayName: studentName,
-        active: true,
-      });
-    }
-    for (const { id, displayName } of extraStudents) {
-      batch.set(doc(db, 'schools', sampleSchools[0].id, 'students', id), {
-        displayName,
-        active: true,
-      });
+      const students = collection(school, 'students');
+      const enrolled = new Map(
+        (await getDocsFromServer(students)).docs.map((student) => [
+          student.id,
+          student.data(),
+        ]),
+      );
+      const samples = [
+        { id: sampleStudentId, displayName: studentName },
+        ...(id === sampleSchools[0].id ? extraStudents : []),
+      ];
+      for (const sample of samples) {
+        if (!enrolled.has(sample.id)) {
+          const data = { displayName: sample.displayName, active: true };
+          batch.set(doc(students, sample.id), data);
+          enrolled.set(sample.id, data);
+        }
+      }
+      for (const [studentId, student] of enrolled) {
+        if (
+          typeof student.displayName === 'string' &&
+          typeof student.active === 'boolean'
+        ) {
+          batch.set(doc(school, 'displayRoster', studentId), {
+            label: studentDisplayLabel(student.displayName),
+            active: student.active,
+          });
+        }
+      }
     }
 
     for (const { uid, schoolId, role, displayName } of accounts) {

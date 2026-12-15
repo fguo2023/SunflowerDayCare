@@ -1,5 +1,5 @@
-import { collection, doc, onSnapshot } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { useEffect, useRef, useState } from 'react';
 import { useMatch } from 'react-router';
 import { useLocale } from '../../app/locale';
 import {
@@ -7,10 +7,17 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import EmulatorAccountAccess from './EmulatorAccountAccess';
+import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
-  readParentChildren,
+  maximumPickupMinutes,
+  submitPickupEstimate,
+  watchPickupEstimate,
+} from './firebasePickupEstimates';
+import {
   saveParentAccount,
   submitParentApplication,
+  watchParentChildren,
+  type FamilyChild,
 } from './parentAccountData';
 import { ParentProfileForm, type ParentProfileDetails } from './ParentProfile';
 import { PickupTimePicker } from './PickupTimePicker';
@@ -21,12 +28,27 @@ const school = doc(db, 'schools', localSchoolId);
 export default function EmulatorParentAccount() {
   return (
     <EmulatorAccountAccess role="parent">
-      {(uid, email) => <ParentHome key={uid} uid={uid} email={email} />}
+      {(uid, email, displayName) => (
+        <ParentHome
+          key={uid}
+          uid={uid}
+          email={email}
+          displayName={displayName}
+        />
+      )}
     </EmulatorAccountAccess>
   );
 }
 
-function ParentHome({ uid, email }: { uid: string; email: string }) {
+function ParentHome({
+  uid,
+  email,
+  displayName,
+}: {
+  uid: string;
+  email: string;
+  displayName: string | null;
+}) {
   const { t } = useLocale();
   const [membership, setMembership] = useState<'parent' | 'other' | 'none'>();
   const [application, setApplication] = useState<
@@ -127,27 +149,69 @@ function ParentHome({ uid, email }: { uid: string; email: string }) {
         </h2>
         <p role="status">
           {t(
-            'The school can see your application and verified email. Linked children will appear here automatically.',
-            '管理员已可查看您的申请和已验证邮箱。关联完成后，孩子会自动显示在此页。',
+            'The school has received your application. Show the administrator this application number when they confirm your account.',
+            '园方已收到您的申请。请在管理员核验身份时出示此申请编号。',
           )}
+        </p>
+        <p className="application-number">
+          {t('Application number', '申请编号')} <strong>{uid}</strong>
         </p>
       </section>
     );
   }
-  return <ParentApplication uid={uid} email={email} />;
+  const registrationName = displayName?.trim() ?? '';
+  return (
+    <ParentApplication
+      uid={uid}
+      email={email}
+      registrationName={registrationName.length <= 100 ? registrationName : ''}
+    />
+  );
 }
 
-function ParentApplication({ uid, email }: { uid: string; email: string }) {
+function ParentApplication({
+  uid,
+  email,
+  registrationName,
+}: {
+  uid: string;
+  email: string;
+  registrationName: string;
+}) {
   const { t } = useLocale();
   const [status, setStatus] = useState<'sending' | 'failed'>();
+
+  useEffect(() => {
+    if (!registrationName) return;
+    let active = true;
+    void submitParentApplication(school, uid, registrationName, email).catch(
+      () => {
+        if (active) setStatus('failed');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [uid, email, registrationName]);
+
+  if (registrationName && status === undefined) {
+    return (
+      <p role="status">
+        {t(
+          'Sending your application to the school…',
+          '正在向园方提交关联申请…',
+        )}
+      </p>
+    );
+  }
 
   return (
     <section className="panel family-panel">
       <h2>{t('Request a child link', '申请关联孩子')}</h2>
       <p>
         {t(
-          'The school administrator will receive your name and verified login email in the admin dashboard.',
-          '您的姓名和已验证登录邮箱会出现在管理员的待关联列表。',
+          'The school administrator will receive your name and login email in the admin dashboard.',
+          '您的姓名和登录邮箱会出现在管理员的待审核列表。',
         )}
       </p>
       <form
@@ -174,10 +238,11 @@ function ParentApplication({ uid, email }: { uid: string; email: string }) {
             maxLength={100}
             required
             pattern=".*\S.*"
+            defaultValue={registrationName}
           />
         </label>
         <label className="family-field">
-          {t('Verified email', '已验证邮箱')}
+          {t('Login email', '登录邮箱')}
           <input type="email" value={email} readOnly />
         </label>
         <button
@@ -205,13 +270,12 @@ function ParentApplication({ uid, email }: { uid: string; email: string }) {
 function ParentChildren({ uid, email }: { uid: string; email: string }) {
   const { t } = useLocale();
   const profileRoute = useMatch('/profile');
+  const day = useSchoolDay();
   const [profile, setProfile] = useState<ParentProfileDetails>();
-  const [children, setChildren] =
-    useState<Awaited<ReturnType<typeof readParentChildren>>>();
+  const [children, setChildren] = useState<FamilyChild[]>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let readVersion = 0;
     const fail = () => setFailed(true);
     const stopProfile = onSnapshot(
       doc(db, 'users', uid),
@@ -227,31 +291,8 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       },
       fail,
     );
-    const stopChildren = onSnapshot(
-      collection(school, 'members', uid, 'studentRefs'),
-      { includeMetadataChanges: true },
-      async (snapshot) => {
-        const version = ++readVersion;
-        if (snapshot.metadata.fromCache) {
-          setChildren(undefined);
-          return;
-        }
-        const ids = snapshot.docs.map(({ id }) => id);
-        const currentIds = new Set(ids);
-        setChildren((current) =>
-          current?.filter(({ id }) => currentIds.has(id)),
-        );
-        try {
-          const authorized = await readParentChildren(school, ids);
-          if (version === readVersion) setChildren(authorized);
-        } catch {
-          if (version === readVersion) fail();
-        }
-      },
-      fail,
-    );
+    const stopChildren = watchParentChildren(school, uid, setChildren, fail);
     return () => {
-      readVersion += 1;
       stopProfile();
       stopChildren();
     };
@@ -293,19 +334,16 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       )}
       <h2>{t('My children', '我的孩子')}</h2>
       {children.length ? (
-        <>
-          <p className="pickup-status">
-            {t(
-              'Countdowns on this page are a local preview.',
-              '此页的接领倒计时仅在当前页面试用。',
-            )}
-          </p>
-          <div className="parent-pickup-cards">
-            {children.map(({ id, name }) => (
-              <ChildCountdown key={id} name={name} />
-            ))}
-          </div>
-        </>
+        <div className="parent-pickup-cards">
+          {children.map(({ id, name }) => (
+            <ChildCountdown
+              key={`${day}:${id}`}
+              id={id}
+              name={name}
+              day={day}
+            />
+          ))}
+        </div>
       ) : (
         <p role="status">
           {t(
@@ -318,12 +356,85 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   );
 }
 
-function ChildCountdown({ name }: { name: string }) {
-  const [time, setTime] = useState<Date | null>(null);
+function ChildCountdown({ id, name, day }: FamilyChild & { day: string }) {
+  const { t } = useLocale();
+  const [time, setTime] = useState<Date | null>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<'saving' | 'saved' | 'failed'>();
+  const saving = useRef(false);
+
+  useEffect(
+    () =>
+      watchPickupEstimate(school, day, id, setTime, () => setLoadFailed(true)),
+    [day, id, attempt],
+  );
+
+  async function save(minutes: number) {
+    if (saving.current) return;
+    saving.current = true;
+    setStatus('saving');
+    try {
+      await submitPickupEstimate(school, day, id, minutes);
+      setStatus('saved');
+    } catch {
+      setStatus('failed');
+    } finally {
+      saving.current = false;
+    }
+  }
+
   return (
     <section className="panel parent-panel" aria-label={name}>
       <h3>{name}</h3>
-      <PickupTimePicker value={time} arrived={false} onSave={setTime} />
+      {loadFailed ? (
+        <div className="family-panel">
+          <p role="alert">
+            {t('Could not load the pickup countdown.', '无法读取接领倒计时。')}
+          </p>
+          <div className="board-links">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setLoadFailed(false);
+                setTime(undefined);
+                setAttempt((current) => current + 1);
+              }}
+            >
+              {t('Retry', '重试')}
+            </button>
+          </div>
+        </div>
+      ) : time === undefined ? (
+        <p role="status">
+          {t('Connecting to the pickup countdown…', '正在连接接领倒计时…')}
+        </p>
+      ) : (
+        <PickupTimePicker
+          value={time}
+          arrived={false}
+          busy={status === 'saving'}
+          maxMinutes={maximumPickupMinutes}
+          onSave={(_, minutes) => void save(minutes)}
+        />
+      )}
+      {status === 'saving' && (
+        <p role="status">
+          {t('Saving pickup countdown…', '正在保存接领倒计时…')}
+        </p>
+      )}
+      {status === 'saved' && (
+        <p role="status">{t('Pickup time saved.', '预计到园时间已保存。')}</p>
+      )}
+      {status === 'failed' && (
+        <p role="alert">
+          {t(
+            'Could not save the pickup time. Check the connection and try again.',
+            '无法保存预计到园时间，请检查连接后重试。',
+          )}
+        </p>
+      )}
     </section>
   );
 }

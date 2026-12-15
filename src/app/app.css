@@ -228,6 +228,11 @@ h2,
   gap: 0.85rem;
 }
 
+.application-number {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
 .parent-child-heading {
   display: flex;
   flex-wrap: wrap;
@@ -1089,6 +1094,17 @@ button.teacher-student-action:hover {
 
 .tv-student-name {
   font-size: clamp(1rem, 4.25vh, 2.85rem);
+}
+
+.tv-roster-only .tv-student {
+  --status-accent: var(--border-warm);
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
+}
+
+.tv-roster-only .tv-student[data-estimated='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  --status-accent: var(--yellow);
 }
 
 .tv-student[data-status='pickedUp'] .tv-student-name {

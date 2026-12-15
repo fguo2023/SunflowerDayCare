@@ -21,6 +21,12 @@ const ParentAccount = firebaseAccounts
 const AdminAccounts = firebaseAccounts
   ? lazy(() => import('./features/admin/EmulatorParentApprovals'))
   : undefined;
+const FirebaseDisplay = firebaseAccounts
+  ? lazy(() => import('./features/attendance/EmulatorDisplayRoster'))
+  : undefined;
+const FirebaseTeacher = firebaseAccounts
+  ? lazy(() => import('./features/attendance/EmulatorTeacher'))
+  : undefined;
 
 if (!root) {
   throw new Error('The application root is missing.');
@@ -36,6 +42,20 @@ createRoot(root).render(
             AdminAccounts && (
               <Suspense>
                 <AdminAccounts />
+              </Suspense>
+            )
+          }
+          firebaseDisplay={
+            FirebaseDisplay && (
+              <Suspense>
+                <FirebaseDisplay />
+              </Suspense>
+            )
+          }
+          firebaseTeacher={
+            FirebaseTeacher && (
+              <Suspense>
+                <FirebaseTeacher />
               </Suspense>
             )
           }
