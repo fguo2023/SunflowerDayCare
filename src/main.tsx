@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './app/App';
@@ -10,6 +10,17 @@ import './app/app.css';
 import './app/page-templates.css';
 
 const root = document.getElementById('root');
+const loopback = isLoopbackHost(window.location.hostname);
+const firebaseAccounts =
+  import.meta.env.DEV &&
+  import.meta.env.MODE === 'firebase-emulator' &&
+  loopback;
+const ParentAccount = firebaseAccounts
+  ? lazy(() => import('./features/pickup/EmulatorParentAccount'))
+  : undefined;
+const AdminAccounts = firebaseAccounts
+  ? lazy(() => import('./features/admin/EmulatorParentApprovals'))
+  : undefined;
 
 if (!root) {
   throw new Error('The application root is missing.');
@@ -20,7 +31,21 @@ createRoot(root).render(
     <BrowserRouter>
       <LocaleProvider>
         <App
-          allowManagementPreviews={isLoopbackHost(window.location.hostname)}
+          allowManagementPreviews={loopback}
+          adminAccount={
+            AdminAccounts && (
+              <Suspense>
+                <AdminAccounts />
+              </Suspense>
+            )
+          }
+          parentAccount={
+            ParentAccount && (
+              <Suspense>
+                <ParentAccount />
+              </Suspense>
+            )
+          }
           previewOrigin={
             import.meta.env.VITE_PREVIEW_ACCESS_ORIGIN || window.location.origin
           }

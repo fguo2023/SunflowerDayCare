@@ -4,8 +4,9 @@
 
 | 路径 | 字段 |
 | --- | --- |
-| `users/{uid}` | `schoolIds`（由运营人员管理）、`displayName` |
-| `schools/{sid}` | `name`、`timezone`、`active` |
+| `users/{uid}` | `schoolIds`（由运营人员管理）、`displayName`、`contactEmail`（可选） |
+| `schools/{sid}` | `name`、`timezone`、`active`、`parentEnrollmentOpen`（由运营人员管理） |
+| `schools/{sid}/parentApplications/{uid}` | `displayName`、已验证的 `email`、`status`（`pending` 或 `linked`）、`submittedAt`、首次关联的 `firstStudentId` |
 | `schools/{sid}/members/{uid}` | `role`（`PARENT`、`TEACHER`、`DISPLAY` 或 `ADMIN`）、`displayName`、`active` |
 | `schools/{sid}/students/{studentId}` | `displayName`、`active` |
 | `schools/{sid}/guardians/{studentId}/grants/{uid}` | `authorized`、`relationship` |
@@ -15,6 +16,12 @@
 | `schools/{sid}/conversations/{cid}` | `participantIds`（两个不可更改的 UID）、`createdAt`、`updatedAt`。不含消息预览。 |
 | `schools/{sid}/conversations/{cid}/messages/{mid}` | `senderId`、`text`、`createdAt`、`expiresAt` |
 | `schools/{sid}/conversations/{cid}/readStates/{uid}` | `lastReadAt` |
+
+## 家长账号与孩子关联
+
+家长资料、园所成员资格和监护人授权均以 Firebase Auth 分配的 `uid` 关联。登录邮箱和密码由 Firebase Auth 管理；Firestore 的联系邮箱为选填资料。园方核验身份后在管理端选择学生，首次关联的事务同时创建家长成员资格和授权、写入学生引用并将申请标为已关联。同一园所内每个账号只提交一份申请。
+
+登录后，家长按自己的 `studentRefs` 查找已关联孩子。每次读取儿童文档时，以有效园所、成员资格、儿童状态和对应 `grant` 校验权限。授权与资料写入 Firestore 后，同一个账号在另一台设备登录可读取同一份数据。撤销授权时应同时更新或移除对应引用。
 
 ## 接领请求的原子性约束
 

@@ -10,28 +10,41 @@ export function ParentProfileForm({
   profile,
   onSave,
   onCancel,
+  serverBacked = false,
 }: {
   profile: ParentProfileDetails;
-  onSave: (profile: ParentProfileDetails) => void;
+  onSave: (profile: ParentProfileDetails) => void | Promise<void>;
   onCancel?: () => void;
+  serverBacked?: boolean;
 }) {
   const { t } = useLocale();
-  const [status, setStatus] = useState<'missing-name' | 'saved'>();
+  const [status, setStatus] = useState<
+    'missing-name' | 'saving' | 'saved' | 'failed'
+  >();
 
   return (
     <form
       className="family-form"
       onChange={() => setStatus(undefined)}
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
+        if (status === 'saving') return;
         const fields = new FormData(event.currentTarget);
         const name = String(fields.get('name') ?? '').trim();
         if (!name) {
           setStatus('missing-name');
           return;
         }
-        onSave({ name, email: String(fields.get('email') ?? '').trim() });
-        setStatus('saved');
+        setStatus('saving');
+        try {
+          await onSave({
+            name,
+            email: String(fields.get('email') ?? '').trim(),
+          });
+          setStatus('saved');
+        } catch {
+          setStatus('failed');
+        }
       }}
     >
       <label className="family-field">
@@ -41,22 +54,32 @@ export function ParentProfileForm({
           autoComplete="name"
           maxLength={100}
           required
+          disabled={status === 'saving'}
           defaultValue={profile.name}
         />
       </label>
       <label className="family-field">
-        {t('Email address (optional)', '电子邮箱（选填）')}
+        {serverBacked
+          ? t('Contact email (optional)', '联系邮箱（选填）')
+          : t('Email address (optional)', '电子邮箱（选填）')}
         <input
           name="email"
           type="email"
           autoComplete="email"
           maxLength={254}
+          disabled={status === 'saving'}
           defaultValue={profile.email}
         />
       </label>
       <div className="board-links">
-        <button className="primary-button" type="submit">
-          {t('Save profile', '保存资料')}
+        <button
+          className="primary-button"
+          type="submit"
+          disabled={status === 'saving'}
+        >
+          {status === 'saving'
+            ? t('Saving…', '正在保存…')
+            : t('Save profile', '保存资料')}
         </button>
         {onCancel && (
           <button className="secondary-button" type="button" onClick={onCancel}>
@@ -71,7 +94,17 @@ export function ParentProfileForm({
       )}
       {status === 'saved' && (
         <p className="pickup-status" role="status">
-          {t('Profile saved for this preview.', '资料已保存到本次预览。')}
+          {serverBacked
+            ? t('Profile saved.', '资料已保存。')
+            : t('Profile saved for this preview.', '资料已保存到本次预览。')}
+        </p>
+      )}
+      {status === 'failed' && (
+        <p className="pickup-status" role="alert">
+          {t(
+            'Could not save your profile. Please try again.',
+            '无法保存资料，请重试。',
+          )}
         </p>
       )}
     </form>

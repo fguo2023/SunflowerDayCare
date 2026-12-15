@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router';
 import { AdminDirectory } from '../features/admin/AdminDirectory';
 import {
@@ -64,6 +64,8 @@ const demoGuardianIds = Object.values(demoParents).map(({ id }) => id);
 
 type AppProps = {
   allowManagementPreviews: boolean;
+  adminAccount?: ReactNode;
+  parentAccount?: ReactNode;
   previewOrigin: string;
 };
 
@@ -83,6 +85,8 @@ export default function App(props: AppProps) {
 
 function DemoApp({
   allowManagementPreviews,
+  adminAccount,
+  parentAccount,
   previewOrigin,
   onResetTest,
 }: AppProps & { onResetTest?: () => void }) {
@@ -553,8 +557,14 @@ function DemoApp({
             <Route index element={<Navigate to="/parent" replace />} />
             <Route
               path="/parent"
-              element={renderParent(demoParents.first.id)}
+              element={parentAccount ?? renderParent(demoParents.first.id)}
             />
+            {parentAccount && (
+              <>
+                <Route path="/login" element={parentAccount} />
+                <Route path="/profile" element={parentAccount} />
+              </>
+            )}
             <Route path="/teacher" element={teacherView} />
             <Route path="/display" element={displayView} />
             <Route
@@ -588,100 +598,106 @@ function DemoApp({
               <Route
                 path="/admin"
                 element={
-                  <>
-                    <header className="board-heading admin-heading">
-                      <div>
-                        <h1>{t('Admin', '管理端')}</h1>
-                        <p className="page-intro">
-                          {t(
-                            'Manage sample teachers, parents and students in this preview.',
-                            '在预览中管理教师、家长和学生的示例资料。',
-                          )}
-                        </p>
-                      </div>
-                      <div className="board-links">
-                        <a
-                          className="secondary-button settings-link"
-                          href="#role-access"
-                        >
-                          {t('Role access', '各端入口')}
-                        </a>
-                        <a
-                          className="secondary-button settings-link"
-                          href="#school-settings"
-                        >
-                          {t('School settings', '园所设置')}
-                        </a>
-                        <a
-                          className="secondary-button settings-link"
-                          href="#attendance"
-                        >
-                          {t('Attendance', '考勤')}
-                        </a>
-                        <a
-                          className="secondary-button settings-link"
-                          href="#attendance-summary"
-                        >
-                          {t('Monthly attendance', '月度出勤总结')}
-                        </a>
-                        <a
-                          className="secondary-button settings-link"
-                          href="#attendance-history"
-                        >
-                          {t('Attendance history', '每日签到记录')}
-                        </a>
-                        <Link
-                          className="secondary-button settings-link"
-                          to="/preview"
-                        >
-                          {t('Screen previews', '页面预览')}
-                        </Link>
-                        <Link
-                          className="secondary-button settings-link"
-                          to="/test"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {t('Test workspace', '联调测试工作台')}
-                        </Link>
-                      </div>
-                    </header>
-                    {directoryView}
-                    <RoleAccess initialOrigin={previewOrigin} />
-                    <SchoolSettings
-                      address={schoolAddress}
-                      onSave={setSchoolAddress}
-                    />
-                    <AttendancePanel
-                      roster={attendanceRoster}
-                      records={attendance}
-                      onClockIn={clockIn}
-                      today={schoolDay}
-                      onResetToday={resetToday}
-                    />
-                    <AttendanceHistory
-                      today={schoolDay}
-                      attendanceByDay={attendanceByDay}
-                      archiveUnavailable={archiveUnavailable}
-                      students={students}
-                    />
-                  </>
+                  adminAccount ?? (
+                    <>
+                      <header className="board-heading admin-heading">
+                        <div>
+                          <h1>{t('Admin', '管理端')}</h1>
+                          <p className="page-intro">
+                            {t(
+                              'Manage sample teachers, parents and students in this preview.',
+                              '在预览中管理教师、家长和学生的示例资料。',
+                            )}
+                          </p>
+                        </div>
+                        <div className="board-links">
+                          <a
+                            className="secondary-button settings-link"
+                            href="#role-access"
+                          >
+                            {t('Role access', '各端入口')}
+                          </a>
+                          <a
+                            className="secondary-button settings-link"
+                            href="#school-settings"
+                          >
+                            {t('School settings', '园所设置')}
+                          </a>
+                          <a
+                            className="secondary-button settings-link"
+                            href="#attendance"
+                          >
+                            {t('Attendance', '考勤')}
+                          </a>
+                          <a
+                            className="secondary-button settings-link"
+                            href="#attendance-summary"
+                          >
+                            {t('Monthly attendance', '月度出勤总结')}
+                          </a>
+                          <a
+                            className="secondary-button settings-link"
+                            href="#attendance-history"
+                          >
+                            {t('Attendance history', '每日签到记录')}
+                          </a>
+                          <Link
+                            className="secondary-button settings-link"
+                            to="/preview"
+                          >
+                            {t('Screen previews', '页面预览')}
+                          </Link>
+                          <Link
+                            className="secondary-button settings-link"
+                            to="/test"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {t('Test workspace', '联调测试工作台')}
+                          </Link>
+                        </div>
+                      </header>
+                      {directoryView}
+                      <RoleAccess initialOrigin={previewOrigin} />
+                      <SchoolSettings
+                        address={schoolAddress}
+                        onSave={setSchoolAddress}
+                      />
+                      <AttendancePanel
+                        roster={attendanceRoster}
+                        records={attendance}
+                        onClockIn={clockIn}
+                        today={schoolDay}
+                        onResetToday={resetToday}
+                      />
+                      <AttendanceHistory
+                        today={schoolDay}
+                        attendanceByDay={attendanceByDay}
+                        archiveUnavailable={archiveUnavailable}
+                        students={students}
+                      />
+                    </>
+                  )
                 }
               />
-              <Route path="/login" element={<SignInPreview />} />
-              <Route
-                path="/profile"
-                element={
-                  <ProfilePreview
-                    childrenList={getFamilyChildren(demoParents.first.id)}
-                    schoolAddress={schoolAddress}
-                    profile={getParentProfile(demoParents.first.id)}
-                    onSaveProfile={(details) =>
-                      saveParentProfile(demoParents.first.id, details)
+              {!parentAccount && (
+                <>
+                  <Route path="/login" element={<SignInPreview />} />
+                  <Route
+                    path="/profile"
+                    element={
+                      <ProfilePreview
+                        childrenList={getFamilyChildren(demoParents.first.id)}
+                        schoolAddress={schoolAddress}
+                        profile={getParentProfile(demoParents.first.id)}
+                        onSaveProfile={(details) =>
+                          saveParentProfile(demoParents.first.id, details)
+                        }
+                      />
                     }
                   />
-                }
-              />
+                </>
+              )}
             </Route>
             <Route
               path="/messages"

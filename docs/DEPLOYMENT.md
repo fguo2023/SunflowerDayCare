@@ -6,6 +6,23 @@
 
 持续集成（CI）运行 `npm ci`、lint、类型检查、单元测试、模拟器安全测试、Playwright 和构建。遵循最小权限原则，固定 GitHub Actions 版本，禁止在拉取请求中使用生产密钥。Firebase 配置值无需作为授权密钥保密，特权密钥必须保密。验证环境选择。测试缺少模拟器配置时应停止运行并报错。
 
+## 提前验证响应式界面
+
+状态：本地预览已配置，云端发布暂缓。
+
+Firebase Hosting 从 `dist/` 提供 Vite 构建产物。现有静态文件直接返回，其余路径交给 `index.html`，由 React Router 处理。可在本机执行以下命令验证直接打开和刷新。
+
+```sh
+npm run build
+firebase emulators:start --only hosting --project demo-sunflower-ui-preview
+```
+
+本地地址为 `http://127.0.0.1:5000`。界面验证使用合成数据。共享网址提供 `/parent`、`/teacher` 和 `/display`。管理、登录模板、个人资料模板、预览导航和联调工作台沿用本机入口限制。三个页面在此阶段使用浏览器演示数据。
+
+本轮通过 lint、TypeScript 类型检查、格式检查、63 项单元测试、2 项 Firebase 模拟器集成测试和生产构建。`dist/` 生成 `index.html` 和静态资源。Chrome 在本机地址和模拟非本机域名分别验证了 11 个入口及回退路径的直接访问与刷新。另验证了 Android Chrome 和 iPhone WebKit 模拟，以及 1280×720、1920×1080 显示器视口。实体手机和电视验收待可访问的验证地址可用后进行。
+
+园方确认目标项目使用 Spark 免费套餐并明确批准后，可发布有效期七天的 `ui-preview` Hosting 预览频道。发布时用 `--project` 指定已批准的项目 ID，只上传静态界面。记录 CLI 返回的 URL、到期时间及设备验证结果。该预览用于界面测试，正式发布与试点仍按开发计划审批。
+
 ## 生产环境
 
 获得明确批准后方可执行以下操作。创建 Spark 项目（拟用 ID 为 `sunflower-connect`，以可用性为准），与园方共同选择 Firestore 区域，启用邮箱和密码登录，配置获授权的网域，部署经审查的安全规则、索引及 Hosting 的单页应用路由重写规则。

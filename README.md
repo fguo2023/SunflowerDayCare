@@ -74,7 +74,9 @@ Use `npm run format` to format source and configuration files. Use `npm run prev
 
 Install Java 21 and Firebase CLI, then run `npm run firebase:test`. It starts the local Auth and Firestore emulators, seeds fictional records for two schools, verifies authentication and default access denial, and shuts the emulators down.
 
-To inspect the seeded records, keep `npm run firebase:emulators` running in one terminal and run `npm run firebase:verify` in another. Open the [Emulator Suite UI](http://127.0.0.1:4000). The SDK test client uses the demo project `demo-sunflower-connect`; the parent, teacher and TV screens continue using the existing preview data while role rules and pickup integration are developed.
+To inspect the seeded records, keep `npm run firebase:emulators` running in one terminal and run `npm run firebase:verify` in another. Open the [Emulator Suite UI](http://127.0.0.1:4000).
+
+With the emulators running, start `npm run dev:firebase`. Open [Parent](http://127.0.0.1:5174/parent) to register a fictional account, follow the email verification link printed by the Auth emulator, then submit a child-link application. Open [Admin](http://127.0.0.1:5174/admin) in a separate browser session and sign in as `admin.school-01@example.test` with `sunflower-emulator-fixture`. Select a student from the pending application and repeat for additional children. The parent page updates live. The seeded account `parent.school-01@example.test` uses the same test password and starts with two linked children. This mode runs on the local machine only. Child links and profile changes use Firestore, and pickup countdowns are a UI preview.
 
 ## Documents
 - REQUIREMENTS: scope and acceptance criteria
@@ -171,7 +173,16 @@ java -version
 npm run firebase:test
 ```
 
-需要浏览示例数据时，在一个终端运行 `npm run firebase:emulators`，另开终端运行 `npm run firebase:verify`，再打开[模拟器管理页](http://127.0.0.1:4000)。SDK 测试客户端使用演示项目 `demo-sunflower-connect`。家长、教师和 TV 界面现阶段继续使用原有预览数据，业务同步将在角色规则与接领阶段接入。
+需要浏览示例数据时，在一个终端运行 `npm run firebase:emulators`，另开终端运行 `npm run firebase:verify`，再打开[模拟器管理页](http://127.0.0.1:4000)。
+
+#### 本机 Firebase 家长登录和管理员关联
+
+1. 保持模拟器运行。另开终端运行 `npm run dev:firebase`，打开[家长端](http://127.0.0.1:5174/parent)。
+2. 用虚构的 `@example.test` 邮箱注册。打开 Auth 模拟器终端打印的验证链接，回到家长页点击「检查验证状态」。填写姓名并提交。已验证的登录邮箱会自动出现在管理员的待关联列表。
+3. 用另一个浏览器或隐私窗口打开[管理端](http://127.0.0.1:5174/admin)，使用 `admin.school-01@example.test` 登录，密码为 `sunflower-emulator-fixture`。从待关联申请选择学生并确认。可在「已关联的家长」继续为同一个家长加孩子。每位接领人使用独立账号，同一个孩子可以关联多位接领人。
+4. 回到家长页，已关联的孩子会自动出现。也可用预先关联了两个孩子的 `parent.school-01@example.test` 直接登录，使用同一个示例密码。
+
+家长资料和孩子关联保存在演示项目 `demo-sunflower-connect` 的 Firestore 模拟器。此模式仅供运行 Vite 的电脑使用，倒计时可在家长页试用。接领通知和教师、电视同步留待接领阶段。
 
 ### 项目文档
 

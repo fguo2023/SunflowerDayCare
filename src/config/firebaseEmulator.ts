@@ -3,6 +3,7 @@ import {
   connectAuthEmulator,
   initializeAuth,
   inMemoryPersistence,
+  type Persistence,
 } from 'firebase/auth';
 import {
   connectFirestoreEmulator,
@@ -17,10 +18,13 @@ export const firebaseEmulator = {
   firestorePort: 8080,
 } as const;
 
-export function createEmulatorClient(name: string) {
+export function createEmulatorClient(
+  name: string,
+  persistence: Persistence = inMemoryPersistence,
+) {
   const { projectId, host, authPort, firestorePort } = firebaseEmulator;
   const app = initializeApp({ projectId, apiKey: 'demo-emulator-only' }, name);
-  const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+  const auth = initializeAuth(app, { persistence });
   connectAuthEmulator(auth, `http://${host}:${authPort}`, {
     disableWarnings: true,
   });

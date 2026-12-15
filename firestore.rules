@@ -1,6 +1,133 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function verifiedOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasRole(schoolId, role) {
+      let member = get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid));
+      return member.data.active == true && member.data.role == role;
+    }
+
+    function activeSchool(schoolId) {
+      return get(/databases/$(database)/documents/schools/$(schoolId)).data.active == true;
+    }
+
+    function hasGuardianGrant(schoolId, studentId) {
+      return get(/databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(request.auth.uid)).data.authorized == true;
+    }
+
+    function schoolAdmin(schoolId) {
+      return request.auth != null && verifiedOwner(request.auth.uid)
+        && activeSchool(schoolId) && hasRole(schoolId, 'ADMIN');
+    }
+
+    function applicant(schoolId, uid) {
+      return exists(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(uid));
+    }
+
+    function enrolledParentAfter(schoolId, uid) {
+      let member = getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid));
+      return member.data.role == 'PARENT' && member.data.active == true;
+    }
+
+    function grantAfter(schoolId, studentId, uid) {
+      return getAfter(/databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(uid)).data.authorized == true;
+    }
+
+    function studentRefAfter(schoolId, studentId, uid) {
+      return getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)/studentRefs/$(studentId)).data.studentId == studentId;
+    }
+
+    function validName(name) {
+      return name is string && name.size() <= 100 && name.matches('.*\\S.*');
+    }
+
+    function validProfile(data) {
+      let email = data.get('contactEmail', '');
+      return validName(data.displayName) && email is string && email.size() <= 254
+        && (email == '' || email.matches('[^@\\s]+@[^@\\s]+'));
+    }
+
+    match /users/{uid} {
+      allow get: if verifiedOwner(uid);
+      allow create: if verifiedOwner(uid)
+        && request.resource.data.keys().hasOnly(['displayName', 'contactEmail'])
+        && validProfile(request.resource.data);
+      allow update: if verifiedOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'contactEmail'])
+        && validProfile(request.resource.data);
+    }
+
+    match /schools/{schoolId} {
+      allow get: if request.auth != null && verifiedOwner(request.auth.uid)
+        && resource.data.active == true
+        && (hasRole(schoolId, 'PARENT') || hasRole(schoolId, 'ADMIN'));
+
+      match /parentApplications/{uid} {
+        allow get: if (verifiedOwner(uid) && activeSchool(schoolId))
+          || schoolAdmin(schoolId);
+        allow list: if schoolAdmin(schoolId);
+        allow create: if verifiedOwner(uid) && activeSchool(schoolId)
+          && get(/databases/$(database)/documents/schools/$(schoolId)).data.parentEnrollmentOpen == true
+          && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid))
+          && request.resource.data.keys().hasOnly(['displayName', 'email', 'status', 'submittedAt'])
+          && validName(request.resource.data.displayName)
+          && request.resource.data.email is string && request.resource.data.email.size() <= 254
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.status == 'pending'
+          && request.resource.data.submittedAt == request.time;
+        allow update: if schoolAdmin(schoolId)
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'firstStudentId'])
+          && request.resource.data.status == 'linked'
+          && request.resource.data.firstStudentId is string
+          && enrolledParentAfter(schoolId, uid)
+          && grantAfter(schoolId, request.resource.data.firstStudentId, uid)
+          && studentRefAfter(schoolId, request.resource.data.firstStudentId, uid);
+      }
+
+      match /members/{uid} {
+        allow get: if schoolAdmin(schoolId) || (verifiedOwner(uid) && activeSchool(schoolId));
+        allow create: if schoolAdmin(schoolId) && applicant(schoolId, uid)
+          && request.resource.data.keys().hasOnly(['role', 'active', 'displayName'])
+          && request.resource.data.role == 'PARENT'
+          && request.resource.data.active == true
+          && request.resource.data.displayName == get(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(uid)).data.displayName
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(uid)).data.status == 'linked';
+      }
+
+      match /members/{uid}/studentRefs/{studentId} {
+        allow get, list: if schoolAdmin(schoolId) || (verifiedOwner(uid)
+          && activeSchool(schoolId) && hasRole(schoolId, 'PARENT'));
+        allow create, update: if schoolAdmin(schoolId) && applicant(schoolId, uid)
+          && enrolledParentAfter(schoolId, uid)
+          && request.resource.data.keys().hasOnly(['studentId'])
+          && request.resource.data.studentId == studentId
+          && grantAfter(schoolId, studentId, uid);
+      }
+
+      match /students/{studentId} {
+        allow get: if schoolAdmin(schoolId) || (request.auth != null && verifiedOwner(request.auth.uid)
+          && resource.data.active == true && activeSchool(schoolId)
+          && hasRole(schoolId, 'PARENT') && hasGuardianGrant(schoolId, studentId));
+        allow list: if schoolAdmin(schoolId);
+      }
+
+      match /guardians/{studentId}/grants/{uid} {
+        allow create, update: if schoolAdmin(schoolId) && applicant(schoolId, uid)
+          && enrolledParentAfter(schoolId, uid)
+          && get(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data.active == true
+          && request.resource.data.keys().hasOnly(['authorized', 'relationship'])
+          && request.resource.data.authorized == true
+          && request.resource.data.relationship == 'guardian'
+          && studentRefAfter(schoolId, studentId, uid);
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
