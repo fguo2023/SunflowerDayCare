@@ -21,4 +21,6 @@
 
 ## 验证
 
-运行相关的 lint、类型检查、测试和构建，记录命令及实际结果。为行为变更添加回归测试。报告阻塞项和假设。审查后更新决策记录和任务状态。
+- 开园时间改动后，`npm run lint`、`npm run typecheck`、`npm test`（70 项）、`npm run format:check` 和 `npm run build` 通过。
+- 隔离 Firestore 模拟器的 `attendanceFeeds.test.ts` 通过 5 项测试，包含开园时间格式、管理员权限、跨园拒绝及教师签到行为不变。模拟器测试通过测试环境加载项目规则；未运行完整 Auth/Firestore 模拟器套件。
+- 合成数据预览验证开园时间可保存并在切换标签后保留；本机 Firebase 页面仍须在重启模拟器加载新规则后验证。

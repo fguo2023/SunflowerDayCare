@@ -222,6 +222,7 @@ function OpeningTimePanel() {
     <OpeningTimeSettings
       openingTime={time}
       onSave={(value) => saveOpeningTime(school, value)}
+      serverBacked
     />
   );
 }

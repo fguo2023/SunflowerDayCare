@@ -5,9 +5,11 @@ import { isValidOpeningTime } from './openingTime';
 export function OpeningTimeSettings({
   openingTime,
   onSave,
+  serverBacked = false,
 }: {
   openingTime: string;
   onSave: (time: string) => void | Promise<void>;
+  serverBacked?: boolean;
 }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState<string | null>(null);
@@ -28,6 +30,14 @@ export function OpeningTimeSettings({
           '每天使用同一时间，按洛杉矶时间计算。目前此设置不会限制签到。',
         )}
       </p>
+      {!serverBacked && (
+        <p className="pickup-status">
+          {t(
+            'This preview saves the time only in this tab.',
+            '此预览仅在当前标签页保存时间。',
+          )}
+        </p>
+      )}
       <form
         className="school-settings"
         onSubmit={async (event) => {

@@ -551,6 +551,17 @@ test('opening time is saved only by an active school administrator without chang
       setDoc(setting(role), { openingTime: '09:00' }),
     ).rejects.toMatchObject({ code: 'permission-denied' });
   }
+  await expect(
+    getDocFromServer(
+      doc(
+        environment.unauthenticatedContext().firestore(),
+        'schools',
+        schoolId,
+        'settings',
+        'opening',
+      ),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
   for (const value of ['24:00', '12:60', '9:00', '']) {
     await expect(
       setDoc(setting('ADMIN'), { openingTime: value }),
