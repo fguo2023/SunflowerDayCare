@@ -1,6 +1,18 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
+import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
+import {
+  watchActivePickups,
+  type ActivePickup,
+} from '../pickup/firebasePickupRequests';
+import {
+  createFamilyChild,
+  PickupBoard,
+  type DemoChild,
+  type DemoPickup,
+  type DemoPickupPlan,
+} from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
 import { TeacherAttendance } from './TeacherAttendance';
 import type { DemoAttendance } from './demoAttendance';
@@ -12,7 +24,18 @@ type AttendanceProps = {
   school: DocumentReference;
   students: SchoolStudent[];
   role: 'admin' | 'teacher';
+  actorUid: string;
+  adminView?: 'pickup' | 'attendance';
 };
+
+function demoChild(student: SchoolStudent): DemoChild {
+  const [firstName = '', ...lastNames] = student.name.trim().split(/\s+/);
+  return createFamilyChild(student.id, {
+    firstName,
+    lastName: lastNames.join(' '),
+    classroom: '',
+  });
+}
 
 export function EmulatorAttendance(props: AttendanceProps) {
   const day = useSchoolDay();
@@ -23,18 +46,37 @@ function DayAttendance({
   school,
   students,
   role,
+  actorUid,
+  adminView = 'pickup',
   day,
 }: AttendanceProps & { day: string }) {
   const { t } = useLocale();
   const [records, setRecords] = useState<DemoAttendance>();
+  const [pickups, setPickups] = useState<ActivePickup[]>();
+  const [estimates, setEstimates] = useState<ReadonlyMap<string, Date>>();
   const [denied, setDenied] = useState(false);
   const [status, setStatus] = useState<'saving' | 'failed'>();
+  const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
+    'pickup',
+  );
   const saving = useRef(false);
 
-  useEffect(
-    () => watchAttendance(school, day, setRecords, () => setDenied(true)),
-    [school, day],
-  );
+  useEffect(() => {
+    const fail = () => setDenied(true);
+    const stopAttendance = watchAttendance(school, day, setRecords, fail);
+    const stopPickups = watchActivePickups(school, day, setPickups, fail);
+    const stopEstimates = watchDisplayPickupEstimates(
+      school,
+      day,
+      setEstimates,
+      fail,
+    );
+    return () => {
+      stopAttendance();
+      stopPickups();
+      stopEstimates();
+    };
+  }, [school, day]);
 
   async function update(studentId: string, action: 'in' | 'out') {
     if (saving.current || !records) return;
@@ -46,7 +88,14 @@ function DayAttendance({
     saving.current = true;
     setStatus('saving');
     try {
-      await saveAttendance(school, day, studentId, action, records[studentId]);
+      await saveAttendance(
+        school,
+        day,
+        studentId,
+        action,
+        records[studentId],
+        actorUid,
+      );
       setStatus(undefined);
     } catch {
       setStatus('failed');
@@ -59,24 +108,90 @@ function DayAttendance({
     return (
       <p role="alert">
         {t(
-          'Could not read school attendance. Refresh to try again.',
-          '无法读取本园考勤，请刷新页面重试。',
+          'Could not load school attendance or pickups. Refresh to try again.',
+          '无法读取本园考勤或接领信息，请刷新页面重试。',
         )}
       </p>
     );
   }
-  if (!records) {
+  if (!records || !pickups || !estimates) {
     return (
       <p role="status">
-        {t('Connecting to today’s attendance…', '正在连接今日考勤…')}
+        {t(
+          'Connecting to attendance and pickup updates…',
+          '正在连接考勤和接领更新…',
+        )}
       </p>
     );
   }
 
+  const studentsById = new Map(
+    students.map((student) => [student.id, student]),
+  );
+  const childById = new Map(
+    students.map((student) => [student.id, demoChild(student)]),
+  );
+  const arrivals: DemoPickup[] = pickups.flatMap((pickup) => {
+    const child = childById.get(pickup.studentId);
+    return child && pickup.status === 'arrived' && pickup.arrivedAt
+      ? [{ child, arrivedAt: pickup.arrivedAt, status: 'arrived' }]
+      : [];
+  });
+  const reportedPickups = pickups.flatMap((pickup) => {
+    const child = childById.get(pickup.studentId);
+    return child && pickup.parentCollectedAt !== undefined
+      ? [{ child, reportedAt: pickup.parentCollectedAt }]
+      : [];
+  });
+  const activePickupIds = new Set(pickups.map(({ studentId }) => studentId));
+  const withReports: DemoAttendance = { ...records };
+  for (const pickup of pickups) {
+    if (pickup.parentCollectedAt === undefined) continue;
+    withReports[pickup.studentId] = {
+      ...withReports[pickup.studentId],
+      parentCollectedAt: pickup.parentCollectedAt,
+    };
+  }
   const roster = students.filter(
     ({ id, active }) =>
       active ||
       (records[id]?.clockInAt !== undefined && !records[id]?.clockOut),
+  );
+  const upcoming: DemoPickupPlan[] = [...estimates].flatMap(
+    ([studentId, expectedAt]) => {
+      const child = childById.get(studentId);
+      return child &&
+        studentsById.get(studentId)?.active &&
+        !activePickupIds.has(studentId) &&
+        !records[studentId]?.clockOut
+        ? [{ child, expectedAt }]
+        : [];
+    },
+  );
+  const pendingCheckInIds = new Set(
+    [...arrivals, ...reportedPickups, ...upcoming]
+      .map(({ child }) => child.id)
+      .filter(
+        (id) =>
+          studentsById.get(id)?.active && records[id]?.clockInAt === undefined,
+      ),
+  );
+  const pickupClockOut = {
+    records: withReports,
+    onClockOut: (id: string) => void update(id, 'out'),
+    allowMakeUpOnConfirm: false,
+  };
+  const pickupBoard = (
+    <PickupBoard
+      queue={arrivals}
+      upcoming={upcoming}
+      reportedPickups={reportedPickups}
+      makeUpCheckIn={{
+        ids: pendingCheckInIds,
+        onCheckIn: (id) => void update(id, 'in'),
+      }}
+      pickupClockOut={pickupClockOut}
+    />
   );
 
   return (
@@ -96,20 +211,50 @@ function DayAttendance({
         </p>
       )}
       {role === 'teacher' ? (
-        <TeacherAttendance
-          roster={roster}
-          records={records}
-          arrivals={[]}
-          upcoming={[]}
-          onClockIn={(id) => void update(id, 'in')}
-          onClockOut={(id) => void update(id, 'out')}
-        />
+        <>
+          <nav
+            className="teacher-views"
+            aria-label={t('Teacher views', '教师视图')}
+          >
+            <button
+              className="secondary-button"
+              type="button"
+              aria-pressed={teacherTab === 'pickup'}
+              onClick={() => setTeacherTab('pickup')}
+            >
+              {t('Pickup', '接领')}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              aria-pressed={teacherTab === 'attendance'}
+              onClick={() => setTeacherTab('attendance')}
+            >
+              {t('Attendance', '考勤')}
+            </button>
+          </nav>
+          {teacherTab === 'pickup' ? (
+            pickupBoard
+          ) : (
+            <TeacherAttendance
+              roster={roster}
+              records={withReports}
+              arrivals={arrivals}
+              upcoming={upcoming}
+              onClockIn={(id) => void update(id, 'in')}
+              onClockOut={(id) => void update(id, 'out')}
+            />
+          )}
+        </>
+      ) : adminView === 'pickup' ? (
+        pickupBoard
       ) : (
         <AttendancePanel
           roster={roster.map((student) => ({ ...student, classroom: '' }))}
-          records={records}
+          records={withReports}
           today={day}
           onClockIn={(id) => void update(id, 'in')}
+          onClockOut={(id) => void update(id, 'out')}
         />
       )}
     </div>

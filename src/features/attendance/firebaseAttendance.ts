@@ -7,10 +7,59 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { pickupEstimateDocument } from '../pickup/firebasePickupEstimates';
+import { pickupRequestDocument } from '../pickup/firebasePickupRequests';
 import type { DemoAttendance } from './demoAttendance';
 
 function attendanceRecords(school: DocumentReference, day: string) {
   return collection(school, 'attendanceDays', day, 'records');
+}
+
+function displayAttendanceRecords(school: DocumentReference, day: string) {
+  return collection(school, 'displayAttendanceDays', day, 'records');
+}
+
+export function watchDisplayAttendance(
+  school: DocumentReference,
+  day: string,
+  studentIds: readonly string[],
+  onRecords: (records: DemoAttendance | undefined) => void,
+  onError: () => void,
+) {
+  const records: DemoAttendance = {};
+  const serverReady = new Set<string>();
+  if (studentIds.length === 0) onRecords({});
+
+  const stops = studentIds.map((studentId) =>
+    onSnapshot(
+      doc(displayAttendanceRecords(school, day), studentId),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.hasPendingWrites) return;
+        if (snapshot.metadata.fromCache) {
+          serverReady.delete(studentId);
+          onRecords(undefined);
+          return;
+        }
+        serverReady.add(studentId);
+        const status = snapshot.data()?.status;
+        if (status === 'checkedIn') {
+          records[studentId] = { clockInAt: 1, firstClockInAt: 1 };
+        } else if (status === 'pickedUp') {
+          records[studentId] = {
+            clockInAt: 1,
+            firstClockInAt: 1,
+            clockOut: { at: 2, method: 'manual' },
+          };
+        } else {
+          delete records[studentId];
+        }
+        if (serverReady.size !== studentIds.length) return;
+        onRecords({ ...records });
+      },
+      onError,
+    ),
+  );
+  return () => stops.forEach((stop) => stop());
 }
 
 export function watchAttendance(
@@ -56,26 +105,66 @@ export async function saveAttendance(
   studentId: string,
   action: 'in' | 'out',
   expected: DemoAttendance[string],
+  actorUid: string,
 ) {
   const record = doc(attendanceRecords(school, day), studentId);
+  const displayRecord = doc(displayAttendanceRecords(school, day), studentId);
+  const activePickup = doc(school, 'activePickups', studentId);
   await runTransaction(school.firestore, async (transaction) => {
-    const current = (await transaction.get(record)).data();
+    const [currentSnapshot, pickupSnapshot, displaySnapshot] =
+      await Promise.all([
+        transaction.get(record),
+        transaction.get(activePickup),
+        transaction.get(displayRecord),
+      ]);
+    const current = currentSnapshot.data();
     if (
       current?.clockInAt.toMillis() !== expected?.clockInAt ||
       current?.clockOutAt?.toMillis() !== expected?.clockOut?.at
     ) {
       throw new Error('Attendance changed before this action.');
     }
+    if (
+      current &&
+      displaySnapshot.data()?.status !==
+        (current.clockOutAt ? 'pickedUp' : 'checkedIn')
+    ) {
+      throw new Error('The attendance display status is out of sync.');
+    }
 
     if (action === 'out' && current && !current.clockOutAt) {
+      const pickupData = pickupSnapshot.data();
+      const pickupRequest =
+        pickupData?.day === day && typeof pickupData.requestId === 'string'
+          ? pickupRequestDocument(school, pickupData.requestId)
+          : undefined;
+      const pickupRequestSnapshot = pickupRequest
+        ? await transaction.get(pickupRequest)
+        : undefined;
       transaction.update(record, { clockOutAt: serverTimestamp() });
+      transaction.set(displayRecord, { status: 'pickedUp' });
       transaction.delete(pickupEstimateDocument(school, day, studentId));
+      if (
+        pickupRequest &&
+        (pickupRequestSnapshot?.data()?.status === 'arrived' ||
+          pickupRequestSnapshot?.data()?.status === 'reported')
+      ) {
+        transaction.update(pickupRequest, {
+          status: 'completed',
+          completedAt: serverTimestamp(),
+          completedBy: actorUid,
+        });
+        transaction.delete(activePickup);
+      } else if (pickupData?.day === day) {
+        throw new Error('The active pickup request is inconsistent.');
+      }
     } else if (action === 'in' && (!current || current.clockOutAt)) {
       transaction.set(record, {
         firstClockInAt: current?.firstClockInAt ?? serverTimestamp(),
         clockInAt: serverTimestamp(),
         clockOutAt: null,
       });
+      transaction.set(displayRecord, { status: 'checkedIn' });
     } else {
       throw new Error('The attendance action is not available.');
     }

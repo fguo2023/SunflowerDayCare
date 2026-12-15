@@ -3,6 +3,7 @@ import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAgainAction } from './ClockInAgainAction';
+import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
 
 type AttendanceChild = { id: string; name: string; classroom: string };
@@ -45,12 +46,14 @@ export function AttendancePanel({
   roster,
   records,
   onClockIn,
+  onClockOut,
   today,
   onResetToday,
 }: {
   roster: AttendanceChild[];
   records: DemoAttendance;
   onClockIn: (childId: string) => void;
+  onClockOut: (childId: string) => void;
   today: string;
   onResetToday?: () => boolean;
 }) {
@@ -109,20 +112,24 @@ export function AttendancePanel({
               </div>
               {entry?.clockOut ? (
                 <ClockInAgainAction child={child} onClockIn={onClockIn} />
+              ) : clockedIn ? (
+                <ClockOutAction
+                  child={child}
+                  onClockOut={onClockOut}
+                  className="secondary-button"
+                />
               ) : (
-                !clockedIn && (
-                  <button
-                    className="primary-button"
-                    type="button"
-                    aria-label={t(
-                      `Clock in ${child.name}`,
-                      `为 ${child.name} 签到`,
-                    )}
-                    onClick={() => onClockIn(child.id)}
-                  >
-                    {t('Clock in', '签到')}
-                  </button>
-                )
+                <button
+                  className="primary-button"
+                  type="button"
+                  aria-label={t(
+                    `Clock in ${child.name}`,
+                    `为 ${child.name} 签到`,
+                  )}
+                  onClick={() => onClockIn(child.id)}
+                >
+                  {t('Clock in', '签到')}
+                </button>
               )}
             </li>
           );

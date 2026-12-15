@@ -43,6 +43,12 @@ import {
   submitParentApplication,
 } from '../../src/features/pickup/parentAccountData';
 import {
+  cancelPickupArrival,
+  pickupRequestDocument,
+  reportPickupCollected,
+  submitPickupArrival,
+} from '../../src/features/pickup/firebasePickupRequests';
+import {
   emulatorPassword,
   extraStudents,
   sampleAccountEmail,
@@ -382,6 +388,13 @@ test('school staff share daily attendance and cannot forge its dates or transiti
   const adminSchool = doc(client(school.id, 'ADMIN'), 'schools', school.id);
   const teacher = client(school.id, 'TEACHER');
   const teacherSchool = doc(teacher, 'schools', school.id);
+  const adminUid = accounts.find(
+    (account) => account.schoolId === school.id && account.role === 'ADMIN',
+  )!.uid;
+  const teacherUid = accounts.find(
+    (account) => account.schoolId === school.id && account.role === 'TEACHER',
+  )!.uid;
+  const display = client(school.id, 'DISPLAY');
   const day = schoolDayAt(Date.now());
   const student = await createStudent(adminSchool, 'Sample Attendance Student');
   const teacherRecord = doc(
@@ -405,10 +418,24 @@ test('school staff share daily attendance and cannot forge its dates or transiti
       (await getDocFromServer(doc(teacher, student.path))).data()?.displayName,
     ).toBe('Sample Attendance Student');
     await expect(
-      saveAttendance(teacherSchool, day, student.id, 'out', undefined),
+      saveAttendance(
+        teacherSchool,
+        day,
+        student.id,
+        'out',
+        undefined,
+        teacherUid,
+      ),
     ).rejects.toThrow();
     await expect(
-      saveAttendance(teacherSchool, '2000-01-01', student.id, 'in', undefined),
+      saveAttendance(
+        teacherSchool,
+        '2000-01-01',
+        student.id,
+        'in',
+        undefined,
+        teacherUid,
+      ),
     ).rejects.toMatchObject(denied);
     await expect(
       setDoc(teacherRecord, {
@@ -433,34 +460,107 @@ test('school staff share daily attendance and cannot forge its dates or transiti
         }),
       ).rejects.toMatchObject(denied);
     }
-    await saveAttendance(adminSchool, day, student.id, 'in', undefined);
+    await saveAttendance(
+      adminSchool,
+      day,
+      student.id,
+      'in',
+      undefined,
+      adminUid,
+    );
     const initial = (await getDocFromServer(teacherRecord)).data()!;
     expect(initial.clockOutAt).toBeNull();
+    const displayRecord = doc(
+      display,
+      'schools',
+      school.id,
+      'displayAttendanceDays',
+      day,
+      'records',
+      student.id,
+    );
+    expect((await getDocFromServer(displayRecord)).data()).toEqual({
+      status: 'checkedIn',
+    });
+    await expect(
+      getDocFromServer(doc(display, teacherRecord.path)),
+    ).rejects.toMatchObject(denied);
+    expect(
+      (
+        await getDocFromServer(
+          doc(
+            teacher,
+            'schools',
+            school.id,
+            'displayAttendanceDays',
+            day,
+            'records',
+            student.id,
+          ),
+        )
+      ).data(),
+    ).toEqual({ status: 'checkedIn' });
     await expect(
       updateDoc(adminRecord, { clockOutAt: serverTimestamp() }),
     ).rejects.toMatchObject(denied);
     await expect(
       updateDoc(teacherRecord, { firstClockInAt: serverTimestamp() }),
     ).rejects.toMatchObject(denied);
-    await saveAttendance(teacherSchool, day, student.id, 'out', {
-      clockInAt: initial.clockInAt.toMillis(),
-    });
+    await saveAttendance(
+      teacherSchool,
+      day,
+      student.id,
+      'out',
+      {
+        clockInAt: initial.clockInAt.toMillis(),
+      },
+      teacherUid,
+    );
     const checkedOut = (await getDocFromServer(adminRecord)).data()!;
     expect(checkedOut.clockOutAt.toMillis()).toBeGreaterThanOrEqual(
       initial.clockInAt.toMillis(),
     );
     await expect(
-      saveAttendance(teacherSchool, day, student.id, 'out', {
-        clockInAt: initial.clockInAt.toMillis(),
-      }),
+      saveAttendance(
+        teacherSchool,
+        day,
+        student.id,
+        'out',
+        {
+          clockInAt: initial.clockInAt.toMillis(),
+        },
+        teacherUid,
+      ),
     ).rejects.toThrow();
-    await saveAttendance(teacherSchool, day, student.id, 'in', {
-      clockInAt: initial.clockInAt.toMillis(),
-      clockOut: { at: checkedOut.clockOutAt.toMillis(), method: 'manual' },
-    });
+    await saveAttendance(
+      teacherSchool,
+      day,
+      student.id,
+      'in',
+      {
+        clockInAt: initial.clockInAt.toMillis(),
+        clockOut: { at: checkedOut.clockOutAt.toMillis(), method: 'manual' },
+      },
+      teacherUid,
+    );
     const returned = (await getDocFromServer(adminRecord)).data()!;
     expect(returned.firstClockInAt).toEqual(initial.firstClockInAt);
     expect(returned.clockOutAt).toBeNull();
+    expect(
+      (
+        await getDocFromServer(
+          doc(
+            teacher,
+            'schools',
+            school.id,
+            'displayAttendanceDays',
+            day,
+            'records',
+            student.id,
+          ),
+        )
+      ).data(),
+    ).toEqual({ status: 'checkedIn' });
   } finally {
     await environment.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
@@ -468,7 +568,262 @@ test('school staff share daily attendance and cannot forge its dates or transiti
         deleteDoc(doc(db, teacherRecord.path)),
         deleteDoc(doc(db, student.path)),
         deleteDoc(doc(db, 'schools', school.id, 'displayRoster', student.id)),
+        deleteDoc(
+          doc(
+            db,
+            'schools',
+            school.id,
+            'displayAttendanceDays',
+            day,
+            'records',
+            student.id,
+          ),
+        ),
       ]);
+    });
+  }
+});
+
+test('guardians and staff synchronize pickup requests without bypassing handoff checks', async () => {
+  const [school] = sampleSchools;
+  const client = (role: (typeof accounts)[number]['role']) => {
+    const account = accounts.find(
+      (candidate) =>
+        candidate.schoolId === school.id && candidate.role === role,
+    )!;
+    return {
+      uid: account.uid,
+      db: environment
+        .authenticatedContext(account.uid, { email_verified: true })
+        .firestore(),
+    };
+  };
+  const createGuardian = (suffix: string) => {
+    const uid = `rules-pickup-guardian-${suffix}`;
+    const email = `${uid}@example.test`;
+    return {
+      uid,
+      email,
+      db: environment
+        .authenticatedContext(uid, { email, email_verified: false })
+        .firestore(),
+    };
+  };
+  const parent = createGuardian('a');
+  const otherParent = createGuardian('b');
+  const teacher = client('TEACHER');
+  const display = client('DISPLAY');
+  const admin = client('ADMIN');
+  const adminSchool = doc(admin.db, 'schools', school.id);
+  const parentSchool = doc(parent.db, 'schools', school.id);
+  const otherParentSchool = doc(otherParent.db, 'schools', school.id);
+  const teacherSchool = doc(teacher.db, 'schools', school.id);
+  const displaySchool = doc(display.db, 'schools', school.id);
+  const day = schoolDayAt(Date.now());
+  const student = await createStudent(adminSchool, 'Sample Pickup Student');
+  const lock = doc(parentSchool, 'activePickups', student.id);
+  const attendance = doc(
+    teacherSchool,
+    'attendanceDays',
+    day,
+    'records',
+    student.id,
+  );
+  const displayAttendance = doc(
+    displaySchool,
+    'displayAttendanceDays',
+    day,
+    'records',
+    student.id,
+  );
+  const requestIds: string[] = [];
+
+  try {
+    for (const guardian of [
+      { ...parent, schoolRef: parentSchool },
+      { ...otherParent, schoolRef: otherParentSchool },
+    ]) {
+      await submitParentApplication(
+        guardian.schoolRef,
+        guardian.uid,
+        'Sample Pickup Guardian',
+        guardian.email,
+      );
+      await linkParentStudent(adminSchool, guardian.uid, student.id, admin.uid);
+    }
+    const arrivalResults = await Promise.allSettled([
+      submitPickupArrival(
+        parentSchool,
+        day,
+        student.id,
+        'Sample Pickup Student',
+        parent.uid,
+      ),
+      submitPickupArrival(
+        otherParentSchool,
+        day,
+        student.id,
+        'Sample Pickup Student',
+        otherParent.uid,
+      ),
+    ]);
+    const successfulArrivals = arrivalResults.flatMap((result, index) =>
+      result.status === 'fulfilled'
+        ? [
+            {
+              requestId: result.value,
+              guardian: index === 0 ? parent : otherParent,
+            },
+          ]
+        : [],
+    );
+    expect(successfulArrivals).toHaveLength(1);
+    const successfulArrival = successfulArrivals[0];
+    if (!successfulArrival)
+      throw new Error('No guardian could register the pickup arrival.');
+    const { requestId: arrivedId, guardian: arrivalGuardian } =
+      successfulArrival;
+    requestIds.push(arrivedId);
+    const arrivalSchool =
+      arrivalGuardian.uid === parent.uid ? parentSchool : otherParentSchool;
+    const arrivedRequest = pickupRequestDocument(arrivalSchool, arrivedId);
+    expect((await getDocFromServer(arrivedRequest)).data()).toMatchObject({
+      day,
+      studentId: student.id,
+      guardianUid: arrivalGuardian.uid,
+      status: 'arrived',
+    });
+    expect((await getDocFromServer(lock)).data()).toMatchObject({
+      requestId: arrivedId,
+      studentId: student.id,
+      label: 'Sample S.',
+      status: 'arrived',
+    });
+    await expect(
+      submitPickupArrival(
+        parentSchool,
+        day,
+        student.id,
+        'Sample Pickup Student',
+        parent.uid,
+      ),
+    ).rejects.toThrow('An active pickup already exists');
+    await expect(
+      updateDoc(pickupRequestDocument(teacherSchool, arrivedId), {
+        status: 'cancelled',
+        cancelledAt: serverTimestamp(),
+      }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    const unauthorizedGuardian =
+      arrivalGuardian.uid === parent.uid ? otherParent : parent;
+    await expect(
+      cancelPickupArrival(
+        arrivalGuardian.uid === parent.uid ? otherParentSchool : parentSchool,
+        student.id,
+        arrivedId,
+        unauthorizedGuardian.uid,
+      ),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(
+      deleteDoc(doc(teacherSchool, 'activePickups', student.id)),
+    ).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    await cancelPickupArrival(
+      arrivalGuardian.uid === parent.uid ? parentSchool : otherParentSchool,
+      student.id,
+      arrivedId,
+      arrivalGuardian.uid,
+    );
+    expect((await getDocFromServer(arrivedRequest)).data()?.status).toBe(
+      'cancelled',
+    );
+    expect((await getDocFromServer(lock)).exists()).toBe(false);
+
+    await reportPickupCollected(
+      parentSchool,
+      day,
+      student.id,
+      'Sample Pickup Student',
+      parent.uid,
+    );
+    const reportedLock = (await getDocFromServer(lock)).data();
+    expect(reportedLock?.status).toBe('reported');
+    const reportedId = reportedLock?.requestId;
+    if (typeof reportedId !== 'string')
+      throw new Error('The active pickup request ID is missing.');
+    requestIds.push(reportedId);
+    expect(
+      (
+        await getDocFromServer(pickupRequestDocument(parentSchool, reportedId))
+      ).data(),
+    ).toMatchObject({ status: 'reported', guardianUid: parent.uid });
+    expect((await getDocFromServer(lock)).data()).toMatchObject({
+      requestId: reportedId,
+      status: 'reported',
+    });
+
+    await saveAttendance(
+      teacherSchool,
+      day,
+      student.id,
+      'in',
+      undefined,
+      teacher.uid,
+    );
+    const checkedIn = (await getDocFromServer(attendance)).data()!;
+    await saveAttendance(
+      teacherSchool,
+      day,
+      student.id,
+      'out',
+      { clockInAt: checkedIn.clockInAt.toMillis() },
+      teacher.uid,
+    );
+    expect(
+      (
+        await getDocFromServer(pickupRequestDocument(teacherSchool, reportedId))
+      ).data(),
+    ).toMatchObject({ status: 'completed', completedBy: teacher.uid });
+    expect((await getDocFromServer(lock)).exists()).toBe(false);
+    expect((await getDocFromServer(displayAttendance)).data()).toEqual({
+      status: 'pickedUp',
+    });
+  } finally {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      const schoolRef = doc(db, 'schools', school.id);
+      const batch = writeBatch(db);
+      batch.delete(doc(db, student.path));
+      batch.delete(doc(schoolRef, 'displayRoster', student.id));
+      batch.delete(
+        doc(schoolRef, 'members', parent.uid, 'studentRefs', student.id),
+      );
+      batch.delete(doc(schoolRef, 'members', parent.uid));
+      batch.delete(
+        doc(schoolRef, 'guardians', student.id, 'grants', parent.uid),
+      );
+      batch.delete(doc(schoolRef, 'parentApplications', parent.uid));
+      batch.delete(doc(db, 'users', parent.uid));
+      batch.delete(
+        doc(schoolRef, 'members', otherParent.uid, 'studentRefs', student.id),
+      );
+      batch.delete(doc(schoolRef, 'members', otherParent.uid));
+      batch.delete(
+        doc(schoolRef, 'guardians', student.id, 'grants', otherParent.uid),
+      );
+      batch.delete(doc(schoolRef, 'parentApplications', otherParent.uid));
+      batch.delete(doc(db, 'users', otherParent.uid));
+      batch.delete(doc(schoolRef, 'activePickups', student.id));
+      batch.delete(
+        doc(schoolRef, 'attendanceDays', day, 'records', student.id),
+      );
+      batch.delete(
+        doc(schoolRef, 'displayAttendanceDays', day, 'records', student.id),
+      );
+      for (const requestId of requestIds)
+        batch.delete(doc(schoolRef, 'pickupRequests', requestId));
+      await batch.commit();
     });
   }
 });
@@ -575,14 +930,28 @@ test('guardians share a server-timed countdown with only the school display, and
       deleteDoc(pickupEstimateDocument(teacher.school, day, student.id)),
     ).rejects.toMatchObject(deny);
 
-    await saveAttendance(teacher.school, day, student.id, 'in', undefined);
+    await saveAttendance(
+      teacher.school,
+      day,
+      student.id,
+      'in',
+      undefined,
+      teacher.uid,
+    );
     const clockInAt = (await getDocFromServer(teacherRecord))
       .data()!
       .clockInAt.toMillis();
     await expect(
       updateDoc(teacherRecord, { clockOutAt: serverTimestamp() }),
     ).rejects.toMatchObject(deny);
-    await saveAttendance(teacher.school, day, student.id, 'out', { clockInAt });
+    await saveAttendance(
+      teacher.school,
+      day,
+      student.id,
+      'out',
+      { clockInAt },
+      teacher.uid,
+    );
     expect((await getDocFromServer(tv)).exists()).toBe(false);
     await expect(
       submitPickupEstimate(primary.school, day, student.id, 5),

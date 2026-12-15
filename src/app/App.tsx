@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router';
 import { AdminDirectory } from '../features/admin/AdminDirectory';
+import { AdminNavigation } from '../features/admin/AdminNavigation';
 import {
   authorizedDemoStudentIds,
   createDemoDirectory,
@@ -24,11 +25,6 @@ import {
 import { useDemoAttendance } from '../features/attendance/useDemoAttendance';
 import { useDemoDayReset } from '../features/attendance/useDemoDayReset';
 import { useSchoolDay } from '../features/attendance/useSchoolDay';
-import {
-  readDemoFamilies,
-  saveDemoFamilies,
-  type DemoFamilies,
-} from '../features/pickup/demoPickupSession';
 import type { ParentProfileDetails } from '../features/pickup/ParentProfile';
 import {
   createDemoAttendance,
@@ -60,7 +56,6 @@ const sharedDemoChildren = new Map(
   [familyChild, ...staffDemoChildren].map((child) => [child.id, child]),
 );
 const sharedDemoChildIds = new Set(sharedDemoChildren.keys());
-const demoGuardianIds = Object.values(demoParents).map(({ id }) => id);
 
 type AppProps = {
   allowManagementPreviews: boolean;
@@ -116,6 +111,9 @@ function DemoApp({
   const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
     'pickup',
   );
+  const [adminTab, setAdminTab] = useState<
+    'pickup' | 'attendance' | 'directory' | 'access' | 'settings' | 'reports'
+  >('pickup');
   const [attendance, updateAttendance, attendanceByDay, archiveUnavailable] =
     useDemoAttendance(
       schoolDay,
@@ -126,13 +124,6 @@ function DemoApp({
   const [directory, setDirectory] = useState(() =>
     createDemoDirectory([familyChild, ...staffDemoChildren]),
   );
-  const [families, setFamilies] = useState<DemoFamilies>(() =>
-    isTest ? {} : readDemoFamilies(demoGuardianIds, sharedDemoChildIds),
-  );
-  useEffect(() => {
-    if (!isTest)
-      saveDemoFamilies(families, demoGuardianIds, sharedDemoChildIds);
-  }, [families, isTest]);
   const [parentProfiles, setParentProfiles] = useState<
     Record<string, ParentProfileDetails | undefined>
   >({});
@@ -280,29 +271,6 @@ function DemoApp({
     setParentProfiles((current) => ({ ...current, [guardianId]: profile }));
   }
 
-  function selectChild(
-    guardianId: string,
-    childId: string,
-    replaceChildId?: string,
-  ) {
-    const authorized = authorizedDemoStudentIds(directory, guardianId);
-    if (!authorized.has(childId)) return;
-    setFamilies((current) => {
-      const childIds = (current[guardianId] ?? []).filter((id) =>
-        authorized.has(id),
-      );
-      if (
-        childIds.includes(childId) ||
-        (replaceChildId && !childIds.includes(replaceChildId))
-      )
-        return current;
-      const next = replaceChildId
-        ? childIds.map((id) => (id === replaceChildId ? childId : id))
-        : [...childIds, childId];
-      return { ...current, [guardianId]: next };
-    });
-  }
-
   function savePickupTime(child: DemoChild, expectedAt: Date) {
     const entry = attendance[child.id];
     if (
@@ -343,23 +311,21 @@ function DemoApp({
   function renderParent(guardianId: string) {
     const familyChildren = getFamilyChildren(guardianId);
     const profile = getParentProfile(guardianId);
-    const authorizedIds = new Set(familyChildren.map(({ id }) => id));
-    const pickupChildren = (
-      families[guardianId] ?? []
-    ).flatMap<ParentPickupChild>((id) => {
-      const child = studentsById.get(id);
-      if (!child || !authorizedIds.has(id)) return [];
-      const entry = attendance[id];
-      const pickup = pickups.find((pickup) => pickup.child.id === id);
-      const status = entry?.clockOut
-        ? 'completed'
-        : entry?.parentCollectedAt !== undefined
-          ? 'collected'
-          : pickup?.status;
-      const pickupTime =
-        pickupPlans.find((plan) => plan.child.id === id)?.expectedAt ?? null;
-      return [{ child, status, pickupTime }];
-    });
+    const pickupChildren = familyChildren.flatMap<ParentPickupChild>(
+      (child) => {
+        const { id } = child;
+        const entry = attendance[id];
+        const pickup = pickups.find((pickup) => pickup.child.id === id);
+        const status = entry?.clockOut
+          ? 'completed'
+          : entry?.parentCollectedAt !== undefined
+            ? 'collected'
+            : pickup?.status;
+        const pickupTime =
+          pickupPlans.find((plan) => plan.child.id === id)?.expectedAt ?? null;
+        return [{ child, status, pickupTime }];
+      },
+    );
 
     return (
       <ParentView
@@ -369,17 +335,6 @@ function DemoApp({
         schoolAddress={schoolAddress}
         profile={profile}
         onSaveProfile={(details) => saveParentProfile(guardianId, details)}
-        onSelectChild={(childId, replaceChildId) =>
-          selectChild(guardianId, childId, replaceChildId)
-        }
-        onRemoveChild={(childId) =>
-          setFamilies((current) => ({
-            ...current,
-            [guardianId]: (current[guardianId] ?? []).filter(
-              (id) => id !== childId,
-            ),
-          }))
-        }
         onArrive={recordArrival}
         onCollected={(childId) => {
           updateAttendance((current) =>
@@ -615,36 +570,6 @@ function DemoApp({
                           </p>
                         </div>
                         <div className="board-links">
-                          <a
-                            className="secondary-button settings-link"
-                            href="#role-access"
-                          >
-                            {t('Role access', '各端入口')}
-                          </a>
-                          <a
-                            className="secondary-button settings-link"
-                            href="#school-settings"
-                          >
-                            {t('School settings', '园所设置')}
-                          </a>
-                          <a
-                            className="secondary-button settings-link"
-                            href="#attendance"
-                          >
-                            {t('Attendance', '考勤')}
-                          </a>
-                          <a
-                            className="secondary-button settings-link"
-                            href="#attendance-summary"
-                          >
-                            {t('Monthly attendance', '月度出勤总结')}
-                          </a>
-                          <a
-                            className="secondary-button settings-link"
-                            href="#attendance-history"
-                          >
-                            {t('Attendance history', '每日签到记录')}
-                          </a>
                           <Link
                             className="secondary-button settings-link"
                             to="/preview"
@@ -661,25 +586,69 @@ function DemoApp({
                           </Link>
                         </div>
                       </header>
-                      {directoryView}
-                      <RoleAccess initialOrigin={previewOrigin} />
-                      <SchoolSettings
-                        address={schoolAddress}
-                        onSave={setSchoolAddress}
+                      <AdminNavigation
+                        active={adminTab}
+                        onChange={setAdminTab}
+                        items={[
+                          { id: 'pickup', label: t('Pickup', '接领队列') },
+                          { id: 'attendance', label: t('Attendance', '考勤') },
+                          {
+                            id: 'directory',
+                            label: t('Directory', '人员名册'),
+                          },
+                          { id: 'access', label: t('Role access', '各端入口') },
+                          {
+                            id: 'settings',
+                            label: t('School settings', '园所设置'),
+                          },
+                          { id: 'reports', label: t('Reports', '出勤报表') },
+                        ]}
                       />
-                      <AttendancePanel
-                        roster={attendanceRoster}
-                        records={attendance}
-                        onClockIn={clockIn}
-                        today={schoolDay}
-                        onResetToday={resetToday}
-                      />
-                      <AttendanceHistory
-                        today={schoolDay}
-                        attendanceByDay={attendanceByDay}
-                        archiveUnavailable={archiveUnavailable}
-                        students={students}
-                      />
+                      <div hidden={adminTab !== 'pickup'}>
+                        <PickupBoard
+                          queue={queue}
+                          upcoming={upcoming}
+                          reportedPickups={reportedPickups}
+                          makeUpCheckIn={{
+                            ids: pendingCheckInIds,
+                            onCheckIn: clockIn,
+                          }}
+                          pickupClockOut={{
+                            records: attendance,
+                            onClockOut: clockOut,
+                          }}
+                        />
+                      </div>
+                      <div hidden={adminTab !== 'attendance'}>
+                        <AttendancePanel
+                          roster={attendanceRoster}
+                          records={attendance}
+                          onClockIn={clockIn}
+                          onClockOut={clockOut}
+                          today={schoolDay}
+                          onResetToday={resetToday}
+                        />
+                      </div>
+                      <div hidden={adminTab !== 'directory'}>
+                        {directoryView}
+                      </div>
+                      <div hidden={adminTab !== 'access'}>
+                        <RoleAccess initialOrigin={previewOrigin} />
+                      </div>
+                      <div hidden={adminTab !== 'settings'}>
+                        <SchoolSettings
+                          address={schoolAddress}
+                          onSave={setSchoolAddress}
+                        />
+                      </div>
+                      <div hidden={adminTab !== 'reports'}>
+                        <AttendanceHistory
+                          today={schoolDay}
+                          attendanceByDay={attendanceByDay}
+                          archiveUnavailable={archiveUnavailable}
+                          students={students}
+                        />
+                      </div>
                     </>
                   )
                 }

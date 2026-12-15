@@ -85,6 +85,11 @@ export async function submitPickupEstimate(
   minutes: number,
 ) {
   await runTransaction(school.firestore, async (transaction) => {
+    const activePickup = doc(school, 'activePickups', studentId);
+    const existingPickup = await transaction.get(activePickup);
+    if (existingPickup.exists() && existingPickup.data().day === day) {
+      throw new Error('Cancel the active pickup before setting a countdown.');
+    }
     transaction.set(pickupEstimateDocument(school, day, studentId), {
       minutes,
       submittedAt: serverTimestamp(),

@@ -42,8 +42,10 @@ service cloud.firestore {
       let at = request.time;
       let march = timestamp.date(at.year(), 3, 8);
       let november = timestamp.date(at.year(), 11, 1);
-      let summerStart = march + duration.value((7 - march.dayOfWeek()) * 24 + 10, 'h');
-      let summerEnd = november + duration.value((7 - november.dayOfWeek()) * 24 + 9, 'h');
+      let marchOffset = march.dayOfWeek() == 1 ? 0 : 8 - march.dayOfWeek();
+      let novemberOffset = november.dayOfWeek() == 1 ? 0 : 8 - november.dayOfWeek();
+      let summerStart = march + duration.value(marchOffset * 24 + 10, 'h');
+      let summerEnd = november + duration.value(novemberOffset * 24 + 9, 'h');
       let local = at - duration.value(at >= summerStart && at < summerEnd ? 7 : 8, 'h');
       return day == string(local.year()) + '-' + twoDigits(local.month()) + '-' + twoDigits(local.day());
     }
@@ -59,6 +61,14 @@ service cloud.firestore {
     }
 
     function canUpdatePickupEstimate(schoolId, day, studentId) {
+      let attendance = /databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId);
+      let activePickup = /databases/$(database)/documents/schools/$(schoolId)/activePickups/$(studentId);
+      return (!exists(attendance) || get(attendance).data.clockOutAt == null)
+        && (!exists(activePickup) || get(activePickup).data.day != day
+          || !existsAfter(activePickup));
+    }
+
+    function notCheckedOut(schoolId, day, studentId) {
       let attendance = /databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId);
       return !exists(attendance) || get(attendance).data.clockOutAt == null;
     }
@@ -83,6 +93,66 @@ service cloud.firestore {
     function syncedDisplayStudent(schoolId, studentId) {
       let display = getAfter(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId));
       return matchesDisplayStudent(request.resource.data, display.data);
+    }
+
+    function pickupRequestPath(schoolId, requestId) {
+      return /databases/$(database)/documents/schools/$(schoolId)/pickupRequests/$(requestId);
+    }
+
+    function activePickupPath(schoolId, studentId) {
+      return /databases/$(database)/documents/schools/$(schoolId)/activePickups/$(studentId);
+    }
+
+    function activePickupMatchesRequest(schoolId, studentId) {
+      let lock = request.resource.data;
+      let pickup = getAfter(pickupRequestPath(schoolId, lock.requestId)).data;
+      let student = get(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data;
+      return lock.keys().hasOnly(['day', 'requestId', 'studentId', 'label', 'status', 'arrivedAt', 'parentCollectedAt'])
+        && lock.studentId == studentId
+        && lock.day == pickup.day
+        && lock.label == studentLabel(student.displayName)
+        && pickup.studentId == studentId
+        && pickup.guardianUid == request.auth.uid
+        && pickup.status == lock.status
+        && (
+          (lock.status == 'arrived'
+            && lock.arrivedAt == request.time
+            && pickup.arrivedAt == request.time
+            && !('parentCollectedAt' in lock))
+          || (lock.status == 'reported'
+            && lock.parentCollectedAt == request.time
+            && pickup.parentCollectedAt == request.time
+            && (
+              (!('arrivedAt' in lock) && !('arrivedAt' in pickup))
+              || (lock.arrivedAt == pickup.arrivedAt)
+            ))
+        );
+    }
+
+    function pickupClosedAfter(schoolId, day, studentId) {
+      let lockPath = activePickupPath(schoolId, studentId);
+      let lock = get(lockPath).data;
+      return !exists(lockPath) || lock.day != day
+        || (!existsAfter(lockPath)
+          && getAfter(pickupRequestPath(schoolId, lock.requestId)).data.status == 'completed');
+    }
+
+    function attendanceClockOutMatchesPickup(schoolId, day, studentId) {
+      let lockPath = activePickupPath(schoolId, studentId);
+      let lock = get(lockPath).data;
+      return !exists(lockPath) || lock.day != day
+        || (!existsAfter(lockPath)
+          && getAfter(pickupRequestPath(schoolId, lock.requestId)).data.status == 'completed'
+          && getAfter(pickupRequestPath(schoolId, lock.requestId)).data.completedAt == request.time);
+    }
+
+    function displayAttendancePath(schoolId, day, studentId) {
+      return /databases/$(database)/documents/schools/$(schoolId)/displayAttendanceDays/$(day)/records/$(studentId);
+    }
+
+    function displayAttendanceAfter(schoolId, day, studentId, status) {
+      return existsAfter(displayAttendancePath(schoolId, day, studentId))
+        && getAfter(displayAttendancePath(schoolId, day, studentId)).data.status == status;
     }
 
     function approvedParent(schoolId) {
@@ -215,20 +285,25 @@ service cloud.firestore {
           && activeStudent(schoolId, studentId)
           && request.resource.data.firstClockInAt == request.time
           && request.resource.data.clockInAt == request.time
-          && request.resource.data.clockOutAt == null;
+          && request.resource.data.clockOutAt == null
+          && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn');
         allow update: if attendanceStaff() && attendanceFields()
           && request.resource.data.firstClockInAt == resource.data.firstClockInAt
           && (
             (resource.data.clockOutAt == null
-              && schoolTeacher(schoolId)
+              && (schoolTeacher(schoolId) || schoolAdmin(schoolId))
               && request.resource.data.clockInAt == resource.data.clockInAt
               && request.resource.data.clockOutAt == request.time
+              && displayAttendanceAfter(schoolId, day, studentId, 'pickedUp')
+              && pickupClosedAfter(schoolId, day, studentId)
+              && attendanceClockOutMatchesPickup(schoolId, day, studentId)
               && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/pickupEstimateDays/$(day)/records/$(studentId))
               && request.time >= resource.data.clockInAt)
             || (resource.data.clockOutAt is timestamp
               && activeStudent(schoolId, studentId)
               && request.resource.data.clockInAt == request.time
               && request.resource.data.clockOutAt == null
+              && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn')
               && request.time >= resource.data.clockOutAt)
           );
       }
@@ -236,15 +311,120 @@ service cloud.firestore {
       match /pickupEstimateDays/{day}/records/{studentId} {
         allow get: if isSchoolToday(day)
           && (schoolDisplay(schoolId) || canPlanPickup(schoolId, studentId));
-        allow list: if isSchoolToday(day) && schoolDisplay(schoolId);
+        allow list: if isSchoolToday(day)
+          && (schoolDisplay(schoolId) || schoolTeacher(schoolId) || schoolAdmin(schoolId));
         allow create, update: if isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && canUpdatePickupEstimate(schoolId, day, studentId)
           && request.resource.data.keys().hasOnly(['minutes', 'submittedAt'])
           && request.resource.data.minutes is int
           && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 1440
           && request.resource.data.submittedAt == request.time;
-        allow delete: if isSchoolToday(day) && schoolTeacher(schoolId)
+        allow delete: if isSchoolToday(day) && (schoolTeacher(schoolId) || schoolAdmin(schoolId))
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == request.time;
+      }
+
+      match /pickupRequests/{requestId} {
+        allow get: if activeSchool(schoolId)
+          && ((request.auth != null && resource.data.guardianUid == request.auth.uid)
+            || schoolTeacher(schoolId) || schoolAdmin(schoolId));
+        allow list: if activeSchool(schoolId)
+          && (schoolTeacher(schoolId) || schoolAdmin(schoolId)
+            || (request.auth != null && approvedParent(schoolId)
+              && resource.data.guardianUid == request.auth.uid));
+        allow create: if request.auth != null && activeSchool(schoolId)
+          && isSchoolToday(request.resource.data.day)
+          && canPlanPickup(schoolId, request.resource.data.studentId)
+          && notCheckedOut(schoolId, request.resource.data.day, request.resource.data.studentId)
+          && request.resource.data.guardianUid == request.auth.uid
+          && (
+            (request.resource.data.keys().hasOnly(['day', 'studentId', 'guardianUid', 'status', 'arrivedAt'])
+              && request.resource.data.status == 'arrived'
+              && request.resource.data.arrivedAt == request.time)
+            || (request.resource.data.keys().hasOnly(['day', 'studentId', 'guardianUid', 'status', 'parentCollectedAt'])
+              && request.resource.data.status == 'reported'
+              && request.resource.data.parentCollectedAt == request.time)
+          )
+          && getAfter(activePickupPath(schoolId, request.resource.data.studentId)).data.requestId == requestId;
+        allow update: if activeSchool(schoolId) && isSchoolToday(resource.data.day)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt', 'parentCollectedAt', 'completedAt', 'completedBy'])
+          && (
+            (accountOwner(resource.data.guardianUid)
+              && resource.data.status == 'arrived'
+              && request.resource.data.status == 'cancelled'
+              && request.resource.data.cancelledAt == request.time
+              && !existsAfter(activePickupPath(schoolId, resource.data.studentId)))
+            || (accountOwner(resource.data.guardianUid)
+              && resource.data.status == 'arrived'
+              && request.resource.data.status == 'reported'
+              && request.resource.data.parentCollectedAt == request.time
+              && getAfter(activePickupPath(schoolId, resource.data.studentId)).data.requestId == requestId
+              && getAfter(activePickupPath(schoolId, resource.data.studentId)).data.status == 'reported')
+            || ((schoolTeacher(schoolId) || schoolAdmin(schoolId))
+              && resource.data.status in ['arrived', 'reported']
+              && request.resource.data.status == 'completed'
+              && request.resource.data.completedAt == request.time
+              && request.resource.data.completedBy == request.auth.uid
+              && !existsAfter(activePickupPath(schoolId, resource.data.studentId))
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(resource.data.day)/records/$(resource.data.studentId)).data.clockOutAt == request.time)
+          );
+        allow delete: if false;
+      }
+
+      match /activePickups/{studentId} {
+        allow get: if activeSchool(schoolId)
+          && (schoolTeacher(schoolId) || schoolAdmin(schoolId) || schoolDisplay(schoolId)
+            || canPlanPickup(schoolId, studentId))
+          && (!exists(activePickupPath(schoolId, studentId)) || isSchoolToday(resource.data.day));
+        allow list: if activeSchool(schoolId)
+          && isSchoolToday(resource.data.day)
+          && (schoolTeacher(schoolId) || schoolAdmin(schoolId) || schoolDisplay(schoolId));
+        allow create: if request.auth != null && isSchoolToday(request.resource.data.day)
+          && canPlanPickup(schoolId, studentId)
+          && activePickupMatchesRequest(schoolId, studentId);
+        allow update: if request.auth != null && isSchoolToday(request.resource.data.day)
+          && (
+            (resource.data.day != request.resource.data.day
+              && canPlanPickup(schoolId, studentId)
+              && activePickupMatchesRequest(schoolId, studentId))
+            || (accountOwner(get(pickupRequestPath(schoolId, resource.data.requestId)).data.guardianUid)
+              && resource.data.requestId == request.resource.data.requestId
+              && resource.data.status == 'arrived'
+              && request.resource.data.status == 'reported'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'parentCollectedAt'])
+              && request.resource.data.parentCollectedAt == request.time
+              && getAfter(pickupRequestPath(schoolId, resource.data.requestId)).data.status == 'reported'
+              && getAfter(pickupRequestPath(schoolId, resource.data.requestId)).data.parentCollectedAt == request.time)
+          );
+        allow delete: if !existsAfter(activePickupPath(schoolId, studentId))
+          && ((accountOwner(get(pickupRequestPath(schoolId, resource.data.requestId)).data.guardianUid)
+              && getAfter(pickupRequestPath(schoolId, resource.data.requestId)).data.status == 'cancelled')
+            || ((schoolTeacher(schoolId) || schoolAdmin(schoolId))
+              && getAfter(pickupRequestPath(schoolId, resource.data.requestId)).data.status == 'completed'));
+      }
+
+      match /displayAttendanceDays/{day}/records/{studentId} {
+        function attendanceStaff() {
+          return isSchoolToday(day) && (schoolAdmin(schoolId) || schoolTeacher(schoolId));
+        }
+
+        allow get: if isSchoolToday(day) && (
+          ((schoolDisplay(schoolId) || schoolTeacher(schoolId) || schoolAdmin(schoolId))
+            && get(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId)).data.active == true)
+          || canPlanPickup(schoolId, studentId)
+        );
+        allow list: if isSchoolToday(day)
+          && (schoolDisplay(schoolId) || schoolTeacher(schoolId) || schoolAdmin(schoolId))
+          && get(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId)).data.active == true;
+        allow create, update: if attendanceStaff()
+          && request.resource.data.keys().hasOnly(['status'])
+          && request.resource.data.status in ['checkedIn', 'pickedUp']
+          && (
+            (request.resource.data.status == 'checkedIn'
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == null)
+            || (request.resource.data.status == 'pickedUp'
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == request.time)
+          );
+        allow delete: if false;
       }
 
       match /displayRoster/{studentId} {

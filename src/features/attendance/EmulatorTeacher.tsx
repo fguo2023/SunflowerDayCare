@@ -18,12 +18,12 @@ const school = doc(teacherClient.firestore, 'schools', localSchoolId);
 export default function EmulatorTeacher() {
   return (
     <EmulatorAccountAccess role="teacher" auth={teacherClient.auth}>
-      {(uid) => <TeacherRoster key={uid} />}
+      {(uid) => <TeacherRoster key={uid} uid={uid} />}
     </EmulatorAccountAccess>
   );
 }
 
-function TeacherRoster() {
+function TeacherRoster({ uid }: { uid: string }) {
   const { t } = useLocale();
   const students = useStudentRoster(school);
   if (students === 'denied') {
@@ -44,6 +44,11 @@ function TeacherRoster() {
     );
   }
   return (
-    <EmulatorAttendance school={school} role="teacher" students={students} />
+    <EmulatorAttendance
+      school={school}
+      role="teacher"
+      students={students}
+      actorUid={uid}
+    />
   );
 }

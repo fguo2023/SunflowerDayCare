@@ -16,6 +16,7 @@ import {
   linkParentStudent,
 } from '../pickup/parentAccountData';
 import { createStudent, renameStudent } from './studentRoster';
+import { AdminNavigation } from './AdminNavigation';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -36,6 +37,9 @@ export default function EmulatorParentApprovals() {
 
 function Approvals({ reviewerUid }: { reviewerUid: string }) {
   const { t } = useLocale();
+  const [view, setView] = useState<
+    'pickup' | 'attendance' | 'students' | 'pending' | 'linked'
+  >('pickup');
   const [applications, setApplications] = useState<Application[]>();
   const students = useStudentRoster(school);
   const [failed, setFailed] = useState(false);
@@ -86,38 +90,63 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
 
   return (
     <>
-      <StudentRoster students={students} />
-      <EmulatorAttendance school={school} students={students} role="admin" />
-      <h2>{t('Parents waiting for a child link', '待关联学生的家长')}</h2>
-      <p className="pickup-status">
-        {t(
-          'Confirm the caregiver’s identity using school records and match the application number shown on their signed-in page.',
-          '请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。',
+      <AdminNavigation
+        active={view}
+        onChange={setView}
+        items={[
+          { id: 'pickup', label: t('Pickup', '接领队列') },
+          { id: 'attendance', label: t('Attendance', '考勤') },
+          { id: 'students', label: t('Students', '学生名册') },
+          { id: 'pending', label: t('Pending parents', '待关联家长') },
+          { id: 'linked', label: t('Linked parents', '已关联家长') },
+        ]}
+      />
+      <div hidden={view !== 'pickup' && view !== 'attendance'}>
+        <EmulatorAttendance
+          school={school}
+          students={students}
+          role="admin"
+          actorUid={reviewerUid}
+          adminView={view === 'attendance' ? 'attendance' : 'pickup'}
+        />
+      </div>
+      <div hidden={view !== 'students'}>
+        <StudentRoster students={students} />
+      </div>
+      <div hidden={view !== 'pending'}>
+        <h2>{t('Parents waiting for a child link', '待关联学生的家长')}</h2>
+        <p className="pickup-status">
+          {t(
+            'Confirm the caregiver’s identity using school records and match the application number shown on their signed-in page.',
+            '请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。',
+          )}
+        </p>
+        {pending.length === 0 && (
+          <p>{t('No pending applications.', '暂无待关联申请。')}</p>
         )}
-      </p>
-      {pending.length === 0 && (
-        <p>{t('No pending applications.', '暂无待关联申请。')}</p>
-      )}
-      {pending.map((application) => (
-        <ApplicationCard
-          key={application.uid}
-          application={application}
-          students={students}
-          reviewerUid={reviewerUid}
-        />
-      ))}
-      <h2>{t('Linked parents', '已关联的家长')}</h2>
-      {linked.length === 0 && (
-        <p>{t('No linked applications yet.', '暂无已关联的申请。')}</p>
-      )}
-      {linked.map((application) => (
-        <ApplicationCard
-          key={application.uid}
-          application={application}
-          students={students}
-          reviewerUid={reviewerUid}
-        />
-      ))}
+        {pending.map((application) => (
+          <ApplicationCard
+            key={application.uid}
+            application={application}
+            students={students}
+            reviewerUid={reviewerUid}
+          />
+        ))}
+      </div>
+      <div hidden={view !== 'linked'}>
+        <h2>{t('Linked parents', '已关联的家长')}</h2>
+        {linked.length === 0 && (
+          <p>{t('No linked applications yet.', '暂无已关联的申请。')}</p>
+        )}
+        {linked.map((application) => (
+          <ApplicationCard
+            key={application.uid}
+            application={application}
+            students={students}
+            reviewerUid={reviewerUid}
+          />
+        ))}
+      </div>
     </>
   );
 }

@@ -1,48 +1,50 @@
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-import { DeviceClock } from '../../app/DeviceClock';
-import { LanguageToggle, useLocale } from '../../app/locale';
+import { useLocale } from '../../app/locale';
 import {
   createEmulatorClient,
   demoEmulatorPassword,
   localSchoolId,
 } from '../../config/firebaseEmulator';
 import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
-import { SchoolTime } from '../pickup/SchoolTime';
 import {
-  formatPickupCountdown,
-  pickupSecondsRemaining,
-} from '../pickup/schoolPickupTime';
-import { usePickupClock } from '../pickup/usePickupClock';
+  watchActivePickups,
+  type ActivePickup,
+} from '../pickup/firebasePickupRequests';
+import type { DemoAttendance } from './demoAttendance';
+import { AttendanceDisplay, type DisplayChild } from './AttendanceDisplay';
+import { watchDisplayAttendance } from './firebaseAttendance';
 import { useSchoolDay } from './useSchoolDay';
 
 const { auth, firestore } = createEmulatorClient('sunflower-local-display');
 const school = doc(firestore, 'schools', localSchoolId);
+type Feed<T> = T | 'offline' | 'failed';
 
 export default function EmulatorDisplayRoster() {
   const { t } = useLocale();
   const [students, setStudents] = useState<
     { id: string; label: string }[] | 'offline' | 'failed'
   >('offline');
-  const [feed, setFeed] = useState<{
-    day: string;
-    estimates: ReadonlyMap<string, Date> | 'offline' | 'failed';
-  }>();
+  const [attendance, setAttendance] = useState<Feed<DemoAttendance>>('offline');
+  const [pickups, setPickups] = useState<Feed<ActivePickup[]>>('offline');
+  const [estimates, setEstimates] =
+    useState<Feed<ReadonlyMap<string, Date>>>('offline');
   const [attempt, setAttempt] = useState(0);
   const day = useSchoolDay();
-  const now = usePickupClock();
-  const estimates = feed?.day === day ? feed.estimates : 'offline';
 
   function reconnect() {
     setStudents('offline');
-    setFeed(undefined);
+    setAttendance('offline');
+    setPickups('offline');
+    setEstimates('offline');
     setAttempt((current) => current + 1);
   }
 
   useEffect(() => {
     let mounted = true;
     let stopRoster: (() => void) | undefined;
+    let stopPickups: (() => void) | undefined;
     let stopEstimates: (() => void) | undefined;
     const fail = () => {
       if (mounted) setStudents('failed');
@@ -78,14 +80,24 @@ export default function EmulatorDisplayRoster() {
           },
           fail,
         );
+        stopPickups = watchActivePickups(
+          school,
+          day,
+          (active) => {
+            if (mounted) setPickups(active ?? 'offline');
+          },
+          () => {
+            if (mounted) setPickups('failed');
+          },
+        );
         stopEstimates = watchDisplayPickupEstimates(
           school,
           day,
           (values) => {
-            if (mounted) setFeed({ day, estimates: values ?? 'offline' });
+            if (mounted) setEstimates(values ?? 'offline');
           },
           () => {
-            if (mounted) setFeed({ day, estimates: 'failed' });
+            if (mounted) setEstimates('failed');
           },
         );
       })
@@ -93,48 +105,51 @@ export default function EmulatorDisplayRoster() {
     return () => {
       mounted = false;
       stopRoster?.();
+      stopPickups?.();
       stopEstimates?.();
     };
   }, [attempt, day]);
 
-  const rows = Array.isArray(students)
-    ? students
-        .map((student) => ({
-          ...student,
-          expectedAt:
-            typeof estimates === 'string'
-              ? undefined
-              : estimates.get(student.id),
-        }))
-        .sort(
-          (a, b) =>
-            (a.expectedAt?.getTime() ?? Number.MAX_SAFE_INTEGER) -
-              (b.expectedAt?.getTime() ?? Number.MAX_SAFE_INTEGER) ||
-            a.label.localeCompare(b.label),
-        )
-    : [];
+  useEffect(() => {
+    if (!Array.isArray(students)) {
+      setAttendance('offline');
+      return;
+    }
+    setAttendance('offline');
+    return watchDisplayAttendance(
+      school,
+      day,
+      students.map(({ id }) => id),
+      (records) => setAttendance(records ?? 'offline'),
+      () => setAttendance('failed'),
+    );
+  }, [students, day]);
 
-  return (
-    <section
-      className="tv-attendance tv-roster-only"
-      aria-labelledby="tv-roster-heading"
-    >
-      <header className="tv-attendance-heading">
-        <h1 id="tv-roster-heading">{t('Student roster', '学生名册')}</h1>
-        <div className="tv-header-tools">
-          <DeviceClock />
-          <LanguageToggle />
-        </div>
-      </header>
-      {students === 'failed' ? (
-        <div className="family-panel">
-          <p role="alert">
-            {t(
-              'The local roster could not connect. Check that Firebase and the demo data are running.',
-              '无法连接本机名册，请检查 Firebase 模拟器是否运行以及演示数据是否已导入。',
-            )}
-          </p>
-          <div className="board-links">
+  const failed =
+    students === 'failed' ||
+    attendance === 'failed' ||
+    pickups === 'failed' ||
+    estimates === 'failed';
+  const connecting =
+    students === 'offline' ||
+    attendance === 'offline' ||
+    pickups === 'offline' ||
+    estimates === 'offline';
+  if (failed || connecting) {
+    return (
+      <section
+        className="tv-attendance tv-roster-only"
+        aria-labelledby="tv-roster-heading"
+      >
+        <h1 id="tv-roster-heading">{t('Attendance', '考勤')}</h1>
+        {failed ? (
+          <div className="family-panel">
+            <p role="alert">
+              {t(
+                'The read-only attendance board could not connect. Check the emulator and try again.',
+                '无法连接只读考勤看板，请检查模拟器后重试。',
+              )}
+            </p>
             <button
               className="secondary-button"
               type="button"
@@ -143,82 +158,53 @@ export default function EmulatorDisplayRoster() {
               {t('Reconnect', '重新连接')}
             </button>
           </div>
-        </div>
-      ) : students === 'offline' ? (
-        <p role="status">
-          {t('Waiting for the roster connection…', '正在连接学生名册…')}
-        </p>
-      ) : (
-        <>
-          {estimates === 'offline' && (
-            <p role="status">
-              {t('Connecting to pickup countdowns…', '正在连接接领倒计时…')}
-            </p>
-          )}
-          {estimates === 'failed' && (
-            <div className="board-links">
-              <p role="alert">
-                {t('Pickup countdowns could not load.', '无法读取接领倒计时。')}
-              </p>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={reconnect}
-              >
-                {t('Reconnect', '重新连接')}
-              </button>
-            </div>
-          )}
-          {rows.length > 0 ? (
-            <ul
-              className="tv-roster"
-              aria-label={t('Student roster', '学生名册')}
-            >
-              {rows.map(({ id, label, expectedAt }) => {
-                const remaining = expectedAt
-                  ? pickupSecondsRemaining(expectedAt, now)
-                  : 0;
-                return (
-                  <li
-                    className="tv-student"
-                    key={id}
-                    data-estimated={expectedAt ? 'true' : undefined}
-                  >
-                    <strong className="tv-student-name">{label}</strong>
-                    {expectedAt && (
-                      <div
-                        className="tv-pickup-detail tv-pickup-estimate"
-                        data-due={remaining === 0}
-                      >
-                        <span className="tv-expected-time">
-                          <span>
-                            {remaining === 0
-                              ? t('Time reached', '预计时间已到')
-                              : t('Expected', '预计到园')}
-                          </span>
-                          <SchoolTime at={expectedAt} shortZone />
-                        </span>
-                        <strong
-                          className="tv-countdown"
-                          role="timer"
-                          aria-label={t(
-                            `Time remaining for ${label}`,
-                            `${label} 的接领倒计时`,
-                          )}
-                        >
-                          {formatPickupCountdown(remaining)}
-                        </strong>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p>{t('No students on the roster.', '学生名册为空。')}</p>
-          )}
-        </>
-      )}
-    </section>
+        ) : (
+          <p role="status">
+            {t(
+              'Connecting to the read-only attendance board…',
+              '正在连接只读考勤看板…',
+            )}
+          </p>
+        )}
+      </section>
+    );
+  }
+
+  const roster: DisplayChild[] = (
+    students as { id: string; label: string }[]
+  ).map(({ id, label }) => ({ id, displayName: label }));
+  const childById = new Map(roster.map((child) => [child.id, child]));
+  const active = pickups as ActivePickup[];
+  const attendanceRecords = { ...(attendance as DemoAttendance) };
+  for (const pickup of active) {
+    if (pickup.parentCollectedAt === undefined) continue;
+    attendanceRecords[pickup.studentId] = {
+      ...attendanceRecords[pickup.studentId],
+      parentCollectedAt: pickup.parentCollectedAt,
+    };
+  }
+  const arrivals = active.flatMap((pickup) => {
+    const child = childById.get(pickup.studentId);
+    return child && pickup.status === 'arrived' && pickup.arrivedAt
+      ? [{ child, arrivedAt: pickup.arrivedAt }]
+      : [];
+  });
+  const activeIds = new Set(active.map(({ studentId }) => studentId));
+  const upcoming = [...(estimates as ReadonlyMap<string, Date>)].flatMap(
+    ([id, expectedAt]) => {
+      const child = childById.get(id);
+      return child && !activeIds.has(id) && !attendanceRecords[id]?.clockOut
+        ? [{ child, expectedAt }]
+        : [];
+    },
+  );
+
+  return (
+    <AttendanceDisplay
+      roster={roster}
+      records={attendanceRecords}
+      arrivals={arrivals}
+      upcoming={upcoming}
+    />
   );
 }

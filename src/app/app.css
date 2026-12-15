@@ -824,7 +824,19 @@ a.secondary-button:hover {
   gap: 0.5rem;
 }
 
-.teacher-views [aria-pressed='true'] {
+.admin-views {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.admin-views button {
+  flex: 0 0 auto;
+}
+
+.teacher-views [aria-pressed='true'],
+.admin-views [aria-pressed='true'] {
   border-color: var(--yellow-edge);
   background: var(--yellow);
   color: var(--ink);

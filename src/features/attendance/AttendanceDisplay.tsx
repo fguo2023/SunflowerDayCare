@@ -1,6 +1,5 @@
 import { DeviceClock } from '../../app/DeviceClock';
 import { LanguageToggle, useLocale } from '../../app/locale';
-import type { DemoPickup, DemoPickupPlan } from '../pickup/PickupDemo';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   formatPickupCountdown,
@@ -10,7 +9,7 @@ import { usePickupClock } from '../pickup/usePickupClock';
 import { attendanceGroups, buildAttendanceRoster } from './attendanceRoster';
 import type { DemoAttendance } from './demoAttendance';
 
-type DisplayChild = { id: string; displayName: string };
+export type DisplayChild = { id: string; displayName: string };
 
 export function AttendanceDisplay({
   roster,
@@ -21,8 +20,12 @@ export function AttendanceDisplay({
 }: {
   roster: DisplayChild[];
   records: DemoAttendance;
-  arrivals: DemoPickup[];
-  upcoming: DemoPickupPlan[];
+  arrivals: {
+    child: DisplayChild;
+    arrivedAt: Date;
+    status?: 'arrived' | 'cancelled' | 'completed';
+  }[];
+  upcoming: { child: DisplayChild; expectedAt: Date }[];
   embedded?: boolean;
 }) {
   const { t, localize } = useLocale();

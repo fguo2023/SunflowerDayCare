@@ -6,8 +6,10 @@ import { LocaleProvider, type Locale } from '../../src/app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
 import { AttendanceHistory } from '../../src/features/attendance/AttendanceHistory';
+import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
 import { clockInChild } from '../../src/features/attendance/demoAttendance';
+import { parentPickupStatus } from '../../src/features/pickup/firebasePickupRequests';
 import {
   createDemoPickupPlans,
   createDemoPickups,
@@ -57,8 +59,8 @@ test.each([
   expect(chineseMarkup).toContain('lang="en" aria-label="Switch to English"');
 });
 
-test('localizes child selection, the TV roster and school settings', () => {
-  expect(renderRoute('/parent', 'zh-CN')).toContain('添加孩子');
+test('localizes the parent profile, TV roster and school settings', () => {
+  expect(renderRoute('/parent', 'zh-CN')).not.toContain('添加孩子');
   expect(renderRoute('/parent', 'zh-CN')).toContain('个人资料');
   expect(renderRoute('/profile', 'zh-CN')).toContain('保存资料');
   expect(renderRoute('/display', 'zh-CN')).toContain('缺席');
@@ -217,7 +219,6 @@ test('renders three caregivers with five authorized children each alongside teac
   );
   expect(workspace).toContain('Continue to attendance');
   expect(workspace).not.toContain('Confirm countdown');
-  expect(workspace).not.toContain('5 min');
   expect(workspace).toContain('Time remaining for Casey R.');
   expect(workspace).toContain('Reset test data');
   expect(workspace.match(/<h1\b/g)).toHaveLength(1);
@@ -237,9 +238,11 @@ test('renders three caregivers with five authorized children each alongside teac
   expect(second).toContain('Taylor Oak');
   expect(third).toContain('Alex Chen');
   for (const view of [first, second, third]) {
-    expect(view).toContain('Add child');
+    expect(view).not.toContain('Add child');
+    expect(view).not.toContain('Remove child');
     expect(view).toContain('Profile');
     expect(view).not.toContain('Select child');
+    expect(view.match(/>Pickup countdown<\/h3>/g)).toHaveLength(5);
   }
   const ids = Array.from(
     workspace.matchAll(/\sid="([^"]+)"/g),
@@ -401,6 +404,66 @@ test('does not offer clock-in from parent or TV views', () => {
   expect(renderRoute('/admin')).toContain('Clock in Avery Lane');
   expect(renderRoute('/parent')).not.toContain('Clock in Avery Lane');
   expect(renderRoute('/display')).not.toContain('Clock in Avery Lane');
+});
+
+test('admin preview separates pickup, attendance and management into navigable views', () => {
+  const admin = renderRoute('/admin');
+  expect(admin).toMatch(/aria-pressed="true"[^>]*>Pickup<\/button>/);
+  expect(admin).toMatch(/aria-pressed="false"[^>]*>Attendance<\/button>/);
+  expect(admin).toContain('>Directory</button>');
+  expect(admin).toContain('>Role access</button>');
+  expect(admin).toContain('>School settings</button>');
+  expect(admin).toContain('>Reports</button>');
+  expect(admin).toMatch(/<div hidden=""><section class="panel attendance-panel"/);
+});
+
+test('admin attendance offers the same confirmation action only for checked-in students', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <AttendancePanel
+        roster={[
+          { id: 'present', name: 'Sample Present', classroom: '' },
+          { id: 'absent', name: 'Sample Absent', classroom: '' },
+          { id: 'done', name: 'Sample Done', classroom: '' },
+        ]}
+        records={{
+          present: { clockInAt: 1000 },
+          done: {
+            clockInAt: 1000,
+            clockOut: { at: 2000, method: 'manual' },
+          },
+        }}
+        today="2026-01-01"
+        onClockIn={() => {}}
+        onClockOut={() => {}}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('Confirm pickup and clock out Sample Present');
+  expect(markup).not.toContain('Confirm pickup and clock out Sample Absent');
+  expect(markup).not.toContain('Confirm pickup and clock out Sample Done');
+  expect(markup).toContain('Clock in Sample Absent');
+});
+
+test('parent pickup actions reopen only after the completed request is verified against a new check-in', () => {
+  const completed = { status: 'completed' as const, requestId: 'request-a' };
+  const checkedIn = { clockInAt: 1000 };
+  const pickedUp = {
+    clockInAt: 1000,
+    clockOut: { at: 2000, method: 'manual' as const },
+  };
+  expect(parentPickupStatus(completed, pickedUp, 'request-a')).toBe(
+    'completed',
+  );
+  expect(parentPickupStatus(undefined, pickedUp, undefined)).toBe('completed');
+  expect(parentPickupStatus(completed, checkedIn, undefined)).toBe('completed');
+  expect(parentPickupStatus(completed, checkedIn, 'request-b')).toBe(
+    'completed',
+  );
+  expect(parentPickupStatus(completed, checkedIn, 'request-a')).toBeUndefined();
+  expect(
+    parentPickupStatus({ status: 'arrived' }, checkedIn, 'request-a'),
+  ).toBe('arrived');
 });
 
 test('offers a reset confirmation only in the standalone admin attendance panel', () => {
@@ -597,7 +660,7 @@ test('prioritizes an unrecorded check-in with a pickup over handed-off or absent
 });
 
 test('places minute-based pickup estimates on the parent route only', () => {
-  expect(renderRoute('/parent')).not.toContain('Pickup countdown');
+  expect(renderRoute('/parent')).toContain('Pickup countdown');
   const parent = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <ParentView
@@ -607,8 +670,6 @@ test('places minute-based pickup estimates on the parent route only', () => {
         ]}
         schoolAddress=""
         onSaveProfile={() => {}}
-        onSelectChild={() => {}}
-        onRemoveChild={() => {}}
         onArrive={() => {}}
         onCollected={() => {}}
         onCancel={() => {}}
@@ -627,7 +688,7 @@ test('places minute-based pickup estimates on the parent route only', () => {
   expect(renderRoute('/display')).not.toContain('Custom minutes');
 });
 
-test('renders a separate pickup card and remove button for each selected child', () => {
+test('renders a pickup card for every admin-linked child without parent list controls', () => {
   const sibling = createFamilyChild('river', {
     firstName: 'River',
     lastName: 'Keen',
@@ -643,8 +704,6 @@ test('renders a separate pickup card and remove button for each selected child',
         ]}
         schoolAddress=""
         onSaveProfile={() => {}}
-        onSelectChild={() => {}}
-        onRemoveChild={() => {}}
         onArrive={() => {}}
         onCollected={() => {}}
         onCancel={() => {}}
@@ -655,22 +714,21 @@ test('renders a separate pickup card and remove button for each selected child',
   const cards = parent.split('<section class="panel parent-panel"').slice(1);
   expect(cards).toHaveLength(2);
   expect(cards[0]).toContain('Avery Lane</h2>');
-  expect(cards[0]).toContain('Remove child Avery Lane from the pickup list');
   expect(cards[0]).toContain('Cancel arrival');
   expect(cards[0]).toContain('5 min');
   expect(cards[0]).not.toContain('I’m here');
   expect(cards[1]).toContain('River Keen</h2>');
-  expect(cards[1]).toContain('Remove child River Keen from the pickup list');
   expect(cards[1]).toContain('I’m here');
   expect(cards[1]).not.toContain('Cancel arrival');
   expect(parent.match(/>Pickup countdown<\/h3>/g)).toHaveLength(2);
-  expect(parent).toContain('Add child');
+  expect(parent).not.toContain('Add child');
+  expect(parent).not.toContain('Remove child');
   expect(parent).not.toContain('Select child');
 });
 
-test('keeps the child picker and profile editor closed on the initial parent page', () => {
+test('keeps the profile editor closed on the initial parent page', () => {
   const parent = renderRoute('/parent');
-  expect(parent).toMatch(/aria-expanded="false"[^>]*>Add child<\/button>/);
+  expect(parent).not.toContain('Add child');
   expect(parent).toMatch(/aria-expanded="false"[^>]*>Profile<\/button>/);
   expect(parent).not.toContain('Select child');
   expect(parent).not.toContain('Save profile');

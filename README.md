@@ -34,7 +34,7 @@ Run `npm run build` followed by `npm run preview`, then open `http://localhost:4
 
 Open `/test` from the local admin view or screen gallery. All three sample caregivers can select Avery Lane, Blair Oak, Finley Brooks, Harper Shaw and River Keen. Add another sample caregiver in **Test admin directory**, assign a student, then switch to that account in the third caregiver pane. **Reset test data** restores the current test session.
 
-In the parent view, select **Add child** to open **Your children**, then choose a child and confirm. The list closes and each added child's pickup card stays on the page. Added children are marked **Added** when you reopen the list. Use **Change child** to replace a card or **Remove child** to take it out of your list. In the demo, authorized caregivers share one pickup status per child and can cancel an arrival or change it back to a countdown by confirming a new estimate.
+The parent view shows children assigned by an administrator; parents cannot add, replace, or remove children themselves. In the synthetic demo, authorized caregivers share one pickup status per child and can cancel an arrival or change it back to a countdown by confirming a new estimate.
 
 Refreshing a standalone preview tab restores preset child cards and any confirmed countdown for the current school day. Midnight clears the old countdown and keeps the selected child cards ready for a new estimate. Reset the workbench to start its separate demo again.
 
@@ -46,7 +46,7 @@ The sunflower theme uses warm cream panels, golden buttons, and rounded Nunito t
 
 The header and TV board show their own device's local date and time. **Monthly attendance** in the local admin view shows daily counts on a calendar and a bar for each student's days attended. Select a date for its attendance details or use **Today** to return to the current Los Angeles school date. The browser saves the preset students’ demo attendance by date in the standalone preview. Use the same browser and site address to reopen the history. Workbench data and attendance for custom demo students last for the current session.
 
-In **Admin → Attendance**, confirm **Reset today’s attendance** to clear today's attendance and pickup status in the standalone preview. All students return to awaiting check-in. Earlier dates and the roster stay available. New student forms ask for student details only. In the demo, caregivers can be assigned later through **Edit**.
+The admin view uses separate horizontal tabs for pickup, attendance and management. In **Admin → Attendance**, an administrator can confirm pickup and clock out after verifying the pickup person's identity in person and completing the handoff. In the standalone preview, confirm **Reset today’s attendance** to clear today's attendance and pickup status. All students return to awaiting check-in. Earlier dates and the roster stay available. New student forms ask for student details only. In the demo, caregivers can be assigned later through **Edit**.
 
 In **Monthly attendance**, select **Export PDF**, then **Download PDF** to save the displayed month's daily attendance table and student chart in one file. The browser generates the file locally in the current interface language.
 
@@ -78,7 +78,7 @@ To inspect the seeded records, keep `npm run firebase:emulators` running in one 
 
 `npm run dev:local` starts the Auth and Firestore emulators, verifies and seeds the demo project, and starts the web app in one terminal. Use this command when the local services are stopped. The [display page](http://127.0.0.1:5174/display) connects automatically using its local read-only demo identity.
 
-With the emulators running, start `npm run dev:firebase`. Open [Parent](http://127.0.0.1:5174/parent) to register with a fictional name and email. The app automatically submits the application for school approval. Open [Admin](http://127.0.0.1:5174/admin) in a separate browser session and sign in as `admin.school-01@example.test` with `sunflower-emulator-fixture`. Verify the caregiver against school records, match the application number shown on their signed-in parent page, and approve the student link. The parent page updates live. The seeded account `parent.school-01@example.test` uses the same test password and starts with two linked children. In this local mode, confirmed pickup countdowns update the display through Firestore.
+With the emulators running, start `npm run dev:firebase`. Open [Parent](http://127.0.0.1:5174/parent) to register with a fictional name and email. The app automatically submits the application for school approval. Open [Admin](http://127.0.0.1:5174/admin) in a separate browser session and sign in as `admin.school-01@example.test` with `sunflower-emulator-fixture`. Verify the caregiver against school records, match the application number shown on their signed-in parent page, and approve the student link. The parent page updates live. The seeded account `parent.school-01@example.test` uses the same test password and starts with two linked children. Open [Teacher](http://127.0.0.1:5174/teacher) and enter the test access code `sunflower-emulator-fixture`; no username is required. These credentials are for the local emulator only. In this local mode, confirmed pickup countdowns update the display through Firestore.
 
 ## Documents
 - REQUIREMENTS: scope and acceptance criteria
@@ -126,7 +126,7 @@ npm run dev -- --host 127.0.0.1
 
 开发联调时，从本机管理端或页面预览打开 `/test`。三位示例接领人的名单各有五名孩子，分别是 Avery Lane、Blair Oak、Finley Brooks、Harper Shaw 和 River Keen。要测试第四位接领人，可在 **测试管理名册** 新建示例账号并关联学生，再在家长 3 面板切换到该账号。点击 **重置测试数据** 可恢复当前测试会话。
 
-家长点击 **添加孩子** 后展开 **我的孩子**，从下拉名单选择并确认。确认后名单收起，每个加入的孩子都有独立接领卡。再次打开名单时，已选的孩子会标记 **已添加**。卡片顶部可换孩子或移除。演示中，同一孩子的获授权接领人共用一份接领状态，都可以取消到园登记，或确认新的预计时间来恢复倒计时。
+家长界面自动显示管理员关联的孩子，家长不能自行添加、更换或移除孩子。合成数据演示中，同一孩子的获授权接领人共用一份接领状态，都可以取消到园登记，或确认新的预计时间来恢复倒计时。
 
 在同一标签页刷新独立预览时，已选的预置孩子卡片和当天已确认的倒计时会恢复。零点清除旧倒计时，保留孩子卡片，家长可以重新选时间。联调工作台使用独立的测试会话。
 
@@ -138,7 +138,7 @@ npm run dev -- --host 127.0.0.1
 
 页面顶部和 TV 看板显示各自设备的本地日期与时间。本机管理端的 **月度出勤总结** 用月历显示每天签到人数，并用柱状图显示每位学生的签到天数。点击日期可查看当天记录，点 **今天** 回到当前园所日期。独立预览中，预置学生的考勤按日期保存在当前浏览器中，用同一浏览器和网站地址重开管理端仍可查看。联调工作台和自建示例学生的考勤保存在当前会话内。
 
-在 **管理端 → 考勤** 确认 **重置今日考勤**，可清空独立预览当天的考勤和接领状态，所有学生恢复待签到。以往日期和学生名册继续保留。新增学生时只填写学生资料，演示中的接领人可稍后通过 **编辑** 关联。
+管理端通过顶部横向标签切换接领、考勤及管理功能。在 **管理端 → 考勤**，管理员当面核验接领人身份并完成交接后，可确认接领并签退。独立预览中确认 **重置今日考勤** 可清空当天的考勤和接领状态，所有学生恢复待签到。以往日期和学生名册继续保留。新增学生时只填写学生资料，演示中的接领人可稍后通过 **编辑** 关联。
 
 在 **月度出勤总结** 中点击 **导出 PDF**，生成后点 **下载 PDF** 保存。文件包含所选月份的每日签到表、合计和学生出勤柱状图，使用当前界面语言，由浏览器在本机生成。
 
@@ -205,7 +205,7 @@ npm run dev:local
 
 打开[本机显示屏](http://127.0.0.1:5174/display)即可查看实时名册。网页会自动连接本机只读演示账号。管理员新增或改名后，显示屏自动更新姓名简写。
 
-打开[本机教师端](http://127.0.0.1:5174/teacher)，输入测试访问码 `sunflower-emulator-fixture`。管理员新增或更名的学生会自动显示。教师可签到和签退，管理员可从「考勤」查看当天状态并签到。两端按洛杉矶园所日期切换考勤。
+打开[本机教师端](http://127.0.0.1:5174/teacher)，输入测试访问码 `sunflower-emulator-fixture`，无需填写账号；访问码仅供本机模拟器使用。管理员新增或更名的学生会自动显示。教师和管理员均可签到，以及在当面核验接领人身份并完成交接后确认签退。两端按洛杉矶园所日期切换考勤。
 
 家长在孩子卡片选择还有几分钟到园，并点击「确认倒计时」。Firestore 保存后，[本机显示屏](http://127.0.0.1:5174/display)会自动更新，并按预计到园时间排列学生。修改预计时间会覆盖当天该孩子的倒计时。教师确认签退后，显示屏移除倒计时。家长资料、孩子关联和倒计时使用演示项目 `demo-sunflower-connect` 的 Firestore 模拟器，供运行 Vite 的电脑测试。
 

@@ -7,6 +7,8 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import EmulatorAccountAccess from './EmulatorAccountAccess';
+import type { DemoAttendance } from '../attendance/demoAttendance';
+import { watchDisplayAttendance } from '../attendance/firebaseAttendance';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
   maximumPickupMinutes,
@@ -14,13 +16,24 @@ import {
   watchPickupEstimate,
 } from './firebasePickupEstimates';
 import {
+  cancelPickupArrival,
+  hasPickupReopened,
+  parentPickupStatus,
+  replaceArrivalWithEstimate,
+  reportPickupCollected,
+  submitPickupArrival,
+  watchParentPickupStates,
+  type ParentPickupState,
+} from './firebasePickupRequests';
+import {
   saveParentAccount,
   submitParentApplication,
   watchParentChildren,
   type FamilyChild,
 } from './parentAccountData';
-import { ParentProfileForm, type ParentProfileDetails } from './ParentProfile';
-import { PickupTimePicker } from './PickupTimePicker';
+import { ParentView, createFamilyChild } from './PickupDemo';
+import type { ParentPickupChild } from './PickupDemo';
+import type { ParentProfileDetails } from './ParentProfile';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -273,7 +286,19 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   const day = useSchoolDay();
   const [profile, setProfile] = useState<ParentProfileDetails>();
   const [children, setChildren] = useState<FamilyChild[]>();
+  const [pickupStates, setPickupStates] =
+    useState<ReadonlyMap<string, ParentPickupState>>();
+  const [estimates, setEstimates] =
+    useState<ReadonlyMap<string, Date | null>>();
+  const [attendance, setAttendance] = useState<DemoAttendance>();
+  const [reopenedRequests, setReopenedRequests] = useState<
+    ReadonlyMap<string, string>
+  >(new Map());
   const [failed, setFailed] = useState(false);
+  const [actionStatus, setActionStatus] = useState<
+    'saving' | 'saved' | 'failed'
+  >();
+  const saving = useRef(false);
 
   useEffect(() => {
     const fail = () => setFailed(true);
@@ -298,6 +323,86 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
     };
   }, [uid]);
 
+  useEffect(() => {
+    if (!children) return;
+    setPickupStates(undefined);
+    setEstimates(undefined);
+    setAttendance(undefined);
+    const stopStates = watchParentPickupStates(
+      school,
+      uid,
+      day,
+      setPickupStates,
+      () => setFailed(true),
+    );
+    const estimateValues = new Map<string, Date | null>();
+    if (children.length === 0) setEstimates(estimateValues);
+    const stopEstimates = children.map(({ id }) =>
+      watchPickupEstimate(
+        school,
+        day,
+        id,
+        (time) => {
+          if (time === undefined) return;
+          estimateValues.set(id, time);
+          setEstimates(new Map(estimateValues));
+        },
+        () => setFailed(true),
+      ),
+    );
+    const stopAttendance = watchDisplayAttendance(
+      school,
+      day,
+      children.map(({ id }) => id),
+      setAttendance,
+      () => setFailed(true),
+    );
+    return () => {
+      stopStates();
+      stopEstimates.forEach((stop) => stop());
+      stopAttendance();
+    };
+  }, [children, day, uid]);
+
+  useEffect(() => {
+    let active = true;
+    setReopenedRequests(new Map());
+    if (!pickupStates || !attendance) return;
+    const candidates = [...pickupStates].flatMap(([studentId, pickup]) => {
+      const record = attendance[studentId];
+      return pickup.status === 'completed' &&
+        pickup.requestId &&
+        record?.clockInAt !== undefined &&
+        !record.clockOut
+        ? [{ studentId, requestId: pickup.requestId }]
+        : [];
+    });
+    void Promise.all(
+      candidates.map(async ({ studentId, requestId }) => ({
+        studentId,
+        requestId,
+        reopened: await hasPickupReopened(school, day, studentId, requestId),
+      })),
+    )
+      .then((results) => {
+        if (active) {
+          setReopenedRequests(
+            new Map(
+              results
+                .filter(({ reopened }) => reopened)
+                .map(({ studentId, requestId }) => [studentId, requestId]),
+            ),
+          );
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pickupStates, attendance, day]);
+
   if (failed) {
     return (
       <p role="alert">
@@ -308,133 +413,139 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       </p>
     );
   }
-  if (!children) {
+  if (!children || !pickupStates || !estimates || !attendance) {
     return (
       <p role="status">
-        {t('Loading linked children…', '正在读取已关联的孩子…')}
+        {t(
+          'Connecting to your children and today’s pickup status…',
+          '正在连接已关联孩子和今日接领状态…',
+        )}
       </p>
     );
   }
 
-  return (
-    <>
-      {profile && (
-        <details
-          className="panel family-panel"
-          open={profileRoute ? true : undefined}
-        >
-          <summary>{t('Profile', '个人资料')}</summary>
-          <p className="pickup-status">{email}</p>
-          <ParentProfileForm
-            profile={profile}
-            serverBacked
-            onSave={(details) => saveParentAccount(db, uid, details)}
-          />
-        </details>
-      )}
-      <h2>{t('My children', '我的孩子')}</h2>
-      {children.length ? (
-        <div className="parent-pickup-cards">
-          {children.map(({ id, name }) => (
-            <ChildCountdown
-              key={`${day}:${id}`}
-              id={id}
-              name={name}
-              day={day}
-            />
-          ))}
-        </div>
-      ) : (
-        <p role="status">
-          {t(
-            'The school has not linked any children to this account. Contact the administrator.',
-            '园方尚未关联孩子，请联系管理员。',
-          )}
-        </p>
-      )}
-    </>
-  );
-}
+  const demoChildren = children.map((child) => {
+    const [firstName = '', ...lastNames] = child.name.trim().split(/\s+/);
+    return createFamilyChild(child.id, {
+      firstName,
+      lastName: lastNames.join(' '),
+      classroom: '',
+    });
+  });
+  const studentsById = new Map(demoChildren.map((child) => [child.id, child]));
+  const pickupChildren = children.flatMap<ParentPickupChild>(({ id }) => {
+    const child = studentsById.get(id);
+    if (!child) return [];
+    const pickup = pickupStates.get(id);
+    return [
+      {
+        child,
+        status: parentPickupStatus(
+          pickup,
+          attendance[id],
+          reopenedRequests.get(id),
+        ),
+        pickupTime: estimates.get(id) ?? null,
+      },
+    ];
+  });
 
-function ChildCountdown({ id, name, day }: FamilyChild & { day: string }) {
-  const { t } = useLocale();
-  const [time, setTime] = useState<Date | null>();
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<'saving' | 'saved' | 'failed'>();
-  const saving = useRef(false);
-
-  useEffect(
-    () =>
-      watchPickupEstimate(school, day, id, setTime, () => setLoadFailed(true)),
-    [day, id, attempt],
-  );
-
-  async function save(minutes: number) {
+  async function perform(action: () => Promise<unknown>) {
     if (saving.current) return;
     saving.current = true;
-    setStatus('saving');
+    setActionStatus('saving');
     try {
-      await submitPickupEstimate(school, day, id, minutes);
-      setStatus('saved');
+      await action();
+      setActionStatus('saved');
     } catch {
-      setStatus('failed');
+      setActionStatus('failed');
     } finally {
       saving.current = false;
     }
   }
 
   return (
-    <section className="panel parent-panel" aria-label={name}>
-      <h3>{name}</h3>
-      {loadFailed ? (
-        <div className="family-panel">
-          <p role="alert">
-            {t('Could not load the pickup countdown.', '无法读取接领倒计时。')}
+    <>
+      {profile && (
+        <>
+          <p className="pickup-status">
+            {t('Signed in as', '登录账号')} {email}
           </p>
-          <div className="board-links">
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => {
-                setLoadFailed(false);
-                setTime(undefined);
-                setAttempt((current) => current + 1);
-              }}
-            >
-              {t('Retry', '重试')}
-            </button>
-          </div>
-        </div>
-      ) : time === undefined ? (
+        </>
+      )}
+      <ParentView
+        familyChildren={demoChildren}
+        pickupChildren={pickupChildren}
+        schoolAddress=""
+        profile={profile}
+        showProfileInitially={profileRoute !== null}
+        profileServerBacked
+        onSaveProfile={(details) => saveParentAccount(db, uid, details)}
+        onArrive={(child) =>
+          void perform(() =>
+            submitPickupArrival(school, day, child.id, child.name, uid),
+          )
+        }
+        onCollected={(childId) =>
+          void perform(() => {
+            const child = studentsById.get(childId);
+            if (!child) throw new Error('The student is not authorized.');
+            return reportPickupCollected(
+              school,
+              day,
+              child.id,
+              child.name,
+              uid,
+            );
+          })
+        }
+        onCancel={(childId) =>
+          void perform(() => {
+            const requestId = pickupStates.get(childId)?.requestId;
+            if (!requestId) throw new Error('The arrival is no longer active.');
+            return cancelPickupArrival(school, childId, requestId, uid);
+          })
+        }
+        onSavePickupTime={(child, time) =>
+          void perform(() => {
+            const minutes = Math.min(
+              maximumPickupMinutes,
+              Math.max(1, Math.ceil((time.getTime() - Date.now()) / 60_000)),
+            );
+            const pickup = pickupStates.get(child.id);
+            if (pickup?.status === 'arrived' && pickup.requestId) {
+              return replaceArrivalWithEstimate(
+                school,
+                day,
+                child.id,
+                pickup.requestId,
+                uid,
+                minutes,
+              );
+            }
+            return submitPickupEstimate(school, day, child.id, minutes);
+          })
+        }
+      />
+      {actionStatus === 'saving' && (
+        <p role="status">{t('Saving pickup update…', '正在保存接领更新…')}</p>
+      )}
+      {actionStatus === 'saved' && (
         <p role="status">
-          {t('Connecting to the pickup countdown…', '正在连接接领倒计时…')}
-        </p>
-      ) : (
-        <PickupTimePicker
-          value={time}
-          arrived={false}
-          busy={status === 'saving'}
-          maxMinutes={maximumPickupMinutes}
-          onSave={(_, minutes) => void save(minutes)}
-        />
-      )}
-      {status === 'saving' && (
-        <p role="status">
-          {t('Saving pickup countdown…', '正在保存接领倒计时…')}
-        </p>
-      )}
-      {status === 'saved' && (
-        <p role="status">{t('Pickup time saved.', '预计到园时间已保存。')}</p>
-      )}
-      {status === 'failed' && (
-        <p role="alert">
           {t(
-            'Could not save the pickup time. Check the connection and try again.',
-            '无法保存预计到园时间，请检查连接后重试。',
+            'The school service confirmed your pickup update.',
+            '园所服务已确认接领更新。',
           )}
         </p>
       )}
-    </section>
+      {actionStatus === 'failed' && (
+        <p role="alert">
+          {t(
+            'The pickup update was not confirmed. Check the current status before trying again.',
+            '接领更新未获确认，请先检查当前状态再重试。',
+          )}
+        </p>
+      )}
+    </>
   );
 }
