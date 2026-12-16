@@ -28,6 +28,10 @@ import {
 import { loadAttendanceMonth } from '../../src/features/attendance/EmulatorAttendanceReports';
 import { saveAttendanceCorrection } from '../../src/features/attendance/AttendanceArchiveCorrections';
 import {
+  saveSchoolPickupLocation,
+  watchSchoolPickupLocation,
+} from '../../src/features/admin/schoolAddress';
+import {
   saveOpeningTime,
   watchOpeningTime,
 } from '../../src/features/admin/schoolOpeningTime';
@@ -1327,7 +1331,195 @@ test('only an active school administrator may save the parent-visible pickup add
   ).rejects.toMatchObject({ code: 'permission-denied' });
 });
 
-test('opening time is saved only by an active school administrator without changing check-in', async () => {
+test('only the school administrator edits the pickup location and the approved parent receives updates', async () => {
+  const schoolFor = (uid: string, verified = true) =>
+    doc(
+      environment
+        .authenticatedContext(uid, { email_verified: verified })
+        .firestore(),
+      'schools',
+      schoolId,
+    );
+  const pickupSetting = (uid: string) =>
+    doc(schoolFor(uid), 'settings', 'pickup');
+  const adminSchool = schoolFor('ADMIN');
+  const original = { address: '1 Sample Lane, Example City, CA 90000' };
+  const changed = {
+    address: '2 Sample Lane, Example City, CA 90000',
+    coordinates: { latitude: 34.05, longitude: -118.24 },
+    mapConfirmed: true,
+  };
+  const unverified = {
+    address: '3 Sample Lane, Example City, unknown',
+    addressFields: {
+      street: '3 Sample Lane',
+      city: 'Example City',
+      state: '',
+      postalCode: 'unknown',
+    },
+  };
+  await setDoc(pickupSetting('ADMIN'), original);
+  const updates = vi.fn();
+  const errors = vi.fn();
+  const stop = watchSchoolPickupLocation(schoolFor('PARENT'), updates, errors);
+  try {
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(original));
+    await saveSchoolPickupLocation(adminSchool, changed);
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(changed));
+    for (const role of ['PARENT', 'TEACHER', 'DISPLAY', 'OTHER_ADMIN']) {
+      await expect(setDoc(pickupSetting(role), changed)).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+    }
+    for (const role of ['TEACHER', 'DISPLAY', 'OTHER_ADMIN']) {
+      await expect(getDocFromServer(pickupSetting(role))).rejects.toMatchObject(
+        { code: 'permission-denied' },
+      );
+    }
+    await expect(
+      getDocFromServer(doc(schoolFor('PARENT', false), 'settings', 'pickup')),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    for (const invalid of [
+      { ...changed, address: '   ' },
+      { ...changed, mapConfirmed: 'yes' },
+      { ...changed, coordinates: { latitude: 34.05 } },
+      { ...changed, coordinates: { latitude: 91, longitude: 0 } },
+      { ...changed, coordinates: { latitude: 0, longitude: -181 } },
+      {
+        ...changed,
+        coordinates: { ...changed.coordinates, provider: 'example' },
+      },
+      { ...changed, extra: true },
+      { ...unverified, address: 'Unrelated address' },
+      {
+        ...unverified,
+        addressFields: { ...unverified.addressFields, postalCode: 90000 },
+      },
+      {
+        ...unverified,
+        addressFields: { ...unverified.addressFields, extra: true },
+      },
+    ]) {
+      await expect(
+        setDoc(pickupSetting('ADMIN'), invalid),
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+    await saveSchoolPickupLocation(adminSchool, unverified);
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith(unverified),
+    );
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
+test('school hours use exact Los Angeles boundaries including daylight saving transitions', async () => {
+  const rules = readFileSync('firestore.rules', 'utf8').replace(
+    '    match /schools/{schoolId} {',
+    `    match /hoursBoundaryTests/{id} {
+      allow get: if schoolHoursAt(resource.data.at, resource.data.opening, resource.data.closing);
+    }
+    match /schools/{schoolId} {`,
+  );
+  const boundaryEnvironment = await initializeTestEnvironment({
+    projectId: 'demo-sunflower-hours-boundaries',
+    firestore: { host: emulatorHost, port: Number(emulatorPort), rules },
+  });
+  const cases = [
+    {
+      at: '2026-12-15T16:29:59Z',
+      opening: '08:30',
+      closing: '18:00',
+      allowed: false,
+    },
+    {
+      at: '2026-12-15T16:30:00Z',
+      opening: '08:30',
+      closing: '18:00',
+      allowed: true,
+    },
+    {
+      at: '2026-12-16T01:59:59Z',
+      opening: '08:30',
+      closing: '18:00',
+      allowed: true,
+    },
+    {
+      at: '2026-12-16T02:00:00Z',
+      opening: '08:30',
+      closing: '18:00',
+      allowed: false,
+    },
+    {
+      at: '2026-07-15T15:30:00Z',
+      opening: '08:30',
+      closing: '18:00',
+      allowed: true,
+    },
+    {
+      at: '2026-03-08T09:59:59Z',
+      opening: '02:30',
+      closing: '04:00',
+      allowed: false,
+    },
+    {
+      at: '2026-03-08T10:00:00Z',
+      opening: '02:30',
+      closing: '04:00',
+      allowed: true,
+    },
+    {
+      at: '2026-11-01T08:30:00Z',
+      opening: '01:00',
+      closing: '02:00',
+      allowed: true,
+    },
+    {
+      at: '2026-11-01T09:30:00Z',
+      opening: '01:00',
+      closing: '02:00',
+      allowed: true,
+    },
+  ];
+  try {
+    await boundaryEnvironment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      const batch = writeBatch(db);
+      cases.forEach(({ at, opening, closing }, index) =>
+        batch.set(doc(db, 'hoursBoundaryTests', String(index)), {
+          at: Timestamp.fromDate(new Date(at)),
+          opening,
+          closing,
+        }),
+      );
+      await batch.commit();
+    });
+    const db = boundaryEnvironment.unauthenticatedContext().firestore();
+    for (const [index, { allowed }] of cases.entries()) {
+      const request = getDocFromServer(
+        doc(db, 'hoursBoundaryTests', String(index)),
+      );
+      if (allowed) {
+        await request.catch((error: unknown) => {
+          throw new Error(
+            `Boundary case ${JSON.stringify(cases[index])} failed`,
+            {
+              cause: error,
+            },
+          );
+        });
+      } else
+        await expect(request).rejects.toMatchObject({
+          code: 'permission-denied',
+        });
+    }
+  } finally {
+    await boundaryEnvironment.cleanup();
+  }
+});
+
+test('school hours are validated and restrict teacher check-ins but not administrator check-ins or teacher check-outs', async () => {
   const db = (role: string) =>
     environment
       .authenticatedContext(role, { email_verified: true })
@@ -1350,19 +1542,62 @@ test('opening time is saved only by an active school administrator without chang
       label: 'Sample S.',
       active: true,
     });
+    batch.set(doc(school, 'students', 'legacy-hours-test'), {
+      displayName: 'Sample Legacy',
+      active: true,
+    });
+    batch.set(doc(school, 'displayRoster', 'legacy-hours-test'), {
+      label: 'Sample L.',
+      active: true,
+    });
+    batch.set(doc(school, 'settings', 'opening'), { openingTime: '23:59' });
     await batch.commit();
   });
-  await saveOpeningTime(adminSchool, '23:59');
+  const teacherSchool = doc(db('TEACHER'), 'schools', schoolId);
+  const legacyUpdates = vi.fn();
+  const stopLegacy = watchOpeningTime(adminSchool, legacyUpdates, () => {
+    throw new Error('Legacy opening time could not be read.');
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(legacyUpdates).toHaveBeenLastCalledWith({
+        openingTime: '23:59',
+        closingTime: '',
+      }),
+    );
+    await saveAttendance(
+      teacherSchool,
+      day,
+      'legacy-hours-test',
+      'in',
+      undefined,
+      'TEACHER',
+    );
+  } finally {
+    stopLegacy();
+  }
+  const allowed = { openingTime: '00:00', closingTime: '23:59' };
+  const currentTime = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Los_Angeles',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(Date.now());
+  const closed =
+    currentTime < '12:00'
+      ? { openingTime: '23:58', closingTime: '23:59' }
+      : { openingTime: '00:00', closingTime: '00:01' };
+  await saveOpeningTime(adminSchool, allowed);
   expect((await getDocFromServer(setting('ADMIN'))).data()).toEqual({
-    openingTime: '23:59',
+    ...allowed,
   });
   const updates = vi.fn();
   const errors = vi.fn();
   const stop = watchOpeningTime(adminSchool, updates, errors);
   try {
-    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith('23:59'));
-    await saveOpeningTime(adminSchool, '08:30');
-    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith('08:30'));
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(allowed));
+    await saveOpeningTime(adminSchool, closed);
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(closed));
     expect(errors).not.toHaveBeenCalled();
   } finally {
     stop();
@@ -1372,7 +1607,7 @@ test('opening time is saved only by an active school administrator without chang
       code: 'permission-denied',
     });
     await expect(
-      setDoc(setting(role), { openingTime: '09:00' }),
+      setDoc(setting(role), { openingTime: '09:00', closingTime: '18:00' }),
     ).rejects.toMatchObject({ code: 'permission-denied' });
   }
   await expect(
@@ -1388,25 +1623,108 @@ test('opening time is saved only by an active school administrator without chang
   ).rejects.toMatchObject({ code: 'permission-denied' });
   for (const value of ['24:00', '12:60', '9:00', '']) {
     await expect(
-      setDoc(setting('ADMIN'), { openingTime: value }),
+      setDoc(setting('ADMIN'), { openingTime: value, closingTime: '18:00' }),
     ).rejects.toMatchObject({ code: 'permission-denied' });
   }
   await expect(
-    setDoc(setting('ADMIN'), { openingTime: '09:00', extra: true }),
+    setDoc(setting('ADMIN'), {
+      openingTime: '09:00',
+      closingTime: '18:00',
+      extra: true,
+    }),
   ).rejects.toMatchObject({ code: 'permission-denied' });
+  for (const hours of [
+    { openingTime: '09:00' },
+    { openingTime: '18:00', closingTime: '09:00' },
+    { openingTime: '09:00', closingTime: '09:00' },
+    { openingTime: '09:00', closingTime: '24:00' },
+  ]) {
+    await expect(setDoc(setting('ADMIN'), hours)).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+  }
   await expect(
     getDocFromServer(
       doc(db('ADMIN'), 'schools', 'another-school', 'settings', 'opening'),
     ),
   ).rejects.toMatchObject({ code: 'permission-denied' });
+  const record = doc(
+    adminSchool,
+    'attendanceDays',
+    day,
+    'records',
+    'opening-test',
+  );
+  for (const window of [
+    { openingTime: '00:00', closingTime: '00:01' },
+    { openingTime: '23:58', closingTime: '23:59' },
+  ]) {
+    if (currentTime >= window.openingTime && currentTime < window.closingTime)
+      continue;
+    await saveOpeningTime(adminSchool, window);
+    await expect(
+      saveAttendance(
+        teacherSchool,
+        day,
+        'opening-test',
+        'in',
+        undefined,
+        'TEACHER',
+      ),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  }
+  await saveOpeningTime(adminSchool, closed);
+  expect((await getDocFromServer(record)).exists()).toBe(false);
   await saveAttendance(
-    doc(db('TEACHER'), 'schools', schoolId),
+    adminSchool,
     day,
     'opening-test',
     'in',
     undefined,
+    'ADMIN',
+  );
+  const checkedIn = (await getDocFromServer(record)).data()!;
+  await saveAttendance(
+    teacherSchool,
+    day,
+    'opening-test',
+    'out',
+    {
+      firstClockInAt: checkedIn.firstClockInAt.toMillis(),
+      clockInAt: checkedIn.clockInAt.toMillis(),
+    },
     'TEACHER',
   );
+  const checkedOut = (await getDocFromServer(record)).data()!;
+  const expected = {
+    firstClockInAt: checkedOut.firstClockInAt.toMillis(),
+    clockInAt: checkedOut.clockInAt.toMillis(),
+    clockOut: {
+      at: checkedOut.clockOutAt.toMillis(),
+      method: 'manual' as const,
+    },
+  };
+  await expect(
+    saveAttendance(
+      teacherSchool,
+      day,
+      'opening-test',
+      'in',
+      expected,
+      'TEACHER',
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  if (currentTime < '23:59') {
+    await saveOpeningTime(adminSchool, allowed);
+    await saveAttendance(
+      teacherSchool,
+      day,
+      'opening-test',
+      'in',
+      expected,
+      'TEACHER',
+    );
+  }
   expect(
     (
       await getDocFromServer(

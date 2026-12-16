@@ -86,8 +86,11 @@ test('only active parents can select the active students assigned to them', () =
   ).toEqual(new Set());
 });
 
-test('all three sample parents can select the same five demo students', () => {
-  const directory = createDemoDirectory([familyChild, ...staffDemoChildren]);
+test('the three workbench caregivers have the same five test students', () => {
+  const directory = createDemoDirectory(
+    [familyChild, ...staffDemoChildren],
+    'test',
+  );
   for (const { id } of Object.values(demoParents)) {
     expect(authorizedDemoStudentIds(directory, id)).toEqual(
       new Set(['avery', 'blair', 'finley', 'harper', 'river']),

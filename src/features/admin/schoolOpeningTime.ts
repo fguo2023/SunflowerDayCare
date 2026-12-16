@@ -4,11 +4,15 @@ import {
   setDoc,
   type DocumentReference,
 } from 'firebase/firestore';
-import { isValidOpeningTime } from './openingTime';
+import {
+  isValidOpeningTime,
+  validSchoolHours,
+  type SchoolHours,
+} from './openingTime';
 
 export function watchOpeningTime(
   school: DocumentReference,
-  onTime: (time: string | undefined) => void,
+  onTime: (time: SchoolHours | undefined) => void,
   onError: () => void,
 ) {
   return onSnapshot(
@@ -21,21 +25,31 @@ export function watchOpeningTime(
         return;
       }
       if (!snapshot.exists()) {
-        onTime('');
+        onTime({ openingTime: '', closingTime: '' });
         return;
       }
       const time: unknown = snapshot.data().openingTime;
-      if (typeof time !== 'string' || !isValidOpeningTime(time)) {
+      const closing: unknown = snapshot.data().closingTime;
+      if (
+        typeof time !== 'string' ||
+        !isValidOpeningTime(time) ||
+        (closing !== undefined &&
+          (typeof closing !== 'string' ||
+            !validSchoolHours({ openingTime: time, closingTime: closing })))
+      ) {
         onError();
         return;
       }
-      onTime(time);
+      onTime({ openingTime: time, closingTime: closing ?? '' });
     },
     onError,
   );
 }
 
-export async function saveOpeningTime(school: DocumentReference, time: string) {
-  if (!isValidOpeningTime(time)) throw new Error('Invalid opening time.');
-  await setDoc(doc(school, 'settings', 'opening'), { openingTime: time });
+export async function saveOpeningTime(
+  school: DocumentReference,
+  hours: SchoolHours,
+) {
+  if (!validSchoolHours(hours)) throw new Error('Invalid school hours.');
+  await setDoc(doc(school, 'settings', 'opening'), hours);
 }

@@ -4,10 +4,16 @@ import {
   setDoc,
   type DocumentReference,
 } from 'firebase/firestore';
+import {
+  formatPickupAddress,
+  isPickupAddressFields,
+  isPickupCoordinates,
+  type PickupLocation,
+} from '../pickup/pickupLocation';
 
-export function watchSchoolAddress(
+export function watchSchoolPickupLocation(
   school: DocumentReference,
-  onAddress: (address: string | undefined) => void,
+  onLocation: (location: PickupLocation | undefined) => void,
   onError: () => void,
 ) {
   return onSnapshot(
@@ -16,23 +22,40 @@ export function watchSchoolAddress(
     (snapshot) => {
       if (snapshot.metadata.hasPendingWrites) return;
       if (snapshot.metadata.fromCache) {
-        onAddress(undefined);
+        onLocation(undefined);
         return;
       }
-      const address: unknown = snapshot.data()?.address;
-      if (address !== undefined && typeof address !== 'string') {
+      const data = snapshot.data();
+      if (!data) {
+        onLocation({ address: '' });
+        return;
+      }
+      const { address, addressFields, coordinates, mapConfirmed } = data;
+      if (
+        typeof address !== 'string' ||
+        (addressFields !== undefined &&
+          (!isPickupAddressFields(addressFields) ||
+            formatPickupAddress(addressFields) !== address)) ||
+        (coordinates !== undefined && !isPickupCoordinates(coordinates)) ||
+        (mapConfirmed !== undefined && typeof mapConfirmed !== 'boolean')
+      ) {
         onError();
         return;
       }
-      onAddress(address ?? '');
+      onLocation({
+        address,
+        ...(addressFields && { addressFields }),
+        ...(coordinates && { coordinates }),
+        ...(mapConfirmed !== undefined && { mapConfirmed }),
+      });
     },
     onError,
   );
 }
 
-export async function saveSchoolAddress(
+export async function saveSchoolPickupLocation(
   school: DocumentReference,
-  address: string,
+  location: PickupLocation,
 ) {
-  await setDoc(doc(school, 'settings', 'pickup'), { address });
+  await setDoc(doc(school, 'settings', 'pickup'), location);
 }

@@ -8,6 +8,7 @@ import {
   type DemoAttendance,
 } from '../attendance/demoAttendance';
 import { ParentProfileForm, type ParentProfileDetails } from './ParentProfile';
+import { pickupMapUrl, type PickupLocation } from './pickupLocation';
 import { PickupTimePicker } from './PickupTimePicker';
 import { SchoolTime } from './SchoolTime';
 import {
@@ -344,7 +345,7 @@ function ParentPickupCard({
 export function ParentView({
   familyChildren,
   pickupChildren,
-  schoolAddress,
+  pickupLocation,
   profile,
   onSaveProfile,
   onArrive,
@@ -357,7 +358,7 @@ export function ParentView({
 }: {
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
-  schoolAddress: string;
+  pickupLocation: PickupLocation;
   profile?: ParentProfileDetails;
   onSaveProfile: (profile: ParentProfileDetails) => void;
   onArrive: (child: DemoChild) => void;
@@ -455,8 +456,24 @@ export function ParentView({
 
       <aside className="pickup-note">
         <h2>{t('At the pickup door', '到园接领')}</h2>
-        {schoolAddress && (
-          <address className="school-address">{schoolAddress}</address>
+        {pickupLocation.address && (
+          <>
+            <address className="school-address">
+              {pickupLocation.address}
+            </address>
+            <a
+              href={pickupMapUrl(
+                pickupLocation.mapConfirmed
+                  ? pickupLocation
+                  : { address: pickupLocation.address },
+                'directions',
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('Directions in Google Maps', '用 Google Maps 导航')}
+            </a>
+          </>
         )}
         <p>
           {t(

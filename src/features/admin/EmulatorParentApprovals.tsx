@@ -22,12 +22,17 @@ import {
   type ParentContact,
 } from '../pickup/parentContact';
 import { PhoneInput } from '../pickup/PhoneInput';
+import type { PickupLocation } from '../pickup/pickupLocation';
 import { createStudent, renameStudent } from './studentRoster';
 import { AdminNavigation } from './AdminNavigation';
 import { RoleAccess } from './RoleAccess';
 import { SchoolSettings } from './SchoolSettings';
 import { OpeningTimeSettings } from './OpeningTimeSettings';
-import { saveSchoolAddress, watchSchoolAddress } from './schoolAddress';
+import type { SchoolHours } from './openingTime';
+import {
+  saveSchoolPickupLocation,
+  watchSchoolPickupLocation,
+} from './schoolAddress';
 import { saveOpeningTime, watchOpeningTime } from './schoolOpeningTime';
 
 const db = emulatorBrowser.firestore;
@@ -59,7 +64,7 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
     | 'settings'
     | 'reports'
   >('pickup');
-  const [schoolAddress, setSchoolAddress] = useState<string>();
+  const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [applications, setApplications] = useState<Application[]>();
   const students = useStudentRoster(school);
   const [failed, setFailed] = useState(false);
@@ -84,7 +89,10 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
   }, []);
 
   useEffect(
-    () => watchSchoolAddress(school, setSchoolAddress, () => setFailed(true)),
+    () =>
+      watchSchoolPickupLocation(school, setPickupLocation, () =>
+        setFailed(true),
+      ),
     [],
   );
 
@@ -185,14 +193,19 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
         </p>
       </div>
       <div hidden={view !== 'settings'}>
-        {schoolAddress === undefined ? (
+        {pickupLocation === undefined ? (
           <p role="status">
             {t('Loading school settings…', '正在读取园所设置…')}
           </p>
         ) : (
           <SchoolSettings
-            address={schoolAddress}
-            onSave={(address) => saveSchoolAddress(school, address)}
+            location={pickupLocation}
+            onSave={async (location) => {
+              await saveSchoolPickupLocation(school, location);
+              setPickupLocation((current) =>
+                current === pickupLocation ? location : current,
+              );
+            }}
             serverBacked
           />
         )}
@@ -211,7 +224,7 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
 
 function OpeningTimePanel() {
   const { t } = useLocale();
-  const [time, setTime] = useState<string>();
+  const [time, setTime] = useState<SchoolHours>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => watchOpeningTime(school, setTime, () => setFailed(true)), []);
@@ -219,18 +232,18 @@ function OpeningTimePanel() {
   if (failed) {
     return (
       <p role="alert">
-        {t('Could not load opening time.', '无法读取开园时间。')}
+        {t('Could not load school hours.', '无法读取开关园时间。')}
       </p>
     );
   }
   if (time === undefined) {
     return (
-      <p role="status">{t('Loading opening time…', '正在读取开园时间…')}</p>
+      <p role="status">{t('Loading school hours…', '正在读取开关园时间…')}</p>
     );
   }
   return (
     <OpeningTimeSettings
-      openingTime={time}
+      hours={time}
       onSave={(value) => saveOpeningTime(school, value)}
       serverBacked
     />

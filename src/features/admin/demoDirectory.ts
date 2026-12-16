@@ -41,18 +41,24 @@ export const demoParents = {
   },
 };
 
-const demoPickupChildIds = new Set([
-  'avery',
-  'river',
-  'blair',
-  'finley',
-  'harper',
+const workbenchChildIds = ['avery', 'river', 'blair', 'finley', 'harper'];
+
+const previewGuardianIds = new Map([
+  ['avery', [demoParents.first.id]],
+  ['blair', [demoParents.second.id]],
+  ['finley', [demoParents.third.id]],
 ]);
 
 export function createDemoDirectory(
   students: (Omit<StudentDetails, 'role'> & { id: string })[],
+  mode: 'preview' | 'test' = 'preview',
 ): DirectoryEntry[] {
   const parents = Object.values(demoParents);
+  const parentIds = parents.map(({ id }) => id);
+  const guardianIdsByStudent =
+    mode === 'test'
+      ? new Map(workbenchChildIds.map((id) => [id, parentIds]))
+      : previewGuardianIds;
   return [
     {
       id: 'demo-teacher',
@@ -71,9 +77,7 @@ export function createDemoDirectory(
       firstName,
       lastName,
       classroom,
-      guardianIds: demoPickupChildIds.has(id)
-        ? parents.map((parent) => parent.id)
-        : [],
+      guardianIds: guardianIdsByStudent.get(id) ?? [],
       active: true,
     })),
   ];

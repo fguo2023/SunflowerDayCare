@@ -6,8 +6,8 @@
 | --- | --- |
 | `users/{uid}` | `schoolIds`（由运营人员管理）、`displayName`、`contactEmail`（可选） |
 | `schools/{sid}` | `name`、`timezone`、`active`、`parentEnrollmentOpen`（由运营人员管理） |
-| `schools/{sid}/settings/pickup` | `address`（本机模拟器的园所接领地址）；本园管理员可写，获授权家长可读。 |
-| `schools/{sid}/settings/opening` | `openingTime`（`HH:mm`，洛杉矶当地时间，每天相同）；仅本园有效管理员读写。尚未设置时文档不存在。 |
+| `schools/{sid}/settings/pickup` | `address`（用于展示的园所接领地址）、`addressFields`（街道、城市、州、ZIP 邮编的分栏内容，可留空）。兼容已有的 `coordinates`（入口经纬度）和 `mapConfirmed`（手动核对状态）。本园管理员可写，本园经批准的家长可读。仅存有旧版地址的记录继续有效。 |
+| `schools/{sid}/settings/opening` | `openingTime`、`closingTime`（`HH:mm`，洛杉矶当地时间，每天相同，关园须晚于开园）；仅本园有效管理员读写。尚未设置时文档不存在；旧版仅含开园时间的记录在补齐关园时间前不限制签到。 |
 | `schools/{sid}/parentApplications/{uid}` | `displayName`、注册使用的 `email`、`status`（`pending` 或 `linked`）、`submittedAt`、首次关联的 `firstStudentId`、`reviewedAt` 和 `reviewedBy` |
 | `schools/{sid}/parentContacts/{uid}` | `email`（选填联系邮箱）、`phone`（必填，格式 `000-000-0000`）；家长可修改自己的记录，本园管理员可读取待关联和已关联家长的记录，并仅可更改已关联家长的电话。 |
 | `schools/{sid}/members/{uid}` | `role`（`PARENT`、`TEACHER`、`DISPLAY` 或 `ADMIN`）、`displayName`、`active` |
@@ -40,6 +40,8 @@
 ## 本机共享考勤
 
 管理员和教师订阅同一份名册及当天考勤。签到、签退和再次签到通过事务校验当前状态，并使用服务端时间。再次签到保留当天首次签到时间。日切换后读取新的日期路径，历史数据保留政策仍按发布流程确定。
+
+完整设置开关园时间后，Firestore 规则以服务端时间换算洛杉矶当地时间，限制教师首次及再次签到在开园时刻（含）至关园时刻（不含）之间；管理员签到和工作人员签退不受此限制。未设置或仅有旧开园时间时保留原有行为；不支持跨午夜营业。开关园时间的更改仅由本园有效管理员完成。
 
 考勤列表实时读取当天记录；报表数据源与此不同。管理员报表仅读取归档快照，按选定月份从服务端读取并生成 PDF。每日洛杉矶时间 20:50 的归档成功前，当天报表不包含当天考勤；成功后显示归档内容。20:50 后的考勤次日归档任务按实际考勤日期补入并更新对应历史报表。管理员手动重置前先保存当前状态供报表使用，再重置活动状态；不得将签到更改为其他日期。归档和更正须保留执行时间、来源及审计记录。自动快照计划保留一年，但一年期满的安全删除机制尚未获批；不得使用 Firestore TTL。调度可能延迟或失败，因此 20:50 是计划时间而非服务保证。
 

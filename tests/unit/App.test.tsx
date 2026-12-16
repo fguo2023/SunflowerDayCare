@@ -6,13 +6,22 @@ import { LocaleProvider, type Locale } from '../../src/app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
 import { createEmulatorClient } from '../../src/config/firebaseEmulator';
 import { OpeningTimeSettings } from '../../src/features/admin/OpeningTimeSettings';
-import { isValidOpeningTime } from '../../src/features/admin/openingTime';
+import { SchoolSettings } from '../../src/features/admin/SchoolSettings';
+import {
+  isValidOpeningTime,
+  isWithinSchoolHours,
+  validSchoolHours,
+} from '../../src/features/admin/openingTime';
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
 import { AttendanceHistory } from '../../src/features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
 import { clockInChild } from '../../src/features/attendance/demoAttendance';
 import { parentPickupStatus } from '../../src/features/pickup/firebasePickupRequests';
+import {
+  formatPickupAddress,
+  pickupAddressFields,
+} from '../../src/features/pickup/pickupLocation';
 import {
   createDemoPickupPlans,
   createDemoPickups,
@@ -49,20 +58,160 @@ test('reuses an initialized emulator client when its module reloads', () => {
   expect(second.firestore).toBe(first.firestore);
 });
 
-test('opening time accepts only daily 24-hour times and states check-in is not restricted', () => {
+test('school hours require valid same-day times and apply in Los Angeles', () => {
   expect(isValidOpeningTime('00:00')).toBe(true);
   expect(isValidOpeningTime('23:59')).toBe(true);
   for (const time of ['', '24:00', '09:60', '9:00']) {
     expect(isValidOpeningTime(time)).toBe(false);
   }
+  const hours = { openingTime: '08:30', closingTime: '18:00' };
+  expect(validSchoolHours(hours)).toBe(true);
+  expect(validSchoolHours({ openingTime: '18:00', closingTime: '08:30' })).toBe(
+    false,
+  );
+  expect(validSchoolHours({ openingTime: '08:30', closingTime: '08:30' })).toBe(
+    false,
+  );
+  expect(isWithinSchoolHours(hours, Date.parse('2026-12-15T16:29:59Z'))).toBe(
+    false,
+  );
+  expect(isWithinSchoolHours(hours, Date.parse('2026-12-15T16:30:00Z'))).toBe(
+    true,
+  );
+  expect(isWithinSchoolHours(hours, Date.parse('2026-12-16T01:59:59Z'))).toBe(
+    true,
+  );
+  expect(isWithinSchoolHours(hours, Date.parse('2026-12-16T02:00:00Z'))).toBe(
+    false,
+  );
+  expect(isWithinSchoolHours(hours, Date.parse('2026-07-15T15:30:00Z'))).toBe(
+    true,
+  );
+  expect(
+    isWithinSchoolHours({ openingTime: '08:30', closingTime: '' }, Date.now()),
+  ).toBe(true);
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <OpeningTimeSettings openingTime="08:30" onSave={() => undefined} />
+      <OpeningTimeSettings hours={hours} onSave={() => undefined} />
     </LocaleProvider>,
   );
   expect(markup).toContain('开园时间');
-  expect(markup).toContain('value="08:30"');
-  expect(markup).toContain('目前此设置不会限制签到');
+  expect(markup).toContain('每天开园时间 - 小时');
+  expect(markup).toContain('每天开园时间 - 分钟');
+  expect(markup).toContain('value="08" selected');
+  expect(markup).toContain('value="30" selected');
+  expect(markup).toContain('关园时间');
+  expect(markup).toContain('value="18" selected');
+  expect(markup).toContain('value="00" selected');
+  expect(markup).not.toContain('type="time"');
+});
+
+test('shows a saved pickup location with a map pin and a closed address editor', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <SchoolSettings
+        location={{
+          address: '1 Sample Lane, Example City, CA 90000',
+          coordinates: { latitude: 34.05, longitude: -118.24 },
+          mapConfirmed: true,
+        }}
+        onSave={() => undefined}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('1 Sample Lane, Example City, CA 90000');
+  expect(markup).toContain('管理员已在地图上核对');
+  expect(markup).toContain('纬度');
+  expect(markup).toContain('34.05');
+  expect(markup).toContain('经度');
+  expect(markup).toContain('-118.24');
+  expect(markup).toContain('更改地址');
+  expect(markup).toContain('query=34.05%2C-118.24');
+  expect(markup).not.toContain('name="street"');
+});
+
+test('pickup address editing has four optional fields and a skip action', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <SchoolSettings location={{ address: '' }} onSave={() => undefined} />
+    </LocaleProvider>,
+  );
+  for (const field of ['street', 'city', 'state', 'postalCode']) {
+    expect(markup).toContain(`name="${field}"`);
+  }
+  expect(markup).toContain('稍后填写');
+  expect(markup).toContain('纬度');
+  expect(markup).toContain('经度');
+  expect(markup.match(/<input\b/g)).toHaveLength(6);
+  expect(markup).not.toContain('required');
+});
+
+test('does not present unconfirmed coordinates as map verified', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <SchoolSettings
+        location={{
+          address: '1 Sample Lane',
+          coordinates: { latitude: 34.05, longitude: -118.24 },
+          mapConfirmed: false,
+        }}
+        onSave={() => undefined}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('地址未核对');
+  expect(markup).not.toContain('34.05');
+  expect(markup).not.toContain('-118.24');
+  expect(markup).toContain('query=1+Sample+Lane');
+});
+
+test('legacy addresses prefill existing fields without dropping partial addresses', () => {
+  const old = '1 Sample Lane, Suite A\nExample City, CA 90000-1234';
+  expect(pickupAddressFields({ address: old })).toEqual({
+    street: '1 Sample Lane, Suite A',
+    city: 'Example City',
+    state: 'CA',
+    postalCode: '90000-1234',
+  });
+  expect(
+    formatPickupAddress(pickupAddressFields({ address: 'Side gate' })),
+  ).toBe('Side gate');
+  expect(
+    formatPickupAddress({
+      street: '',
+      city: 'Example City',
+      state: '',
+      postalCode: 'unknown',
+    }),
+  ).toBe('Example City, unknown');
+});
+
+test('parent directions prefer the map-checked pin and fall back to the saved address', () => {
+  for (const mapConfirmed of [true, false]) {
+    const markup = renderToStaticMarkup(
+      <LocaleProvider initialLocale="en">
+        <ParentView
+          familyChildren={[]}
+          pickupChildren={[]}
+          pickupLocation={{
+            address: '1 Sample Lane, Example City, CA 90000',
+            coordinates: { latitude: 34.05, longitude: -118.24 },
+            mapConfirmed,
+          }}
+          onSaveProfile={() => undefined}
+          onArrive={() => undefined}
+          onCancel={() => undefined}
+          onSavePickupTime={() => undefined}
+        />
+      </LocaleProvider>,
+    );
+    expect(markup).toContain('Directions in Google Maps');
+    expect(markup).toContain(
+      mapConfirmed
+        ? 'destination=34.05%2C-118.24'
+        : 'destination=1+Sample+Lane%2C+Example+City%2C+CA+90000',
+    );
+  }
 });
 
 test('a preferred student name is shown while the display uses an abbreviation', () => {
@@ -243,6 +392,20 @@ test('lists only actual check-ins for the selected day and preserves the first c
   expect(details).toContain('Latest check-in');
   expect(details).not.toContain('Rowan Park');
   expect(details).not.toContain('Casey Rivers');
+});
+
+test('the standalone parent preview displays only the student linked to its sample account', () => {
+  const parent = renderRoute('/parent');
+  expect(parent.match(/>Pickup countdown<\/h3>/g)).toHaveLength(1);
+  expect(parent).toContain('Avery Lane');
+  for (const name of [
+    'Blair Oak',
+    'Finley Brooks',
+    'Harper Shaw',
+    'River Keen',
+  ]) {
+    expect(parent).not.toContain(name);
+  }
 });
 
 test('renders three caregivers with five authorized children each alongside teacher and TV', () => {
@@ -835,7 +998,7 @@ test('places minute-based pickup estimates on the parent route only', () => {
         pickupChildren={[
           { child: familyChild, status: undefined, pickupTime: null },
         ]}
-        schoolAddress=""
+        pickupLocation={{ address: '' }}
         onSaveProfile={() => {}}
         onArrive={() => {}}
         onCancel={() => {}}
@@ -870,7 +1033,7 @@ test('renders a pickup card for every admin-linked child without parent list con
           { child: familyChild, status: 'arrived', pickupTime: null },
           { child: sibling, status: undefined, pickupTime: null },
         ]}
-        schoolAddress=""
+        pickupLocation={{ address: '' }}
         onSaveProfile={() => {}}
         onArrive={() => {}}
         onCancel={() => {}}
@@ -912,7 +1075,7 @@ test('a slow pickup update only blocks submissions for the child being saved', (
           },
           { child: sibling, status: undefined, pickupTime: null },
         ]}
-        schoolAddress=""
+        pickupLocation={{ address: '' }}
         onSaveProfile={() => {}}
         onArrive={() => {}}
         onCancel={() => {}}
@@ -950,7 +1113,7 @@ test('shows an existing pickup without disabling the other caregiver’s buttons
             actionStatus: 'already-handled',
           },
         ]}
-        schoolAddress=""
+        pickupLocation={{ address: '' }}
         onSaveProfile={() => {}}
         onArrive={() => {}}
         onCancel={() => {}}
@@ -1069,7 +1232,7 @@ test('replaces an arrival with a countdown while preserving other students and c
             pickupTime: expectedAt,
           },
         ]}
-        schoolAddress=""
+        pickupLocation={{ address: '' }}
         onSaveProfile={() => {}}
         onArrive={() => {}}
         onCancel={() => {}}

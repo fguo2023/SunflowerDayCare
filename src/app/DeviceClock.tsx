@@ -23,9 +23,7 @@ export function DeviceClock() {
       title={t('Device local time', '设备本地时间')}
     >
       <span>{formats[locale].format(now)}</span>
-      <strong>
-        {formatClockTime(now, clockFormat, { second: '2-digit' })}
-      </strong>
+      <strong>{formatClockTime(now, clockFormat)}</strong>
     </time>
   );
 }

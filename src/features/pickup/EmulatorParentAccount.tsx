@@ -2,7 +2,8 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useMatch } from 'react-router';
 import { useLocale } from '../../app/locale';
-import { watchSchoolAddress } from '../admin/schoolAddress';
+import { watchSchoolPickupLocation } from '../admin/schoolAddress';
+import type { PickupLocation } from './pickupLocation';
 import {
   emulatorBrowser,
   localSchoolId,
@@ -285,7 +286,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   const [contact, setContact] = useState<ParentContact | null>();
   const [contactFailed, setContactFailed] = useState(false);
   const [children, setChildren] = useState<FamilyChild[]>();
-  const [schoolAddress, setSchoolAddress] = useState<string>();
+  const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [pickupStates, setPickupStates] =
     useState<ReadonlyMap<string, ParentPickupState>>();
   const [estimates, setEstimates] =
@@ -329,7 +330,11 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       setContact(null);
       setContactFailed(true);
     });
-    const stopAddress = watchSchoolAddress(school, setSchoolAddress, fail);
+    const stopAddress = watchSchoolPickupLocation(
+      school,
+      setPickupLocation,
+      fail,
+    );
     return () => {
       stopProfile();
       stopChildren();
@@ -459,7 +464,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
     !estimates ||
     !attendance ||
     contact === undefined ||
-    schoolAddress === undefined
+    pickupLocation === undefined
   ) {
     return (
       <p role="status">
@@ -562,7 +567,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       <ParentView
         familyChildren={demoChildren}
         pickupChildren={pickupChildren}
-        schoolAddress={schoolAddress}
+        pickupLocation={pickupLocation}
         profile={
           !contactFailed && profile
             ? {

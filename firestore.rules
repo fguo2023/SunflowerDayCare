@@ -48,8 +48,8 @@ service cloud.firestore {
       // The local school follows Los Angeles time, including U.S. daylight saving.
       let march = timestamp.date(at.year(), 3, 8);
       let november = timestamp.date(at.year(), 11, 1);
-      let marchOffset = march.dayOfWeek() == 1 ? 0 : 8 - march.dayOfWeek();
-      let novemberOffset = november.dayOfWeek() == 1 ? 0 : 8 - november.dayOfWeek();
+      let marchOffset = 7 - march.dayOfWeek();
+      let novemberOffset = 7 - november.dayOfWeek();
       let summerStart = march + duration.value(marchOffset * 24 + 10, 'h');
       let summerEnd = november + duration.value(novemberOffset * 24 + 9, 'h');
       let local = at - duration.value(at >= summerStart && at < summerEnd ? 7 : 8, 'h');
@@ -62,6 +62,23 @@ service cloud.firestore {
 
     function isSchoolToday(day) {
       return day == schoolDate(schoolLocalTimeAt(request.time));
+    }
+
+    function schoolHoursAt(at, opening, closing) {
+      let local = schoolLocalTimeAt(at);
+      let time = twoDigits(local.hours()) + ':' + twoDigits(local.minutes());
+      return opening is string && closing is string
+        && opening.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && closing.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && opening < closing && time >= opening && time < closing;
+    }
+
+    function teacherCheckInAllowed(schoolId) {
+      let path = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
+      return schoolAdmin(schoolId)
+        || !exists(path)
+        || (!('closingTime' in get(path).data))
+        || schoolHoursAt(request.time, get(path).data.openingTime, get(path).data.closingTime);
     }
 
     function isRecentSchoolDay(day) {
@@ -321,6 +338,28 @@ service cloud.firestore {
         && validProfile(request.resource.data);
     }
 
+    function validPickupCoordinates(coordinates) {
+      return coordinates is map
+        && coordinates.keys().hasOnly(['latitude', 'longitude'])
+        && (coordinates.latitude is int || coordinates.latitude is float)
+        && coordinates.latitude >= -90 && coordinates.latitude <= 90
+        && (coordinates.longitude is int || coordinates.longitude is float)
+        && coordinates.longitude >= -180 && coordinates.longitude <= 180;
+    }
+
+    function joinPickupAddress(first, second, separator) {
+      return first == '' ? second : (second == '' ? first : first + separator + second);
+    }
+
+    function validPickupAddressFields(fields, address) {
+      return fields is map
+        && fields.keys().hasOnly(['street', 'city', 'state', 'postalCode'])
+        && fields.street is string && fields.city is string
+        && fields.state is string && fields.postalCode is string
+        && address == joinPickupAddress(joinPickupAddress(fields.street, fields.city, ', '),
+          joinPickupAddress(fields.state, fields.postalCode, ' '), ', ');
+    }
+
     match /schools/{schoolId} {
       allow get: if schoolAdmin(schoolId) || (request.auth != null
         && resource.data.active == true && approvedParent(schoolId));
@@ -329,18 +368,24 @@ service cloud.firestore {
         allow get: if schoolAdmin(schoolId) || (request.auth != null
           && activeSchool(schoolId) && approvedParent(schoolId));
         allow create, update: if schoolAdmin(schoolId)
-          && request.resource.data.keys().hasOnly(['address'])
+          && request.resource.data.keys().hasOnly(['address', 'addressFields', 'coordinates', 'mapConfirmed'])
           && request.resource.data.address is string
           && request.resource.data.address.size() <= 300
-          && request.resource.data.address.matches('(?s).*\\S.*');
+          && request.resource.data.address.matches('(?s).*\\S.*')
+          && (!('addressFields' in request.resource.data) || validPickupAddressFields(request.resource.data.addressFields, request.resource.data.address))
+          && (!('mapConfirmed' in request.resource.data) || request.resource.data.mapConfirmed is bool)
+          && (!('coordinates' in request.resource.data) || validPickupCoordinates(request.resource.data.coordinates));
       }
 
       match /settings/opening {
         allow get: if schoolAdmin(schoolId);
         allow create, update: if schoolAdmin(schoolId)
-          && request.resource.data.keys().hasOnly(['openingTime'])
+          && request.resource.data.keys().hasOnly(['openingTime', 'closingTime'])
           && request.resource.data.openingTime is string
-          && request.resource.data.openingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+          && request.resource.data.closingTime is string
+          && request.resource.data.openingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+          && request.resource.data.closingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+          && request.resource.data.openingTime < request.resource.data.closingTime;
       }
 
       match /parentContacts/{uid} {
@@ -476,6 +521,7 @@ service cloud.firestore {
           || (schoolAdmin(schoolId) && isRecentSchoolDay(day));
         allow create: if attendanceStaff() && attendanceFields()
           && activeStudent(schoolId, studentId)
+          && teacherCheckInAllowed(schoolId)
           && request.resource.data.firstClockInAt == request.time
           && request.resource.data.clockInAt == request.time
           && request.resource.data.clockOutAt == null
@@ -497,6 +543,7 @@ service cloud.firestore {
               && request.time >= resource.data.clockInAt)
             || (resource.data.clockOutAt is timestamp
               && activeStudent(schoolId, studentId)
+              && teacherCheckInAllowed(schoolId)
               && request.resource.data.clockInAt == request.time
               && request.resource.data.clockOutAt == null
               && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn')

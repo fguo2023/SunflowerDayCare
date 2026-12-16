@@ -13,6 +13,7 @@ import {
 import { RoleAccess } from '../features/admin/RoleAccess';
 import { SchoolSettings } from '../features/admin/SchoolSettings';
 import { OpeningTimeSettings } from '../features/admin/OpeningTimeSettings';
+import { isWithinSchoolHours } from '../features/admin/openingTime';
 import { AttendanceDisplay } from '../features/attendance/AttendanceDisplay';
 import { AttendanceHistory } from '../features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../features/attendance/AttendancePanel';
@@ -26,6 +27,7 @@ import { useDemoAttendance } from '../features/attendance/useDemoAttendance';
 import { useDemoDayReset } from '../features/attendance/useDemoDayReset';
 import { useSchoolDay } from '../features/attendance/useSchoolDay';
 import type { ParentProfileDetails } from '../features/pickup/ParentProfile';
+import type { PickupLocation } from '../features/pickup/pickupLocation';
 import {
   createDemoAttendance,
   createDemoPickupPlans,
@@ -106,8 +108,14 @@ function DemoApp({
     isTest ? undefined : sharedDemoChildren,
     resetVersion,
   );
-  const [schoolAddress, setSchoolAddress] = useState('');
-  const [openingTime, setOpeningTime] = useState('');
+  const [pickupLocation, setPickupLocation] = useState<PickupLocation>({
+    address: '',
+  });
+  const [schoolHours, setSchoolHours] = useState({
+    openingTime: '',
+    closingTime: '',
+  });
+  const [outsideSchoolHours, setOutsideSchoolHours] = useState(false);
   const [teacherName, setTeacherName] = useState('');
   const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
     'pickup',
@@ -123,7 +131,10 @@ function DemoApp({
       resetVersion,
     );
   const [directory, setDirectory] = useState(() =>
-    createDemoDirectory([familyChild, ...staffDemoChildren]),
+    createDemoDirectory(
+      [familyChild, ...staffDemoChildren],
+      isTest ? 'test' : 'preview',
+    ),
   );
   const [parentProfiles, setParentProfiles] = useState<
     Record<string, ParentProfileDetails | undefined>
@@ -221,6 +232,15 @@ function DemoApp({
     }
   }
 
+  function teacherClockIn(childId: string) {
+    if (!isWithinSchoolHours(schoolHours, Date.now())) {
+      setOutsideSchoolHours(true);
+      return;
+    }
+    setOutsideSchoolHours(false);
+    clockIn(childId);
+  }
+
   function clockOut(childId: string, makeUpCheckIn = false) {
     const now = Date.now();
     const hasExpectedPickup =
@@ -236,6 +256,15 @@ function DemoApp({
         resolveDemoPickup(current, childId, 'completed'),
       );
     }
+  }
+
+  function teacherClockOut(childId: string, makeUpCheckIn = false) {
+    if (makeUpCheckIn && !isWithinSchoolHours(schoolHours, Date.now())) {
+      setOutsideSchoolHours(true);
+      return;
+    }
+    setOutsideSchoolHours(false);
+    clockOut(childId, makeUpCheckIn);
   }
 
   function savePerson(
@@ -395,7 +424,7 @@ function DemoApp({
         key={`${schoolDay}-${resetVersion}-${guardianId}`}
         familyChildren={familyChildren}
         pickupChildren={pickupChildren}
-        schoolAddress={schoolAddress}
+        pickupLocation={pickupLocation}
         profile={profile}
         onSaveProfile={(details) => saveParentProfile(guardianId, details)}
         onArrive={(child) =>
@@ -504,14 +533,28 @@ function DemoApp({
               {t('Attendance', '考勤')}
             </button>
           </nav>
+          {outsideSchoolHours && (
+            <p role="alert">
+              {t(
+                'Check-in is outside school hours.',
+                '现在不在开园时间内，无法签到。',
+              )}
+            </p>
+          )}
           <div id="teacher-pickup-view" hidden={teacherTab !== 'pickup'}>
             <PickupBoard
               key={`${schoolDay}-${resetVersion}`}
               queue={queue}
               upcoming={upcoming}
               reportedPickups={reportedPickups}
-              makeUpCheckIn={{ ids: pendingCheckInIds, onCheckIn: clockIn }}
-              pickupClockOut={{ records: attendance, onClockOut: clockOut }}
+              makeUpCheckIn={{
+                ids: pendingCheckInIds,
+                onCheckIn: teacherClockIn,
+              }}
+              pickupClockOut={{
+                records: attendance,
+                onClockOut: teacherClockOut,
+              }}
             />
           </div>
           <div
@@ -524,7 +567,7 @@ function DemoApp({
               records={attendance}
               arrivals={queue}
               upcoming={upcoming}
-              onClockIn={clockIn}
+              onClockIn={teacherClockIn}
               onClockOut={clockOut}
             />
           </div>
@@ -713,12 +756,12 @@ function DemoApp({
                       </div>
                       <div hidden={adminTab !== 'settings'}>
                         <SchoolSettings
-                          address={schoolAddress}
-                          onSave={setSchoolAddress}
+                          location={pickupLocation}
+                          onSave={setPickupLocation}
                         />
                         <OpeningTimeSettings
-                          openingTime={openingTime}
-                          onSave={setOpeningTime}
+                          hours={schoolHours}
+                          onSave={setSchoolHours}
                         />
                       </div>
                       <div hidden={adminTab !== 'reports'}>
@@ -741,7 +784,7 @@ function DemoApp({
                     element={
                       <ProfilePreview
                         childrenList={getFamilyChildren(demoParents.first.id)}
-                        schoolAddress={schoolAddress}
+                        schoolAddress={pickupLocation.address}
                         profile={getParentProfile(demoParents.first.id)}
                         onSaveProfile={(details) =>
                           saveParentProfile(demoParents.first.id, details)

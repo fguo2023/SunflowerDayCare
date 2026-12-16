@@ -34,7 +34,7 @@ Run `npm run build` followed by `npm run preview`, then open `http://localhost:4
 
 Open `/test` from the local admin view or screen gallery. All three sample caregivers can select Avery Lane, Blair Oak, Finley Brooks, Harper Shaw and River Keen. Add another sample caregiver in **Test admin directory**, assign a student, then switch to that account in the third caregiver pane. **Reset test data** restores the current test session.
 
-The parent view shows children assigned by an administrator; parents cannot add, replace, or remove children themselves. In the synthetic demo, authorized caregivers share one pickup status per child and can cancel an arrival or change it back to a countdown by confirming a new estimate.
+The standalone parent preview starts with one child assigned to its sample account. After signing in to Firebase, the parent sees the children assigned to that account by a school administrator. Contact the school administrator to change which children are linked. In the synthetic demo, authorized caregivers share one pickup status per child and can cancel an arrival or change it back to a countdown by confirming a new estimate.
 
 Refreshing a standalone preview tab restores preset child cards and any confirmed countdown for the current school day. Midnight clears the old countdown and keeps the selected child cards ready for a new estimate. Reset the workbench to start its separate demo again.
 
@@ -134,7 +134,7 @@ npm run dev -- --host 127.0.0.1
 
 开发联调时，从本机管理端或页面预览打开 `/test`。三位示例接领人的名单各有五名孩子，分别是 Avery Lane、Blair Oak、Finley Brooks、Harper Shaw 和 River Keen。要测试第四位接领人，可在 **测试管理名册** 新建示例账号并关联学生，再在家长 3 面板切换到该账号。点击 **重置测试数据** 可恢复当前测试会话。
 
-家长界面自动显示管理员关联的孩子，家长不能自行添加、更换或移除孩子。合成数据演示中，同一孩子的获授权接领人共用一份接领状态，都可以取消到园登记，或确认新的预计时间来恢复倒计时。
+独立家长演示默认显示当前示例账号关联的一名孩子。登录 Firebase 后，家长界面只显示园所管理员关联给当前账号的孩子。如需调整关联名单，请联系园所管理员。合成数据演示中，同一孩子的获授权接领人共用一份接领状态，都可以取消到园登记，或确认新的预计时间来恢复倒计时。
 
 在同一标签页刷新独立预览时，已选的预置孩子卡片和当天已确认的倒计时会恢复。零点清除旧倒计时，保留孩子卡片，家长可以重新选时间。联调工作台使用独立的测试会话。
 
@@ -223,7 +223,7 @@ npm run dev:local
 
 本机 Firebase 管理端提供「各端入口」「园所设置」和「出勤报表」标签。园所接领地址由管理员保存，获授权家长可读取；管理员可查看和导出最近 365 个园所日期的出勤报表。该查看范围不决定数据保留期限。本机模拟器仅能由此电脑连接，其他设备不能通过本机回环地址使用。Firestore 规则变更后须重启模拟器。
 
-园所设置可保存每天相同的开园时间（洛杉矶时间）；目前仅保存，暂不限制教师或管理员签到。
+园所设置可保存每天相同的开园和关园时间（洛杉矶时间）。两者设置完成后，教师仅能从开园时刻起至关园前签到；管理员签到和签退不受限制。旧版只有开园时间时暂不限制，直到补全关园时间。管理员可手动核对并录入地址经纬度；应用不会自动从 Google Maps 获取或验证坐标。
 
 家长在孩子卡片选择还有几分钟到园，并点击「确认倒计时」。Firestore 保存后，[本机显示屏](http://127.0.0.1:5174/display)会自动更新，并按预计到园时间排列学生。修改预计时间会覆盖当天该孩子的倒计时。教师确认签退后，显示屏移除倒计时。家长资料、孩子关联和倒计时使用演示项目 `demo-sunflower-connect` 的 Firestore 模拟器，供运行 Vite 的电脑测试。
 

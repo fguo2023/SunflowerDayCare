@@ -68,7 +68,7 @@ function DayAttendance({
   const [confirmedClockOuts, setConfirmedClockOuts] = useState(
     () => new Map<string, number>(),
   );
-  const [updateFailed, setUpdateFailed] = useState(false);
+  const [updateFailed, setUpdateFailed] = useState<'in' | 'out'>();
   const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
     'pickup',
   );
@@ -139,7 +139,7 @@ function DayAttendance({
       return;
     saving.current.add(studentId);
     setPendingActions((current) => new Map(current).set(studentId, action));
-    setUpdateFailed(false);
+    setUpdateFailed(undefined);
     try {
       await saveAttendance(school, day, studentId, action, expected, actorUid);
       const clockInAt = expected?.clockInAt;
@@ -149,7 +149,7 @@ function DayAttendance({
         );
       }
     } catch {
-      setUpdateFailed(true);
+      setUpdateFailed(action);
     } finally {
       saving.current.delete(studentId);
       setPendingActions((current) => {
@@ -278,6 +278,15 @@ function DayAttendance({
           {t(
             'Attendance could not be updated. Check the current status and try again.',
             '考勤更新未完成，请查看当前状态后重试。',
+          )}
+          {role === 'teacher' && updateFailed === 'in' && (
+            <>
+              {' '}
+              {t(
+                'Teachers cannot check in outside the configured school hours. Contact an administrator if needed.',
+                '教师不能在设定的开关园时间之外签到；如有需要，请联系管理员。',
+              )}
+            </>
           )}
         </p>
       )}
