@@ -65,6 +65,25 @@ test('opening time accepts only daily 24-hour times and states check-in is not r
   expect(markup).toContain('目前此设置不会限制签到');
 });
 
+test('a preferred student name is shown while the display uses an abbreviation', () => {
+  const child = createFamilyChild('sample', {
+    firstName: 'Sample',
+    lastName: 'English',
+    preferredName: 'Sunny Lane',
+    classroom: '',
+  });
+  expect(child.name).toBe('Sunny Lane');
+  expect(child.displayName).toBe('Sunny L.');
+  expect(
+    createFamilyChild('sample', {
+      firstName: 'Sample',
+      lastName: 'English',
+      preferredName: '',
+      classroom: '',
+    }).name,
+  ).toBe('Sample English');
+});
+
 test.each([
   ['/preview', 'Screen previews', '页面预览'],
   ['/test', 'Test workspace', '联调测试工作台'],
@@ -359,7 +378,8 @@ test('a standalone TV preview starts with the complete roster awaiting check-in'
     markup.match(/<li class="tv-student" data-status="notArrived"/g),
   ).toHaveLength(12);
   expect(markup).not.toContain('Pickup arrived');
-  expect(markup.match(/<button\b/g)).toHaveLength(1);
+  expect(markup.match(/<button\b/g)).toHaveLength(2);
+  expect(markup).toContain('Switch to 24-hour time');
   expect(markup).toContain('language-toggle');
 });
 

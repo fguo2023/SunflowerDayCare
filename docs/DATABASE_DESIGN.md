@@ -9,9 +9,12 @@
 | `schools/{sid}/settings/pickup` | `address`（本机模拟器的园所接领地址）；本园管理员可写，获授权家长可读。 |
 | `schools/{sid}/settings/opening` | `openingTime`（`HH:mm`，洛杉矶当地时间，每天相同）；仅本园有效管理员读写。尚未设置时文档不存在。 |
 | `schools/{sid}/parentApplications/{uid}` | `displayName`、注册使用的 `email`、`status`（`pending` 或 `linked`）、`submittedAt`、首次关联的 `firstStudentId`、`reviewedAt` 和 `reviewedBy` |
+| `schools/{sid}/parentContacts/{uid}` | `email`（选填联系邮箱）、`phone`（必填，格式 `000-000-0000`）；家长可修改自己的记录，本园管理员可读取待关联和已关联家长的记录，并仅可更改已关联家长的电话。 |
 | `schools/{sid}/members/{uid}` | `role`（`PARENT`、`TEACHER`、`DISPLAY` 或 `ADMIN`）、`displayName`、`active` |
-| `schools/{sid}/students/{studentId}` | `displayName`、`active` |
+| `schools/{sid}/students/{studentId}` | `displayName`（英文名）、`preferredName`（可选）、`active` |
 | `schools/{sid}/attendanceDays/{day}/records/{studentId}` | `firstClockInAt`、`clockInAt`、`clockOutAt`。`day` 使用洛杉矶园所日期。 |
+| `schools/{sid}/attendanceArchives/{day}` | 可信归档任务维护的归档状态与 `archivedAt`、触发类型和归档版本；管理员重置前保存状态，常规归档在洛杉矶时间 20:50 运行。待实现。 |
+| `schools/{sid}/attendanceArchives/{day}/records/{studentId}` | 当天考勤归档快照，保留原始签到、签退时间及必要的更正审计信息。报表仅读取此归档；20:50 后的记录次日按原日期补归档。具体字段和原子性尚待模拟器验证。 |
 | `schools/{sid}/displayAttendanceDays/{day}/records/{studentId}` | 仅含 `status`（`checkedIn` 或 `pickedUp`）的展示投影，与考勤变更原子写入。本园工作人员及显示屏可读取当天投影；家长仅可直接读取自己获授权孩子的当天状态。 |
 | `schools/{sid}/displayClockOutDays/{day}/records/{studentId}` | 仅含当天最近一次 `clockOutAt`；签退时与考勤原子写入，重新签到后保留。仅本园工作人员及显示屏可读取，家长不可读取。 |
 | `schools/{sid}/pickupEstimateDays/{day}/records/{studentId}` | `minutes`（1 至 1,440 的整数）、`submittedAt`（服务端时间）。每个孩子每天使用一条预计到园记录。 |
@@ -30,13 +33,17 @@
 
 登录后，家长按自己的 `studentRefs` 查找已关联孩子。每次读取儿童文档时，以有效园所、成员资格、儿童状态和对应 `grant` 校验权限。授权与资料写入 Firestore 后，同一个账号在另一台设备登录可读取同一份数据。撤销授权时应同时更新或移除对应引用。
 
+学生有非空 `preferredName` 时各端优先显示该名称，否则使用 `displayName`。显示屏仍只读其简写投影；管理员保存姓名时与投影在同一事务写入。接领锁使用服务端学生记录生成的简写。
+
 管理员更换学生时，在同一事务中移除该家长的旧授权和学生引用，并建立新的一对记录。解除关联也成对删除。首次审批记录保留，家长仍可登录查看个人资料和该账号其余获授权的孩子。
 
 ## 本机共享考勤
 
 管理员和教师订阅同一份名册及当天考勤。签到、签退和再次签到通过事务校验当前状态，并使用服务端时间。再次签到保留当天首次签到时间。日切换后读取新的日期路径，历史数据保留政策仍按发布流程确定。
 
-本机管理员可查看包括当天在内最近 365 个园所日期的考勤。报表按选定月份逐日从服务端读取，并生成 PDF；最早月份可能仅覆盖部分日期。365 天是访问范围，不是数据保留或删除期限。
+考勤列表实时读取当天记录；报表数据源与此不同。管理员报表仅读取归档快照，按选定月份从服务端读取并生成 PDF。每日洛杉矶时间 20:50 的归档成功前，当天报表不包含当天考勤；成功后显示归档内容。20:50 后的考勤次日归档任务按实际考勤日期补入并更新对应历史报表。管理员手动重置前先保存当前状态供报表使用，再重置活动状态；不得将签到更改为其他日期。归档和更正须保留执行时间、来源及审计记录。自动快照计划保留一年，但一年期满的安全删除机制尚未获批；不得使用 Firestore TTL。调度可能延迟或失败，因此 20:50 是计划时间而非服务保证。
+
+计划中的管理员报表访问窗口为最近 365 个园所日期，最早月份可能仅覆盖部分日期；该窗口不是对归档一年期保存期限的替代。归档数据模型、并发一致性、旧考勤兼容及实际授权须在隔离模拟器验证后方可开放。
 
 ## 本机接领倒计时
 

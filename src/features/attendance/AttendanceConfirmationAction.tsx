@@ -8,6 +8,7 @@ export function AttendanceConfirmationAction({
   instruction,
   confirmLabel,
   onConfirm,
+  disabled = false,
   children,
 }: {
   className?: string;
@@ -16,6 +17,7 @@ export function AttendanceConfirmationAction({
   instruction?: string;
   confirmLabel: string;
   onConfirm: () => void;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -35,6 +37,7 @@ export function AttendanceConfirmationAction({
         type="button"
         aria-haspopup="dialog"
         aria-label={label}
+        disabled={disabled}
         onClick={() => setConfirming(true)}
       >
         {children}

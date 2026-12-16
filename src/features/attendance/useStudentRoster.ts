@@ -4,8 +4,15 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
+import { studentName } from './studentName';
 
-export type SchoolStudent = { id: string; name: string; active: boolean };
+export type SchoolStudent = {
+  id: string;
+  name: string;
+  active: boolean;
+  englishName?: string;
+  preferredName?: string;
+};
 
 export function useStudentRoster(school: DocumentReference) {
   const [students, setStudents] = useState<SchoolStudent[] | 'denied'>();
@@ -22,12 +29,18 @@ export function useStudentRoster(school: DocumentReference) {
               ? undefined
               : snapshot.docs
                   .flatMap((record) => {
-                    const { active, displayName } = record.data();
+                    const { active, displayName, preferredName } =
+                      record.data();
                     return typeof displayName === 'string'
                       ? [
                           {
                             id: record.id,
-                            name: displayName,
+                            name: studentName(displayName, preferredName),
+                            englishName: displayName,
+                            preferredName:
+                              typeof preferredName === 'string'
+                                ? preferredName
+                                : '',
                             active: active === true,
                           },
                         ]

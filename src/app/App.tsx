@@ -44,7 +44,7 @@ import type {
   ParentPickupChild,
 } from '../features/pickup/PickupDemo';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
-import { LanguageToggle, useLocale } from './locale';
+import { ClockFormatToggle, LanguageToggle, useLocale } from './locale';
 import { DeviceClock } from './DeviceClock';
 import {
   ProfilePreview,
@@ -498,6 +498,7 @@ function DemoApp({
             </span>
             <div className="header-tools">
               <DeviceClock />
+              <ClockFormatToggle />
               <LanguageToggle />
             </div>
           </div>

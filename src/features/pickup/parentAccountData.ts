@@ -7,9 +7,10 @@ import {
   runTransaction,
   serverTimestamp,
   type DocumentReference,
-  type Firestore,
 } from 'firebase/firestore';
 import type { ParentProfileDetails } from './ParentProfile';
+import { studentName } from '../attendance/studentName';
+import { parentContactDocument, type ParentContact } from './parentContact';
 
 export type FamilyChild = { id: string; name: string };
 
@@ -70,8 +71,11 @@ export function watchParentChildren(
             (student) => {
               if (student.metadata.fromCache || subscriptions.get(id) !== child)
                 return;
-              const name = student.data()?.displayName;
-              child.name = typeof name === 'string' ? name : undefined;
+              const data = student.data();
+              child.name =
+                typeof data?.displayName === 'string'
+                  ? studentName(data.displayName, data.preferredName)
+                  : undefined;
               child.ready = true;
               publish();
             },
@@ -107,8 +111,12 @@ export async function readParentChildren(
     studentIds.map(async (id): Promise<FamilyChild | undefined> => {
       try {
         const snapshot = await getDocFromServer(doc(school, 'students', id));
-        const name = snapshot.data()?.displayName;
-        if (typeof name === 'string') return { id, name };
+        const data = snapshot.data();
+        if (typeof data?.displayName === 'string')
+          return {
+            id,
+            name: studentName(data.displayName, data.preferredName),
+          };
       } catch (error) {
         if (!(
           error instanceof FirebaseError && error.code === 'permission-denied'
@@ -124,16 +132,21 @@ export async function readParentChildren(
 }
 
 export async function saveParentAccount(
-  db: Firestore,
+  school: DocumentReference,
   uid: string,
   profile: ParentProfileDetails,
 ) {
+  const db = school.firestore;
   const reference = doc(db, 'users', uid);
   await runTransaction(db, async (transaction) => {
     await transaction.get(reference);
     transaction.update(reference, {
       displayName: profile.name,
       contactEmail: profile.email,
+    });
+    transaction.set(parentContactDocument(school, uid), {
+      email: profile.email.trim(),
+      phone: profile.phone?.trim() ?? '',
     });
   });
 }
@@ -143,16 +156,19 @@ export async function submitParentApplication(
   uid: string,
   name: string,
   email: string,
+  contact: ParentContact,
 ) {
   const db = school.firestore;
   const application = doc(school, 'parentApplications', uid);
   const profile = doc(db, 'users', uid);
+  const contactRef = parentContactDocument(school, uid);
   await runTransaction(db, async (transaction) => {
     const [existingApplication, existingProfile] = await Promise.all([
       transaction.get(application),
       transaction.get(profile),
     ]);
     if (existingApplication.exists()) return;
+    transaction.set(contactRef, contact);
     transaction.set(application, {
       displayName: name,
       email,

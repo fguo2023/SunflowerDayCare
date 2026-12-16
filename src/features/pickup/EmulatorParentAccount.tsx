@@ -32,6 +32,8 @@ import {
   watchParentChildren,
   type FamilyChild,
 } from './parentAccountData';
+import { watchParentContact, type ParentContact } from './parentContact';
+import { PhoneInput } from './PhoneInput';
 import { ParentView, createFamilyChild } from './PickupDemo';
 import type { ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
@@ -195,30 +197,6 @@ function ParentApplication({
   const { t } = useLocale();
   const [status, setStatus] = useState<'sending' | 'failed'>();
 
-  useEffect(() => {
-    if (!registrationName) return;
-    let active = true;
-    void submitParentApplication(school, uid, registrationName, email).catch(
-      () => {
-        if (active) setStatus('failed');
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [uid, email, registrationName]);
-
-  if (registrationName && status === undefined) {
-    return (
-      <p role="status">
-        {t(
-          'Sending your application to the school…',
-          '正在向园方提交关联申请…',
-        )}
-      </p>
-    );
-  }
-
   return (
     <section className="panel family-panel">
       <h2>{t('Request a child link', '申请关联孩子')}</h2>
@@ -232,13 +210,15 @@ function ParentApplication({
         className="family-form"
         onSubmit={async (event) => {
           event.preventDefault();
-          const name = String(
-            new FormData(event.currentTarget).get('name') ?? '',
-          ).trim();
+          const fields = new FormData(event.currentTarget);
+          const name = String(fields.get('name') ?? '').trim();
           if (!name || status === 'sending') return;
           setStatus('sending');
           try {
-            await submitParentApplication(school, uid, name, email);
+            await submitParentApplication(school, uid, name, email, {
+              email: String(fields.get('contactEmail') ?? '').trim(),
+              phone: String(fields.get('phone') ?? '').trim(),
+            });
           } catch {
             setStatus('failed');
           }
@@ -258,6 +238,19 @@ function ParentApplication({
         <label className="family-field">
           {t('Login email', '登录邮箱')}
           <input type="email" value={email} readOnly />
+        </label>
+        <label className="family-field">
+          {t('Contact email (optional)', '联系邮箱（选填）')}
+          <input
+            name="contactEmail"
+            type="email"
+            maxLength={254}
+            autoComplete="email"
+          />
+        </label>
+        <label className="family-field">
+          {t('Phone number (required)', '联系电话（必填）')}
+          <PhoneInput required />
         </label>
         <button
           className="primary-button"
@@ -286,6 +279,8 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   const profileRoute = useMatch('/profile');
   const day = useSchoolDay();
   const [profile, setProfile] = useState<ParentProfileDetails>();
+  const [contact, setContact] = useState<ParentContact | null>();
+  const [contactFailed, setContactFailed] = useState(false);
   const [children, setChildren] = useState<FamilyChild[]>();
   const [schoolAddress, setSchoolAddress] = useState<string>();
   const [pickupStates, setPickupStates] =
@@ -319,10 +314,15 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       fail,
     );
     const stopChildren = watchParentChildren(school, uid, setChildren, fail);
+    const stopContact = watchParentContact(school, uid, setContact, () => {
+      setContact(null);
+      setContactFailed(true);
+    });
     const stopAddress = watchSchoolAddress(school, setSchoolAddress, fail);
     return () => {
       stopProfile();
       stopChildren();
+      stopContact();
       stopAddress();
     };
   }, [uid]);
@@ -422,6 +422,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
     !pickupStates ||
     !estimates ||
     !attendance ||
+    contact === undefined ||
     schoolAddress === undefined
   ) {
     return (
@@ -483,30 +484,38 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
           </p>
         </>
       )}
+      {contactFailed && (
+        <p role="alert">
+          {t(
+            'Contact details are unavailable. Check the emulator rules and connection.',
+            '无法读取联系方式，请检查模拟器规则和连接。',
+          )}
+        </p>
+      )}
       <ParentView
         familyChildren={demoChildren}
         pickupChildren={pickupChildren}
         schoolAddress={schoolAddress}
-        profile={profile}
+        profile={
+          !contactFailed && profile
+            ? {
+                ...profile,
+                email: contact?.email ?? profile.email,
+                phone: contact?.phone ?? '',
+              }
+            : undefined
+        }
         showProfileInitially={profileRoute !== null}
         profileServerBacked
-        onSaveProfile={(details) => saveParentAccount(db, uid, details)}
+        onSaveProfile={(details) => saveParentAccount(school, uid, details)}
         onArrive={(child) =>
-          void perform(() =>
-            submitPickupArrival(school, day, child.id, child.name, uid),
-          )
+          void perform(() => submitPickupArrival(school, day, child.id, uid))
         }
         onCollected={(childId) =>
           void perform(() => {
             const child = studentsById.get(childId);
             if (!child) throw new Error('The student is not authorized.');
-            return reportPickupCollected(
-              school,
-              day,
-              child.id,
-              child.name,
-              uid,
-            );
+            return reportPickupCollected(school, day, child.id, uid);
           })
         }
         onCancel={(childId) =>

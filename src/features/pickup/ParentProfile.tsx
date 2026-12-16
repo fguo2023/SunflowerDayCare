@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useLocale } from '../../app/locale';
+import { PhoneInput } from './PhoneInput';
 
 export type ParentProfileDetails = {
   name: string;
   email: string;
+  phone?: string;
 };
 
 export function ParentProfileForm({
@@ -40,6 +42,7 @@ export function ParentProfileForm({
           await onSave({
             name,
             email: String(fields.get('email') ?? '').trim(),
+            phone: String(fields.get('phone') ?? '').trim(),
           });
           setStatus('saved');
         } catch {
@@ -56,6 +59,16 @@ export function ParentProfileForm({
           required
           disabled={status === 'saving'}
           defaultValue={profile.name}
+        />
+      </label>
+      <label className="family-field">
+        {serverBacked
+          ? t('Phone number (required)', '联系电话（必填）')
+          : t('Phone number (optional)', '联系电话（选填）')}
+        <PhoneInput
+          required={serverBacked}
+          disabled={status === 'saving'}
+          defaultValue={profile.phone}
         />
       </label>
       <label className="family-field">

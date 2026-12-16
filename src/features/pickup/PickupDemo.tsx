@@ -27,20 +27,25 @@ export type ChildDetails = {
   firstName: string;
   lastName: string;
   classroom: string;
+  preferredName?: string;
 };
 
 export function createFamilyChild(
   id: string,
-  { firstName, lastName, classroom }: ChildDetails,
+  { firstName, lastName, classroom, preferredName }: ChildDetails,
 ): DemoChild {
-  const firstInitial = Array.from(firstName)[0]?.toUpperCase() ?? '';
-  const lastInitial = Array.from(lastName)[0]?.toUpperCase() ?? '';
+  const name =
+    preferredName?.trim() || [firstName, lastName].filter(Boolean).join(' ');
+  const [shownFirst = '', ...shownLast] = name.split(/\s+/);
+  const firstInitial = Array.from(shownFirst)[0]?.toUpperCase() ?? '';
+  const lastInitial =
+    Array.from(shownLast.at(-1) ?? '')[0]?.toUpperCase() ?? '';
   return {
     id,
     firstName,
     lastName,
-    name: [firstName, lastName].filter(Boolean).join(' '),
-    displayName: lastInitial ? `${firstName} ${lastInitial}.` : firstName,
+    name,
+    displayName: lastInitial ? `${shownFirst} ${lastInitial}.` : shownFirst,
     initials: `${firstInitial}${lastInitial}`,
     classroom,
   };

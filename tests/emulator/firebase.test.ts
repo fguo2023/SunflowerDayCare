@@ -227,9 +227,10 @@ test('verified parents can read only authorized children and their own profile',
     },
   );
   try {
-    await saveParentAccount(db, user.uid, {
+    await saveParentAccount(school, user.uid, {
       name: 'Sample updated parent',
       email: 'sample-contact@example.test',
+      phone: '000-000-0000',
     });
     await signOut(webClient.auth);
     await signInWithEmailAndPassword(webClient.auth, email, emulatorPassword);
@@ -659,24 +660,13 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
         guardian.uid,
         'Sample Pickup Guardian',
         guardian.email,
+        { email: '', phone: '000-000-0000' },
       );
       await linkParentStudent(adminSchool, guardian.uid, student.id, admin.uid);
     }
     const arrivalResults = await Promise.allSettled([
-      submitPickupArrival(
-        parentSchool,
-        day,
-        student.id,
-        'Sample Pickup Student',
-        parent.uid,
-      ),
-      submitPickupArrival(
-        otherParentSchool,
-        day,
-        student.id,
-        'Sample Pickup Student',
-        otherParent.uid,
-      ),
+      submitPickupArrival(parentSchool, day, student.id, parent.uid),
+      submitPickupArrival(otherParentSchool, day, student.id, otherParent.uid),
     ]);
     const successfulArrivals = arrivalResults.flatMap((result, index) =>
       result.status === 'fulfilled'
@@ -711,13 +701,7 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
       status: 'arrived',
     });
     await expect(
-      submitPickupArrival(
-        parentSchool,
-        day,
-        student.id,
-        'Sample Pickup Student',
-        parent.uid,
-      ),
+      submitPickupArrival(parentSchool, day, student.id, parent.uid),
     ).rejects.toThrow('An active pickup already exists');
     await expect(
       updateDoc(pickupRequestDocument(teacherSchool, arrivedId), {
@@ -751,13 +735,7 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
     );
     expect((await getDocFromServer(lock)).exists()).toBe(false);
 
-    await reportPickupCollected(
-      parentSchool,
-      day,
-      student.id,
-      'Sample Pickup Student',
-      parent.uid,
-    );
+    await reportPickupCollected(parentSchool, day, student.id, parent.uid);
     const reportedLock = (await getDocFromServer(lock)).data();
     expect(reportedLock?.status).toBe('reported');
     const reportedId = reportedLock?.requestId;
@@ -891,6 +869,7 @@ test('guardians share a server-timed countdown with only the school display, and
         guardian.uid,
         'Sample Estimate Guardian',
         guardian.email,
+        { email: '', phone: '000-000-0000' },
       );
       await linkParentStudent(
         admin.school,
@@ -1039,6 +1018,7 @@ test('only the school admin can approve applications and grant children to unver
         first,
         'Sample guardian A',
         loginEmail(first),
+        { email: '', phone: '000-000-0000' },
       ),
     ).rejects.toMatchObject(deny);
     await expect(
@@ -1054,12 +1034,14 @@ test('only the school admin can approve applications and grant children to unver
       first,
       'Sample guardian A',
       loginEmail(first),
+      { email: '', phone: '000-000-0000' },
     );
     await submitParentApplication(
       doc(secondDb, 'schools', schoolId),
       second,
       'Sample guardian B',
       loginEmail(second),
+      { email: '', phone: '000-000-0000' },
     );
     const initial = (
       await getDocFromServer(application(adminDb, first))
@@ -1073,6 +1055,7 @@ test('only the school admin can approve applications and grant children to unver
       first,
       'Sample guardian retried',
       loginEmail(first),
+      { email: '', phone: '000-000-0000' },
     );
     expect(
       (await getDocFromServer(application(adminDb, first))).data(),

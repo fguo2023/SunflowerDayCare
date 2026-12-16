@@ -72,6 +72,7 @@ function DirectoryEditor({
               role,
               firstName: name,
               lastName: String(fields.get('lastName') ?? '').trim(),
+              preferredName: String(fields.get('preferredName') ?? '').trim(),
               classroom: String(fields.get('classroom') ?? '').trim(),
               ...(student && {
                 guardianIds: fields.getAll('guardianIds').map(String),
@@ -124,6 +125,14 @@ function DirectoryEditor({
                 name="lastName"
                 maxLength={50}
                 defaultValue={student?.lastName ?? ''}
+              />
+            </label>
+            <label className="family-field">
+              {t('Preferred name (optional)', 'Preferred Name（选填）')}
+              <input
+                name="preferredName"
+                maxLength={100}
+                defaultValue={student?.preferredName ?? ''}
               />
             </label>
             <label className="family-field">

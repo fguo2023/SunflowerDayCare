@@ -5,17 +5,21 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  deleteDoc,
   doc,
   getDocFromServer,
   getDocsFromServer,
   query,
+  serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import {
+  archiveAndResetAttendance,
   backfillDisplayClockOut,
   saveAttendance,
   watchDisplayAttendance,
@@ -27,6 +31,17 @@ import {
   watchOpeningTime,
 } from '../../src/features/admin/schoolOpeningTime';
 import {
+  createStudent,
+  renameStudent,
+} from '../../src/features/admin/studentRoster';
+import {
+  linkParentStudent,
+  readParentChildren,
+  submitParentApplication,
+} from '../../src/features/pickup/parentAccountData';
+import { updateParentPhone } from '../../src/features/pickup/parentContact';
+import {
+  cancelPickupArrival,
   hasPickupReopened,
   submitPickupArrival,
 } from '../../src/features/pickup/firebasePickupRequests';
@@ -34,6 +49,7 @@ import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
 const projectId = 'demo-sunflower-attendance-feeds';
 const schoolId = 'sample-school';
+const resetSchoolId = 'reset-school';
 const day = schoolDayAt(Date.now());
 const [emulatorHost, emulatorPort] = (
   process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
@@ -53,10 +69,74 @@ beforeAll(async () => {
     const db = context.firestore();
     const school = doc(db, 'schools', schoolId);
     const batch = writeBatch(db);
-    batch.set(school, { active: true });
+    batch.set(school, { active: true, parentEnrollmentOpen: true });
+    const otherSchool = doc(db, 'schools', 'other-school');
+    batch.set(otherSchool, { active: true, parentEnrollmentOpen: true });
+    batch.set(doc(otherSchool, 'members', 'OTHER_ADMIN'), {
+      role: 'ADMIN',
+      active: true,
+    });
     for (const role of ['ADMIN', 'TEACHER', 'DISPLAY', 'PARENT']) {
       batch.set(doc(school, 'members', role), { role, active: true });
     }
+    batch.set(doc(school, 'members', 'TEACHER_2'), {
+      role: 'TEACHER',
+      active: true,
+    });
+    batch.set(doc(school, 'students', 'concurrent-check-in'), {
+      displayName: 'Sample Concurrent',
+      active: true,
+    });
+    batch.set(doc(school, 'displayRoster', 'concurrent-check-in'), {
+      label: 'Sample C.',
+      active: true,
+    });
+    const resetSchool = doc(db, 'schools', resetSchoolId);
+    batch.set(resetSchool, { active: true, parentEnrollmentOpen: true });
+    for (const role of ['ADMIN', 'TEACHER']) {
+      batch.set(doc(resetSchool, 'members', role), { role, active: true });
+    }
+    batch.set(doc(resetSchool, 'students', 'reset-student'), {
+      displayName: 'Sample Reset',
+      active: true,
+    });
+    batch.set(doc(resetSchool, 'displayRoster', 'reset-student'), {
+      label: 'Sample R.',
+      active: true,
+    });
+    batch.set(
+      doc(resetSchool, 'attendanceDays', day, 'records', 'reset-student'),
+      {
+        firstClockInAt: Timestamp.fromMillis(1000),
+        clockInAt: Timestamp.fromMillis(1000),
+        clockOutAt: null,
+      },
+    );
+    batch.set(
+      doc(
+        resetSchool,
+        'displayAttendanceDays',
+        day,
+        'records',
+        'reset-student',
+      ),
+      { status: 'checkedIn' },
+    );
+    batch.set(doc(resetSchool, 'activePickups', 'reset-student'), {
+      day,
+      requestId: 'reset-request',
+      studentId: 'reset-student',
+      label: 'Sample R.',
+      status: 'arrived',
+      arrivedAt: Timestamp.fromMillis(1500),
+    });
+    batch.set(doc(resetSchool, 'pickupRequests', 'reset-request'), {
+      day,
+      studentId: 'reset-student',
+      guardianUid: 'PARENT',
+      status: 'arrived',
+      arrivedAt: Timestamp.fromMillis(1500),
+    });
     batch.set(doc(school, 'students', 'cycle'), {
       displayName: 'Sample Cycle',
       active: true,
@@ -112,6 +192,387 @@ beforeAll(async () => {
     });
     await batch.commit();
   });
+});
+
+test('staff reset archives attendance atomically, advances its generation, and retains pickup history', async () => {
+  const adminDb = environment
+    .authenticatedContext('ADMIN', { email_verified: true })
+    .firestore();
+  const teacherDb = environment
+    .authenticatedContext('TEACHER', { email_verified: true })
+    .firestore();
+  const school = doc(teacherDb, 'schools', resetSchoolId);
+  const adminSchool = doc(adminDb, 'schools', resetSchoolId);
+  const attendance = doc(
+    school,
+    'attendanceDays',
+    day,
+    'records',
+    'reset-student',
+  );
+  const control = doc(school, 'attendanceDays', day);
+  const archive = doc(
+    adminSchool,
+    'attendanceArchives',
+    day,
+    'records',
+    'g0_reset-student',
+  );
+  await getDocFromServer(control);
+  await getDocFromServer(
+    doc(school, 'displayClockOutDays', day, 'records', 'reset-student'),
+  );
+
+  await expect(
+    setDoc(archive, {
+      studentId: 'reset-student',
+      generation: 0,
+      firstClockInAt: Timestamp.fromMillis(1000),
+      clockInAt: Timestamp.fromMillis(1000),
+      clockOutAt: null,
+      archivedAt: Timestamp.now(),
+      archiveSource: 'manual-reset',
+      capturedRevision: 0,
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(deleteDoc(attendance)).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+
+  await archiveAndResetAttendance(school, day, ['reset-student'], 'TEACHER');
+
+  expect((await getDocFromServer(attendance)).exists()).toBe(false);
+  expect((await getDocFromServer(control)).data()).toMatchObject({
+    generation: 1,
+    revision: 1,
+    resetBy: 'TEACHER',
+  });
+  expect((await getDocFromServer(archive)).data()).toMatchObject({
+    studentId: 'reset-student',
+    generation: 0,
+    firstClockInAt: Timestamp.fromMillis(1000),
+    clockInAt: Timestamp.fromMillis(1000),
+    clockOutAt: null,
+    archiveSource: 'manual-reset',
+    capturedRevision: 0,
+  });
+  expect(
+    (
+      await getDocFromServer(doc(adminSchool, 'attendanceArchives', day))
+    ).data(),
+  ).toMatchObject({
+    archiveSource: 'manual-reset',
+    archivedBy: 'TEACHER',
+  });
+  await expect(
+    getDocsFromServer(collection(school, 'attendanceArchives', day, 'records')),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    updateDoc(control, { generation: 7, revision: 7 }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  expect(
+    (
+      await getDocFromServer(
+        doc(school, 'displayAttendanceDays', day, 'records', 'reset-student'),
+      )
+    ).exists(),
+  ).toBe(false);
+  expect(
+    (
+      await getDocFromServer(doc(school, 'activePickups', 'reset-student'))
+    ).exists(),
+  ).toBe(true);
+  expect(
+    (
+      await getDocFromServer(doc(school, 'pickupRequests', 'reset-request'))
+    ).data()?.status,
+  ).toBe('arrived');
+
+  const report = await loadAttendanceMonth(adminSchool, day.slice(0, 7), day);
+  expect(report[day]?.['reset-student']?.clockInAt).toBe(1000);
+  await saveAttendance(
+    school,
+    day,
+    'reset-student',
+    'in',
+    undefined,
+    'TEACHER',
+  );
+  await archiveAndResetAttendance(school, day, ['reset-student'], 'ADMIN');
+  expect(
+    (
+      await getDocFromServer(
+        doc(
+          adminSchool,
+          'attendanceArchives',
+          day,
+          'records',
+          'g1_reset-student',
+        ),
+      )
+    ).data()?.generation,
+  ).toBe(1);
+});
+
+test('simultaneous teacher check-ins commit once and direct duplicate writes are rejected', async () => {
+  const firstDb = environment
+    .authenticatedContext('TEACHER', { email_verified: true })
+    .firestore();
+  const secondDb = environment
+    .authenticatedContext('TEACHER_2', { email_verified: true })
+    .firestore();
+  const firstSchool = doc(firstDb, 'schools', schoolId);
+  const secondSchool = doc(secondDb, 'schools', schoolId);
+  const studentId = 'concurrent-check-in';
+  const results = await Promise.allSettled([
+    saveAttendance(firstSchool, day, studentId, 'in', undefined, 'TEACHER'),
+    saveAttendance(secondSchool, day, studentId, 'in', undefined, 'TEACHER_2'),
+  ]);
+  expect(
+    results.filter((result) => result.status === 'fulfilled'),
+  ).toHaveLength(1);
+  expect(results.filter((result) => result.status === 'rejected')).toHaveLength(
+    1,
+  );
+  const record = doc(firstSchool, 'attendanceDays', day, 'records', studentId);
+  const saved = (await getDocFromServer(record)).data();
+  expect(saved?.clockInAt).toBeInstanceOf(Timestamp);
+  expect(saved?.firstClockInAt.toMillis()).toBe(saved?.clockInAt.toMillis());
+  expect(saved?.clockOutAt).toBeNull();
+  await expect(
+    setDoc(doc(secondSchool, 'attendanceDays', day, 'records', studentId), {
+      firstClockInAt: saved?.firstClockInAt,
+      clockInAt: serverTimestamp(),
+      clockOutAt: null,
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  expect((await getDocFromServer(record)).data()?.clockInAt.toMillis()).toBe(
+    saved?.clockInAt.toMillis(),
+  );
+});
+
+test('a concurrent check-in is either archived by reset or remains live in the next generation', async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', resetSchoolId);
+    await setDoc(doc(school, 'students', 'race-student'), {
+      displayName: 'Sample Race',
+      active: true,
+    });
+    await setDoc(doc(school, 'displayRoster', 'race-student'), {
+      label: 'Sample R.',
+      active: true,
+    });
+  });
+  const firstDb = environment
+    .authenticatedContext('TEACHER', { email_verified: true })
+    .firestore();
+  const secondDb = environment
+    .authenticatedContext('ADMIN', { email_verified: true })
+    .firestore();
+  const firstSchool = doc(firstDb, 'schools', resetSchoolId);
+  const secondSchool = doc(secondDb, 'schools', resetSchoolId);
+  const results = await Promise.allSettled([
+    saveAttendance(
+      firstSchool,
+      day,
+      'race-student',
+      'in',
+      undefined,
+      'TEACHER',
+    ),
+    archiveAndResetAttendance(secondSchool, day, ['race-student'], 'ADMIN'),
+  ]);
+  expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
+
+  const live = await getDocFromServer(
+    doc(firstSchool, 'attendanceDays', day, 'records', 'race-student'),
+  );
+  const control = await getDocFromServer(
+    doc(firstSchool, 'attendanceDays', day),
+  );
+  expect(control.data()?.generation).toBe(1);
+  if (live.exists()) {
+    expect(live.data().clockInAt).toBeInstanceOf(Timestamp);
+  } else {
+    expect(
+      (
+        await getDocFromServer(
+          doc(
+            secondSchool,
+            'attendanceArchives',
+            day,
+            'records',
+            'g0_race-student',
+          ),
+        )
+      ).data()?.clockInAt,
+    ).toBeInstanceOf(Timestamp);
+  }
+});
+
+test('only the school administrator can read contacts and edit linked parents’ phone numbers', async () => {
+  const uid = 'NEW_PARENT';
+  const email = 'synthetic-parent@example.test';
+  const parentDb = environment
+    .authenticatedContext(uid, {
+      email,
+      email_verified: false,
+    })
+    .firestore();
+  const adminDb = environment
+    .authenticatedContext('ADMIN', { email_verified: true })
+    .firestore();
+  const teacherDb = environment
+    .authenticatedContext('TEACHER', { email_verified: true })
+    .firestore();
+  const otherDb = environment
+    .authenticatedContext('OTHER_ADMIN', { email_verified: true })
+    .firestore();
+  const anonymousDb = environment.unauthenticatedContext().firestore();
+  const otherParentDb = environment
+    .authenticatedContext('PARENT', { email_verified: true })
+    .firestore();
+  const parentSchool = doc(parentDb, 'schools', schoolId);
+  const adminSchool = doc(adminDb, 'schools', schoolId);
+  const contact = (db: typeof parentDb) =>
+    doc(db, 'schools', schoolId, 'parentContacts', uid);
+  await expect(
+    setDoc(doc(parentSchool, 'parentApplications', uid), {
+      displayName: 'Sample Parent',
+      email,
+      status: 'pending',
+      submittedAt: serverTimestamp(),
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await submitParentApplication(parentSchool, uid, 'Sample Parent', email, {
+    email: 'synthetic-contact@example.test',
+    phone: '000-000-0000',
+  });
+  expect((await getDocFromServer(contact(adminDb))).data()?.phone).toBe(
+    '000-000-0000',
+  );
+  await expect(getDocFromServer(contact(teacherDb))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(
+    setDoc(doc(teacherDb, 'schools', schoolId, 'parentContacts', 'TEACHER'), {
+      email: '',
+      phone: '000-000-0000',
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(getDocFromServer(contact(otherDb))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(getDocFromServer(contact(anonymousDb))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(getDocFromServer(contact(otherParentDb))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(
+    updateParentPhone(adminSchool, uid, '000-000-0001'),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    updateDoc(contact(parentDb), { phone: '  ' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await linkParentStudent(adminSchool, uid, 'cycle', 'ADMIN');
+  await updateParentPhone(adminSchool, uid, '000-000-0001');
+  expect((await getDocFromServer(contact(parentDb))).data()).toEqual({
+    email: 'synthetic-contact@example.test',
+    phone: '000-000-0001',
+  });
+  await expect(
+    updateDoc(contact(adminDb), { email: 'changed@example.test' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    updateDoc(contact(otherDb), { phone: '000-000-0002' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(
+      doc(context.firestore(), 'schools', schoolId, 'members', uid),
+      { active: false },
+    );
+  });
+  await expect(getDocFromServer(contact(parentDb))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(
+    updateDoc(contact(parentDb), { phone: '000-000-0002' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+});
+
+test('preferred student names are synchronized and only administrators can change them', async () => {
+  const adminDb = environment
+    .authenticatedContext('ADMIN', { email_verified: true })
+    .firestore();
+  const parentDb = environment
+    .authenticatedContext('PARENT', { email_verified: true })
+    .firestore();
+  const displayDb = environment
+    .authenticatedContext('DISPLAY', { email_verified: true })
+    .firestore();
+  const teacherDb = environment
+    .authenticatedContext('TEACHER', { email_verified: true })
+    .firestore();
+  const adminSchool = doc(adminDb, 'schools', schoolId);
+  const parentSchool = doc(parentDb, 'schools', schoolId);
+  const student = await createStudent(
+    adminSchool,
+    'Sample English',
+    'Sunny Lane',
+  );
+
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(
+        context.firestore(),
+        'schools',
+        schoolId,
+        'guardians',
+        student.id,
+        'grants',
+        'PARENT',
+      ),
+      { authorized: true, relationship: 'parent' },
+    );
+  });
+  expect(await readParentChildren(parentSchool, [student.id])).toEqual([
+    { id: student.id, name: 'Sunny Lane' },
+  ]);
+  const display = doc(
+    displayDb,
+    'schools',
+    schoolId,
+    'displayRoster',
+    student.id,
+  );
+  expect((await getDocFromServer(display)).data()?.label).toBe('Sunny L.');
+  const requestId = await submitPickupArrival(
+    parentSchool,
+    day,
+    student.id,
+    'PARENT',
+  );
+  expect(
+    (
+      await getDocFromServer(doc(parentSchool, 'activePickups', student.id))
+    ).data()?.label,
+  ).toBe('Sunny L.');
+  await cancelPickupArrival(parentSchool, student.id, requestId, 'PARENT');
+  await expect(
+    updateDoc(doc(teacherDb, 'schools', schoolId, 'students', student.id), {
+      preferredName: 'Unauthorized',
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    updateDoc(student, { preferredName: 'No matching projection' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+
+  await renameStudent(adminSchool, student.id, 'Sample English', '');
+  expect(await readParentChildren(parentSchool, [student.id])).toEqual([
+    { id: student.id, name: 'Sample English' },
+  ]);
+  expect((await getDocFromServer(display)).data()?.label).toBe('Sample E.');
 });
 
 test('a parent can plan another pickup only after staff check the child in again', async () => {
@@ -174,7 +635,7 @@ test('a parent can plan another pickup only after staff check the child in again
     false,
   );
   await expect(
-    submitPickupArrival(parentSchool, day, 'cycle', 'Sample Cycle', 'PARENT'),
+    submitPickupArrival(parentSchool, day, 'cycle', 'PARENT'),
   ).rejects.toMatchObject({ code: 'permission-denied' });
   await expect(
     getDocFromServer(
@@ -224,13 +685,7 @@ test('a parent can plan another pickup only after staff check the child in again
   expect(await hasPickupReopened(parentSchool, day, 'cycle', 'completed')).toBe(
     true,
   );
-  await submitPickupArrival(
-    parentSchool,
-    day,
-    'cycle',
-    'Sample Cycle',
-    'PARENT',
-  );
+  await submitPickupArrival(parentSchool, day, 'cycle', 'PARENT');
   const attendance = (
     await getDocFromServer(
       doc(adminSchool, 'attendanceDays', day, 'records', 'cycle'),
@@ -423,6 +878,27 @@ test('only the school administrator may read the last 365 school days of attenda
         },
       );
     }
+    await setDoc(
+      doc(
+        context.firestore(),
+        'schools',
+        schoolId,
+        'attendanceArchives',
+        dateBefore(364),
+        'records',
+        'g0_sample',
+      ),
+      {
+        studentId: 'sample',
+        generation: 0,
+        firstClockInAt: Timestamp.fromMillis(1000),
+        clockInAt: Timestamp.fromMillis(1000),
+        clockOutAt: null,
+        archivedAt: Timestamp.now(),
+        archiveSource: 'scheduled',
+        capturedRevision: 0,
+      },
+    );
   });
   const db = (role: string) =>
     environment

@@ -15,6 +15,7 @@ type StudentDetails = {
   role: 'student';
   firstName: string;
   lastName: string;
+  preferredName?: string;
   classroom: string;
   guardianIds?: string[];
 };
@@ -104,7 +105,8 @@ export function authorizedDemoStudentIds(
 
 export function directoryName(entry: DirectoryDetails) {
   return entry.role === 'student'
-    ? [entry.firstName, entry.lastName].filter(Boolean).join(' ')
+    ? entry.preferredName?.trim() ||
+        [entry.firstName, entry.lastName].filter(Boolean).join(' ')
     : entry.name;
 }
 

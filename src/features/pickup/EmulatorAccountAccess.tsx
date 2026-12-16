@@ -7,12 +7,16 @@ import {
   updateProfile,
   type Auth,
 } from 'firebase/auth';
-import { useEffect, useState, type ReactNode } from 'react';
+import { doc } from 'firebase/firestore';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import {
   emulatorBrowser,
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
+import { requestPasswordReset } from './passwordReset';
+import { submitParentApplication } from './parentAccountData';
+import { PhoneInput } from './PhoneInput';
 
 async function checkEmailVerification(auth: Auth) {
   const user = auth.currentUser;
@@ -44,9 +48,17 @@ export default function EmulatorAccountAccess({
     verified: boolean;
   } | null>();
   const [registering, setRegistering] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const registeringAccount = useRef(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<
-    'auth-error' | 'action-error' | 'verification-sent' | 'not-verified'
+    | 'auth-error'
+    | 'action-error'
+    | 'verification-sent'
+    | 'not-verified'
+    | 'reset-requested'
+    | 'reset-error'
+    | 'registration-incomplete'
   >();
 
   useEffect(() => {
@@ -57,9 +69,10 @@ export default function EmulatorAccountAccess({
         setAccount(null);
         return;
       }
+      if (registeringAccount.current) return;
       try {
         const { claims } = await user.getIdTokenResult();
-        if (event !== version) return;
+        if (event !== version || registeringAccount.current) return;
         setAccount({
           uid: user.uid,
           email: user.email,
@@ -136,7 +149,7 @@ export default function EmulatorAccountAccess({
       {account === undefined && (
         <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
       )}
-      {account === null && (
+      {account === null && !resettingPassword && (
         <section className="panel family-panel">
           <h2>
             {registering
@@ -157,26 +170,46 @@ export default function EmulatorAccountAccess({
                   ? `teacher.${localSchoolId}@example.test`
                   : String(fields.get('email') ?? '').trim();
               const password = String(fields.get('password') ?? '');
+              const contact = {
+                email: String(fields.get('contactEmail') ?? '').trim(),
+                phone: String(fields.get('phone') ?? '').trim(),
+              };
               if (registering && !displayName) return;
               void run(async () => {
                 if (registering) {
-                  const { user } = await createUserWithEmailAndPassword(
-                    auth,
-                    email,
-                    password,
-                  );
+                  registeringAccount.current = true;
                   try {
-                    await updateProfile(user, { displayName });
+                    const { user } = await createUserWithEmailAndPassword(
+                      auth,
+                      email,
+                      password,
+                    );
+                    try {
+                      await updateProfile(user, { displayName });
+                      await submitParentApplication(
+                        doc(
+                          emulatorBrowser.firestore,
+                          'schools',
+                          localSchoolId,
+                        ),
+                        user.uid,
+                        displayName,
+                        email,
+                        contact,
+                      );
+                    } catch {
+                      setFeedback('registration-incomplete');
+                    }
                     if (auth.currentUser === user) {
                       setAccount({
                         uid: user.uid,
                         email: user.email ?? email,
-                        displayName,
+                        displayName: user.displayName,
                         verified: user.emailVerified,
                       });
                     }
-                  } catch {
-                    setFeedback('action-error');
+                  } finally {
+                    registeringAccount.current = false;
                   }
                 } else {
                   await signInWithEmailAndPassword(auth, email, password);
@@ -207,6 +240,23 @@ export default function EmulatorAccountAccess({
                   required
                 />
               </label>
+            )}
+            {registering && (
+              <>
+                <label className="family-field">
+                  {t('Contact email (optional)', '联系邮箱（选填）')}
+                  <input
+                    name="contactEmail"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={254}
+                  />
+                </label>
+                <label className="family-field">
+                  {t('Phone number (required)', '联系电话（必填）')}
+                  <PhoneInput required />
+                </label>
+              </>
             )}
             <label className="family-field">
               {role === 'teacher'
@@ -249,6 +299,71 @@ export default function EmulatorAccountAccess({
                     : t('Register', '注册家长账号')}
                 </button>
               )}
+              {role === 'parent' && !registering && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setResettingPassword(true);
+                    setFeedback(undefined);
+                  }}
+                >
+                  {t('Forgot password?', '忘记密码？')}
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
+      )}
+      {account === null && role === 'parent' && resettingPassword && (
+        <section className="panel family-panel">
+          <h2>{t('Reset password', '重置密码')}</h2>
+          <p>
+            {t(
+              'Enter your login email. The Auth emulator does not send real email; if the account exists, find the reset link in the emulator terminal.',
+              '请输入登录邮箱。Auth 模拟器不会发送真实邮件；如果账号存在，请在模拟器终端查看重置链接。',
+            )}
+          </p>
+          <form
+            className="family-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const email = String(
+                new FormData(event.currentTarget).get('email') ?? '',
+              ).trim();
+              void run(async () => {
+                await requestPasswordReset(auth, email);
+                setFeedback('reset-requested');
+              }, 'reset-error');
+            }}
+          >
+            <label className="family-field">
+              {t('Login email', '登录邮箱')}
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+              />
+            </label>
+            <div className="board-links">
+              <button className="primary-button" disabled={busy} type="submit">
+                {t('Request reset link', '获取重置链接')}
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setResettingPassword(false);
+                  setFeedback(undefined);
+                }}
+              >
+                {t('Back to sign-in', '返回登录')}
+              </button>
             </div>
           </form>
         </section>
@@ -305,6 +420,32 @@ export default function EmulatorAccountAccess({
           {t(
             'Could not complete this action. Try again.',
             '操作未完成，请重试。',
+          )}
+        </p>
+      )}
+      {feedback === 'registration-incomplete' && (
+        <p role="alert">
+          {t(
+            'The account was created, but the application was not confirmed. Complete the application below.',
+            '账号已创建，但关联申请尚未确认，请在下方完成申请。',
+          )}
+        </p>
+      )}
+      {feedback === 'reset-requested' &&
+        account === null &&
+        resettingPassword && (
+          <p role="status">
+            {t(
+              'If this email belongs to an account, a reset link can be obtained. Check the emulator terminal.',
+              '如果该邮箱对应账号，可以获取重置链接。请检查模拟器终端。',
+            )}
+          </p>
+        )}
+      {feedback === 'reset-error' && account === null && resettingPassword && (
+        <p role="alert">
+          {t(
+            'Could not submit the reset request. Check the emulator connection and try again. If requests are limited, try later.',
+            '无法提交重置请求，请检查模拟器连接后重试；如果请求过多，请稍后再试。',
           )}
         </p>
       )}

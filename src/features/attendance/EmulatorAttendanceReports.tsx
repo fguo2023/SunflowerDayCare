@@ -32,23 +32,36 @@ export async function loadAttendanceMonth(
   const days = await Promise.all(
     dates.map(async (day) => {
       const snapshot = await getDocsFromServer(
-        collection(school, 'attendanceDays', day, 'records'),
+        collection(school, 'attendanceArchives', day, 'records'),
       );
       const entries: DemoAttendance = {};
-      for (const record of snapshot.docs) {
-        const { firstClockInAt, clockInAt, clockOutAt } = record.data();
+      const archived = snapshot.docs
+        .map((record) => record.data())
+        .sort((a, b) => a.generation - b.generation);
+      for (const data of archived) {
+        const { studentId, firstClockInAt, clockInAt, clockOutAt, generation } =
+          data;
         if (
+          typeof studentId !== 'string' ||
+          !Number.isInteger(generation) ||
           !(firstClockInAt instanceof Timestamp) ||
           !(clockInAt instanceof Timestamp) ||
           (clockOutAt !== null && !(clockOutAt instanceof Timestamp))
         ) {
           throw new Error('Invalid attendance record.');
         }
-        entries[record.id] = {
-          firstClockInAt: firstClockInAt.toMillis(),
+        const previous = entries[studentId];
+        entries[studentId] = {
+          firstClockInAt: Math.min(
+            previous?.firstClockInAt ?? firstClockInAt.toMillis(),
+            firstClockInAt.toMillis(),
+          ),
           clockInAt: clockInAt.toMillis(),
           ...(clockOutAt && {
-            clockOut: { at: clockOutAt.toMillis(), method: 'manual' as const },
+            clockOut: {
+              at: clockOutAt.toMillis(),
+              method: 'manual' as const,
+            },
           }),
         };
       }

@@ -1,0 +1,53 @@
+name: Attendance archive
+
+on:
+  schedule:
+    - cron: '50 3,4 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Archive mode
+        required: true
+        type: choice
+        options:
+          - scheduled
+          - backfill
+        default: scheduled
+
+permissions:
+  contents: read
+
+concurrency:
+  group: attendance-archive-${{ vars.FIREBASE_PROJECT_ID }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: credentials
+        name: Check archive credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        shell: bash
+        run: |
+          if [[ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" || -z "$FIREBASE_PROJECT_ID" ]]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Archive is not configured; no project was accessed."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Archive attendance
+        if: steps.credentials.outputs.available == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          ARCHIVE_MODE: ${{ inputs.mode || 'scheduled' }}
+        run: node scripts/archive-attendance.mjs "$ARCHIVE_MODE"

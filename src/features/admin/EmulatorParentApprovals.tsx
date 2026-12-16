@@ -16,6 +16,12 @@ import {
   changeParentStudent,
   linkParentStudent,
 } from '../pickup/parentAccountData';
+import {
+  updateParentPhone,
+  watchParentContact,
+  type ParentContact,
+} from '../pickup/parentContact';
+import { PhoneInput } from '../pickup/PhoneInput';
 import { createStudent, renameStudent } from './studentRoster';
 import { AdminNavigation } from './AdminNavigation';
 import { RoleAccess } from './RoleAccess';
@@ -271,8 +277,10 @@ function StudentRoster({ students }: { students: Student[] }) {
             event.preventDefault();
             if (saving) return;
             const form = event.currentTarget;
-            const displayName = String(
-              new FormData(form).get('displayName') ?? '',
+            const fields = new FormData(form);
+            const displayName = String(fields.get('displayName') ?? '').trim();
+            const preferredName = String(
+              fields.get('preferredName') ?? '',
             ).trim();
             if (!displayName) {
               setStatus('empty-name');
@@ -281,11 +289,16 @@ function StudentRoster({ students }: { students: Student[] }) {
             setStatus('saving');
             try {
               if (editing) {
-                await renameStudent(school, editing.id, displayName);
+                await renameStudent(
+                  school,
+                  editing.id,
+                  displayName,
+                  preferredName,
+                );
                 setEditor(null);
                 setStatus('renamed');
               } else {
-                await createStudent(school, displayName);
+                await createStudent(school, displayName, preferredName);
                 form.reset();
                 setStatus('saved');
               }
@@ -295,13 +308,22 @@ function StudentRoster({ students }: { students: Student[] }) {
           }}
         >
           <label className="family-field">
-            {t('Student name', '学生姓名')}
+            {t('English name', '英文名')}
             <input
               name="displayName"
-              defaultValue={editing?.name}
+              defaultValue={editing?.englishName ?? editing?.name}
               autoFocus
               maxLength={100}
               required
+              disabled={saving}
+            />
+          </label>
+          <label className="family-field">
+            {t('Preferred name (optional)', 'Preferred Name（选填）')}
+            <input
+              name="preferredName"
+              defaultValue={editing?.preferredName ?? ''}
+              maxLength={100}
               disabled={saving}
             />
           </label>
@@ -402,6 +424,12 @@ function ApplicationCard({
     student: { id: string; name: string };
   }>();
   const [loadFailed, setLoadFailed] = useState(false);
+  const [contact, setContact] = useState<ParentContact | null>();
+  const [contactFailed, setContactFailed] = useState(false);
+  const [editingPhone, setEditingPhone] = useState(false);
+  const [phoneStatus, setPhoneStatus] = useState<
+    'saving' | 'failed' | 'saved'
+  >();
   const { uid, displayName, email } = application;
 
   useEffect(
@@ -419,6 +447,11 @@ function ApplicationCard({
         },
         () => setLoadFailed(true),
       ),
+    [uid],
+  );
+  useEffect(
+    () =>
+      watchParentContact(school, uid, setContact, () => setContactFailed(true)),
     [uid],
   );
 
@@ -457,7 +490,35 @@ function ApplicationCard({
   return (
     <article className="panel family-panel" aria-label={displayName}>
       <div className="parent-child-heading">
-        <h3>{displayName}</h3>
+        <div>
+          <h3>{displayName}</h3>
+          {contact && (
+            <p>
+              {t('Phone', '联系电话')}: {contact.phone}
+            </p>
+          )}
+          {contact === null && (
+            <p>{t('Phone not provided', '未提供联系电话')}</p>
+          )}
+          {contactFailed && (
+            <p role="alert">
+              {t('Could not load contact details.', '无法读取联系方式。')}
+            </p>
+          )}
+          {application.status === 'linked' &&
+            linkedIds &&
+            linked.length > 0 && (
+              <p>
+                {t('Linked students', '已关联学生')}:{' '}
+                {linked.map((student) => student.name).join(', ')}
+              </p>
+            )}
+          {application.status === 'linked' && loadFailed && !linkOpen && (
+            <p role="alert">
+              {t('Could not load linked students.', '无法读取已关联学生。')}
+            </p>
+          )}
+        </div>
         {application.status === 'linked' && (
           <button
             className="secondary-button"
@@ -478,7 +539,83 @@ function ApplicationCard({
       </div>
       {(application.status === 'pending' || linkOpen) && (
         <div id={detailsId} className="family-panel">
-          <p>{email}</p>
+          <p>
+            {t('Login email', '登录邮箱')}: {email}
+          </p>
+          {contact?.email && (
+            <p>
+              {t('Contact email', '联系邮箱')}: {contact.email}
+            </p>
+          )}
+          {application.status === 'linked' &&
+            !contactFailed &&
+            contact !== undefined &&
+            (editingPhone ? (
+              <form
+                className="family-form"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (phoneStatus === 'saving') return;
+                  const phone = String(
+                    new FormData(event.currentTarget).get('phone') ?? '',
+                  ).trim();
+                  setPhoneStatus('saving');
+                  try {
+                    await updateParentPhone(school, uid, phone);
+                    setEditingPhone(false);
+                    setPhoneStatus('saved');
+                  } catch {
+                    setPhoneStatus('failed');
+                  }
+                }}
+              >
+                <label className="family-field">
+                  {t('Phone number (required)', '联系电话（必填）')}
+                  <PhoneInput
+                    required
+                    defaultValue={contact?.phone}
+                    disabled={phoneStatus === 'saving'}
+                  />
+                </label>
+                <div className="board-links">
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={phoneStatus === 'saving'}
+                  >
+                    {t('Save phone', '保存电话')}
+                  </button>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={phoneStatus === 'saving'}
+                    onClick={() => {
+                      setEditingPhone(false);
+                      setPhoneStatus(undefined);
+                    }}
+                  >
+                    {t('Cancel', '取消')}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => {
+                  setEditingPhone(true);
+                  setPhoneStatus(undefined);
+                }}
+              >
+                {t('Edit phone', '编辑电话')}
+              </button>
+            ))}
+          {phoneStatus === 'saved' && (
+            <p role="status">{t('Phone saved.', '电话已保存。')}</p>
+          )}
+          {phoneStatus === 'failed' && (
+            <p role="alert">{t('Could not save phone.', '无法保存电话。')}</p>
+          )}
           {application.status === 'pending' && (
             <p className="application-number">
               {t('Application number', '申请编号')} <strong>{uid}</strong>

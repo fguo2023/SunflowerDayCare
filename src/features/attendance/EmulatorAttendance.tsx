@@ -14,9 +14,11 @@ import {
   type DemoPickupPlan,
 } from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
+import { AttendanceResetAction } from './AttendanceResetAction';
 import { TeacherAttendance } from './TeacherAttendance';
 import type { DemoAttendance } from './demoAttendance';
 import {
+  archiveAndResetAttendance,
   backfillDisplayClockOut,
   saveAttendance,
   watchAttendance,
@@ -127,6 +129,22 @@ function DayAttendance({
       setStatus(undefined);
     } catch {
       setStatus('failed');
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  async function resetToday() {
+    if (saving.current || !records)
+      throw new Error('Attendance is not ready to reset.');
+    saving.current = true;
+    try {
+      await archiveAndResetAttendance(
+        school,
+        day,
+        students.map(({ id }) => id),
+        actorUid,
+      );
     } finally {
       saving.current = false;
     }
@@ -272,14 +290,17 @@ function DayAttendance({
           {teacherTab === 'pickup' ? (
             pickupBoard
           ) : (
-            <TeacherAttendance
-              roster={roster}
-              records={withReports}
-              arrivals={arrivals}
-              upcoming={upcoming}
-              onClockIn={(id) => void update(id, 'in')}
-              onClockOut={(id) => void update(id, 'out')}
-            />
+            <>
+              <AttendanceResetAction onReset={resetToday} />
+              <TeacherAttendance
+                roster={roster}
+                records={withReports}
+                arrivals={arrivals}
+                upcoming={upcoming}
+                onClockIn={(id) => void update(id, 'in')}
+                onClockOut={(id) => void update(id, 'out')}
+              />
+            </>
           )}
         </>
       ) : adminView === 'pickup' ? (
@@ -291,6 +312,7 @@ function DayAttendance({
           today={day}
           onClockIn={(id) => void update(id, 'in')}
           onClockOut={(id) => void update(id, 'out')}
+          onArchiveAndResetToday={resetToday}
         />
       )}
     </div>

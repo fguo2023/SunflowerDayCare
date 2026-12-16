@@ -1,5 +1,5 @@
 import { DeviceClock } from '../../app/DeviceClock';
-import { LanguageToggle, useLocale } from '../../app/locale';
+import { ClockFormatToggle, LanguageToggle, useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   formatPickupCountdown,
@@ -61,6 +61,7 @@ export function AttendanceDisplay({
         </ul>
         <div className="tv-header-tools">
           <DeviceClock />
+          {!embedded && <ClockFormatToggle />}
           {!embedded && <LanguageToggle />}
         </div>
       </header>

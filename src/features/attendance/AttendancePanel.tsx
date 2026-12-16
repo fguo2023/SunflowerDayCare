@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
+import { AttendanceResetAction } from './AttendanceResetAction';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAgainAction } from './ClockInAgainAction';
 import { ClockOutAction } from './ClockOutAction';
@@ -49,6 +50,7 @@ export function AttendancePanel({
   onClockOut,
   today,
   onResetToday,
+  onArchiveAndResetToday,
 }: {
   roster: AttendanceChild[];
   records: DemoAttendance;
@@ -56,6 +58,7 @@ export function AttendancePanel({
   onClockOut: (childId: string) => void;
   today: string;
   onResetToday?: () => boolean;
+  onArchiveAndResetToday?: () => Promise<void>;
 }) {
   const { t } = useLocale();
   return (
@@ -65,7 +68,10 @@ export function AttendancePanel({
       aria-labelledby="attendance-heading"
     >
       <h2 id="attendance-heading">{t('Attendance', '考勤')}</h2>
-      {onResetToday && (
+      {onArchiveAndResetToday && (
+        <AttendanceResetAction onReset={onArchiveAndResetToday} />
+      )}
+      {!onArchiveAndResetToday && onResetToday && (
         <ResetAttendanceAction key={today} onReset={onResetToday} />
       )}
       <ul

@@ -826,13 +826,13 @@ a.secondary-button:hover {
 
 .admin-views {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  overflow-x: auto;
   padding-bottom: 0.25rem;
 }
 
 .admin-views button {
-  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .teacher-views [aria-pressed='true'],

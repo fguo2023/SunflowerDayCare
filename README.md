@@ -80,6 +80,12 @@ To inspect the seeded records, keep `npm run firebase:emulators` running in one 
 
 With the emulators running, start `npm run dev:firebase`. Open [Parent](http://127.0.0.1:5174/parent) to register with a fictional name and email. The app automatically submits the application for school approval. Open [Admin](http://127.0.0.1:5174/admin) in a separate browser session and sign in as `admin.school-01@example.test` with `sunflower-emulator-fixture`. Verify the caregiver against school records, match the application number shown on their signed-in parent page, and approve the student link. The parent page updates live. The seeded account `parent.school-01@example.test` uses the same test password and starts with two linked children. Open [Teacher](http://127.0.0.1:5174/teacher) and enter the test access code `sunflower-emulator-fixture`; no username is required. These credentials are for the local emulator only. In this local mode, confirmed pickup countdowns update the display through Firestore.
 
+On the parent sign-in page, **Forgot password?** accepts a login email. The Auth emulator does not send email: for an existing test account, open the reset link printed in its terminal. The response does not confirm whether an account exists. Production email delivery and Firebase email enumeration protection must be configured and verified before release.
+
+Parent registration currently still requires a login email. It also collects a required 10-digit US phone number and optional contact email. The local school administrator can view these details and edit the phone number of a linked parent. Username-only sign-in is not implemented.
+
+Student records may include an optional preferred name. It is shown instead of the English name; the display board still uses an abbreviated label. Restart the Firestore emulator after updating the rules before saving preferred names. Use the header button to switch between 12-hour and 24-hour time; the setting is saved in this browser.
+
 The local Firebase admin tabs include role links, school pickup address and attendance reports. Authorized parents can read the address; administrators can view and export attendance for the last 365 school dates. This access window does not set a retention period. The emulator only connects to this computer, so its links cannot connect other devices to the local emulator. Restart the emulator when Firestore rules change.
 
 ## Documents
@@ -198,6 +204,12 @@ npm run dev:local
 2. 用虚构姓名和 `@example.test` 邮箱注册。家长页面会自动提交关联申请，并显示用于园方核验的申请编号。
 3. 用另一个浏览器或隐私窗口打开[管理端](http://127.0.0.1:5174/admin)，使用 `admin.school-01@example.test` 登录，密码为 `sunflower-emulator-fixture`。按园方资料核验接领人身份并核对家长登录页面上的申请编号。选择学生，勾选核验确认，再点击「批准并关联学生」。可在「已关联的家长」继续添加孩子。每位接领人使用独立账号，同一个孩子可以关联多位接领人。
 4. 回到家长页，已关联的孩子会自动出现。也可用预先关联了两个孩子的 `parent.school-01@example.test` 直接登录，使用同一个示例密码。
+
+家长登录页的「忘记密码？」可输入登录邮箱申请重置。本机 Auth 模拟器不会发送邮件；如果测试账号存在，请打开模拟器终端打印的重置链接。界面不会确认账号是否存在。正式上线前须配置并验证 Firebase 邮箱枚举保护和实际邮件投递。
+
+目前家长注册仍需登录邮箱，并须填写 10 位美国联系电话，可选填联系邮箱。本园管理员可查看联系方式，并更改已关联家长的电话。用户名登录尚未实现。
+
+学生名册可选填 Preferred Name；填写后各端优先显示该名字，显示屏仍使用简写。保存前须重启 Firestore 模拟器以加载新规则。页首按钮可切换 12／24 小时制，设置保存在当前浏览器。
 
 要录入新学生，在管理端的「学生名册」点击「新增学生」，填姓名后保存。新学生会直接加入名册和家长关联下拉名单，等园方核验接领人后再建立关联。
 

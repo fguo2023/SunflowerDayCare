@@ -21,6 +21,7 @@ import {
   firebaseEmulator,
 } from '../../src/config/firebaseEmulator';
 import { studentDisplayLabel } from '../../src/features/attendance/studentDisplayLabel';
+import { studentName as preferredStudentName } from '../../src/features/attendance/studentName';
 
 export const sampleSchools = [
   { id: 'school-01', name: 'Demo Sunflower', studentName: 'Sample Avery' },
@@ -144,7 +145,9 @@ export async function seedEmulatorFixtures(
           typeof student.active === 'boolean'
         ) {
           batch.set(doc(school, 'displayRoster', studentId), {
-            label: studentDisplayLabel(student.displayName),
+            label: studentDisplayLabel(
+              preferredStudentName(student.displayName, student.preferredName),
+            ),
             active: student.active,
           });
         }

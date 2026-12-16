@@ -10,6 +10,7 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { studentDisplayLabel } from '../attendance/studentDisplayLabel';
+import { studentName } from '../attendance/studentName';
 import type { DemoAttendance } from '../attendance/demoAttendance';
 import { pickupEstimateDocument } from './firebasePickupEstimates';
 
@@ -215,7 +216,6 @@ export async function submitPickupArrival(
   school: DocumentReference,
   day: string,
   studentId: string,
-  studentName: string,
   guardianUid: string,
 ) {
   const db = school.firestore;
@@ -230,10 +230,13 @@ export async function submitPickupArrival(
     if (existingLock.exists() && existingLock.data().day === day) {
       throw new Error('An active pickup already exists for this student.');
     }
-    if (studentSnapshot.data()?.active !== true) {
+    const data = studentSnapshot.data();
+    if (data?.active !== true || typeof data.displayName !== 'string') {
       throw new Error('The student is not active.');
     }
-    const label = studentDisplayLabel(studentName);
+    const label = studentDisplayLabel(
+      studentName(data.displayName, data.preferredName),
+    );
     transaction.set(request, {
       day,
       studentId,
@@ -285,7 +288,6 @@ export async function reportPickupCollected(
   school: DocumentReference,
   day: string,
   studentId: string,
-  studentName: string,
   guardianUid: string,
 ) {
   const lock = activePickup(school, studentId);
@@ -296,7 +298,8 @@ export async function reportPickupCollected(
       transaction.get(lock),
       transaction.get(student),
     ]);
-    if (studentSnapshot.data()?.active !== true) {
+    const data = studentSnapshot.data();
+    if (data?.active !== true || typeof data.displayName !== 'string') {
       throw new Error('The student is not active.');
     }
     const existing = currentLock.data();
@@ -322,7 +325,9 @@ export async function reportPickupCollected(
         day,
         requestId: request.id,
         studentId,
-        label: studentDisplayLabel(studentName),
+        label: studentDisplayLabel(
+          studentName(data.displayName, data.preferredName),
+        ),
         status: 'reported',
         parentCollectedAt: serverTimestamp(),
       });
