@@ -1,26 +1,10 @@
 import { log } from 'node:console';
 import process from 'node:process';
-import { cert, initializeApp } from 'firebase-admin/app';
+import { pathToFileURL } from 'node:url';
+import { cert, deleteApp, initializeApp } from 'firebase-admin/app';
 import { FieldPath, FieldValue, getFirestore } from 'firebase-admin/firestore';
 
 const timeZone = 'America/Los_Angeles';
-const projectId = process.env.FIREBASE_PROJECT_ID ?? 'demo-sunflower-connect';
-const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-
-if (!emulator && !serviceAccountJson) {
-  throw new Error(
-    'Set FIRESTORE_EMULATOR_HOST for local testing or provide an authorized service account.',
-  );
-}
-
-const app = initializeApp({
-  projectId,
-  ...(serviceAccountJson && {
-    credential: cert(JSON.parse(serviceAccountJson)),
-  }),
-});
-const db = getFirestore(app);
 const dayFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone,
   year: 'numeric',
@@ -50,31 +34,53 @@ function isAfterArchiveTime(date) {
   return hour > 20 || (hour === 20 && minute >= 50);
 }
 
-async function archiveSchoolDay(schoolRef, day, source) {
+async function archiveSchoolDay(db, schoolRef, day, source) {
   const controlRef = schoolRef.collection('attendanceDays').doc(day);
   const recordsRef = controlRef.collection('records');
   const archiveRef = schoolRef.collection('attendanceArchives').doc(day);
 
   await db.runTransaction(async (transaction) => {
+    const previous = (await transaction.get(archiveRef)).data();
+    if (source === 'scheduled' && previous?.scheduledAt) return;
     const controlSnapshot = await transaction.get(controlRef);
     const recordsSnapshot = await transaction.get(recordsRef);
+    const archiveRecords = archiveRef.collection('records');
+    const scheduledSnapshot =
+      source === 'scheduled'
+        ? await transaction.get(archiveRecords)
+        : undefined;
+    if (source !== 'scheduled' && !previous && recordsSnapshot.empty) return;
     const controlData = controlSnapshot.data();
     const generation = controlData?.generation ?? 0;
     const revision = controlData?.revision ?? 0;
+    if (
+      source !== 'scheduled' &&
+      previous?.generation === generation &&
+      previous?.capturedRevision === revision &&
+      previous.archiveSource !== 'manual-reset'
+    ) {
+      return;
+    }
     const archivedAt = FieldValue.serverTimestamp();
+    const frozen = new Map(
+      scheduledSnapshot?.docs.map((record) => [record.id, record.data()]),
+    );
 
     for (const record of recordsSnapshot.docs) {
-      transaction.set(
-        archiveRef.collection('records').doc(`g${generation}_${record.id}`),
-        {
-          ...record.data(),
-          studentId: record.id,
-          generation,
-          archivedAt,
-          archiveSource: source,
-          capturedRevision: revision,
-        },
-      );
+      const id = `g${generation}_${record.id}`;
+      const data = {
+        ...record.data(),
+        studentId: record.id,
+        generation,
+        archivedAt,
+        archiveSource: source,
+        capturedRevision: revision,
+      };
+      transaction.set(archiveRecords.doc(id), data);
+      if (source === 'scheduled') frozen.set(id, data);
+    }
+    for (const [id, data] of frozen) {
+      transaction.set(archiveRef.collection('scheduledRecords').doc(id), data);
     }
 
     transaction.set(
@@ -86,18 +92,18 @@ async function archiveSchoolDay(schoolRef, day, source) {
         generation,
         capturedRevision: revision,
         archivedBy: 'scheduled-archive',
+        ...(source === 'scheduled' && {
+          scheduledAt: archivedAt,
+          frozen: true,
+        }),
+        ...(source !== 'scheduled' && { backfilledAt: archivedAt }),
       },
       { merge: true },
     );
-    if (controlSnapshot.exists) {
-      transaction.update(controlRef, { revision: revision + 1 });
-    } else {
-      transaction.set(controlRef, { generation: 0, revision: 1 });
-    }
   });
 }
 
-async function backfillSchool(schoolRef, today) {
+async function backfillSchool(db, schoolRef, today) {
   const firstDay = shiftSchoolDay(today, -364);
   const dayDocuments = await schoolRef
     .collection('attendanceDays')
@@ -108,12 +114,12 @@ async function backfillSchool(schoolRef, today) {
       dayDocument.id >= firstDay &&
       dayDocument.id < today
     ) {
-      await archiveSchoolDay(schoolRef, dayDocument.id, 'backfill');
+      await archiveSchoolDay(db, schoolRef, dayDocument.id, 'backfill');
     }
   }
 }
 
-async function deleteExpiredArchives(schoolRef, today) {
+async function deleteExpiredArchives(db, schoolRef, today) {
   const expirationDay = shiftSchoolDay(today, -364);
   const expired = await schoolRef
     .collection('attendanceArchives')
@@ -124,14 +130,23 @@ async function deleteExpiredArchives(schoolRef, today) {
   }
 }
 
-async function main() {
-  const mode = process.argv[2] ?? 'scheduled';
-  if (!['scheduled', 'backfill'].includes(mode)) {
-    throw new Error(
-      'Usage: node scripts/archive-attendance.mjs [scheduled|backfill]',
-    );
+export async function runAttendanceArchive(db, mode, now = new Date()) {
+  if (!['scheduled', 'backfill', 'cleanup-emulator'].includes(mode)) {
+    throw new Error('Unknown attendance archive mode.');
   }
-  const now = new Date();
+  if (mode === 'cleanup-emulator') {
+    const host = process.env.FIRESTORE_EMULATOR_HOST;
+    if (
+      !host ||
+      !/^(127\.0\.0\.1|localhost):\d+$/.test(host) ||
+      /:8080$/.test(host) ||
+      !db.projectId.startsWith('demo-sunflower-archive-')
+    ) {
+      throw new Error(
+        'Cleanup requires an isolated local attendance archive emulator and synthetic project.',
+      );
+    }
+  }
   const today = schoolDayAt(now);
   if (mode === 'scheduled' && !isAfterArchiveTime(now)) {
     log('Skipped: it is before the Los Angeles archive time.');
@@ -141,23 +156,48 @@ async function main() {
   const schools = await db.collection('schools').get();
   for (const school of schools.docs) {
     if (mode === 'backfill') {
-      await backfillSchool(school.ref, today);
+      await backfillSchool(db, school.ref, today);
+    } else if (mode === 'cleanup-emulator') {
+      await deleteExpiredArchives(db, school.ref, today);
     } else {
-      const currentArchive = await school.ref
-        .collection('attendanceArchives')
-        .doc(today)
-        .get();
-      if (currentArchive.data()?.archiveSource === 'scheduled') continue;
       await archiveSchoolDay(
+        db,
         school.ref,
         shiftSchoolDay(today, -1),
         'late-backfill',
       );
-      await archiveSchoolDay(school.ref, today, 'scheduled');
+      await archiveSchoolDay(db, school.ref, today, 'scheduled');
     }
-    await deleteExpiredArchives(school.ref, today);
   }
   log(`Archived attendance for ${schools.size} school(s) in ${mode} mode.`);
 }
 
-await main();
+async function main() {
+  const mode = process.argv[2] ?? 'scheduled';
+  const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+  const projectId = process.env.FIREBASE_PROJECT_ID ?? 'demo-sunflower-connect';
+  const serviceAccount = emulator
+    ? undefined
+    : process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!emulator && (!serviceAccount || mode === 'cleanup-emulator')) {
+    throw new Error(
+      'Set FIRESTORE_EMULATOR_HOST or provide an authorized service account for archiving.',
+    );
+  }
+  const app = initializeApp({
+    projectId,
+    ...(serviceAccount && { credential: cert(JSON.parse(serviceAccount)) }),
+  });
+  try {
+    await runAttendanceArchive(getFirestore(app), mode);
+  } finally {
+    await deleteApp(app);
+  }
+}
+
+if (
+  process.argv[1] &&
+  pathToFileURL(process.argv[1]).href === import.meta.url
+) {
+  await main();
+}

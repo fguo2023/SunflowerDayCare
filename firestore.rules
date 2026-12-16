@@ -33,13 +33,19 @@ service cloud.firestore {
         && activeSchool(schoolId) && hasRole(schoolId, 'TEACHER');
     }
 
+    function schoolStaff(schoolId) {
+      let member = get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid));
+      return request.auth != null && request.auth.token.email_verified == true
+        && activeSchool(schoolId) && member.data.active == true
+        && member.data.role in ['ADMIN', 'TEACHER'];
+    }
+
     function twoDigits(value) {
       return (value < 10 ? '0' : '') + string(value);
     }
 
-    function schoolLocalTime() {
+    function schoolLocalTimeAt(at) {
       // The local school follows Los Angeles time, including U.S. daylight saving.
-      let at = request.time;
       let march = timestamp.date(at.year(), 3, 8);
       let november = timestamp.date(at.year(), 11, 1);
       let marchOffset = march.dayOfWeek() == 1 ? 0 : 8 - march.dayOfWeek();
@@ -55,11 +61,11 @@ service cloud.firestore {
     }
 
     function isSchoolToday(day) {
-      return day == schoolDate(schoolLocalTime());
+      return day == schoolDate(schoolLocalTimeAt(request.time));
     }
 
     function isRecentSchoolDay(day) {
-      let local = schoolLocalTime();
+      let local = schoolLocalTimeAt(request.time);
       return day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && day >= schoolDate(local - duration.value(364, 'd'))
         && day <= schoolDate(local);
@@ -110,17 +116,20 @@ service cloud.firestore {
 
     function attendanceResetControlAfter(schoolId, day) {
       let path = attendanceControlPath(schoolId, day);
-      return existsAfter(path)
-        && getAfter(path).data.resetAt == request.time
-        && getAfter(path).data.resetBy == request.auth.uid
-        && (
-          (exists(path)
-            && getAfter(path).data.generation == get(path).data.generation + 1
-            && getAfter(path).data.revision == get(path).data.revision + 1)
-          || (!exists(path)
-            && getAfter(path).data.generation == 1
-            && getAfter(path).data.revision == 1)
-        );
+      let after = getAfter(path).data;
+      return after.resetAt == request.time && after.resetBy == request.auth.uid;
+    }
+
+    function attendanceResetHasArchive(schoolId, day, generation, revision) {
+      let archive = getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceArchives/$(day)).data;
+      return archive.archivedAt == request.time && archive.archivedBy == request.auth.uid
+        && archive.archiveSource == 'manual-reset' && archive.generation == generation
+        && archive.capturedRevision == revision;
+    }
+
+    function attendanceControlBefore(schoolId, day) {
+      let path = attendanceControlPath(schoolId, day);
+      return exists(path) ? get(path).data : {'generation': 0, 'revision': 0};
     }
 
     function attendanceArchiveRecordPath(schoolId, day, generation, studentId) {
@@ -129,37 +138,36 @@ service cloud.firestore {
     }
 
     function attendanceArchivedAfter(schoolId, day, studentId, source) {
-      let control = attendanceControlPath(schoolId, day);
-      let generation = exists(control) ? get(control).data.generation : 0;
+      let generation = attendanceControlBefore(schoolId, day).generation;
       let archive = attendanceArchiveRecordPath(schoolId, day, generation, studentId);
-      return existsAfter(archive)
-        && getAfter(archive).data.studentId == studentId
-        && getAfter(archive).data.generation == generation
-        && getAfter(archive).data.firstClockInAt == source.firstClockInAt
-        && getAfter(archive).data.clockInAt == source.clockInAt
-        && getAfter(archive).data.clockOutAt == source.clockOutAt
-        && getAfter(archive).data.archivedAt == request.time
-        && getAfter(archive).data.archiveSource == 'manual-reset';
+      let saved = getAfter(archive).data;
+      return saved.studentId == studentId
+        && saved.generation == generation
+        && saved.firstClockInAt == source.firstClockInAt
+        && saved.clockInAt == source.clockInAt
+        && saved.clockOutAt == source.clockOutAt
+        && saved.archivedAt == request.time
+        && saved.archiveSource == 'manual-reset';
     }
 
     function validManualAttendanceArchive(schoolId, day, studentId) {
       let attendance = /databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId);
-      let control = attendanceControlPath(schoolId, day);
-      let currentGeneration = exists(control) ? get(control).data.generation : 0;
-      return exists(attendance) && attendanceResetControlAfter(schoolId, day)
+      let source = get(attendance).data;
+      let control = attendanceControlBefore(schoolId, day);
+      return attendanceResetControlAfter(schoolId, day)
+        && !existsAfter(attendance)
         && request.resource.data.keys().hasOnly([
           'studentId', 'generation', 'firstClockInAt', 'clockInAt',
           'clockOutAt', 'archivedAt', 'archiveSource', 'capturedRevision'
         ])
         && request.resource.data.studentId == studentId
-        && request.resource.data.generation == currentGeneration
-        && request.resource.data.firstClockInAt == get(attendance).data.firstClockInAt
-        && request.resource.data.clockInAt == get(attendance).data.clockInAt
-        && request.resource.data.clockOutAt == get(attendance).data.clockOutAt
+        && request.resource.data.generation == control.generation
+        && request.resource.data.firstClockInAt == source.firstClockInAt
+        && request.resource.data.clockInAt == source.clockInAt
+        && request.resource.data.clockOutAt == source.clockOutAt
         && request.resource.data.archivedAt == request.time
         && request.resource.data.archiveSource == 'manual-reset'
-        && request.resource.data.capturedRevision
-          == (exists(control) ? get(control).data.revision : 0);
+        && request.resource.data.capturedRevision == control.revision;
     }
 
     function studentLabel(name) {
@@ -430,7 +438,7 @@ service cloud.firestore {
 
       match /attendanceDays/{day} {
         function attendanceStaff() {
-          return isSchoolToday(day) && (schoolAdmin(schoolId) || schoolTeacher(schoolId));
+          return isSchoolToday(day) && schoolStaff(schoolId);
         }
 
         allow get: if attendanceStaff();
@@ -446,7 +454,8 @@ service cloud.firestore {
               && request.resource.data.generation == 1
               && request.resource.data.revision == 1
               && request.resource.data.resetAt == request.time
-              && request.resource.data.resetBy == request.auth.uid)
+              && request.resource.data.resetBy == request.auth.uid
+              && attendanceResetHasArchive(schoolId, day, 0, 0))
           );
         allow update: if attendanceStaff()
           && (
@@ -458,14 +467,15 @@ service cloud.firestore {
               && request.resource.data.generation == resource.data.generation + 1
               && request.resource.data.revision == resource.data.revision + 1
               && request.resource.data.resetAt == request.time
-              && request.resource.data.resetBy == request.auth.uid)
+              && request.resource.data.resetBy == request.auth.uid
+              && attendanceResetHasArchive(schoolId, day, resource.data.generation, resource.data.revision))
           );
         allow delete: if false;
       }
 
       match /attendanceDays/{day}/records/{studentId} {
         function attendanceStaff() {
-          return isSchoolToday(day) && (schoolAdmin(schoolId) || schoolTeacher(schoolId));
+          return isSchoolToday(day) && schoolStaff(schoolId);
         }
 
         allow get, list: if attendanceStaff()
@@ -500,19 +510,24 @@ service cloud.firestore {
           );
         allow delete: if attendanceStaff()
           && attendanceResetControlAfter(schoolId, day)
-          && attendanceArchivedAfter(schoolId, day, studentId, resource.data);
+          && attendanceArchivedAfter(schoolId, day, studentId, resource.data)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/displayAttendanceDays/$(day)/records/$(studentId))
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/displayClockOutDays/$(day)/records/$(studentId));
       }
 
       match /attendanceArchives/{day} {
         allow get: if schoolAdmin(schoolId) && isRecentSchoolDay(day);
         allow list: if false;
         allow create, update: if isSchoolToday(day)
-          && (schoolAdmin(schoolId) || schoolTeacher(schoolId))
+          && schoolStaff(schoolId)
           && attendanceResetControlAfter(schoolId, day)
-          && request.resource.data.keys().hasOnly([
-            'day', 'archivedAt', 'archiveSource', 'generation',
-            'capturedRevision', 'archivedBy'
-          ])
+          && (resource == null
+            ? request.resource.data.keys().hasOnly([
+              'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy'
+            ])
+            : request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy'
+            ]))
           && request.resource.data.day == day
           && request.resource.data.archivedAt == request.time
           && request.resource.data.archiveSource == 'manual-reset'
@@ -528,7 +543,7 @@ service cloud.firestore {
         match /records/{archiveRecordId} {
           allow get, list: if schoolAdmin(schoolId) && isRecentSchoolDay(day);
           allow create, update: if isSchoolToday(day)
-            && (schoolAdmin(schoolId) || schoolTeacher(schoolId))
+            && schoolStaff(schoolId)
             && request.resource.data.studentId is string
             && archiveRecordId.matches('^g[0-9]+_.+$')
             && archiveRecordId == 'g'
@@ -540,6 +555,33 @@ service cloud.firestore {
               request.resource.data.studentId
             );
           allow delete: if false;
+        }
+
+        match /corrections/{archiveRecordId} {
+          function validCorrection() {
+            let correction = request.resource.data;
+            let original = get(/databases/$(database)/documents/schools/$(schoolId)/attendanceArchives/$(day)/records/$(archiveRecordId)).data;
+            return correction.keys().hasOnly(['clockOutAt', 'recordedAt', 'recordedBy', 'reason'])
+              && original.clockOutAt == null
+              && correction.clockOutAt is timestamp
+              && correction.clockOutAt >= original.clockInAt
+              && correction.clockOutAt <= request.time
+              && schoolDate(schoolLocalTimeAt(correction.clockOutAt)) == day
+              && correction.recordedAt == request.time
+              && correction.recordedBy == request.auth.uid
+              && correction.reason is string
+              && correction.reason.trim().size() > 0
+              && correction.reason.size() <= 200;
+          }
+
+          allow get, list: if schoolAdmin(schoolId) && isRecentSchoolDay(day);
+          allow create: if schoolAdmin(schoolId) && isRecentSchoolDay(day) && validCorrection();
+          allow update, delete: if false;
+        }
+
+        match /scheduledRecords/{archiveRecordId} {
+          allow get, list: if schoolAdmin(schoolId) && isRecentSchoolDay(day);
+          allow write: if false;
         }
       }
 
@@ -640,7 +682,7 @@ service cloud.firestore {
 
       match /displayAttendanceDays/{day}/records/{studentId} {
         function attendanceStaff() {
-          return isSchoolToday(day) && (schoolAdmin(schoolId) || schoolTeacher(schoolId));
+          return isSchoolToday(day) && schoolStaff(schoolId);
         }
 
         allow get: if isSchoolToday(day) && (
@@ -663,6 +705,7 @@ service cloud.firestore {
           );
         allow delete: if attendanceStaff()
           && attendanceResetControlAfter(schoolId, day)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
           && attendanceArchivedAfter(
             schoolId,
             day,
@@ -673,20 +716,21 @@ service cloud.firestore {
 
       match /displayClockOutDays/{day}/records/{studentId} {
         allow get: if isSchoolToday(day) && (
-          schoolAdmin(schoolId) || schoolTeacher(schoolId)
+          schoolStaff(schoolId)
           || (schoolDisplay(schoolId)
             && get(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId)).data.active == true)
         );
         allow create, update: if isSchoolToday(day)
-          && (schoolAdmin(schoolId) || schoolTeacher(schoolId))
+          && schoolStaff(schoolId)
           && attendanceControlAdvances(schoolId, day)
           && request.resource.data.keys().hasOnly(['clockOutAt'])
           && request.resource.data.clockOutAt is timestamp
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == request.resource.data.clockOutAt
           && (request.method == 'create' || request.resource.data.clockOutAt == request.time);
         allow delete: if isSchoolToday(day)
-          && (schoolAdmin(schoolId) || schoolTeacher(schoolId))
+          && schoolStaff(schoolId)
           && attendanceResetControlAfter(schoolId, day)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
           && attendanceArchivedAfter(
             schoolId,
             day,

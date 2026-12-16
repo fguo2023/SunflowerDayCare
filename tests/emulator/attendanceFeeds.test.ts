@@ -26,6 +26,7 @@ import {
   watchDisplayClockOuts,
 } from '../../src/features/attendance/firebaseAttendance';
 import { loadAttendanceMonth } from '../../src/features/attendance/EmulatorAttendanceReports';
+import { saveAttendanceCorrection } from '../../src/features/attendance/AttendanceArchiveCorrections';
 import {
   saveOpeningTime,
   watchOpeningTime,
@@ -50,6 +51,7 @@ import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 const projectId = 'demo-sunflower-attendance-feeds';
 const schoolId = 'sample-school';
 const resetSchoolId = 'reset-school';
+const raceSchoolId = 'race-school';
 const day = schoolDayAt(Date.now());
 const [emulatorHost, emulatorPort] = (
   process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
@@ -65,6 +67,7 @@ beforeAll(async () => {
       rules: readFileSync('firestore.rules', 'utf8'),
     },
   });
+  await environment.clearFirestore();
   await environment.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     const school = doc(db, 'schools', schoolId);
@@ -239,7 +242,7 @@ test('staff reset archives attendance atomically, advances its generation, and r
     code: 'permission-denied',
   });
 
-  await archiveAndResetAttendance(school, day, ['reset-student'], 'TEACHER');
+  await archiveAndResetAttendance(school, day, 'TEACHER');
 
   expect((await getDocFromServer(attendance)).exists()).toBe(false);
   expect((await getDocFromServer(control)).data()).toMatchObject({
@@ -289,7 +292,7 @@ test('staff reset archives attendance atomically, advances its generation, and r
   ).toBe('arrived');
 
   const report = await loadAttendanceMonth(adminSchool, day.slice(0, 7), day);
-  expect(report[day]?.['reset-student']?.clockInAt).toBe(1000);
+  expect(report[day]?.['reset-student']).toBeUndefined();
   await saveAttendance(
     school,
     day,
@@ -298,7 +301,7 @@ test('staff reset archives attendance atomically, advances its generation, and r
     undefined,
     'TEACHER',
   );
-  await archiveAndResetAttendance(school, day, ['reset-student'], 'ADMIN');
+  await archiveAndResetAttendance(adminSchool, day, 'ADMIN');
   expect(
     (
       await getDocFromServer(
@@ -351,9 +354,225 @@ test('simultaneous teacher check-ins commit once and direct duplicate writes are
   );
 });
 
+test('a classroom reset preserves all twelve attendance records and clears their display projections', async () => {
+  const schoolPath = ['schools', 'classroom-reset'] as const;
+  const ids = Array.from({ length: 12 }, (_, index) => `student-${index}`);
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), ...schoolPath);
+    const batch = writeBatch(school.firestore);
+    batch.set(school, { active: true });
+    batch.set(doc(school, 'members', 'TEACHER'), {
+      active: true,
+      role: 'TEACHER',
+    });
+    batch.set(doc(school, 'members', 'ADMIN'), { active: true, role: 'ADMIN' });
+    batch.set(doc(school, 'attendanceDays', day), {
+      generation: 0,
+      revision: 12,
+    });
+    for (const id of ids) {
+      batch.set(doc(school, 'attendanceDays', day, 'records', id), {
+        firstClockInAt: Timestamp.fromMillis(1000),
+        clockInAt: Timestamp.fromMillis(1000),
+        clockOutAt: Timestamp.fromMillis(2000),
+      });
+      batch.set(doc(school, 'displayAttendanceDays', day, 'records', id), {
+        status: 'pickedUp',
+      });
+      batch.set(doc(school, 'displayClockOutDays', day, 'records', id), {
+        clockOutAt: Timestamp.fromMillis(2000),
+      });
+    }
+    await batch.commit();
+  });
+  const admin = environment
+    .authenticatedContext('ADMIN', { email_verified: true })
+    .firestore();
+  const teacher = environment
+    .authenticatedContext('TEACHER', { email_verified: true })
+    .firestore();
+  const school = doc(teacher, ...schoolPath);
+  await archiveAndResetAttendance(school, day, 'TEACHER');
+  const records = await getDocsFromServer(
+    collection(doc(admin, ...schoolPath), 'attendanceArchives', day, 'records'),
+  );
+  expect(records.size).toBe(12);
+  expect(
+    (
+      await getDocsFromServer(
+        collection(school, 'attendanceDays', day, 'records'),
+      )
+    ).empty,
+  ).toBe(true);
+  for (const id of ids) {
+    expect(
+      (
+        await getDocFromServer(
+          doc(school, 'displayClockOutDays', day, 'records', id),
+        )
+      ).exists(),
+    ).toBe(false);
+  }
+});
+
+test('only the same-school administrator can append an audited correction without changing the archived check-in', async () => {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  const archiveDay = date.toISOString().slice(0, 10);
+  const inAt = Timestamp.fromDate(new Date(`${archiveDay}T17:00:00Z`));
+  const outAt = Timestamp.fromDate(new Date(`${archiveDay}T19:00:00Z`));
+  const recordId = 'g0_audit-student';
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const archive = doc(
+      context.firestore(),
+      'schools',
+      schoolId,
+      'attendanceArchives',
+      archiveDay,
+    );
+    await setDoc(archive, { archiveSource: 'manual-reset', generation: 0 });
+    await setDoc(doc(archive, 'records', recordId), {
+      studentId: 'audit-student',
+      generation: 0,
+      firstClockInAt: inAt,
+      clockInAt: inAt,
+      clockOutAt: null,
+    });
+  });
+  const schoolFor = (uid: string) =>
+    doc(
+      environment
+        .authenticatedContext(uid, { email_verified: true })
+        .firestore(),
+      'schools',
+      schoolId,
+    );
+  const admin = schoolFor('ADMIN');
+  for (const uid of ['TEACHER', 'DISPLAY', 'PARENT', 'OTHER_ADMIN']) {
+    await expect(
+      saveAttendanceCorrection(
+        schoolFor(uid),
+        archiveDay,
+        recordId,
+        outAt,
+        'Verified handoff',
+        uid,
+      ),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  }
+  await expect(
+    saveAttendanceCorrection(
+      admin,
+      archiveDay,
+      recordId,
+      Timestamp.now(),
+      'Wrong day',
+      'ADMIN',
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    saveAttendanceCorrection(
+      admin,
+      archiveDay,
+      recordId,
+      outAt,
+      'Invalid actor',
+      'TEACHER',
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await saveAttendanceCorrection(
+    admin,
+    archiveDay,
+    recordId,
+    outAt,
+    'Verified handoff',
+    'ADMIN',
+  );
+  const archive = doc(admin, 'attendanceArchives', archiveDay);
+  const correction = doc(archive, 'corrections', recordId);
+  expect((await getDocFromServer(correction)).data()).toMatchObject({
+    clockOutAt: outAt,
+    recordedBy: 'ADMIN',
+    reason: 'Verified handoff',
+    recordedAt: expect.any(Timestamp),
+  });
+  await expect(
+    updateDoc(correction, { reason: 'Changed reason' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(deleteDoc(correction)).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  expect(
+    (await getDocFromServer(doc(archive, 'records', recordId))).data()
+      ?.clockOutAt,
+  ).toBeNull();
+  const report = await loadAttendanceMonth(admin, archiveDay.slice(0, 7), day);
+  expect(report[archiveDay]?.['audit-student']?.clockOut?.at).toBe(
+    outAt.toMillis(),
+  );
+});
+
+test('today’s report stays on the scheduled snapshot after a manual reset', async () => {
+  const schoolPath = ['schools', 'frozen-report'] as const;
+  const inAt = Timestamp.fromMillis(1000);
+  const scheduledAt = Timestamp.fromMillis(2000);
+  const outAt = Timestamp.fromMillis(3000);
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), ...schoolPath);
+    const batch = writeBatch(school.firestore);
+    batch.set(school, { active: true });
+    batch.set(doc(school, 'members', 'ADMIN'), { active: true, role: 'ADMIN' });
+    const archive = doc(school, 'attendanceArchives', day);
+    const record = {
+      studentId: 'sample',
+      generation: 0,
+      firstClockInAt: inAt,
+      clockInAt: inAt,
+      clockOutAt: null,
+    };
+    batch.set(archive, {
+      archiveSource: 'manual-reset',
+      scheduledAt,
+      frozen: true,
+    });
+    batch.set(doc(archive, 'scheduledRecords', 'g0_sample'), record);
+    batch.set(doc(archive, 'records', 'g0_sample'), {
+      ...record,
+      clockOutAt: outAt,
+    });
+    batch.set(doc(archive, 'records', 'g1_late'), {
+      ...record,
+      studentId: 'late',
+      generation: 1,
+    });
+    batch.set(doc(archive, 'corrections', 'g0_sample'), {
+      clockOutAt: outAt,
+      recordedAt: outAt,
+    });
+    await batch.commit();
+  });
+  const admin = environment
+    .authenticatedContext('ADMIN', { email_verified: true })
+    .firestore();
+  const school = doc(admin, ...schoolPath);
+  const currentReport = await loadAttendanceMonth(school, day.slice(0, 7), day);
+  expect(currentReport[day]).toEqual({
+    sample: { firstClockInAt: 1000, clockInAt: 1000 },
+  });
+});
+
 test('a concurrent check-in is either archived by reset or remains live in the next generation', async () => {
   await environment.withSecurityRulesDisabled(async (context) => {
-    const school = doc(context.firestore(), 'schools', resetSchoolId);
+    const school = doc(context.firestore(), 'schools', raceSchoolId);
+    await setDoc(school, { active: true });
+    await setDoc(doc(school, 'members', 'ADMIN'), {
+      active: true,
+      role: 'ADMIN',
+    });
+    await setDoc(doc(school, 'members', 'TEACHER'), {
+      active: true,
+      role: 'TEACHER',
+    });
     await setDoc(doc(school, 'students', 'race-student'), {
       displayName: 'Sample Race',
       active: true,
@@ -369,8 +588,8 @@ test('a concurrent check-in is either archived by reset or remains live in the n
   const secondDb = environment
     .authenticatedContext('ADMIN', { email_verified: true })
     .firestore();
-  const firstSchool = doc(firstDb, 'schools', resetSchoolId);
-  const secondSchool = doc(secondDb, 'schools', resetSchoolId);
+  const firstSchool = doc(firstDb, 'schools', raceSchoolId);
+  const secondSchool = doc(secondDb, 'schools', raceSchoolId);
   const results = await Promise.allSettled([
     saveAttendance(
       firstSchool,
@@ -380,9 +599,16 @@ test('a concurrent check-in is either archived by reset or remains live in the n
       undefined,
       'TEACHER',
     ),
-    archiveAndResetAttendance(secondSchool, day, ['race-student'], 'ADMIN'),
+    archiveAndResetAttendance(secondSchool, day, 'ADMIN'),
   ]);
-  expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
+  expect(
+    results.map((result) => result.status),
+    results
+      .map((result) =>
+        result.status === 'rejected' ? String(result.reason) : '',
+      )
+      .join('\n'),
+  ).toEqual(['fulfilled', 'fulfilled']);
 
   const live = await getDocFromServer(
     doc(firstSchool, 'attendanceDays', day, 'records', 'race-student'),

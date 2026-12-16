@@ -1,6 +1,7 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
+import { attendanceArchiveEnabled } from '../../config/firebaseEmulator';
 import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
 import {
   watchActivePickups,
@@ -139,12 +140,7 @@ function DayAttendance({
       throw new Error('Attendance is not ready to reset.');
     saving.current = true;
     try {
-      await archiveAndResetAttendance(
-        school,
-        day,
-        students.map(({ id }) => id),
-        actorUid,
-      );
+      await archiveAndResetAttendance(school, day, actorUid);
     } finally {
       saving.current = false;
     }
@@ -291,7 +287,9 @@ function DayAttendance({
             pickupBoard
           ) : (
             <>
-              <AttendanceResetAction onReset={resetToday} />
+              {attendanceArchiveEnabled && (
+                <AttendanceResetAction onReset={resetToday} />
+              )}
               <TeacherAttendance
                 roster={roster}
                 records={withReports}
@@ -312,7 +310,9 @@ function DayAttendance({
           today={day}
           onClockIn={(id) => void update(id, 'in')}
           onClockOut={(id) => void update(id, 'out')}
-          onArchiveAndResetToday={resetToday}
+          onArchiveAndResetToday={
+            attendanceArchiveEnabled ? resetToday : undefined
+          }
         />
       )}
     </div>

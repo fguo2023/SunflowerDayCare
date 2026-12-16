@@ -199,7 +199,11 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
         {view === 'settings' && <OpeningTimePanel />}
       </div>
       {view === 'reports' && (
-        <EmulatorAttendanceReports school={school} students={students} />
+        <EmulatorAttendanceReports
+          school={school}
+          students={students}
+          actorUid={reviewerUid}
+        />
       )}
     </>
   );

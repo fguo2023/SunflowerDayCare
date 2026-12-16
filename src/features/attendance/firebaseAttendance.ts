@@ -1,12 +1,17 @@
 import {
   collection,
   doc,
+  getDocFromServer,
+  getDocsFromServer,
   onSnapshot,
   runTransaction,
   serverTimestamp,
   Timestamp,
   type DocumentReference,
+  type DocumentSnapshot,
+  type Transaction,
 } from 'firebase/firestore';
+import { FirebaseError } from 'firebase/app';
 import { pickupEstimateDocument } from '../pickup/firebasePickupEstimates';
 import { pickupRequestDocument } from '../pickup/firebasePickupRequests';
 import type { DemoAttendance } from './demoAttendance';
@@ -41,6 +46,40 @@ function attendanceArchiveRecord(
     collection(attendanceArchive(school, day), 'records'),
     `g${generation}_${studentId}`,
   );
+}
+
+async function runAttendanceTransaction(
+  control: DocumentReference,
+  apply: (
+    transaction: Transaction,
+    controlSnapshot: DocumentSnapshot,
+  ) => Promise<void>,
+) {
+  for (let attempt = 0; ; attempt++) {
+    let revision: unknown;
+    let readControl = false;
+    try {
+      await runTransaction(control.firestore, async (transaction) => {
+        const snapshot = await transaction.get(control);
+        revision = snapshot.data()?.revision;
+        readControl = true;
+        await apply(transaction, snapshot);
+      });
+      return;
+    } catch (error) {
+      // The emulator can evaluate stale writes against the winning transaction
+      // before it checks write preconditions. Retry only a confirmed race.
+      if (
+        attempt >= 4 ||
+        !(error instanceof FirebaseError) ||
+        error.code !== 'permission-denied' ||
+        !readControl ||
+        (await getDocFromServer(control)).data()?.revision === revision
+      ) {
+        throw error;
+      }
+    }
+  }
 }
 
 export function watchDisplayClockOuts(
@@ -203,162 +242,157 @@ export async function saveAttendance(
   const displayClockOut = doc(displayClockOutRecords(school, day), studentId);
   const activePickup = doc(school, 'activePickups', studentId);
   const control = attendanceDayControl(school, day);
-  await runTransaction(school.firestore, async (transaction) => {
-    const [currentSnapshot, pickupSnapshot, displaySnapshot, controlSnapshot] =
-      await Promise.all([
-        transaction.get(record),
-        transaction.get(activePickup),
-        transaction.get(displayRecord),
-        transaction.get(control),
-      ]);
-    const current = currentSnapshot.data();
-    if (
-      current?.clockInAt.toMillis() !== expected?.clockInAt ||
-      current?.clockOutAt?.toMillis() !== expected?.clockOut?.at
-    ) {
-      throw new Error('Attendance changed before this action.');
-    }
-    if (
-      current &&
-      displaySnapshot.data()?.status !==
-        (current.clockOutAt ? 'pickedUp' : 'checkedIn')
-    ) {
-      throw new Error('The attendance display status is out of sync.');
-    }
-
-    if (action === 'out' && current && !current.clockOutAt) {
-      const pickupData = pickupSnapshot.data();
-      const pickupRequest =
-        pickupData?.day === day && typeof pickupData.requestId === 'string'
-          ? pickupRequestDocument(school, pickupData.requestId)
-          : undefined;
-      const pickupRequestSnapshot = pickupRequest
-        ? await transaction.get(pickupRequest)
-        : undefined;
-      transaction.update(record, { clockOutAt: serverTimestamp() });
-      transaction.set(displayRecord, { status: 'pickedUp' });
-      transaction.set(displayClockOut, { clockOutAt: serverTimestamp() });
-      transaction.delete(pickupEstimateDocument(school, day, studentId));
+  await runAttendanceTransaction(
+    control,
+    async (transaction, controlSnapshot) => {
+      const [currentSnapshot, pickupSnapshot, displaySnapshot] =
+        await Promise.all([
+          transaction.get(record),
+          transaction.get(activePickup),
+          transaction.get(displayRecord),
+        ]);
+      const current = currentSnapshot.data();
       if (
-        pickupRequest &&
-        (pickupRequestSnapshot?.data()?.status === 'arrived' ||
-          pickupRequestSnapshot?.data()?.status === 'reported')
+        current?.clockInAt.toMillis() !== expected?.clockInAt ||
+        current?.clockOutAt?.toMillis() !== expected?.clockOut?.at
       ) {
-        transaction.update(pickupRequest, {
-          status: 'completed',
-          completedAt: serverTimestamp(),
-          completedBy: actorUid,
-        });
-        transaction.delete(activePickup);
-      } else if (pickupData?.day === day) {
-        throw new Error('The active pickup request is inconsistent.');
+        throw new Error('Attendance changed before this action.');
       }
-    } else if (action === 'in' && (!current || current.clockOutAt)) {
-      transaction.set(record, {
-        firstClockInAt: current?.firstClockInAt ?? serverTimestamp(),
-        clockInAt: serverTimestamp(),
-        clockOutAt: null,
-      });
-      transaction.set(displayRecord, { status: 'checkedIn' });
-    } else {
-      throw new Error('The attendance action is not available.');
-    }
-    if (controlSnapshot.exists()) {
-      const currentControl = controlSnapshot.data();
-      transaction.update(control, {
-        revision: (currentControl?.revision ?? 0) + 1,
-      });
-    } else {
-      transaction.set(control, { generation: 0, revision: 1 });
-    }
-  });
+      if (
+        current &&
+        displaySnapshot.data()?.status !==
+          (current.clockOutAt ? 'pickedUp' : 'checkedIn')
+      ) {
+        throw new Error('The attendance display status is out of sync.');
+      }
+
+      if (action === 'out' && current && !current.clockOutAt) {
+        const pickupData = pickupSnapshot.data();
+        const pickupRequest =
+          pickupData?.day === day && typeof pickupData.requestId === 'string'
+            ? pickupRequestDocument(school, pickupData.requestId)
+            : undefined;
+        const pickupRequestSnapshot = pickupRequest
+          ? await transaction.get(pickupRequest)
+          : undefined;
+        transaction.update(record, { clockOutAt: serverTimestamp() });
+        transaction.set(displayRecord, { status: 'pickedUp' });
+        transaction.set(displayClockOut, { clockOutAt: serverTimestamp() });
+        transaction.delete(pickupEstimateDocument(school, day, studentId));
+        if (
+          pickupRequest &&
+          (pickupRequestSnapshot?.data()?.status === 'arrived' ||
+            pickupRequestSnapshot?.data()?.status === 'reported')
+        ) {
+          transaction.update(pickupRequest, {
+            status: 'completed',
+            completedAt: serverTimestamp(),
+            completedBy: actorUid,
+          });
+          transaction.delete(activePickup);
+        } else if (pickupData?.day === day) {
+          throw new Error('The active pickup request is inconsistent.');
+        }
+      } else if (action === 'in' && (!current || current.clockOutAt)) {
+        transaction.set(record, {
+          firstClockInAt: current?.firstClockInAt ?? serverTimestamp(),
+          clockInAt: serverTimestamp(),
+          clockOutAt: null,
+        });
+        transaction.set(displayRecord, { status: 'checkedIn' });
+      } else {
+        throw new Error('The attendance action is not available.');
+      }
+      if (controlSnapshot.exists()) {
+        const currentControl = controlSnapshot.data();
+        transaction.update(control, {
+          revision: (currentControl?.revision ?? 0) + 1,
+        });
+      } else {
+        transaction.set(control, { generation: 0, revision: 1 });
+      }
+    },
+  );
 }
 
 export async function archiveAndResetAttendance(
   school: DocumentReference,
   day: string,
-  studentIds: readonly string[],
   actorUid: string,
 ) {
   const control = attendanceDayControl(school, day);
   const archive = attendanceArchive(school, day);
-  await runTransaction(school.firestore, async (transaction) => {
-    const controlSnapshot = await transaction.get(control);
-    const generation = controlSnapshot.data()?.generation ?? 0;
-    const revision = controlSnapshot.data()?.revision ?? 0;
-    if (
-      !Number.isInteger(generation) ||
-      !Number.isInteger(revision) ||
-      generation < 0 ||
-      revision < 0
-    ) {
-      throw new Error('The attendance generation is invalid.');
-    }
-    const students = await Promise.all(
-      studentIds.map(async (studentId) => {
-        const attendance = doc(attendanceRecords(school, day), studentId);
-        const display = doc(displayAttendanceRecords(school, day), studentId);
-        const clockOut = doc(displayClockOutRecords(school, day), studentId);
-        const archived = attendanceArchiveRecord(
-          school,
-          day,
-          generation,
-          studentId,
-        );
-        const [recordSnapshot, displaySnapshot, clockOutSnapshot] =
-          await Promise.all([
-            transaction.get(attendance),
-            transaction.get(display),
-            transaction.get(clockOut),
-          ]);
-        return {
-          studentId,
-          attendance,
-          display,
-          clockOut,
-          archived,
-          recordSnapshot,
-          displaySnapshot,
-          clockOutSnapshot,
-        };
-      }),
-    );
-    const archivedAt = serverTimestamp();
+  await runAttendanceTransaction(
+    control,
+    async (transaction, controlSnapshot) => {
+      const generation = controlSnapshot.data()?.generation ?? 0;
+      const revision = controlSnapshot.data()?.revision ?? 0;
+      if (
+        !Number.isInteger(generation) ||
+        !Number.isInteger(revision) ||
+        generation < 0 ||
+        revision < 0
+      ) {
+        throw new Error('The attendance generation is invalid.');
+      }
+      const present = await getDocsFromServer(attendanceRecords(school, day));
+      const students = await Promise.all(
+        present.docs.map(async ({ id: studentId }) => {
+          const attendance = doc(attendanceRecords(school, day), studentId);
+          const display = doc(displayAttendanceRecords(school, day), studentId);
+          const clockOut = doc(displayClockOutRecords(school, day), studentId);
+          const archived = attendanceArchiveRecord(
+            school,
+            day,
+            generation,
+            studentId,
+          );
+          const recordSnapshot = await transaction.get(attendance);
+          return {
+            studentId,
+            attendance,
+            display,
+            clockOut,
+            archived,
+            recordSnapshot,
+          };
+        }),
+      );
+      const archivedAt = serverTimestamp();
 
-    for (const student of students) {
-      if (student.recordSnapshot.exists()) {
-        transaction.set(student.archived, {
-          ...student.recordSnapshot.data(),
-          studentId: student.studentId,
-          generation,
+      for (const student of students) {
+        if (student.recordSnapshot.exists()) {
+          transaction.set(student.archived, {
+            ...student.recordSnapshot.data(),
+            studentId: student.studentId,
+            generation,
+            archivedAt,
+            archiveSource: 'manual-reset',
+            capturedRevision: revision,
+          });
+          transaction.delete(student.attendance);
+          transaction.delete(student.display);
+          transaction.delete(student.clockOut);
+        }
+      }
+      transaction.set(
+        archive,
+        {
+          day,
           archivedAt,
           archiveSource: 'manual-reset',
+          generation,
           capturedRevision: revision,
-        });
-        transaction.delete(student.attendance);
-        if (student.displaySnapshot.exists())
-          transaction.delete(student.display);
-        if (student.clockOutSnapshot.exists())
-          transaction.delete(student.clockOut);
-      }
-    }
-    transaction.set(
-      archive,
-      {
-        day,
-        archivedAt,
-        archiveSource: 'manual-reset',
-        generation,
-        capturedRevision: revision,
-        archivedBy: actorUid,
-      },
-      { merge: true },
-    );
-    transaction.set(control, {
-      generation: generation + 1,
-      revision: revision + 1,
-      resetAt: archivedAt,
-      resetBy: actorUid,
-    });
-  });
+          archivedBy: actorUid,
+        },
+        { merge: true },
+      );
+      transaction.set(control, {
+        generation: generation + 1,
+        revision: revision + 1,
+        resetAt: archivedAt,
+        resetBy: actorUid,
+      });
+    },
+  );
 }

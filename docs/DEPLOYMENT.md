@@ -30,3 +30,22 @@ firebase emulators:start --only hosting --project demo-sunflower-ui-preview
 上线前还须启用并验证 Firebase Authentication 邮箱枚举保护，直接测试已注册与未注册邮箱的重置 API 响应，并核验实际邮件投递、Firebase 托管重置页面和相关配额。模拟器的链接不代表真实邮件已发送。
 
 先手动部署，再使用设有审批和保护措施的工作流。严禁部署测试模式的规则。先为试点开设合成账号，隐私事项获批后再为身份已核验的真实用户开设账号。分别回滚 Hosting 版本及与之兼容的规则，并记录迁移步骤。监控配额、清理任务、错误和账号权限撤销情况。规划未假定有托管备份，园方须批准恢复方案、数据保留方式及人工备用流程。本项目模板未创建任何实际 Firebase 项目。
+
+## 在隔离模拟器验证考勤归档
+
+使用单独的配置启动 Auth 与 Firestore 模拟器，加载当前 `firestore.rules`。项目 ID 使用 `demo-sunflower-connect`。示例端口为 Auth `19099`、Firestore `18080`、独立预览 `15174`。如果已有模拟器运行，为 Emulator Hub、Logging 和 Firestore WebSocket 也分配不同端口。
+
+```powershell
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:19099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:18080'
+npm run firebase:verify
+
+$env:VITE_FIREBASE_AUTH_EMULATOR_HOST = $env:FIREBASE_AUTH_EMULATOR_HOST
+$env:VITE_FIRESTORE_EMULATOR_HOST = $env:FIRESTORE_EMULATOR_HOST
+$env:VITE_ATTENDANCE_RESET_ENABLED = 'true'
+npm run dev -- --mode firebase-emulator --host 127.0.0.1 --port 15174 --strictPort --bypass-lock
+```
+
+教师在考勤确认重置。管理员在考勤报表中选择日期并展开「归档签退补记」。仅隔离模拟器可通过上述配置显示这两个操作。考勤归档脚本的 `scheduled` 和 `backfill` 模式分别验证晚间归档及最近 365 个园所日期内的历史补档。清理使用单独的 `cleanup-emulator` 模式，仅可用于非默认端口的本机模拟器和以 `demo-sunflower-archive-` 开头的合成项目。该模式递归清理超过 365 个园所日期的归档及其子文档。
+
+GitHub Actions 调度要求显式启用 `ATTENDANCE_ARCHIVE_ENABLED` 并配置获批项目及归档身份。洛杉矶时间 20:50 是最早执行时间。工作流延迟时，以服务端记录的实际归档时间为准。生产启用和一年期满后的清理方式需另行批准。

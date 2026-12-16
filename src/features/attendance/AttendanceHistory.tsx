@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceMonthSummary } from './AttendanceMonthSummary';
@@ -15,6 +15,8 @@ export function AttendanceHistory({
   students,
   minimumDay,
   loadMonth,
+  reportRevision,
+  renderDayDetails,
 }: {
   today: string;
   attendanceByDay: DemoAttendanceByDay;
@@ -22,6 +24,8 @@ export function AttendanceHistory({
   students: AttendanceReportStudent[];
   minimumDay?: string;
   loadMonth?: (month: string) => Promise<DemoAttendanceByDay>;
+  reportRevision?: number;
+  renderDayDetails?: (day: string) => ReactNode;
 }) {
   const { t } = useLocale();
   const [selectedDay, setSelectedDay] = useState('');
@@ -53,7 +57,7 @@ export function AttendanceHistory({
     return () => {
       active = false;
     };
-  }, [loadMonth, month, attempt]);
+  }, [loadMonth, month, attempt, reportRevision]);
   if (
     loadMonth &&
     (loaded?.month !== month || (!loaded.records && !loaded.failed))
@@ -219,6 +223,7 @@ export function AttendanceHistory({
             </>
           )}
         </section>
+        {renderDayDetails?.(day)}
       </AttendanceMonthSummary>
     </>
   );

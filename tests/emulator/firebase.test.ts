@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
@@ -68,6 +69,7 @@ beforeAll(async () => {
     firestore: {
       host: firebaseEmulator.host,
       port: firebaseEmulator.firestorePort,
+      rules: readFileSync('firestore.rules', 'utf8'),
     },
   });
   accounts = await seedEmulatorFixtures(seedClient.auth, environment);
