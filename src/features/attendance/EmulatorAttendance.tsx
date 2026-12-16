@@ -62,11 +62,19 @@ function DayAttendance({
   const [pickups, setPickups] = useState<ActivePickup[]>();
   const [estimates, setEstimates] = useState<ReadonlyMap<string, Date>>();
   const [denied, setDenied] = useState(false);
-  const [status, setStatus] = useState<'saving' | 'failed'>();
+  const [pendingActions, setPendingActions] = useState(
+    () => new Map<string, 'in' | 'out'>(),
+  );
+  const [confirmedClockOuts, setConfirmedClockOuts] = useState(
+    () => new Map<string, number>(),
+  );
+  const [updateFailed, setUpdateFailed] = useState(false);
   const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
     'pickup',
   );
-  const saving = useRef(false);
+  const saving = useRef(new Set<string>());
+  const resetting = useRef(false);
+  const needsBackfill = useRef(true);
   const backfilled = useRef(new Set<string>());
   const mounted = useRef(false);
   const [backfillFailed, setBackfillFailed] = useState(false);
@@ -96,7 +104,12 @@ function DayAttendance({
   }, [school, day]);
 
   useEffect(() => {
-    if (!records) return;
+    if (!records) {
+      needsBackfill.current = true;
+      return;
+    }
+    if (!needsBackfill.current) return;
+    needsBackfill.current = false;
     for (const [id, record] of Object.entries(records)) {
       if (!record?.clockOut) continue;
       const key = `${id}:${record.clockOut.at}`;
@@ -110,39 +123,52 @@ function DayAttendance({
   }, [records, school, day]);
 
   async function update(studentId: string, action: 'in' | 'out') {
-    if (saving.current || !records) return;
+    if (resetting.current || saving.current.has(studentId) || !records) return;
+    const expected = records[studentId];
+    if (
+      action === 'out' &&
+      (expected?.clockInAt === undefined ||
+        expected.clockOut ||
+        confirmedClockOuts.get(studentId) === expected.clockInAt)
+    )
+      return;
     if (
       action === 'in' &&
       !students.some(({ id, active }) => id === studentId && active)
     )
       return;
-    saving.current = true;
-    setStatus('saving');
+    saving.current.add(studentId);
+    setPendingActions((current) => new Map(current).set(studentId, action));
+    setUpdateFailed(false);
     try {
-      await saveAttendance(
-        school,
-        day,
-        studentId,
-        action,
-        records[studentId],
-        actorUid,
-      );
-      setStatus(undefined);
+      await saveAttendance(school, day, studentId, action, expected, actorUid);
+      const clockInAt = expected?.clockInAt;
+      if (action === 'out' && clockInAt !== undefined) {
+        setConfirmedClockOuts((current) =>
+          new Map(current).set(studentId, clockInAt),
+        );
+      }
     } catch {
-      setStatus('failed');
+      setUpdateFailed(true);
     } finally {
-      saving.current = false;
+      saving.current.delete(studentId);
+      setPendingActions((current) => {
+        const next = new Map(current);
+        next.delete(studentId);
+        return next;
+      });
     }
   }
 
   async function resetToday() {
-    if (saving.current || !records)
+    if (resetting.current || saving.current.size > 0 || !records)
       throw new Error('Attendance is not ready to reset.');
-    saving.current = true;
+    resetting.current = true;
     try {
       await archiveAndResetAttendance(school, day, actorUid);
+      setConfirmedClockOuts(new Map());
     } finally {
-      saving.current = false;
+      resetting.current = false;
     }
   }
 
@@ -222,6 +248,8 @@ function DayAttendance({
     records: withReports,
     onClockOut: (id: string) => void update(id, 'out'),
     allowMakeUpOnConfirm: false,
+    pendingActions,
+    confirmedClockOuts,
   };
   const pickupBoard = (
     <PickupBoard
@@ -241,22 +269,23 @@ function DayAttendance({
       <p className="pickup-status">
         {t('School date', '园所日期')} <time dateTime={day}>{day}</time>
       </p>
-      {status === 'saving' && (
-        <p role="status">{t('Saving attendance…', '正在保存考勤…')}</p>
-      )}
-      {status === 'failed' && (
+      {pendingActions.size > 0 &&
+        (role === 'teacher' ? teacherTab : adminView) === 'attendance' && (
+          <p role="status">{t('Saving attendance…', '正在保存考勤…')}</p>
+        )}
+      {updateFailed && (
         <p role="alert">
           {t(
             'Attendance could not be updated. Check the current status and try again.',
             '考勤更新未完成，请查看当前状态后重试。',
           )}
-          {backfillFailed && (
-            <p role="alert">
-              {t(
-                'Could not synchronize earlier clock-out times to the display. Refresh to retry.',
-                '无法同步已有签退时间到显示屏，请刷新后重试。',
-              )}
-            </p>
+        </p>
+      )}
+      {backfillFailed && (
+        <p role="alert">
+          {t(
+            'Could not synchronize earlier clock-out times to the display. Refresh to retry.',
+            '无法同步已有签退时间到显示屏，请刷新后重试。',
           )}
         </p>
       )}

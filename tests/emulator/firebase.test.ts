@@ -33,7 +33,8 @@ import { studentDisplayLabel } from '../../src/features/attendance/studentDispla
 import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
 import {
   pickupEstimateDocument,
-  submitPickupEstimate,
+  pickupEstimateOwnerDocument,
+  watchOwnPickupEstimates,
 } from '../../src/features/pickup/firebasePickupEstimates';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 import {
@@ -45,9 +46,12 @@ import {
 } from '../../src/features/pickup/parentAccountData';
 import {
   cancelPickupArrival,
+  PickupAlreadyHandledError,
   pickupRequestDocument,
-  reportPickupCollected,
   submitPickupArrival,
+  submitPickupEstimate,
+  watchParentPickupStates,
+  type ParentPickupState,
 } from '../../src/features/pickup/firebasePickupRequests';
 import {
   emulatorPassword,
@@ -681,6 +685,10 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
         : [],
     );
     expect(successfulArrivals).toHaveLength(1);
+    const ignored = arrivalResults.find(
+      (result) => result.status === 'rejected',
+    );
+    expect(ignored?.reason).toBeInstanceOf(PickupAlreadyHandledError);
     const successfulArrival = successfulArrivals[0];
     if (!successfulArrival)
       throw new Error('No guardian could register the pickup arrival.');
@@ -726,6 +734,17 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
     ).rejects.toMatchObject({
       code: 'permission-denied',
     });
+    const forgedCancellation = writeBatch(arrivalSchool.firestore);
+    forgedCancellation.update(arrivedRequest, {
+      status: 'cancelled',
+      cancelledAt: serverTimestamp(),
+      completedAt: serverTimestamp(),
+      completedBy: arrivalGuardian.uid,
+    });
+    forgedCancellation.delete(doc(arrivalSchool, 'activePickups', student.id));
+    await expect(forgedCancellation.commit()).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
     await cancelPickupArrival(
       arrivalGuardian.uid === parent.uid ? parentSchool : otherParentSchool,
       student.id,
@@ -737,22 +756,51 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
     );
     expect((await getDocFromServer(lock)).exists()).toBe(false);
 
-    await reportPickupCollected(parentSchool, day, student.id, parent.uid);
-    const reportedLock = (await getDocFromServer(lock)).data();
-    expect(reportedLock?.status).toBe('reported');
-    const reportedId = reportedLock?.requestId;
-    if (typeof reportedId !== 'string')
-      throw new Error('The active pickup request ID is missing.');
-    requestIds.push(reportedId);
-    expect(
-      (
-        await getDocFromServer(pickupRequestDocument(parentSchool, reportedId))
-      ).data(),
-    ).toMatchObject({ status: 'reported', guardianUid: parent.uid });
-    expect((await getDocFromServer(lock)).data()).toMatchObject({
-      requestId: reportedId,
+    const oldReport = pickupRequestDocument(
+      parentSchool,
+      'rejected-parent-report',
+    );
+    requestIds.push(oldReport.id);
+    const reportState = {
       status: 'reported',
+      parentCollectedAt: serverTimestamp(),
+    };
+    const createReport = writeBatch(parent.db);
+    createReport.set(oldReport, {
+      day,
+      studentId: student.id,
+      guardianUid: parent.uid,
+      ...reportState,
     });
+    createReport.set(lock, {
+      day,
+      studentId: student.id,
+      requestId: oldReport.id,
+      label: 'Sample S.',
+      ...reportState,
+    });
+    await expect(createReport.commit()).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    expect((await getDocFromServer(lock)).exists()).toBe(false);
+
+    const nextArrival = await submitPickupArrival(
+      parentSchool,
+      day,
+      student.id,
+      parent.uid,
+    );
+    requestIds.push(nextArrival);
+    const nextRequest = pickupRequestDocument(parentSchool, nextArrival);
+    const reportAfterArrival = writeBatch(parent.db);
+    reportAfterArrival.update(nextRequest, reportState);
+    reportAfterArrival.update(lock, reportState);
+    await expect(reportAfterArrival.commit()).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    expect((await getDocFromServer(nextRequest)).data()?.status).toBe(
+      'arrived',
+    );
 
     await saveAttendance(
       teacherSchool,
@@ -763,6 +811,23 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
       teacher.uid,
     );
     const checkedIn = (await getDocFromServer(attendance)).data()!;
+    const parentCheckout = writeBatch(parent.db);
+    parentCheckout.update(nextRequest, {
+      status: 'completed',
+      completedBy: parent.uid,
+      completedAt: serverTimestamp(),
+    });
+    parentCheckout.update(
+      doc(parentSchool, 'attendanceDays', day, 'records', student.id),
+      {
+        clockOutAt: serverTimestamp(),
+      },
+    );
+    parentCheckout.delete(lock);
+    await expect(parentCheckout.commit()).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    expect((await getDocFromServer(attendance)).data()?.clockOutAt).toBeNull();
     await saveAttendance(
       teacherSchool,
       day,
@@ -773,7 +838,9 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
     );
     expect(
       (
-        await getDocFromServer(pickupRequestDocument(teacherSchool, reportedId))
+        await getDocFromServer(
+          pickupRequestDocument(teacherSchool, nextArrival),
+        )
       ).data(),
     ).toMatchObject({ status: 'completed', completedBy: teacher.uid });
     expect((await getDocFromServer(lock)).exists()).toBe(false);
@@ -850,8 +917,10 @@ test('guardians share a server-timed countdown with only the school display, and
   const [primary, secondary] = guardians;
   const student = await createStudent(admin.school, 'Sample Estimate Student');
   const day = schoolDayAt(Date.now());
+  const requestIds: string[] = [];
   const tv = pickupEstimateDocument(display.school, day, student.id);
   const own = pickupEstimateDocument(primary.school, day, student.id);
+  const owner = pickupEstimateOwnerDocument(primary.school, day, student.id);
   const teacherRecord = doc(
     teacher.school,
     'attendanceDays',
@@ -860,10 +929,13 @@ test('guardians share a server-timed countdown with only the school display, and
     student.id,
   );
   const deny = { code: 'permission-denied' };
+  let pickupStates: ReadonlyMap<string, ParentPickupState> | undefined;
+  let stopPickupStates: (() => void) | undefined;
+  let stopOwnEstimates: (() => void) | undefined;
 
   try {
     await expect(
-      submitPickupEstimate(primary.school, day, student.id, 5),
+      submitPickupEstimate(primary.school, day, student.id, primary.uid, 5),
     ).rejects.toMatchObject(deny);
     for (const guardian of guardians) {
       await submitParentApplication(
@@ -881,7 +953,13 @@ test('guardians share a server-timed countdown with only the school display, and
       );
     }
     await expect(
-      submitPickupEstimate(primary.school, '2000-01-01', student.id, 5),
+      submitPickupEstimate(
+        primary.school,
+        '2000-01-01',
+        student.id,
+        primary.uid,
+        5,
+      ),
     ).rejects.toMatchObject(deny);
     await expect(
       setDoc(own, { minutes: 5, submittedAt: Timestamp.fromMillis(0) }),
@@ -894,10 +972,10 @@ test('guardians share a server-timed countdown with only the school display, and
       }),
     ).rejects.toMatchObject(deny);
     await expect(
-      submitPickupEstimate(primary.school, day, student.id, 0),
+      submitPickupEstimate(primary.school, day, student.id, primary.uid, 0),
     ).rejects.toMatchObject(deny);
     await expect(
-      submitPickupEstimate(display.school, day, student.id, 5),
+      submitPickupEstimate(display.school, day, student.id, display.uid, 5),
     ).rejects.toMatchObject(deny);
     await expect(
       getDocFromServer(
@@ -906,11 +984,15 @@ test('guardians share a server-timed countdown with only the school display, and
     ).rejects.toMatchObject(deny);
     await expect(getDocsFromServer(own.parent)).rejects.toMatchObject(deny);
 
-    await submitPickupEstimate(primary.school, day, student.id, 5);
+    await submitPickupEstimate(primary.school, day, student.id, primary.uid, 5);
     const initial = (await getDocsFromServer(tv.parent)).docs
       .find(({ id }) => id === student.id)
       ?.data();
-    expect(initial).toEqual({ minutes: 5, submittedAt: expect.any(Timestamp) });
+    expect(initial).toEqual({
+      minutes: 5,
+      submittedAt: expect.any(Timestamp),
+      claimed: true,
+    });
     expect(
       (
         await getDocFromServer(
@@ -918,9 +1000,167 @@ test('guardians share a server-timed countdown with only the school display, and
         )
       ).data(),
     ).toEqual(initial);
-    await submitPickupEstimate(secondary.school, day, student.id, 10);
+    await expect(
+      submitPickupEstimate(
+        secondary.school,
+        day,
+        student.id,
+        secondary.uid,
+        10,
+      ),
+    ).rejects.toBeInstanceOf(PickupAlreadyHandledError);
+    expect((await getDocFromServer(tv)).data()).toEqual(initial);
+    const foreignEstimate = pickupEstimateDocument(
+      secondary.school,
+      day,
+      student.id,
+    );
+    await expect(
+      setDoc(foreignEstimate, {
+        minutes: 60,
+        submittedAt: serverTimestamp(),
+        claimed: true,
+      }),
+    ).rejects.toMatchObject(deny);
+    for (const account of [secondary, display]) {
+      await expect(
+        getDocFromServer(
+          pickupEstimateOwnerDocument(account.school, day, student.id),
+        ),
+      ).rejects.toMatchObject(deny);
+    }
+    let ownIds: ReadonlySet<string> | undefined;
+    stopOwnEstimates = watchOwnPickupEstimates(
+      primary.school,
+      day,
+      primary.uid,
+      (ids) => {
+        ownIds = ids;
+      },
+      () => {
+        ownIds = undefined;
+      },
+    );
+    await expect.poll(() => ownIds?.has(student.id)).toBe(true);
+    await submitPickupEstimate(
+      primary.school,
+      day,
+      student.id,
+      primary.uid,
+      10,
+    );
     expect((await getDocFromServer(tv)).data()).toMatchObject({ minutes: 10 });
     expect((await getDocFromServer(own)).data()).toMatchObject({ minutes: 10 });
+    stopPickupStates = watchParentPickupStates(
+      primary.school,
+      primary.uid,
+      day,
+      (states) => {
+        pickupStates = states;
+      },
+      () => {
+        pickupStates = undefined;
+      },
+    );
+    const arrival = await submitPickupArrival(
+      primary.school,
+      day,
+      student.id,
+      primary.uid,
+    );
+    requestIds.push(arrival);
+    await expect
+      .poll(() => pickupStates?.get(student.id)?.status)
+      .toBe('arrived');
+
+    await expect(
+      setDoc(own, { minutes: 15, submittedAt: serverTimestamp() }),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      submitPickupEstimate(
+        secondary.school,
+        day,
+        student.id,
+        secondary.uid,
+        15,
+      ),
+    ).rejects.toBeInstanceOf(PickupAlreadyHandledError);
+    await expect(
+      submitPickupEstimate(primary.school, day, student.id, primary.uid, 0),
+    ).rejects.toMatchObject(deny);
+    expect((await getDocFromServer(tv)).data()).toMatchObject({ minutes: 10 });
+    expect(
+      (
+        await getDocFromServer(doc(display.school, 'activePickups', student.id))
+      ).data()?.status,
+    ).toBe('arrived');
+
+    await submitPickupEstimate(
+      primary.school,
+      day,
+      student.id,
+      primary.uid,
+      15,
+    );
+    await expect
+      .poll(() => pickupStates?.get(student.id))
+      .toMatchObject({
+        status: undefined,
+        requestId: arrival,
+      });
+    const updatedEstimate = (await getDocFromServer(tv)).data();
+    expect(updatedEstimate).toMatchObject({
+      minutes: 15,
+      submittedAt: expect.any(Timestamp),
+    });
+    expect(
+      (
+        await getDocFromServer(pickupRequestDocument(primary.school, arrival))
+      ).data(),
+    ).toMatchObject({
+      status: 'cancelled',
+      cancelledAt: updatedEstimate?.submittedAt,
+    });
+    expect(
+      (
+        await getDocFromServer(doc(display.school, 'activePickups', student.id))
+      ).exists(),
+    ).toBe(false);
+    const secondArrival = await submitPickupArrival(
+      primary.school,
+      day,
+      student.id,
+      primary.uid,
+    );
+    requestIds.push(secondArrival);
+    await expect
+      .poll(() => pickupStates?.get(student.id))
+      .toMatchObject({
+        status: 'arrived',
+        requestId: secondArrival,
+      });
+    // An existing report from an older client still needs a staff checkout.
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      const batch = writeBatch(db);
+      const priorReport = {
+        status: 'reported',
+        parentCollectedAt: Timestamp.now(),
+      };
+      batch.update(
+        doc(db, 'schools', school.id, 'pickupRequests', secondArrival),
+        priorReport,
+      );
+      batch.update(
+        doc(db, 'schools', school.id, 'activePickups', student.id),
+        priorReport,
+      );
+      await batch.commit();
+    });
+    await expect(
+      submitPickupEstimate(primary.school, day, student.id, primary.uid, 20),
+    ).rejects.toThrow('The active pickup cannot be changed.');
+    expect((await getDocFromServer(tv)).data()).toEqual(updatedEstimate);
     await expect(
       deleteDoc(pickupEstimateDocument(teacher.school, day, student.id)),
     ).rejects.toMatchObject(deny);
@@ -940,24 +1180,73 @@ test('guardians share a server-timed countdown with only the school display, and
       updateDoc(teacherRecord, { clockOutAt: serverTimestamp() }),
     ).rejects.toMatchObject(deny);
     await saveAttendance(
-      teacher.school,
+      admin.school,
       day,
       student.id,
       'out',
       { clockInAt },
+      admin.uid,
+    );
+    expect(
+      (
+        await getDocFromServer(
+          pickupRequestDocument(admin.school, secondArrival),
+        )
+      ).data(),
+    ).toMatchObject({ status: 'completed', completedBy: admin.uid });
+    expect((await getDocFromServer(tv)).exists()).toBe(false);
+    expect((await getDocFromServer(owner)).exists()).toBe(false);
+    await expect(
+      submitPickupEstimate(primary.school, day, student.id, primary.uid, 5),
+    ).rejects.toMatchObject(deny);
+    const clockOutAt = (await getDocFromServer(teacherRecord))
+      .data()!
+      .clockOutAt.toMillis();
+    await saveAttendance(
+      teacher.school,
+      day,
+      student.id,
+      'in',
+      {
+        clockInAt,
+        clockOut: { at: clockOutAt, method: 'manual' },
+      },
       teacher.uid,
     );
-    expect((await getDocFromServer(tv)).exists()).toBe(false);
-    await expect(
-      submitPickupEstimate(primary.school, day, student.id, 5),
-    ).rejects.toMatchObject(deny);
+    const concurrent = await Promise.allSettled(
+      guardians.map(({ school: parentSchool, uid }, index) =>
+        submitPickupEstimate(parentSchool, day, student.id, uid, 5 + index * 5),
+      ),
+    );
+    const successes = concurrent.filter(
+      (result) => result.status === 'fulfilled',
+    );
+    const conflicts = concurrent.filter(
+      (result) => result.status === 'rejected',
+    );
+    expect(successes).toHaveLength(1);
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].reason).toBeInstanceOf(PickupAlreadyHandledError);
+    expect((await getDocFromServer(tv)).data()?.minutes).toBe(
+      5 + concurrent.indexOf(successes[0]) * 5,
+    );
   } finally {
+    stopPickupStates?.();
+    stopOwnEstimates?.();
     await environment.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
       const schoolRef = doc(db, 'schools', school.id);
       const batch = writeBatch(db);
-      for (const path of [tv.path, teacherRecord.path, student.path])
+      for (const path of [
+        tv.path,
+        owner.path,
+        teacherRecord.path,
+        student.path,
+      ])
         batch.delete(doc(db, path));
+      batch.delete(doc(schoolRef, 'activePickups', student.id));
+      for (const id of requestIds)
+        batch.delete(doc(schoolRef, 'pickupRequests', id));
       batch.delete(doc(schoolRef, 'displayRoster', student.id));
       batch.delete(
         doc(schoolRef, 'displayAttendanceDays', day, 'records', student.id),

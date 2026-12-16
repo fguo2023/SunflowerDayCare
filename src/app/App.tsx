@@ -21,7 +21,6 @@ import { TeacherRegistration } from '../features/attendance/TeacherRegistration'
 import {
   clockInChild,
   confirmPickup,
-  reportParentCollection,
 } from '../features/attendance/demoAttendance';
 import { useDemoAttendance } from '../features/attendance/useDemoAttendance';
 import { useDemoDayReset } from '../features/attendance/useDemoDayReset';
@@ -128,6 +127,9 @@ function DemoApp({
   );
   const [parentProfiles, setParentProfiles] = useState<
     Record<string, ParentProfileDetails | undefined>
+  >({});
+  const [demoPickupConflicts, setDemoPickupConflicts] = useState<
+    Record<string, boolean>
   >({});
   const [thirdTestGuardian, setThirdTestGuardian] = useState(
     demoParents.third.id,
@@ -273,7 +275,11 @@ function DemoApp({
     setParentProfiles((current) => ({ ...current, [guardianId]: profile }));
   }
 
-  function savePickupTime(child: DemoChild, expectedAt: Date) {
+  function savePickupTime(
+    child: DemoChild,
+    expectedAt: Date,
+    guardianId?: string,
+  ) {
     const entry = attendance[child.id];
     if (
       entry?.handoffAt !== undefined ||
@@ -281,11 +287,11 @@ function DemoApp({
     )
       return;
     setPickupState((current) =>
-      rescheduleDemoPickup(current, child, expectedAt),
+      rescheduleDemoPickup(current, child, expectedAt, guardianId),
     );
   }
 
-  function recordArrival(child: DemoChild) {
+  function recordArrival(child: DemoChild, guardianId?: string) {
     const entry = attendance[child.id];
     if (
       entry?.handoffAt !== undefined ||
@@ -304,7 +310,12 @@ function DemoApp({
         ...current,
         pickups: [
           ...current.pickups.filter((pickup) => pickup.child.id !== child.id),
-          { child, arrivedAt, status: 'arrived' },
+          {
+            child,
+            arrivedAt,
+            status: 'arrived',
+            ...(guardianId && { guardianId }),
+          },
         ],
       };
     });
@@ -313,19 +324,69 @@ function DemoApp({
   function renderParent(guardianId: string) {
     const familyChildren = getFamilyChildren(guardianId);
     const profile = getParentProfile(guardianId);
+    const demoDay = `${schoolDay}/${resetVersion}`;
+    const activeArrival = (id: string) =>
+      pickups.find(
+        (pickup) => pickup.child.id === id && pickup.status === 'arrived',
+      );
+    const pickupPlan = (id: string) =>
+      pickupPlans.find((plan) => plan.child.id === id);
+    const ownsOtherPickup = (id: string) => {
+      const owner = activeArrival(id)?.guardianId;
+      return owner !== undefined && owner !== guardianId;
+    };
+    const conflictKey = (id: string) => `${demoDay}/${guardianId}/${id}`;
+    function act(id: string, action: () => void, updatingCountdown = false) {
+      const estimateOwner = updatingCountdown
+        ? pickupPlan(id)?.guardianId
+        : undefined;
+      if (
+        ownsOtherPickup(id) ||
+        (estimateOwner && estimateOwner !== guardianId)
+      ) {
+        setDemoPickupConflicts((current) => ({
+          ...current,
+          [conflictKey(id)]: true,
+        }));
+        return;
+      }
+      if (demoPickupConflicts[conflictKey(id)]) {
+        setDemoPickupConflicts((current) => ({
+          ...current,
+          [conflictKey(id)]: false,
+        }));
+      }
+      action();
+    }
     const pickupChildren = familyChildren.flatMap<ParentPickupChild>(
       (child) => {
         const { id } = child;
         const entry = attendance[id];
         const pickup = pickups.find((pickup) => pickup.child.id === id);
+        const otherPickup = ownsOtherPickup(id);
         const status = entry?.clockOut
           ? 'completed'
-          : entry?.parentCollectedAt !== undefined
-            ? 'collected'
-            : pickup?.status;
-        const pickupTime =
-          pickupPlans.find((plan) => plan.child.id === id)?.expectedAt ?? null;
-        return [{ child, status, pickupTime }];
+          : otherPickup
+            ? undefined
+            : entry?.parentCollectedAt !== undefined
+              ? 'collected'
+              : pickup?.status;
+        return [
+          {
+            child,
+            status,
+            pickupTime: pickupPlan(id)?.expectedAt ?? null,
+            otherGuardianPickup:
+              otherPickup && !entry?.clockOut
+                ? entry?.parentCollectedAt !== undefined
+                  ? 'reported'
+                  : 'arrived'
+                : undefined,
+            actionStatus: demoPickupConflicts[conflictKey(id)]
+              ? 'already-handled'
+              : undefined,
+          },
+        ];
       },
     );
 
@@ -337,18 +398,30 @@ function DemoApp({
         schoolAddress={schoolAddress}
         profile={profile}
         onSaveProfile={(details) => saveParentProfile(guardianId, details)}
-        onArrive={recordArrival}
-        onCollected={(childId) => {
-          updateAttendance((current) =>
-            reportParentCollection(current, childId, Date.now()),
-          );
-        }}
-        onCancel={(childId) =>
-          setPickupState((current) =>
-            resolveDemoPickup(current, childId, 'cancelled'),
+        onArrive={(child) =>
+          act(child.id, () =>
+            recordArrival(child, isTest ? guardianId : undefined),
           )
         }
-        onSavePickupTime={savePickupTime}
+        onCancel={(childId) =>
+          act(childId, () =>
+            setPickupState((current) =>
+              resolveDemoPickup(current, childId, 'cancelled'),
+            ),
+          )
+        }
+        onSavePickupTime={(child, expectedAt) =>
+          act(
+            child.id,
+            () =>
+              savePickupTime(
+                child,
+                expectedAt,
+                isTest ? guardianId : undefined,
+              ),
+            true,
+          )
+        }
         testParentName={isTest ? profile?.name : undefined}
       />
     );

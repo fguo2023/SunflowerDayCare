@@ -12,7 +12,10 @@ import {
   type Transaction,
 } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
-import { pickupEstimateDocument } from '../pickup/firebasePickupEstimates';
+import {
+  pickupEstimateDocument,
+  pickupEstimateOwnerDocument,
+} from '../pickup/firebasePickupEstimates';
 import { pickupRequestDocument } from '../pickup/firebasePickupRequests';
 import type { DemoAttendance } from './demoAttendance';
 
@@ -52,18 +55,20 @@ async function runAttendanceTransaction(
   control: DocumentReference,
   apply: (
     transaction: Transaction,
-    controlSnapshot: DocumentSnapshot,
+    controlSnapshot: Promise<DocumentSnapshot>,
   ) => Promise<void>,
 ) {
   for (let attempt = 0; ; attempt++) {
     let revision: unknown;
     let readControl = false;
     try {
-      await runTransaction(control.firestore, async (transaction) => {
-        const snapshot = await transaction.get(control);
-        revision = snapshot.data()?.revision;
-        readControl = true;
-        await apply(transaction, snapshot);
+      await runTransaction(control.firestore, (transaction) => {
+        const controlSnapshot = transaction.get(control).then((snapshot) => {
+          revision = snapshot.data()?.revision;
+          readControl = true;
+          return snapshot;
+        });
+        return apply(transaction, controlSnapshot);
       });
       return;
     } catch (error) {
@@ -152,12 +157,21 @@ export function watchDisplayAttendance(
   school: DocumentReference,
   day: string,
   studentIds: readonly string[],
-  onRecords: (records: DemoAttendance | undefined) => void,
+  onRecords: (
+    records: DemoAttendance | undefined,
+    confirmedIds?: ReadonlySet<string>,
+  ) => void,
   onError: () => void,
+  { progressive = false } = {},
 ) {
   const records: DemoAttendance = {};
   const serverReady = new Set<string>();
-  if (studentIds.length === 0) onRecords({});
+
+  function publish() {
+    if (progressive) onRecords({ ...records }, new Set(serverReady));
+    else if (serverReady.size === studentIds.length) onRecords({ ...records });
+  }
+  if (studentIds.length === 0) publish();
 
   const stops = studentIds.map((studentId) =>
     onSnapshot(
@@ -166,8 +180,10 @@ export function watchDisplayAttendance(
       (snapshot) => {
         if (snapshot.metadata.hasPendingWrites) return;
         if (snapshot.metadata.fromCache) {
-          serverReady.delete(studentId);
-          onRecords(undefined);
+          const lostConfirmation = serverReady.delete(studentId);
+          delete records[studentId];
+          if (!progressive) onRecords(undefined);
+          else if (lostConfirmation) publish();
           return;
         }
         serverReady.add(studentId);
@@ -183,10 +199,15 @@ export function watchDisplayAttendance(
         } else {
           delete records[studentId];
         }
-        if (serverReady.size !== studentIds.length) return;
-        onRecords({ ...records });
+        publish();
       },
-      onError,
+      () => {
+        if (progressive && serverReady.delete(studentId)) {
+          delete records[studentId];
+          publish();
+        }
+        onError();
+      },
     ),
   );
   return () => stops.forEach((stop) => stop());
@@ -242,77 +263,72 @@ export async function saveAttendance(
   const displayClockOut = doc(displayClockOutRecords(school, day), studentId);
   const activePickup = doc(school, 'activePickups', studentId);
   const control = attendanceDayControl(school, day);
-  await runAttendanceTransaction(
-    control,
-    async (transaction, controlSnapshot) => {
-      const [currentSnapshot, pickupSnapshot, displaySnapshot] =
-        await Promise.all([
-          transaction.get(record),
-          transaction.get(activePickup),
-          transaction.get(displayRecord),
-        ]);
-      const current = currentSnapshot.data();
-      if (
-        current?.clockInAt.toMillis() !== expected?.clockInAt ||
-        current?.clockOutAt?.toMillis() !== expected?.clockOut?.at
-      ) {
-        throw new Error('Attendance changed before this action.');
-      }
-      if (
-        current &&
-        displaySnapshot.data()?.status !==
-          (current.clockOutAt ? 'pickedUp' : 'checkedIn')
-      ) {
-        throw new Error('The attendance display status is out of sync.');
-      }
+  await runAttendanceTransaction(control, async (transaction, controlRead) => {
+    const [controlSnapshot, currentSnapshot, pickupSnapshot, displaySnapshot] =
+      await Promise.all([
+        controlRead,
+        transaction.get(record),
+        transaction.get(activePickup),
+        transaction.get(displayRecord),
+      ]);
+    const current = currentSnapshot.data();
+    if (
+      current?.clockInAt.toMillis() !== expected?.clockInAt ||
+      current?.clockOutAt?.toMillis() !== expected?.clockOut?.at
+    ) {
+      throw new Error('Attendance changed before this action.');
+    }
+    if (
+      current &&
+      displaySnapshot.data()?.status !==
+        (current.clockOutAt ? 'pickedUp' : 'checkedIn')
+    ) {
+      throw new Error('The attendance display status is out of sync.');
+    }
 
-      if (action === 'out' && current && !current.clockOutAt) {
-        const pickupData = pickupSnapshot.data();
-        const pickupRequest =
-          pickupData?.day === day && typeof pickupData.requestId === 'string'
-            ? pickupRequestDocument(school, pickupData.requestId)
-            : undefined;
-        const pickupRequestSnapshot = pickupRequest
-          ? await transaction.get(pickupRequest)
+    if (action === 'out' && current && !current.clockOutAt) {
+      const pickupData = pickupSnapshot.data();
+      const pickupRequest =
+        pickupData?.day === day &&
+        typeof pickupData.requestId === 'string' &&
+        (pickupData.status === 'arrived' || pickupData.status === 'reported')
+          ? pickupRequestDocument(school, pickupData.requestId)
           : undefined;
-        transaction.update(record, { clockOutAt: serverTimestamp() });
-        transaction.set(displayRecord, { status: 'pickedUp' });
-        transaction.set(displayClockOut, { clockOutAt: serverTimestamp() });
-        transaction.delete(pickupEstimateDocument(school, day, studentId));
-        if (
-          pickupRequest &&
-          (pickupRequestSnapshot?.data()?.status === 'arrived' ||
-            pickupRequestSnapshot?.data()?.status === 'reported')
-        ) {
-          transaction.update(pickupRequest, {
-            status: 'completed',
-            completedAt: serverTimestamp(),
-            completedBy: actorUid,
-          });
-          transaction.delete(activePickup);
-        } else if (pickupData?.day === day) {
-          throw new Error('The active pickup request is inconsistent.');
-        }
-      } else if (action === 'in' && (!current || current.clockOutAt)) {
-        transaction.set(record, {
-          firstClockInAt: current?.firstClockInAt ?? serverTimestamp(),
-          clockInAt: serverTimestamp(),
-          clockOutAt: null,
+      if (pickupData?.day === day && !pickupRequest)
+        throw new Error('The active pickup request is inconsistent.');
+      transaction.update(record, { clockOutAt: serverTimestamp() });
+      transaction.set(displayRecord, { status: 'pickedUp' });
+      transaction.set(displayClockOut, { clockOutAt: serverTimestamp() });
+      transaction.delete(pickupEstimateDocument(school, day, studentId));
+      transaction.delete(pickupEstimateOwnerDocument(school, day, studentId));
+      if (pickupRequest) {
+        // The locked request must still be active for Firestore to accept this update.
+        transaction.update(pickupRequest, {
+          status: 'completed',
+          completedAt: serverTimestamp(),
+          completedBy: actorUid,
         });
-        transaction.set(displayRecord, { status: 'checkedIn' });
-      } else {
-        throw new Error('The attendance action is not available.');
+        transaction.delete(activePickup);
       }
-      if (controlSnapshot.exists()) {
-        const currentControl = controlSnapshot.data();
-        transaction.update(control, {
-          revision: (currentControl?.revision ?? 0) + 1,
-        });
-      } else {
-        transaction.set(control, { generation: 0, revision: 1 });
-      }
-    },
-  );
+    } else if (action === 'in' && (!current || current.clockOutAt)) {
+      transaction.set(record, {
+        firstClockInAt: current?.firstClockInAt ?? serverTimestamp(),
+        clockInAt: serverTimestamp(),
+        clockOutAt: null,
+      });
+      transaction.set(displayRecord, { status: 'checkedIn' });
+    } else {
+      throw new Error('The attendance action is not available.');
+    }
+    if (controlSnapshot.exists()) {
+      const currentControl = controlSnapshot.data();
+      transaction.update(control, {
+        revision: (currentControl?.revision ?? 0) + 1,
+      });
+    } else {
+      transaction.set(control, { generation: 0, revision: 1 });
+    }
+  });
 }
 
 export async function archiveAndResetAttendance(
@@ -322,77 +338,75 @@ export async function archiveAndResetAttendance(
 ) {
   const control = attendanceDayControl(school, day);
   const archive = attendanceArchive(school, day);
-  await runAttendanceTransaction(
-    control,
-    async (transaction, controlSnapshot) => {
-      const generation = controlSnapshot.data()?.generation ?? 0;
-      const revision = controlSnapshot.data()?.revision ?? 0;
-      if (
-        !Number.isInteger(generation) ||
-        !Number.isInteger(revision) ||
-        generation < 0 ||
-        revision < 0
-      ) {
-        throw new Error('The attendance generation is invalid.');
-      }
-      const present = await getDocsFromServer(attendanceRecords(school, day));
-      const students = await Promise.all(
-        present.docs.map(async ({ id: studentId }) => {
-          const attendance = doc(attendanceRecords(school, day), studentId);
-          const display = doc(displayAttendanceRecords(school, day), studentId);
-          const clockOut = doc(displayClockOutRecords(school, day), studentId);
-          const archived = attendanceArchiveRecord(
-            school,
-            day,
-            generation,
-            studentId,
-          );
-          const recordSnapshot = await transaction.get(attendance);
-          return {
-            studentId,
-            attendance,
-            display,
-            clockOut,
-            archived,
-            recordSnapshot,
-          };
-        }),
-      );
-      const archivedAt = serverTimestamp();
-
-      for (const student of students) {
-        if (student.recordSnapshot.exists()) {
-          transaction.set(student.archived, {
-            ...student.recordSnapshot.data(),
-            studentId: student.studentId,
-            generation,
-            archivedAt,
-            archiveSource: 'manual-reset',
-            capturedRevision: revision,
-          });
-          transaction.delete(student.attendance);
-          transaction.delete(student.display);
-          transaction.delete(student.clockOut);
-        }
-      }
-      transaction.set(
-        archive,
-        {
+  await runAttendanceTransaction(control, async (transaction, controlRead) => {
+    const controlSnapshot = await controlRead;
+    const generation = controlSnapshot.data()?.generation ?? 0;
+    const revision = controlSnapshot.data()?.revision ?? 0;
+    if (
+      !Number.isInteger(generation) ||
+      !Number.isInteger(revision) ||
+      generation < 0 ||
+      revision < 0
+    ) {
+      throw new Error('The attendance generation is invalid.');
+    }
+    const present = await getDocsFromServer(attendanceRecords(school, day));
+    const students = await Promise.all(
+      present.docs.map(async ({ id: studentId }) => {
+        const attendance = doc(attendanceRecords(school, day), studentId);
+        const display = doc(displayAttendanceRecords(school, day), studentId);
+        const clockOut = doc(displayClockOutRecords(school, day), studentId);
+        const archived = attendanceArchiveRecord(
+          school,
           day,
+          generation,
+          studentId,
+        );
+        const recordSnapshot = await transaction.get(attendance);
+        return {
+          studentId,
+          attendance,
+          display,
+          clockOut,
+          archived,
+          recordSnapshot,
+        };
+      }),
+    );
+    const archivedAt = serverTimestamp();
+
+    for (const student of students) {
+      if (student.recordSnapshot.exists()) {
+        transaction.set(student.archived, {
+          ...student.recordSnapshot.data(),
+          studentId: student.studentId,
+          generation,
           archivedAt,
           archiveSource: 'manual-reset',
-          generation,
           capturedRevision: revision,
-          archivedBy: actorUid,
-        },
-        { merge: true },
-      );
-      transaction.set(control, {
-        generation: generation + 1,
-        revision: revision + 1,
-        resetAt: archivedAt,
-        resetBy: actorUid,
-      });
-    },
-  );
+        });
+        transaction.delete(student.attendance);
+        transaction.delete(student.display);
+        transaction.delete(student.clockOut);
+      }
+    }
+    transaction.set(
+      archive,
+      {
+        day,
+        archivedAt,
+        archiveSource: 'manual-reset',
+        generation,
+        capturedRevision: revision,
+        archivedBy: actorUid,
+      },
+      { merge: true },
+    );
+    transaction.set(control, {
+      generation: generation + 1,
+      revision: revision + 1,
+      resetAt: archivedAt,
+      resetBy: actorUid,
+    });
+  });
 }

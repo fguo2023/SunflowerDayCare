@@ -99,7 +99,9 @@ export function AttendancePanel({
                   <p>{t('Awaiting clock-in', '等待签到')}</p>
                 )}
                 {entry?.parentCollectedAt !== undefined && (
-                  <p>{t('Parent reported pickup', '家长已确认接走')}</p>
+                  <p>
+                    {t('Awaiting staff confirmation', '等待工作人员确认接领')}
+                  </p>
                 )}
                 {entry?.handoffAt !== undefined && (
                   <p>

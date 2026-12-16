@@ -49,16 +49,6 @@ export function clockInChild(
   };
 }
 
-export function reportParentCollection(
-  records: DemoAttendance,
-  childId: string,
-  now: number,
-): DemoAttendance {
-  const entry = records[childId];
-  if (entry?.parentCollectedAt !== undefined || entry?.clockOut) return records;
-  return { ...records, [childId]: { ...entry, parentCollectedAt: now } };
-}
-
 export function canConfirmPickup(entry: AttendanceEntry | undefined) {
   return entry?.clockInAt !== undefined && !entry.clockOut;
 }

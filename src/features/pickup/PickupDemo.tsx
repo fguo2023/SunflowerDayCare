@@ -55,11 +55,13 @@ export type DemoPickup = {
   child: DemoChild;
   arrivedAt: Date;
   status: 'arrived' | 'cancelled' | 'completed';
+  guardianId?: string;
 };
 
 export type DemoPickupPlan = {
   child: DemoChild;
   expectedAt: Date;
+  guardianId?: string;
 };
 
 export type DemoPickupState = {
@@ -71,11 +73,17 @@ export function rescheduleDemoPickup(
   state: DemoPickupState,
   child: DemoChild,
   expectedAt: Date,
+  guardianId?: string,
 ): DemoPickupState {
+  const arrival = state.pickups.find((pickup) => pickup.child.id === child.id);
+  const plan = state.pickupPlans.find((entry) => entry.child.id === child.id);
   if (
-    state.pickups.some(
-      (pickup) => pickup.child.id === child.id && pickup.status === 'completed',
-    )
+    arrival?.status === 'completed' ||
+    (guardianId &&
+      ((arrival?.status === 'arrived' &&
+        arrival.guardianId &&
+        arrival.guardianId !== guardianId) ||
+        (plan?.guardianId && plan.guardianId !== guardianId)))
   ) {
     return state;
   }
@@ -84,7 +92,7 @@ export function rescheduleDemoPickup(
     pickups: state.pickups.filter((pickup) => pickup.child.id !== child.id),
     pickupPlans: [
       ...state.pickupPlans.filter((plan) => plan.child.id !== child.id),
-      { child, expectedAt },
+      { child, expectedAt, ...(guardianId && { guardianId }) },
     ],
   };
 }
@@ -218,60 +226,38 @@ const pickupMessages = {
   arrived: ['Arrival registered.', '已登记到达。'],
   cancelled: ['Arrival cancelled.', '已取消到达登记。'],
   completed: ['Pickup completed.', '已完成接领。'],
-  collected: [
-    'Pickup reported. Awaiting teacher clock-out.',
-    '已确认接走孩子，等待老师签退。',
-  ],
+  collected: ['Awaiting staff confirmation.', '等待工作人员确认接领。'],
 } as const;
 
-function ParentCollectionAction({
-  child,
-  onCollected,
-}: {
-  child: DemoChild;
-  onCollected: () => void;
-}) {
-  const { t } = useLocale();
-  const [confirming, setConfirming] = useState(false);
-  if (!confirming) {
-    return (
-      <button
-        className="secondary-button"
-        type="button"
-        onClick={() => setConfirming(true)}
-      >
-        {t('I picked up my child', '我已接走孩子')}
-      </button>
-    );
-  }
-  return (
-    <div className="pickup-time-confirmation">
-      <p>
-        {t(
-          `Have you picked up ${child.name}?`,
-          `您已经接走 ${child.name} 了吗？`,
-        )}
-      </p>
-      <div className="pickup-time-buttons">
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => setConfirming(false)}
-        >
-          {t('Cancel', '取消')}
-        </button>
-        <button className="primary-button" type="button" onClick={onCollected}>
-          {t('Confirm picked up', '确认已接走')}
-        </button>
-      </div>
-    </div>
-  );
-}
+export type ParentPickupActionStatus =
+  'saving' | 'waiting' | 'saved' | 'failed' | 'already-handled';
+
+const pickupActionMessages = {
+  saving: ['Saving pickup update…', '正在保存接领更新…'],
+  waiting: [
+    'Still waiting for school confirmation. You can keep choosing a time.',
+    '仍在等园所确认。期间可以继续选择时间。',
+  ],
+  saved: [
+    'The school service confirmed your pickup update.',
+    '园所服务已确认接领更新。',
+  ],
+  'already-handled': [
+    'A pickup update already exists. The original stays in effect.',
+    '已有接领安排，原登记继续有效。',
+  ],
+  failed: [
+    'The pickup update was not confirmed. Check the current status before trying again.',
+    '接领更新未获确认，请先检查当前状态再重试。',
+  ],
+} as const;
 
 export type ParentPickupChild = {
   child: DemoChild;
   status: keyof typeof pickupMessages | undefined;
   pickupTime: Date | null;
+  actionStatus?: ParentPickupActionStatus;
+  otherGuardianPickup?: 'arrived' | 'reported';
 };
 
 function ParentPickupCard({
@@ -279,18 +265,21 @@ function ParentPickupCard({
   status,
   pickupTime,
   onArrive,
-  onCollected,
   onCancel,
   onSavePickupTime,
+  actionStatus,
+  otherGuardianPickup,
+  maxMinutes,
 }: ParentPickupChild & {
   onArrive: () => void;
-  onCollected: () => void;
   onCancel: () => void;
-  onSavePickupTime: (time: Date) => void;
+  onSavePickupTime: (time: Date, minutes: number) => void;
+  maxMinutes?: number;
 }) {
   const { t, localize } = useLocale();
   const childHeadingId = useId();
   const canUpdatePickup = status !== 'completed' && status !== 'collected';
+  const busy = actionStatus === 'saving' || actionStatus === 'waiting';
 
   return (
     <section className="panel parent-panel" aria-labelledby={childHeadingId}>
@@ -299,10 +288,22 @@ function ParentPickupCard({
       </header>
       <div className="parent-actions">
         <p className="pickup-status" role="status">
-          {status
-            ? localize(pickupMessages[status])
-            : t('Ready when you arrive.', '到园后可登记到达。')}
+          {otherGuardianPickup === 'arrived'
+            ? t('Another caregiver has arrived.', '另一位家长已登记到达。')
+            : otherGuardianPickup === 'reported'
+              ? localize(pickupMessages.collected)
+              : status
+                ? localize(pickupMessages[status])
+                : t('Ready when you arrive.', '到园后可登记到达。')}
         </p>
+        {actionStatus && (
+          <p
+            className="pickup-status"
+            role={actionStatus === 'failed' ? 'alert' : 'status'}
+          >
+            {localize(pickupActionMessages[actionStatus])}
+          </p>
+        )}
         {canUpdatePickup && (
           <div className="board-links">
             {status === 'arrived' ? (
@@ -310,6 +311,7 @@ function ParentPickupCard({
                 className="secondary-button"
                 type="button"
                 onClick={onCancel}
+                disabled={busy}
               >
                 {t('Cancel arrival', '取消到达登记')}
               </button>
@@ -318,11 +320,11 @@ function ParentPickupCard({
                 className="primary-button"
                 type="button"
                 onClick={onArrive}
+                disabled={busy}
               >
                 {t('I’m here', '我到了')}
               </button>
             )}
-            <ParentCollectionAction child={child} onCollected={onCollected} />
           </div>
         )}
       </div>
@@ -331,6 +333,8 @@ function ParentPickupCard({
           value={status === 'arrived' ? null : pickupTime}
           arrived={status === 'arrived'}
           onSave={onSavePickupTime}
+          busy={busy}
+          maxMinutes={maxMinutes}
         />
       )}
     </section>
@@ -344,12 +348,12 @@ export function ParentView({
   profile,
   onSaveProfile,
   onArrive,
-  onCollected,
   onCancel,
   onSavePickupTime,
   testParentName,
   showProfileInitially = false,
   profileServerBacked = false,
+  maxPickupMinutes,
 }: {
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
@@ -357,12 +361,12 @@ export function ParentView({
   profile?: ParentProfileDetails;
   onSaveProfile: (profile: ParentProfileDetails) => void;
   onArrive: (child: DemoChild) => void;
-  onCollected: (childId: string) => void;
   onCancel: (childId: string) => void;
-  onSavePickupTime: (child: DemoChild, time: Date) => void;
+  onSavePickupTime: (child: DemoChild, time: Date, minutes: number) => void;
   testParentName?: string;
   showProfileInitially?: boolean;
   profileServerBacked?: boolean;
+  maxPickupMinutes?: number;
 }) {
   const { t } = useLocale();
   const Heading = testParentName ? 'h2' : 'h1';
@@ -438,9 +442,11 @@ export function ParentView({
                 key={child.id}
                 {...pickupChild}
                 onArrive={() => onArrive(child)}
-                onCollected={() => onCollected(child.id)}
                 onCancel={() => onCancel(child.id)}
-                onSavePickupTime={(time) => onSavePickupTime(child, time)}
+                onSavePickupTime={(time, minutes) =>
+                  onSavePickupTime(child, time, minutes)
+                }
+                maxMinutes={maxPickupMinutes}
               />
             );
           })}
@@ -472,6 +478,8 @@ type PickupClockOut = {
   records: DemoAttendance;
   onClockOut: (childId: string, makeUpCheckIn?: boolean) => void;
   allowMakeUpOnConfirm?: boolean;
+  pendingActions?: ReadonlyMap<string, 'in' | 'out'>;
+  confirmedClockOuts?: ReadonlyMap<string, number>;
 };
 
 function PickupCardAction({
@@ -488,6 +496,17 @@ function PickupCardAction({
   expected?: boolean;
 }) {
   const { t } = useLocale();
+  const pending = pickupClockOut?.pendingActions?.get(child.id);
+  if (pending) {
+    return (
+      <p className="pickup-status" role="status">
+        {pending === 'out'
+          ? t('Saving clock-out…', '正在保存签退…')
+          : t('Saving check-in…', '正在保存签到…')}
+      </p>
+    );
+  }
+
   const needsCheckIn = makeUpCheckIn?.ids.has(child.id) ?? false;
   const canMakeUpOnConfirm =
     expected && needsCheckIn && pickupClockOut?.allowMakeUpOnConfirm !== false;
@@ -601,8 +620,14 @@ export function PickupBoard({
   pickupClockOut?: PickupClockOut;
 }) {
   const { t } = useLocale();
-  const isPending = ({ child }: { child: DemoChild }) =>
-    !pickupClockOut?.records[child.id]?.clockOut;
+  const isPending = ({ child }: { child: DemoChild }) => {
+    const record = pickupClockOut?.records[child.id];
+    return (
+      !record?.clockOut &&
+      (record?.clockInAt === undefined ||
+        pickupClockOut?.confirmedClockOuts?.get(child.id) !== record.clockInAt)
+    );
+  };
   const pendingArrivals = queue.filter(isPending);
   const pendingUpcoming = upcoming.filter(isPending);
   const pendingReports = reportedPickups.filter(isPending);
@@ -615,7 +640,7 @@ export function PickupBoard({
           aria-labelledby="reported-pickups-heading"
         >
           <h3 id="reported-pickups-heading">
-            {t('Parent reported pickup', '家长已确认接走')}
+            {t(...pickupMessages.collected)}
           </h3>
           <ol
             className="teacher-grid"

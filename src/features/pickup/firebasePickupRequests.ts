@@ -1,6 +1,8 @@
+import { FirebaseError } from 'firebase/app';
 import {
   collection,
   doc,
+  getDocFromServer,
   onSnapshot,
   query,
   runTransaction,
@@ -8,11 +10,19 @@ import {
   Timestamp,
   where,
   type DocumentReference,
+  type Transaction,
 } from 'firebase/firestore';
 import { studentDisplayLabel } from '../attendance/studentDisplayLabel';
 import { studentName } from '../attendance/studentName';
 import type { DemoAttendance } from '../attendance/demoAttendance';
-import { pickupEstimateDocument } from './firebasePickupEstimates';
+import {
+  pickupEstimateDocument,
+  pickupEstimateOwnerDocument,
+} from './firebasePickupEstimates';
+
+export class PickupAlreadyHandledError extends Error {}
+
+export type SharedPickup = Pick<ActivePickup, 'requestId' | 'status'>;
 
 export type ActivePickup = {
   studentId: string;
@@ -68,6 +78,70 @@ function pickupRequests(school: DocumentReference) {
 
 function activePickup(school: DocumentReference, studentId: string) {
   return doc(activePickups(school), studentId);
+}
+
+export function watchSharedPickup(
+  school: DocumentReference,
+  day: string,
+  studentId: string,
+  onPickup: (pickup: SharedPickup | undefined) => void,
+) {
+  return onSnapshot(
+    activePickup(school, studentId),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.metadata.hasPendingWrites) return;
+      const data = snapshot.data();
+      onPickup(
+        !snapshot.metadata.fromCache &&
+          data?.day === day &&
+          typeof data.requestId === 'string' &&
+          (data.status === 'arrived' || data.status === 'reported')
+          ? { requestId: data.requestId, status: data.status }
+          : undefined,
+      );
+    },
+    () => onPickup(undefined),
+  );
+}
+
+function permissionDenied(error: unknown) {
+  return error instanceof FirebaseError && error.code === 'permission-denied';
+}
+
+async function readOwnPickupRecord(
+  transaction: Transaction,
+  record: DocumentReference,
+) {
+  try {
+    return (await transaction.get(record)).data();
+  } catch (error) {
+    if (permissionDenied(error)) throw new PickupAlreadyHandledError();
+    throw error;
+  }
+}
+
+async function writePickupRequest(
+  lock: DocumentReference,
+  day: string,
+  requestId: string,
+  write: (transaction: Transaction) => Promise<void>,
+) {
+  try {
+    await runTransaction(lock.firestore, write);
+  } catch (error) {
+    if (permissionDenied(error)) {
+      const after = (
+        await getDocFromServer(lock).catch(() => undefined)
+      )?.data();
+      if (after?.day === day && after.requestId !== requestId) {
+        throw new PickupAlreadyHandledError(
+          'An active pickup already exists for this student.',
+        );
+      }
+    }
+    throw error;
+  }
 }
 
 export function pickupRequestDocument(
@@ -218,17 +292,18 @@ export async function submitPickupArrival(
   studentId: string,
   guardianUid: string,
 ) {
-  const db = school.firestore;
   const request = doc(pickupRequests(school));
   const lock = activePickup(school, studentId);
   const student = doc(school, 'students', studentId);
-  await runTransaction(db, async (transaction) => {
+  await writePickupRequest(lock, day, request.id, async (transaction) => {
     const [existingLock, studentSnapshot] = await Promise.all([
       transaction.get(lock),
       transaction.get(student),
     ]);
     if (existingLock.exists() && existingLock.data().day === day) {
-      throw new Error('An active pickup already exists for this student.');
+      throw new PickupAlreadyHandledError(
+        'An active pickup already exists for this student.',
+      );
     }
     const data = studentSnapshot.data();
     if (data?.active !== true || typeof data.displayName !== 'string') {
@@ -284,104 +359,72 @@ export async function cancelPickupArrival(
   });
 }
 
-export async function reportPickupCollected(
+export async function submitPickupEstimate(
   school: DocumentReference,
   day: string,
   studentId: string,
-  guardianUid: string,
-) {
-  const lock = activePickup(school, studentId);
-  const request = doc(pickupRequests(school));
-  const student = doc(school, 'students', studentId);
-  await runTransaction(school.firestore, async (transaction) => {
-    const [currentLock, studentSnapshot] = await Promise.all([
-      transaction.get(lock),
-      transaction.get(student),
-    ]);
-    const data = studentSnapshot.data();
-    if (data?.active !== true || typeof data.displayName !== 'string') {
-      throw new Error('The student is not active.');
-    }
-    const existing = currentLock.data();
-    const existingRequest =
-      existing?.day === day && typeof existing.requestId === 'string'
-        ? pickupRequestDocument(school, existing.requestId)
-        : undefined;
-    const existingRequestSnapshot = existingRequest
-      ? await transaction.get(existingRequest)
-      : undefined;
-    if (existingRequestSnapshot?.data()?.guardianUid !== guardianUid) {
-      if (existing?.day === day) {
-        throw new Error('The active pickup belongs to another caregiver.');
-      }
-      transaction.set(request, {
-        day,
-        studentId,
-        guardianUid,
-        status: 'reported',
-        parentCollectedAt: serverTimestamp(),
-      });
-      transaction.set(lock, {
-        day,
-        requestId: request.id,
-        studentId,
-        label: studentDisplayLabel(
-          studentName(data.displayName, data.preferredName),
-        ),
-        status: 'reported',
-        parentCollectedAt: serverTimestamp(),
-      });
-      return;
-    }
-    if (
-      !existingRequestSnapshot ||
-      existingRequestSnapshot.data()?.status !== 'arrived' ||
-      existingRequestSnapshot.data()?.parentCollectedAt
-    )
-      throw new Error('The pickup report is no longer available.');
-    transaction.update(existingRequest!, {
-      status: 'reported',
-      parentCollectedAt: serverTimestamp(),
-    });
-    transaction.update(lock, {
-      status: 'reported',
-      parentCollectedAt: serverTimestamp(),
-    });
-  });
-}
-
-export async function replaceArrivalWithEstimate(
-  school: DocumentReference,
-  day: string,
-  studentId: string,
-  requestId: string,
   guardianUid: string,
   minutes: number,
 ) {
   const lock = activePickup(school, studentId);
-  const request = pickupRequestDocument(school, requestId);
   const estimate = pickupEstimateDocument(school, day, studentId);
-  await runTransaction(school.firestore, async (transaction) => {
-    const [currentLock, currentRequest] = await Promise.all([
-      transaction.get(lock),
-      transaction.get(request),
-    ]);
-    if (
-      !currentLock.exists() ||
-      currentLock.data().day !== day ||
-      currentLock.data().requestId !== requestId ||
-      currentRequest.data()?.status !== 'arrived' ||
-      currentRequest.data()?.guardianUid !== guardianUid
-    )
-      throw new Error('The active pickup cannot be changed.');
-    transaction.update(request, {
-      status: 'cancelled',
-      cancelledAt: serverTimestamp(),
+  const owner = pickupEstimateOwnerDocument(school, day, studentId);
+  try {
+    await runTransaction(school.firestore, async (transaction) => {
+      const [lockSnapshot, estimateSnapshot] = await Promise.all([
+        transaction.get(lock),
+        transaction.get(estimate),
+      ]);
+      const currentLock = lockSnapshot.data();
+      const claimed = estimateSnapshot.data()?.claimed === true;
+      if (
+        claimed &&
+        (await readOwnPickupRecord(transaction, owner))?.guardianUid !==
+          guardianUid
+      )
+        throw new PickupAlreadyHandledError();
+      if (currentLock?.day === day) {
+        if (
+          currentLock.status !== 'arrived' ||
+          typeof currentLock.requestId !== 'string'
+        )
+          throw new PickupAlreadyHandledError(
+            'The active pickup cannot be changed.',
+          );
+
+        const request = pickupRequestDocument(school, currentLock.requestId);
+        const currentRequest = await readOwnPickupRecord(transaction, request);
+        if (
+          currentRequest?.status !== 'arrived' ||
+          currentRequest.guardianUid !== guardianUid ||
+          currentRequest.day !== day ||
+          currentRequest.studentId !== studentId
+        )
+          throw new PickupAlreadyHandledError();
+
+        transaction.update(request, {
+          status: 'cancelled',
+          cancelledAt: serverTimestamp(),
+        });
+        transaction.delete(lock);
+      }
+      if (!claimed) transaction.set(owner, { guardianUid });
+      transaction.set(estimate, {
+        minutes,
+        submittedAt: serverTimestamp(),
+        claimed: true,
+      });
     });
-    transaction.delete(lock);
-    transaction.set(estimate, {
-      minutes,
-      submittedAt: serverTimestamp(),
-    });
-  });
+  } catch (error) {
+    if (permissionDenied(error)) {
+      const current = await getDocFromServer(estimate).catch(() => undefined);
+      if (
+        current?.data()?.claimed === true &&
+        (await getDocFromServer(owner).then(() => false, permissionDenied))
+      ) {
+        throw new PickupAlreadyHandledError();
+      }
+    }
+    throw error;
+  }
 }

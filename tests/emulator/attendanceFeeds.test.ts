@@ -354,6 +354,100 @@ test('simultaneous teacher check-ins commit once and direct duplicate writes are
   );
 });
 
+test('staff can complete two separate pickups and an inconsistent request cannot partially sign out', async () => {
+  const schoolId = 'queue-checkout';
+  const studentIds = ['first-child', 'second-child', 'missing-request'];
+  const clockInAt = Timestamp.fromMillis(1_000);
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const batch = writeBatch(school.firestore);
+    batch.set(school, { active: true });
+    batch.set(doc(school, 'members', 'TEACHER'), {
+      active: true,
+      role: 'TEACHER',
+    });
+    batch.set(doc(school, 'attendanceDays', day), {
+      generation: 0,
+      revision: 1,
+    });
+    for (const studentId of studentIds) {
+      batch.set(doc(school, 'students', studentId), {
+        active: true,
+        displayName: 'Sample Student',
+      });
+      batch.set(doc(school, 'displayRoster', studentId), {
+        active: true,
+        label: 'Sample S.',
+      });
+      batch.set(doc(school, 'attendanceDays', day, 'records', studentId), {
+        firstClockInAt: clockInAt,
+        clockInAt,
+        clockOutAt: null,
+      });
+      batch.set(
+        doc(school, 'displayAttendanceDays', day, 'records', studentId),
+        { status: 'checkedIn' },
+      );
+      batch.set(doc(school, 'activePickups', studentId), {
+        day,
+        studentId,
+        requestId: studentId,
+        label: 'Sample S.',
+        status: 'arrived',
+        arrivedAt: clockInAt,
+      });
+      if (studentId !== 'missing-request') {
+        batch.set(doc(school, 'pickupRequests', studentId), {
+          day,
+          studentId,
+          guardianUid: 'PARENT',
+          status: 'arrived',
+          arrivedAt: clockInAt,
+        });
+      }
+    }
+    await batch.commit();
+  });
+  const db = environment
+    .authenticatedContext('TEACHER', { email_verified: true })
+    .firestore();
+  const school = doc(db, 'schools', schoolId);
+  const checkout = (studentId: string) =>
+    saveAttendance(
+      school,
+      day,
+      studentId,
+      'out',
+      { clockInAt: clockInAt.toMillis() },
+      'TEACHER',
+    );
+
+  await Promise.all(studentIds.slice(0, 2).map(checkout));
+  for (const studentId of studentIds.slice(0, 2)) {
+    expect(
+      (await getDocFromServer(doc(school, 'pickupRequests', studentId))).data(),
+    ).toMatchObject({ status: 'completed', completedBy: 'TEACHER' });
+    expect(
+      (
+        await getDocFromServer(doc(school, 'activePickups', studentId))
+      ).exists(),
+    ).toBe(false);
+  }
+  await expect(checkout('missing-request')).rejects.toBeDefined();
+  expect(
+    (
+      await getDocFromServer(
+        doc(school, 'attendanceDays', day, 'records', 'missing-request'),
+      )
+    ).data()?.clockOutAt,
+  ).toBeNull();
+  expect(
+    (
+      await getDocFromServer(doc(school, 'activePickups', 'missing-request'))
+    ).exists(),
+  ).toBe(true);
+});
+
 test('a classroom reset preserves all twelve attendance records and clears their display projections', async () => {
   const schoolPath = ['schools', 'classroom-reset'] as const;
   const ids = Array.from({ length: 12 }, (_, index) => `student-${index}`);
@@ -960,6 +1054,34 @@ test('a parent can plan another pickup only after staff check the child in again
 
 afterAll(async () => {
   await environment?.cleanup();
+});
+
+test('the display receives confirmed attendance without waiting for an unreadable student', async () => {
+  const db = environment
+    .authenticatedContext('DISPLAY', { email_verified: true })
+    .firestore();
+  const school = doc(db, 'schools', schoolId);
+  const updates = vi.fn();
+  const errors = vi.fn();
+  const stop = watchDisplayAttendance(
+    school,
+    day,
+    ['active', 'inactive', 'absent'],
+    updates,
+    errors,
+    { progressive: true },
+  );
+  try {
+    await vi.waitFor(() => {
+      expect(updates).toHaveBeenLastCalledWith(
+        { active: { firstClockInAt: 1, clockInAt: 1 } },
+        new Set(['active', 'absent']),
+      );
+      expect(errors).toHaveBeenCalledOnce();
+    });
+  } finally {
+    stop();
+  }
 });
 
 test('school staff and display can subscribe to their current-day feeds', async () => {

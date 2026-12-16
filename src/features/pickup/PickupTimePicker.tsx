@@ -23,11 +23,13 @@ function CustomMinutesEditor({
   onConfirm,
   onCancel,
   maxMinutes,
+  busy,
 }: {
   value: Date | null;
   onConfirm: (minutes: number) => void;
   onCancel: () => void;
   maxMinutes: number;
+  busy: boolean;
 }) {
   const { t } = useLocale();
   const [minutes, setMinutes] = useState(() =>
@@ -36,7 +38,7 @@ function CustomMinutesEditor({
           maxMinutes,
           Math.max(1, pickupMinutesRemaining(value, Date.now())),
         )
-      : 15,
+      : Math.min(15, maxMinutes),
   );
   const stepperRef = useRef<HTMLDivElement>(null);
 
@@ -83,8 +85,8 @@ function CustomMinutesEditor({
         <button className="secondary-button" type="button" onClick={onCancel}>
           {t('Cancel', '取消')}
         </button>
-        <button className="primary-button" type="submit">
-          {t('Start countdown', '开始倒计时')}
+        <button className="primary-button" type="submit" disabled={busy}>
+          {t('Confirm countdown', '确认倒计时')}
         </button>
       </div>
     </form>
@@ -160,7 +162,7 @@ export function PickupTimePicker({
 
       {selection !== 'custom' && (
         <>
-          <fieldset className="pickup-presets" disabled={busy}>
+          <fieldset className="pickup-presets">
             <legend>
               {t('How many minutes until you arrive?', '您还有几分钟到园？')}
             </legend>
@@ -189,8 +191,8 @@ export function PickupTimePicker({
               <h4 id={confirmationHeadingId}>
                 {arrived
                   ? t(
-                      `Replace the arrival with a ${selection}-minute countdown?`,
-                      `将到园登记改为 ${selection} 分钟倒计时？`,
+                      `Cancel the arrival and start a ${selection}-minute countdown?`,
+                      `取消到达登记，并开始 ${selection} 分钟倒计时？`,
                     )
                   : value
                     ? t(
@@ -226,7 +228,6 @@ export function PickupTimePicker({
             ref={customButtonRef}
             className="secondary-button pickup-custom-button"
             type="button"
-            disabled={busy}
             onClick={() => {
               presetButtonRef.current = null;
               setSelection('custom');
@@ -241,6 +242,7 @@ export function PickupTimePicker({
         <CustomMinutesEditor
           value={value}
           maxMinutes={maxMinutes}
+          busy={busy}
           onConfirm={startCountdown}
           onCancel={closeEditor}
         />

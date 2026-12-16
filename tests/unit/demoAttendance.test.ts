@@ -6,7 +6,6 @@ import {
   clockOutChild,
   confirmPickup,
   keepParentCollection,
-  reportParentCollection,
 } from '../../src/features/attendance/demoAttendance';
 import {
   loadAttendanceForDay,
@@ -145,23 +144,17 @@ test('makes up a missed check-in and clocks out atomically after teacher confirm
   );
 });
 
-test('the parent report stays separate from attendance and survives a late make-up check-in', () => {
-  const reported = reportParentCollection({}, 'avery', 2_000);
-  expect(reported.avery).toEqual({ parentCollectedAt: 2_000 });
+test('a legacy pickup report stays separate from attendance during a late make-up check-in', () => {
+  const reported = { avery: { parentCollectedAt: 2_000 } };
   expect(awaitingClockOut(reported.avery, false, undefined, 3_000)).toBe(false);
   expect(clockOutChild(reported, 'avery', 3_000)).toBe(reported);
-  expect(reportParentCollection(reported, 'avery', 3_000)).toBe(reported);
   const madeUp = clockInChild(reported, 'avery', 3_000);
   expect(awaitingClockOut(madeUp.avery, false, undefined, 4_000)).toBe(true);
   expect(madeUp.avery).toEqual({ clockInAt: 3_000, parentCollectedAt: 2_000 });
 });
 
 test('only the staff confirmation writes the clock-out, and a new visit starts fresh', () => {
-  const reported = reportParentCollection(
-    clockInChild({}, 'avery', 1_000),
-    'avery',
-    2_000,
-  );
+  const reported = { avery: { clockInAt: 1_000, parentCollectedAt: 2_000 } };
   const signedOut = clockOutChild(reported, 'avery', 7_200_000);
   expect(signedOut.avery).toEqual({
     clockInAt: 1_000,
@@ -172,7 +165,6 @@ test('only the staff confirmation writes the clock-out, and a new visit starts f
   expect(awaitingClockOut(signedOut.avery, true, undefined, 7_300_000)).toBe(
     false,
   );
-  expect(reportParentCollection(signedOut, 'avery', 7_300_000)).toBe(signedOut);
   expect(clockOutChild(signedOut, 'avery', 7_300_000)).toBe(signedOut);
   expect(clockInChild(signedOut, 'avery', 7_300_000).avery).toEqual({
     clockInAt: 7_300_000,

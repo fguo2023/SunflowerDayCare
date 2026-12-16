@@ -13,18 +13,21 @@ import { watchDisplayAttendance } from '../attendance/firebaseAttendance';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
   maximumPickupMinutes,
-  submitPickupEstimate,
+  watchOwnPickupEstimates,
   watchPickupEstimate,
+  type PickupEstimate,
 } from './firebasePickupEstimates';
 import {
   cancelPickupArrival,
   hasPickupReopened,
   parentPickupStatus,
-  replaceArrivalWithEstimate,
-  reportPickupCollected,
+  PickupAlreadyHandledError,
   submitPickupArrival,
+  submitPickupEstimate,
   watchParentPickupStates,
+  watchSharedPickup,
   type ParentPickupState,
+  type SharedPickup,
 } from './firebasePickupRequests';
 import {
   saveParentAccount,
@@ -35,7 +38,7 @@ import {
 import { watchParentContact, type ParentContact } from './parentContact';
 import { PhoneInput } from './PhoneInput';
 import { ParentView, createFamilyChild } from './PickupDemo';
-import type { ParentPickupChild } from './PickupDemo';
+import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
 
 const db = emulatorBrowser.firestore;
@@ -286,16 +289,24 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   const [pickupStates, setPickupStates] =
     useState<ReadonlyMap<string, ParentPickupState>>();
   const [estimates, setEstimates] =
-    useState<ReadonlyMap<string, Date | null>>();
+    useState<ReadonlyMap<string, PickupEstimate | null>>();
+  const [ownEstimateIds, setOwnEstimateIds] = useState<ReadonlySet<string>>();
+  const [sharedPickups, setSharedPickups] = useState<
+    ReadonlyMap<string, SharedPickup>
+  >(new Map());
   const [attendance, setAttendance] = useState<DemoAttendance>();
   const [reopenedRequests, setReopenedRequests] = useState<
     ReadonlyMap<string, string>
   >(new Map());
   const [failed, setFailed] = useState(false);
-  const [actionStatus, setActionStatus] = useState<
-    'saving' | 'saved' | 'failed'
-  >();
-  const saving = useRef(false);
+  const [pickupActions, setPickupActions] = useState(
+    () => new Map<string, ParentPickupActionStatus>(),
+  );
+  const saving = useRef(new Set<string>());
+  const studentIdsKey = children
+    ?.map(({ id }) => id)
+    .sort()
+    .join('/');
 
   useEffect(() => {
     const fail = () => setFailed(true);
@@ -328,20 +339,38 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   }, [uid]);
 
   useEffect(() => {
-    if (!children) return;
     setPickupStates(undefined);
-    setEstimates(undefined);
-    setAttendance(undefined);
-    const stopStates = watchParentPickupStates(
+    setOwnEstimateIds(undefined);
+    const stopPickupStates = watchParentPickupStates(
       school,
       uid,
       day,
       setPickupStates,
       () => setFailed(true),
     );
-    const estimateValues = new Map<string, Date | null>();
-    if (children.length === 0) setEstimates(estimateValues);
-    const stopEstimates = children.map(({ id }) =>
+    const stopOwners = watchOwnPickupEstimates(
+      school,
+      day,
+      uid,
+      setOwnEstimateIds,
+      () => setOwnEstimateIds(undefined),
+    );
+    return () => {
+      stopPickupStates();
+      stopOwners();
+    };
+  }, [day, uid]);
+
+  useEffect(() => {
+    setEstimates(undefined);
+    setAttendance(undefined);
+    setSharedPickups(new Map());
+    if (studentIdsKey === undefined) return;
+    const studentIds = studentIdsKey ? studentIdsKey.split('/') : [];
+    const estimateValues = new Map<string, PickupEstimate | null>();
+    const shared = new Map<string, SharedPickup>();
+    if (studentIds.length === 0) setEstimates(estimateValues);
+    const stopEstimates = studentIds.map((id) =>
       watchPickupEstimate(
         school,
         day,
@@ -354,19 +383,26 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
         () => setFailed(true),
       ),
     );
+    const stopSharedPickups = studentIds.map((id) =>
+      watchSharedPickup(school, day, id, (pickup) => {
+        if (pickup) shared.set(id, pickup);
+        else if (!shared.delete(id)) return;
+        setSharedPickups(new Map(shared));
+      }),
+    );
     const stopAttendance = watchDisplayAttendance(
       school,
       day,
-      children.map(({ id }) => id),
+      studentIds,
       setAttendance,
       () => setFailed(true),
     );
     return () => {
-      stopStates();
       stopEstimates.forEach((stop) => stop());
+      stopSharedPickups.forEach((stop) => stop());
       stopAttendance();
     };
-  }, [children, day, uid]);
+  }, [studentIdsKey, day]);
 
   useEffect(() => {
     let active = true;
@@ -448,6 +484,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
     const child = studentsById.get(id);
     if (!child) return [];
     const pickup = pickupStates.get(id);
+    const shared = sharedPickups.get(id);
     return [
       {
         child,
@@ -456,22 +493,52 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
           attendance[id],
           reopenedRequests.get(id),
         ),
-        pickupTime: estimates.get(id) ?? null,
+        pickupTime: estimates.get(id)?.expectedAt ?? null,
+        otherGuardianPickup:
+          shared && shared.requestId !== pickup?.requestId
+            ? shared.status
+            : undefined,
+        actionStatus: pickupActions.get(`${day}/${id}`),
       },
     ];
   });
 
-  async function perform(action: () => Promise<unknown>) {
-    if (saving.current) return;
-    saving.current = true;
-    setActionStatus('saving');
+  async function perform(
+    studentId: string,
+    action: () => Promise<unknown>,
+    updatesCountdown = false,
+  ) {
+    const key = `${day}/${studentId}`;
+    if (saving.current.has(key)) return;
+    const setStatus = (status: ParentPickupActionStatus) =>
+      setPickupActions((current) => new Map(current).set(key, status));
+    const shared = sharedPickups.get(studentId);
+    if (
+      (shared &&
+        shared.requestId !== pickupStates?.get(studentId)?.requestId) ||
+      (updatesCountdown &&
+        estimates?.get(studentId)?.claimed &&
+        ownEstimateIds &&
+        !ownEstimateIds.has(studentId))
+    ) {
+      setStatus('already-handled');
+      return;
+    }
+    saving.current.add(key);
+    setStatus('saving');
+    const wait = window.setTimeout(() => setStatus('waiting'), 3_000);
     try {
       await action();
-      setActionStatus('saved');
-    } catch {
-      setActionStatus('failed');
+      setStatus('saved');
+    } catch (error) {
+      setStatus(
+        error instanceof PickupAlreadyHandledError
+          ? 'already-handled'
+          : 'failed',
+      );
     } finally {
-      saving.current = false;
+      window.clearTimeout(wait);
+      saving.current.delete(key);
     }
   }
 
@@ -509,62 +576,26 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
         profileServerBacked
         onSaveProfile={(details) => saveParentAccount(school, uid, details)}
         onArrive={(child) =>
-          void perform(() => submitPickupArrival(school, day, child.id, uid))
-        }
-        onCollected={(childId) =>
-          void perform(() => {
-            const child = studentsById.get(childId);
-            if (!child) throw new Error('The student is not authorized.');
-            return reportPickupCollected(school, day, child.id, uid);
-          })
+          void perform(child.id, () =>
+            submitPickupArrival(school, day, child.id, uid),
+          )
         }
         onCancel={(childId) =>
-          void perform(() => {
+          void perform(childId, () => {
             const requestId = pickupStates.get(childId)?.requestId;
             if (!requestId) throw new Error('The arrival is no longer active.');
             return cancelPickupArrival(school, childId, requestId, uid);
           })
         }
-        onSavePickupTime={(child, time) =>
-          void perform(() => {
-            const minutes = Math.min(
-              maximumPickupMinutes,
-              Math.max(1, Math.ceil((time.getTime() - Date.now()) / 60_000)),
-            );
-            const pickup = pickupStates.get(child.id);
-            if (pickup?.status === 'arrived' && pickup.requestId) {
-              return replaceArrivalWithEstimate(
-                school,
-                day,
-                child.id,
-                pickup.requestId,
-                uid,
-                minutes,
-              );
-            }
-            return submitPickupEstimate(school, day, child.id, minutes);
-          })
+        maxPickupMinutes={maximumPickupMinutes}
+        onSavePickupTime={(child, _time, minutes) =>
+          void perform(
+            child.id,
+            () => submitPickupEstimate(school, day, child.id, uid, minutes),
+            true,
+          )
         }
       />
-      {actionStatus === 'saving' && (
-        <p role="status">{t('Saving pickup update…', '正在保存接领更新…')}</p>
-      )}
-      {actionStatus === 'saved' && (
-        <p role="status">
-          {t(
-            'The school service confirmed your pickup update.',
-            '园所服务已确认接领更新。',
-          )}
-        </p>
-      )}
-      {actionStatus === 'failed' && (
-        <p role="alert">
-          {t(
-            'The pickup update was not confirmed. Check the current status before trying again.',
-            '接领更新未获确认，请先检查当前状态再重试。',
-          )}
-        </p>
-      )}
     </>
   );
 }

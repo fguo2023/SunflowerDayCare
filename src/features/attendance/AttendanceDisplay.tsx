@@ -18,6 +18,9 @@ export function AttendanceDisplay({
   upcoming,
   embedded = false,
   lastClockOuts,
+  confirmedAttendance,
+  syncStatus,
+  onReconnect,
 }: {
   roster: DisplayChild[];
   records: DemoAttendance;
@@ -29,12 +32,24 @@ export function AttendanceDisplay({
   upcoming: { child: DisplayChild; expectedAt: Date }[];
   embedded?: boolean;
   lastClockOuts?: ReadonlyMap<string, number>;
+  confirmedAttendance?: ReadonlySet<string>;
+  syncStatus?: 'loading' | 'failed';
+  onReconnect?: () => void;
 }) {
   const { t, localize } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
   const now = usePickupClock();
+  const confirmed = (child: DisplayChild) =>
+    confirmedAttendance === undefined || confirmedAttendance.has(child.id);
+  const waiting = roster.filter((child) => !confirmed(child));
   const { rows, byStatus, arrivalsByChild, estimatesByChild } =
-    buildAttendanceRoster(roster, records, arrivals, upcoming, now);
+    buildAttendanceRoster(
+      roster.filter(confirmed),
+      records,
+      arrivals.filter(({ child }) => confirmed(child)),
+      upcoming.filter(({ child }) => confirmed(child)),
+      now,
+    );
 
   return (
     <section className="tv-attendance" aria-labelledby="tv-attendance-heading">
@@ -45,19 +60,51 @@ export function AttendanceDisplay({
         <ul
           className="tv-attendance-counts"
           role="list"
-          aria-label={t('Attendance totals', '考勤统计')}
+          aria-label={
+            waiting.length
+              ? t('Confirmed attendance totals', '已确认的考勤统计')
+              : t('Attendance totals', '考勤统计')
+          }
         >
-          {attendanceGroups
-            .filter(
-              ({ key }) =>
-                (key !== 'needsCheckIn' && key !== 'awaitingClockOut') ||
-                byStatus[key].length > 0,
-            )
-            .map(({ key, label }) => (
-              <li data-status={key} key={key}>
-                {localize(label)} <strong>{byStatus[key].length}</strong>
-              </li>
-            ))}
+          {(waiting.length === 0 || rows.length > 0) &&
+            attendanceGroups
+              .filter(
+                ({ key }) =>
+                  (key !== 'needsCheckIn' && key !== 'awaitingClockOut') ||
+                  byStatus[key].length > 0,
+              )
+              .map(({ key, label }) => (
+                <li data-status={key} key={key}>
+                  {localize(label)} <strong>{byStatus[key].length}</strong>
+                </li>
+              ))}
+          {syncStatus === 'loading' && (
+            <li>
+              <span role="status">
+                {t(
+                  'Syncing attendance and pickup updates…',
+                  '正在同步考勤和接领信息…',
+                )}
+              </span>
+            </li>
+          )}
+          {syncStatus === 'failed' && (
+            <li className="board-links">
+              <span role="alert">
+                {t(
+                  'Some attendance updates could not load.',
+                  '部分考勤或接领信息暂时无法读取。',
+                )}
+              </span>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={onReconnect}
+              >
+                {t('Reconnect', '重新连接')}
+              </button>
+            </li>
+          )}
         </ul>
         <div className="tv-header-tools">
           <DeviceClock />
@@ -65,7 +112,7 @@ export function AttendanceDisplay({
           {!embedded && <LanguageToggle />}
         </div>
       </header>
-      {rows.length === 0 ? (
+      {rows.length === 0 && waiting.length === 0 ? (
         <p className="pickup-status">
           {t('No students on the attendance roster.', '考勤名单暂无学生。')}
         </p>
@@ -106,7 +153,7 @@ export function AttendanceDisplay({
                   <div className="tv-pickup-detail tv-pickup-arrival">
                     <SchoolTime at={reportedAt} shortZone />
                     <strong>
-                      {t('Parent reported pickup', '家长已确认接走')}
+                      {t('Awaiting staff confirmation', '等待工作人员确认接领')}
                     </strong>
                   </div>
                 ) : arrivedAt ? (
@@ -144,6 +191,14 @@ export function AttendanceDisplay({
               </li>
             );
           })}
+          {waiting.map(({ id, displayName }) => (
+            <li className="tv-student" data-status="loading" key={id}>
+              <strong className="tv-student-name">{displayName}</strong>
+              <p className="tv-student-status">
+                {t('Attendance pending', '考勤待同步')}
+              </p>
+            </li>
+          ))}
         </ul>
       )}
     </section>

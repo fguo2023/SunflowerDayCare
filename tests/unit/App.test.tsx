@@ -419,6 +419,31 @@ test('moves a normally checked-in student out of the absent section and updates 
   ]);
 });
 
+test('the TV shows confirmed names and attendance while pickup data is still loading', () => {
+  const roster = [
+    { id: 'casey', displayName: 'Casey R.' },
+    { id: 'avery', displayName: 'Avery L.' },
+  ];
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendanceDisplay
+        roster={roster}
+        records={clockInChild({}, 'avery', 1000)}
+        arrivals={[]}
+        upcoming={[]}
+        confirmedAttendance={new Set(['avery'])}
+        lastClockOuts={new Map()}
+        syncStatus="loading"
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('正在同步考勤和接领信息');
+  expect(markup).toContain('已确认的考勤统计');
+  expect(markup).toMatch(/data-status="checkedIn"><strong[^>]*>Avery L\./);
+  expect(markup).toMatch(/data-status="loading"><strong[^>]*>Casey R\./);
+  expect(markup).not.toMatch(/<li class="tv-student" data-status="notArrived"/);
+});
+
 test('offers the admin directory from the preview and keeps its editing UI on the admin page', () => {
   expect(renderRoute('/preview')).toContain(
     'Teachers, parents, students and school settings',
@@ -600,6 +625,46 @@ test('offers pickup confirmation for checked-in children with planned or registe
   expect(markup).not.toContain('Has Avery Lane been picked up?');
 });
 
+test('the pickup queue shows the pending action and removes only the server-confirmed visit', () => {
+  const [arrived] = createDemoPickups();
+  const [returning] = createDemoPickupPlans();
+  if (!arrived || !returning) throw new Error('Expected demo pickups.');
+
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <PickupBoard
+        queue={[arrived]}
+        upcoming={[
+          returning,
+          { child: familyChild, expectedAt: new Date(300_000) },
+        ]}
+        pickupClockOut={{
+          records: {
+            [arrived.child.id]: { clockInAt: 1_000 },
+            [returning.child.id]: { clockInAt: 2_000 },
+            [familyChild.id]: { clockInAt: 1_000 },
+          },
+          onClockOut: () => {},
+          pendingActions: new Map([[arrived.child.id, 'out']]),
+          confirmedClockOuts: new Map([
+            [returning.child.id, 1_000],
+            [familyChild.id, 1_000],
+          ]),
+        }}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('Saving clock-out…');
+  expect(markup).toContain(arrived.child.name);
+  expect(markup).not.toContain(
+    `Confirm pickup and clock out ${arrived.child.name}`,
+  );
+  expect(markup).toContain(
+    `Confirm pickup and clock out ${returning.child.name}`,
+  );
+  expect(markup).not.toContain(familyChild.name);
+});
+
 test('shows attendance filters and uses the TV order for teacher cards', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
@@ -773,7 +838,6 @@ test('places minute-based pickup estimates on the parent route only', () => {
         schoolAddress=""
         onSaveProfile={() => {}}
         onArrive={() => {}}
-        onCollected={() => {}}
         onCancel={() => {}}
         onSavePickupTime={() => {}}
       />
@@ -784,6 +848,8 @@ test('places minute-based pickup estimates on the parent route only', () => {
   expect(parent).toContain('15 min');
   expect(parent).toContain('Custom minutes');
   expect(parent).toContain('5 min');
+  expect(parent).not.toContain('I picked up my child');
+  expect(parent).not.toContain('Confirm picked up');
   expect(parent).not.toContain('Confirm countdown');
   expect(parent).not.toContain('Pickup with my location');
   expect(renderRoute('/teacher')).not.toContain('Custom minutes');
@@ -807,7 +873,6 @@ test('renders a pickup card for every admin-linked child without parent list con
         schoolAddress=""
         onSaveProfile={() => {}}
         onArrive={() => {}}
-        onCollected={() => {}}
         onCancel={() => {}}
         onSavePickupTime={() => {}}
       />
@@ -826,6 +891,107 @@ test('renders a pickup card for every admin-linked child without parent list con
   expect(parent).not.toContain('Add child');
   expect(parent).not.toContain('Remove child');
   expect(parent).not.toContain('Select child');
+});
+
+test('a slow pickup update only blocks submissions for the child being saved', () => {
+  const sibling = createFamilyChild('river', {
+    firstName: 'River',
+    lastName: 'Keen',
+    classroom: 'Clover Room',
+  });
+  const parent = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <ParentView
+        familyChildren={[familyChild, sibling]}
+        pickupChildren={[
+          {
+            child: familyChild,
+            status: undefined,
+            pickupTime: null,
+            actionStatus: 'waiting',
+          },
+          { child: sibling, status: undefined, pickupTime: null },
+        ]}
+        schoolAddress=""
+        onSaveProfile={() => {}}
+        onArrive={() => {}}
+        onCancel={() => {}}
+        onSavePickupTime={() => {}}
+      />
+    </LocaleProvider>,
+  );
+  const [savingCard, otherCard] = parent
+    .split('<section class="panel parent-panel"')
+    .slice(1);
+  expect(savingCard).toContain('仍在等园所确认');
+  expect(savingCard).toMatch(/<button[^>]*disabled=""[^>]*>我到了<\/button>/);
+  expect(otherCard).toMatch(
+    /<button class="primary-button" type="button">我到了<\/button>/,
+  );
+  for (const card of [savingCard, otherCard]) {
+    expect(card).toContain('<fieldset class="pickup-presets">');
+    expect(card).toMatch(
+      /<button class="secondary-button pickup-custom-button" type="button">自定义分钟数<\/button>/,
+    );
+  }
+});
+
+test('shows an existing pickup without disabling the other caregiver’s buttons', () => {
+  const parent = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <ParentView
+        familyChildren={[familyChild]}
+        pickupChildren={[
+          {
+            child: familyChild,
+            status: undefined,
+            pickupTime: null,
+            otherGuardianPickup: 'arrived',
+            actionStatus: 'already-handled',
+          },
+        ]}
+        schoolAddress=""
+        onSaveProfile={() => {}}
+        onArrive={() => {}}
+        onCancel={() => {}}
+        onSavePickupTime={() => {}}
+      />
+    </LocaleProvider>,
+  );
+  expect(parent).toContain('另一位家长已登记到达。');
+  expect(parent).toContain('已有接领安排，原登记继续有效。');
+  expect(parent).toMatch(
+    /<button class="primary-button" type="button">我到了<\/button>/,
+  );
+  expect(parent).toContain('<fieldset class="pickup-presets">');
+  expect(parent).not.toContain('取消到达登记');
+  expect(parent).not.toContain('正在保存接领更新');
+});
+
+test('the workbench keeps the first caregiver’s countdown', () => {
+  const state = { pickups: [], pickupPlans: [] };
+  const first = rescheduleDemoPickup(
+    state,
+    familyChild,
+    new Date(300_000),
+    'primary',
+  );
+  expect(
+    rescheduleDemoPickup(first, familyChild, new Date(600_000), 'secondary'),
+  ).toBe(first);
+  const changed = rescheduleDemoPickup(
+    first,
+    familyChild,
+    new Date(900_000),
+    'primary',
+  );
+  expect(changed.pickupPlans).toEqual([
+    {
+      child: familyChild,
+      expectedAt: new Date(900_000),
+      guardianId: 'primary',
+    },
+  ]);
 });
 
 test('keeps the profile editor closed on the initial parent page', () => {
@@ -885,10 +1051,34 @@ test('replaces an arrival with a countdown while preserving other students and c
     pickupPlans: [{ child: familyChild, expectedAt: new Date(20_000) }],
   };
   const expectedAt = new Date(300_000);
-  expect(rescheduleDemoPickup(state, familyChild, expectedAt)).toEqual({
+  const rescheduled = rescheduleDemoPickup(state, familyChild, expectedAt);
+  expect(rescheduled).toEqual({
     pickups: [state.pickups[0]],
     pickupPlans: [{ child: familyChild, expectedAt }],
   });
+  const parent = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <ParentView
+        familyChildren={[familyChild]}
+        pickupChildren={[
+          {
+            child: familyChild,
+            status: rescheduled.pickups.find(
+              ({ child }) => child.id === familyChild.id,
+            )?.status,
+            pickupTime: expectedAt,
+          },
+        ]}
+        schoolAddress=""
+        onSaveProfile={() => {}}
+        onArrive={() => {}}
+        onCancel={() => {}}
+        onSavePickupTime={() => {}}
+      />
+    </LocaleProvider>,
+  );
+  expect(parent).toMatch(/>我到了<\/button>/);
+  expect(parent).not.toContain('取消到达登记');
   const completed: DemoPickupState = {
     ...state,
     pickups: [{ ...state.pickups[1], status: 'completed' }],

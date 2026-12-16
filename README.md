@@ -54,7 +54,7 @@ In **Role access**, enter an address reachable by the phones and TV to generate 
 
 To try a shared attendance and pickup flow locally, use the **Open** buttons under **Role access** and the browser’s Back button to move between role views in the same tab. Attendance and pickup changes for the preloaded students also sync between tabs in the same browser at the same site address. Keep a demo tab open so a newly opened tab can load the current state. Use the three independent caregiver panels in `/test` to try shared pickup actions across demo accounts.
 
-Enter a sample name to open the teacher preview. Use **Pickup** for arrival and countdown cards, or **Attendance** for student status filters. In **Attendance**, open a checked-in student’s card to confirm pickup and clock out even if the caregiver skipped arrival registration. Expected pickup cards also offer **Confirm pickup** throughout the countdown. If check-in was missed, the confirmation can record both check-in and clock-out after the teacher verifies attendance, checks the pickup person’s identity in person, and completes the handoff. **Sign out** returns to the name form and hides pickup and attendance. The amber **Awaiting clock-out** group also flags pickups that become due or are reported by a caregiver.
+Enter a sample name to open the teacher preview. Use **Pickup** for arrival and countdown cards, or **Attendance** for student status filters. In **Attendance**, open a checked-in student’s card to confirm pickup and clock out even if the caregiver skipped arrival registration. Expected pickup cards also offer **Confirm pickup** throughout the countdown. If check-in was missed, the confirmation can record both check-in and clock-out after the teacher verifies attendance, checks the pickup person’s identity in person, and completes the handoff. **Sign out** returns to the name form and hides pickup and attendance. The amber **Awaiting clock-out** group flags arrivals and pickups that become due. Teachers and administrators confirm the handoff and clock out the student.
 
 At midnight in the school's Los Angeles time zone, the teacher and TV previews open a new attendance day with every active student awaiting check-in. Yesterday's pickups leave the current board and the admin calendar retains recorded attendance. A date with no attendance starts with all 12 preset students awaiting check-in. Use `/test` for prefilled attendance and pickup examples. The teacher and TV views show students awaiting check-in in gray, checked-in students in green, and picked-up students in lavender. Clocking in a picked-up student again requires confirmation.
 
@@ -154,7 +154,7 @@ npm run dev -- --host 127.0.0.1
 
 体验同一份考勤和接领流程时，通过 **各端入口** 的打开按钮进入角色页，再用浏览器的返回按钮回到管理页。预置学生的考勤和接领会在同一浏览器、同一网站地址的标签页之间同步。保留一个演示标签页，新开的标签页即可读取当前状态。可用 `/test` 的三个家长面板测试不同账号对同一孩子的操作。
 
-教师端填写示例姓名后，可在 **接领** 和 **考勤** 之间切换。家长漏点到园时，老师可以从 **考勤** 的已签到卡片打开 **确认接领并签退**。预计接领卡片在整个倒计时期间也提供 **确认接领**。如果漏签到，老师核实孩子当天在园、当面核验接领人身份并完成交接后，可在同一个确认框里补签到并签退。点击 **退出** 返回姓名入口并隐藏接领与考勤。预计时间到了、家长登记到园或确认接走时，琥珀色的 **待签退** 继续提供提醒。
+教师端填写示例姓名后，可在 **接领** 和 **考勤** 之间切换。家长漏点到园时，老师可以从 **考勤** 的已签到卡片打开 **确认接领并签退**。预计接领卡片在整个倒计时期间也提供 **确认接领**。如果漏签到，老师核实孩子当天在园、当面核验接领人身份并完成交接后，可在同一个确认框里补签到并签退。点击 **退出** 返回姓名入口并隐藏接领与考勤。预计时间到了或家长登记到园时，琥珀色的 **待签退** 提供提醒。教师或管理员确认交接后为学生签退。
 
 园所按洛杉矶时区在每天午夜开启新一天的考勤。教师端和 TV 将在册学生显示为待签到，上一天的接领提醒退出当前看板，签到和签退记录保留在管理员月历。没有考勤记录的日期从 12 名预置学生待签到开始。`/test` 提供预填的考勤和接领示例。教师端和 TV 使用灰色表示待签到、绿色表示已签到、淡紫色表示已接走。为已接走的学生再次签到时，须先核对姓名并确认。
 

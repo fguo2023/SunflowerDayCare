@@ -22,25 +22,60 @@ import { useSchoolDay } from './useSchoolDay';
 
 const { auth, firestore } = createEmulatorClient('sunflower-local-display');
 const school = doc(firestore, 'schools', localSchoolId);
+const displayEmail = `display.${localSchoolId}@example.test`;
+let signingIn: Promise<unknown> | undefined;
 type Feed<T> = T | 'offline' | 'failed';
+type AttendanceFeed = {
+  records: DemoAttendance;
+  confirmed: ReadonlySet<string>;
+};
+const noConfirmedAttendance: AttendanceFeed = {
+  records: {},
+  confirmed: new Set(),
+};
+const noClockOuts: ReadonlyMap<string, number> = new Map();
+
+function connectDisplayAccount() {
+  if (auth.currentUser?.email === displayEmail) return Promise.resolve();
+  signingIn ??= signInWithEmailAndPassword(
+    auth,
+    displayEmail,
+    demoEmulatorPassword,
+  ).finally(() => {
+    signingIn = undefined;
+  });
+  return signingIn;
+}
 
 export default function EmulatorDisplayRoster() {
+  const day = useSchoolDay();
+  return <DayDisplayRoster key={day} day={day} />;
+}
+
+function DayDisplayRoster({ day }: { day: string }) {
   const { t } = useLocale();
   const [students, setStudents] = useState<
     { id: string; label: string }[] | 'offline' | 'failed'
   >('offline');
-  const [attendance, setAttendance] = useState<Feed<DemoAttendance>>('offline');
+  const [attendance, setAttendance] = useState(noConfirmedAttendance);
+  const [attendanceFailed, setAttendanceFailed] = useState(false);
   const [lastClockOuts, setLastClockOuts] =
     useState<Feed<ReadonlyMap<string, number>>>('offline');
   const [pickups, setPickups] = useState<Feed<ActivePickup[]>>('offline');
   const [estimates, setEstimates] =
     useState<Feed<ReadonlyMap<string, Date>>>('offline');
   const [attempt, setAttempt] = useState(0);
-  const day = useSchoolDay();
+  const studentIdsKey = Array.isArray(students)
+    ? students
+        .map(({ id }) => id)
+        .sort()
+        .join('/')
+    : undefined;
 
   function reconnect() {
     setStudents('offline');
-    setAttendance('offline');
+    setAttendance(noConfirmedAttendance);
+    setAttendanceFailed(false);
     setLastClockOuts('offline');
     setPickups('offline');
     setEstimates('offline');
@@ -56,11 +91,7 @@ export default function EmulatorDisplayRoster() {
       if (mounted) setStudents('failed');
     };
 
-    void signInWithEmailAndPassword(
-      auth,
-      `display.${localSchoolId}@example.test`,
-      demoEmulatorPassword,
-    )
+    void connectDisplayAccount()
       .then(() => {
         if (!mounted) return;
         stopRoster = onSnapshot(
@@ -117,54 +148,59 @@ export default function EmulatorDisplayRoster() {
   }, [attempt, day]);
 
   useEffect(() => {
-    if (!Array.isArray(students)) {
-      setAttendance('offline');
-      setLastClockOuts('offline');
+    setAttendance(noConfirmedAttendance);
+    setAttendanceFailed(false);
+    setLastClockOuts('offline');
+    if (studentIdsKey === undefined) return;
+    const ids = studentIdsKey ? studentIdsKey.split('/') : [];
+    if (ids.length === 0) {
+      setLastClockOuts(noClockOuts);
       return;
     }
-    setAttendance('offline');
-    setLastClockOuts('offline');
-    const ids = students.map(({ id }) => id);
+    let frame: number | undefined;
+    let stopClockOuts: (() => void) | undefined;
+    function publishAttendance(update: AttendanceFeed) {
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      // Several confirmed students can arrive together. Render their updates in one frame.
+      frame = window.requestAnimationFrame(() => {
+        setAttendance(update);
+        if (update.confirmed.size > 0 && !stopClockOuts) {
+          stopClockOuts = watchDisplayClockOuts(
+            school,
+            day,
+            ids,
+            (records) => setLastClockOuts(records ?? 'offline'),
+            () => setLastClockOuts('failed'),
+          );
+        }
+      });
+    }
     const stopAttendance = watchDisplayAttendance(
       school,
       day,
       ids,
-      (records) => setAttendance(records ?? 'offline'),
-      () => setAttendance('failed'),
-    );
-    const stopClockOuts = watchDisplayClockOuts(
-      school,
-      day,
-      ids,
-      (records) => setLastClockOuts(records ?? 'offline'),
-      () => setLastClockOuts('failed'),
+      (records, confirmed) =>
+        publishAttendance(
+          records && confirmed ? { records, confirmed } : noConfirmedAttendance,
+        ),
+      () => setAttendanceFailed(true),
+      { progressive: true },
     );
     return () => {
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
       stopAttendance();
-      stopClockOuts();
+      stopClockOuts?.();
     };
-  }, [students, day]);
+  }, [studentIdsKey, day, attempt]);
 
-  const failed =
-    students === 'failed' ||
-    attendance === 'failed' ||
-    lastClockOuts === 'failed' ||
-    pickups === 'failed' ||
-    estimates === 'failed';
-  const connecting =
-    students === 'offline' ||
-    attendance === 'offline' ||
-    lastClockOuts === 'offline' ||
-    pickups === 'offline' ||
-    estimates === 'offline';
-  if (failed || connecting) {
+  if (!Array.isArray(students)) {
     return (
       <section
         className="tv-attendance tv-roster-only"
         aria-labelledby="tv-roster-heading"
       >
         <h1 id="tv-roster-heading">{t('Attendance', '考勤')}</h1>
-        {failed ? (
+        {students === 'failed' ? (
           <div className="family-panel">
             <p role="alert">
               {t(
@@ -192,12 +228,14 @@ export default function EmulatorDisplayRoster() {
     );
   }
 
-  const roster: DisplayChild[] = (
-    students as { id: string; label: string }[]
-  ).map(({ id, label }) => ({ id, displayName: label }));
+  const roster: DisplayChild[] = students.map(({ id, label }) => ({
+    id,
+    displayName: label,
+  }));
   const childById = new Map(roster.map((child) => [child.id, child]));
-  const active = pickups as ActivePickup[];
-  const attendanceRecords = { ...(attendance as DemoAttendance) };
+  const active = Array.isArray(pickups) ? pickups : [];
+  const { records, confirmed } = attendance;
+  const attendanceRecords = { ...records };
   for (const pickup of active) {
     if (pickup.parentCollectedAt === undefined) continue;
     attendanceRecords[pickup.studentId] = {
@@ -212,14 +250,24 @@ export default function EmulatorDisplayRoster() {
       : [];
   });
   const activeIds = new Set(active.map(({ studentId }) => studentId));
-  const upcoming = [...(estimates as ReadonlyMap<string, Date>)].flatMap(
-    ([id, expectedAt]) => {
-      const child = childById.get(id);
-      return child && !activeIds.has(id) && !attendanceRecords[id]?.clockOut
-        ? [{ child, expectedAt }]
-        : [];
-    },
-  );
+  const availableEstimates =
+    typeof estimates !== 'string' && Array.isArray(pickups) ? estimates : [];
+  const upcoming = [...availableEstimates].flatMap(([id, expectedAt]) => {
+    const child = childById.get(id);
+    return child && !activeIds.has(id) && !attendanceRecords[id]?.clockOut
+      ? [{ child, expectedAt }]
+      : [];
+  });
+  const failed =
+    attendanceFailed ||
+    lastClockOuts === 'failed' ||
+    pickups === 'failed' ||
+    estimates === 'failed';
+  const loading =
+    roster.some(({ id }) => !confirmed.has(id)) ||
+    typeof lastClockOuts === 'string' ||
+    typeof pickups === 'string' ||
+    typeof estimates === 'string';
 
   return (
     <AttendanceDisplay
@@ -227,7 +275,12 @@ export default function EmulatorDisplayRoster() {
       records={attendanceRecords}
       arrivals={arrivals}
       upcoming={upcoming}
-      lastClockOuts={lastClockOuts as ReadonlyMap<string, number>}
+      lastClockOuts={
+        typeof lastClockOuts === 'string' ? noClockOuts : lastClockOuts
+      }
+      confirmedAttendance={confirmed}
+      syncStatus={failed ? 'failed' : loading ? 'loading' : undefined}
+      onReconnect={reconnect}
     />
   );
 }
