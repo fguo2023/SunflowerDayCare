@@ -7,7 +7,7 @@ import {
   buildAttendanceRoster,
   type AttendanceStatus,
 } from './attendanceRoster';
-import { ClockInAgainAction } from './ClockInAgainAction';
+import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
 
@@ -89,10 +89,6 @@ export function TeacherAttendance({
           aria-label={t('Attendance roster', '考勤名单')}
         >
           {visibleRows.map(({ group, child }) => {
-            const checkInLabel =
-              group.key === 'needsCheckIn'
-                ? t('Make up check-in', '补签到')
-                : t('Clock in', '签到');
             return (
               <li
                 className="teacher-student"
@@ -113,24 +109,19 @@ export function TeacherAttendance({
                     </span>
                   </ClockOutAction>
                 ) : group.key === 'pickedUp' && rosterIds.has(child.id) ? (
-                  <ClockInAgainAction
+                  <ClockInAction
                     child={child}
                     onClockIn={onClockIn}
                     showName
+                    mode="again"
                   />
                 ) : rosterIds.has(child.id) ? (
-                  <button
-                    type="button"
-                    className="teacher-student-action"
-                    aria-label={t(
-                      `${checkInLabel}: ${child.name}`,
-                      `${checkInLabel} ${child.name}`,
-                    )}
-                    onClick={() => onClockIn(child.id)}
-                  >
-                    <strong>{child.name}</strong>
-                    <span>{checkInLabel}</span>
-                  </button>
+                  <ClockInAction
+                    child={child}
+                    onClockIn={onClockIn}
+                    showName
+                    mode={group.key === 'needsCheckIn' ? 'makeup' : 'normal'}
+                  />
                 ) : (
                   <div className="teacher-student-action">
                     <strong>{child.name}</strong>

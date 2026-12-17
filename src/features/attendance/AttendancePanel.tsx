@@ -3,7 +3,7 @@ import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceResetAction } from './AttendanceResetAction';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
-import { ClockInAgainAction } from './ClockInAgainAction';
+import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
 
@@ -119,7 +119,11 @@ export function AttendancePanel({
                 )}
               </div>
               {entry?.clockOut ? (
-                <ClockInAgainAction child={child} onClockIn={onClockIn} />
+                <ClockInAction
+                  child={child}
+                  onClockIn={onClockIn}
+                  mode="again"
+                />
               ) : clockedIn ? (
                 <ClockOutAction
                   child={child}
@@ -127,17 +131,7 @@ export function AttendancePanel({
                   className="secondary-button"
                 />
               ) : (
-                <button
-                  className="primary-button"
-                  type="button"
-                  aria-label={t(
-                    `Clock in ${child.name}`,
-                    `为 ${child.name} 签到`,
-                  )}
-                  onClick={() => onClockIn(child.id)}
-                >
-                  {t('Clock in', '签到')}
-                </button>
+                <ClockInAction child={child} onClockIn={onClockIn} />
               )}
             </li>
           );

@@ -506,33 +506,22 @@ export function ParentView({
       )}
       <section className="panel family-panel pickup-map-panel">
         {pickupLocation.address ? (
-          <>
-            <a
-              className="secondary-button pickup-map-button"
-              href={pickupMapUrl(
-                pickupLocation.mapConfirmed
-                  ? pickupLocation
-                  : { address: pickupLocation.address },
-                'directions',
-              )}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t(
-                'Check travel time in Google Maps',
-                '打开 Google Maps 查看路程时间',
-              )}
-            </a>
-            <div className="pickup-map-details">
-              <h2>{t('Route and location information', '路线与定位说明')}</h2>
-              <p>
-                {t(
-                  'Open Google Maps to check the route. Google Maps may ask to use your current location. Return here to choose and confirm your countdown.',
-                  '打开 Google Maps 查看路线，地图可能会请求使用您的当前位置。查看后返回这里选择并确认倒计时。',
-                )}
-              </p>
-            </div>
-          </>
+          <a
+            className="secondary-button pickup-map-button"
+            href={pickupMapUrl(
+              pickupLocation.mapConfirmed
+                ? pickupLocation
+                : { address: pickupLocation.address },
+              'directions',
+            )}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t(
+              'Check travel time in Google Maps',
+              '打开 Google Maps 查看路程时间',
+            )}
+          </a>
         ) : (
           <p>
             {t(
@@ -542,6 +531,19 @@ export function ParentView({
           </p>
         )}
       </section>
+      {pickupLocation.address && (
+        <details className="pickup-note pickup-map-details">
+          <summary>
+            <h2>{t('Route and location information', '路线与定位说明')}</h2>
+          </summary>
+          <p>
+            {t(
+              'Open Google Maps to check the route. Google Maps may ask to use your current location. Return here to choose and confirm your countdown.',
+              '打开 Google Maps 查看路线，地图可能会请求使用您的当前位置。查看后返回这里选择并确认倒计时。',
+            )}
+          </p>
+        </details>
+      )}
       <details className="pickup-note">
         <summary>
           <h2>{t('At the pickup door', '到园接领')}</h2>
@@ -697,18 +699,50 @@ function ExpectedPickupList({
   );
 }
 
+function PickupBoardSection({
+  headingId,
+  title,
+  collapsible,
+  children,
+}: {
+  headingId: string;
+  title: ReactNode;
+  collapsible: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  const heading = <h3 id={headingId}>{title}</h3>;
+  return collapsible ? (
+    <details
+      className="board-section board-section-collapsible"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>{heading}</summary>
+      {children}
+    </details>
+  ) : (
+    <section className="board-section" aria-labelledby={headingId}>
+      {heading}
+      {children}
+    </section>
+  );
+}
+
 export function PickupBoard({
   queue,
   upcoming,
   reportedPickups = [],
   makeUpCheckIn,
   pickupClockOut,
+  collapsible = false,
 }: {
   queue: DemoPickup[];
   upcoming: DemoPickupPlan[];
   reportedPickups?: { child: DemoChild; reportedAt: number }[];
   makeUpCheckIn?: MakeUpCheckIn;
   pickupClockOut?: PickupClockOut;
+  collapsible?: boolean;
 }) {
   const { t } = useLocale();
   const isPending = ({ child }: { child: DemoChild }) => {
@@ -760,11 +794,16 @@ export function PickupBoard({
           </ol>
         </section>
       )}
-      <section className="board-section" aria-labelledby="arrivals-heading">
-        <h3 id="arrivals-heading">
-          {t('Arrived', '接领人已到园')}{' '}
-          <span className="queue-count">{pendingArrivals.length}</span>
-        </h3>
+      <PickupBoardSection
+        headingId="arrivals-heading"
+        collapsible={collapsible}
+        title={
+          <>
+            {t('Arrived', '接领人已到园')}{' '}
+            <span className="queue-count">{pendingArrivals.length}</span>
+          </>
+        }
+      >
         {pendingArrivals.length > 0 && (
           <ol
             className="teacher-grid"
@@ -787,14 +826,12 @@ export function PickupBoard({
             ))}
           </ol>
         )}
-      </section>
-      <section
-        className="board-section"
-        aria-labelledby="expected-pickups-heading"
+      </PickupBoardSection>
+      <PickupBoardSection
+        headingId="expected-pickups-heading"
+        collapsible={collapsible}
+        title={t('Expected pickups', '预计接领')}
       >
-        <h3 id="expected-pickups-heading">
-          {t('Expected pickups', '预计接领')}
-        </h3>
         {pendingUpcoming.length > 0 ? (
           <ExpectedPickupList
             upcoming={pendingUpcoming}
@@ -806,7 +843,7 @@ export function PickupBoard({
             {t('No pickup times set.', '暂无预计接领时间。')}
           </p>
         )}
-      </section>
+      </PickupBoardSection>
     </section>
   );
 }

@@ -6,6 +6,7 @@
 
 body {
   margin: 0;
+  font-size: var(--text-body);
 }
 
 a {
@@ -32,31 +33,35 @@ p {
   margin: 0;
 }
 
-h1 {
-  font-size: clamp(2.4rem, 5vw, 4.1rem);
-  font-weight: 900;
-  letter-spacing: -0.035em;
-  line-height: 1.06;
-  overflow-wrap: anywhere;
-}
-
 h2,
 h3,
 h4 {
-  font-weight: 850;
-}
-
-html:lang(zh-CN) :is(h1, h2, h3, .primary-button, .secondary-button) {
-  font-family: var(--font-display-chinese);
-  font-weight: 400;
-  letter-spacing: normal;
-}
-
-h2,
-.child-identity h4 {
-  font-size: 1.16rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+
+:is(h1, h2, h3, h4, .primary-button, .secondary-button) {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+}
+
+h1 {
+  font-size: var(--text-page-title);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: var(--text-section-title);
+}
+
+h3,
+.child-identity h4 {
+  font-size: var(--text-card-title);
+}
+
+h4 {
+  font-size: var(--text-body);
 }
 
 .skip-link {
@@ -102,8 +107,8 @@ h2,
   gap: 0.65rem;
   min-height: 2.75rem;
   color: var(--ink);
-  font-size: 1.06rem;
-  font-weight: 900;
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
   letter-spacing: -0.025em;
   text-decoration: none;
 }
@@ -133,7 +138,7 @@ h2,
   display: grid;
   align-content: center;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
@@ -141,7 +146,7 @@ h2,
 
 .device-clock strong {
   color: var(--ink);
-  font-size: 1rem;
+  font-size: var(--text-body);
 }
 
 .workspace {
@@ -170,6 +175,10 @@ h2,
   color: var(--muted);
 }
 
+.pickup-status {
+  font-size: var(--text-small);
+}
+
 .pickup-hero {
   display: grid;
   align-content: center;
@@ -178,26 +187,14 @@ h2,
   padding: clamp(1.35rem, 5vw, 3rem);
   border: 1px solid var(--border-warm);
   border-radius: 1.6rem;
-  background:
-    radial-gradient(
-      circle at 102% 114%,
-      transparent 32%,
-      #fff5c455 32% 33%,
-      transparent 33%
-    ),
-    radial-gradient(
-      circle at 102% 114%,
-      transparent 47%,
-      #fff5c46b 47% 48%,
-      transparent 48%
-    ),
-    linear-gradient(115deg, var(--pollen), var(--yellow));
+  background: var(--gold-hero-background);
   color: var(--ink);
   box-shadow: 0 0.4rem 1rem var(--warm-shadow);
 }
 
 .pickup-hero p {
   max-width: 35ch;
+  font-size: var(--text-small);
 }
 
 .visually-hidden {
@@ -215,14 +212,11 @@ h2,
   min-width: 0;
 }
 
-.teacher-account-controls {
+.panel.teacher-account-controls {
   display: grid;
   gap: 0.6rem;
   padding: 0.65rem 0.8rem;
-  background:
-    linear-gradient(115deg, #fff8dce0, #f8d77f80),
-    #f8d77f url('../assets/access-golden-watercolor.jpg') center / cover
-      no-repeat;
+  background: var(--gold-hero-background);
 }
 
 .teacher-account-controls .family-form {
@@ -250,23 +244,13 @@ h2,
   padding: clamp(0.75rem, 3vw, 1.25rem);
 }
 
-.teacher-access-hero,
-.parent-access-hero,
-.admin-access-hero,
-.parent-pickup-hero[data-illustrated] {
-  background:
-    linear-gradient(115deg, #fff8dc91, #f8d77f19),
-    #f8d77f url('../assets/access-golden-watercolor.jpg') center 60% / cover
-      no-repeat;
-}
-
 .account-access-illustration {
   display: block;
   inline-size: auto;
   block-size: clamp(7.25rem, 36vw, 9.5rem);
   max-inline-size: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 0.15rem 0.22rem #72451025);
+  filter: drop-shadow(0 0.15rem 0.22rem var(--illustration-shadow));
 }
 
 .teacher-access-hero .account-access-illustration {
@@ -305,7 +289,7 @@ h2,
   aspect-ratio: 1;
   background: url('../assets/admin-sunflower-garden.png') center / contain
     no-repeat;
-  filter: drop-shadow(0 0.15rem 0.22rem #72451025);
+  filter: drop-shadow(0 0.15rem 0.22rem var(--illustration-shadow));
   transform: translateY(-50%);
   content: '';
   pointer-events: none;
@@ -338,7 +322,7 @@ h2,
 
   .teacher-account-heading button {
     padding-inline: 0.25rem;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
 
   .teacher-account-illustration {
@@ -349,10 +333,6 @@ h2,
     gap: 0.35rem;
     justify-items: center;
     text-align: center;
-  }
-
-  .teacher-access-hero h1 {
-    font-size: clamp(1.75rem, 7vw, 2.25rem);
   }
 
   .admin-access-hero {
@@ -386,7 +366,7 @@ h2,
 
 .product-statement summary {
   min-height: 2rem;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   cursor: pointer;
 }
 
@@ -407,11 +387,7 @@ h2,
   border: 1px solid var(--border-warm);
   border-radius: 0.65rem;
   background: var(--surface-soft);
-  font-weight: 700;
-}
-
-.parent-actions .pickup-status {
-  font-size: 0.85rem;
+  font-weight: var(--weight-bold);
 }
 
 .parent-actions button {
@@ -441,7 +417,7 @@ h2,
 .parent-list-actions button {
   min-height: 2.75rem;
   padding-inline: 0.65rem;
-  font-size: 0.88rem;
+  font-size: var(--text-small);
 }
 
 .parent-actions .pickup-time-confirmation {
@@ -479,8 +455,8 @@ h2,
   border-radius: 0.75rem;
   background: var(--pollen);
   color: var(--ink);
-  font-size: 0.94rem;
-  font-weight: 750;
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
 }
 
 .family-panel,
@@ -503,8 +479,8 @@ h2,
 
 .family-field {
   gap: 0.3rem;
-  font-size: 0.92rem;
-  font-weight: 650;
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
 }
 
 .family-field input,
@@ -517,8 +493,8 @@ h2,
   border-radius: 0.65rem;
   background: var(--field);
   color: var(--ink);
-  font-size: 1rem;
-  font-weight: 500;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
 }
 
 .parent-actions {
@@ -534,7 +510,7 @@ h2,
   padding: 0.55rem 1rem;
   background: var(--yellow);
   color: var(--ink);
-  font-weight: 850;
+  font-size: var(--text-body);
   cursor: pointer;
 }
 
@@ -543,8 +519,8 @@ h2,
 }
 
 .primary-button:disabled {
-  background: #eeeae0;
-  color: #59574d;
+  background: var(--neutral-surface);
+  color: var(--neutral-ink);
   cursor: default;
 }
 
@@ -568,16 +544,17 @@ a.secondary-button:hover {
 }
 
 .pickup-time-question > p:first-child {
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .pickup-parent-countdown {
   flex: none;
   padding: 0.1rem 0.4rem;
   border-radius: 0.45rem;
-  background: var(--pollen);
+  background: var(--yellow);
   color: var(--ink);
-  font-size: 1.4rem;
+  font-size: var(--text-countdown);
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
@@ -612,7 +589,7 @@ a.secondary-button:hover {
 }
 
 .pickup-minute-options .pickup-custom-button {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   line-height: 1.15;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -633,10 +610,6 @@ a.secondary-button:hover {
   background: var(--surface-soft);
 }
 
-.pickup-time-confirmation h4 {
-  font-size: 1rem;
-}
-
 .pickup-minute-stepper {
   display: grid;
   flex: 1 1 8rem;
@@ -650,9 +623,9 @@ a.secondary-button:hover {
 }
 
 .pickup-minute-stepper output {
-  font-size: 0.85rem;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
-  font-weight: 750;
+  font-weight: var(--weight-bold);
   text-align: center;
 }
 
@@ -669,7 +642,7 @@ a.secondary-button:hover {
 .pickup-time-editor button {
   min-width: 2.75rem;
   padding-inline: 0.25rem;
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .pickup-time-buttons {
@@ -691,14 +664,6 @@ a.secondary-button:hover {
 
 .pickup-note summary h2 {
   display: inline;
-}
-
-.pickup-map-details h2 {
-  font-size: 1rem;
-}
-
-.pickup-map-details p {
-  margin-block-start: 0.1rem;
 }
 
 .pickup-map-button {
@@ -781,13 +746,8 @@ a.secondary-button:hover {
     padding: 0.65rem 0.8rem;
   }
 
-  .parent-pickup-hero h1 {
-    font-size: 1.35rem;
-  }
-
   .parent-pickup-hero p {
     grid-column: 1 / -1;
-    font-size: 0.85rem;
   }
 
   .parent-pickup-hero[data-illustrated] p {
@@ -806,7 +766,7 @@ a.secondary-button:hover {
 
   .parent-pickup-hero .board-links button {
     padding-inline: 0.55rem;
-    font-size: 0.85rem;
+    font-size: var(--text-small);
   }
 
   .parent-panel {
@@ -848,14 +808,14 @@ a.secondary-button:hover {
 
   .parent-panel .pickup-time-confirmation button {
     padding-inline: 0.45rem;
-    font-size: 0.85rem;
+    font-size: var(--text-small);
   }
 }
 
 .school-address {
   margin-block: 0.4rem;
   font-style: normal;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -988,19 +948,14 @@ a.secondary-button:hover {
   gap: 0.35rem;
 }
 
-.directory-row h3,
-.directory-editor h3 {
-  font-size: 1rem;
-}
-
 .directory-status {
   justify-self: start;
   padding: 0.2rem 0.55rem;
   border-radius: 1rem;
-  background: #eeeae0;
-  color: #514d42;
-  font-size: 0.8rem;
-  font-weight: 700;
+  background: var(--neutral-surface);
+  color: var(--neutral-ink);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
 }
 
 .directory-status[data-active='true'] {
@@ -1061,7 +1016,7 @@ a.secondary-button:hover {
 .attendance-month-controls .month-arrow {
   min-width: 2.75rem;
   padding: 0;
-  font-size: 1.4rem;
+  font-size: var(--text-section-title);
 }
 
 .attendance-month-controls button:last-child {
@@ -1074,7 +1029,7 @@ a.secondary-button:hover {
 }
 
 .attendance-month-controls time {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   text-align: center;
 }
 
@@ -1097,7 +1052,7 @@ a.secondary-button:hover {
 
 .attendance-calendar th {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .attendance-calendar td {
@@ -1121,13 +1076,13 @@ a.secondary-button:hover {
 
 .attendance-calendar-day span {
   color: var(--green);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
 }
 
 .attendance-calendar-day[aria-current='date'] {
   border-color: var(--green);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .attendance-calendar-day[aria-pressed='true'] {
@@ -1183,7 +1138,7 @@ a.secondary-button:hover {
 
 .attendance-bar-count {
   color: var(--green);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1228,7 +1183,7 @@ a.secondary-button:hover {
 
 .registered-teacher-name {
   overflow-wrap: anywhere;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .teacher-session {
@@ -1276,7 +1231,9 @@ a.secondary-button:hover {
   min-height: 2.75rem;
   padding-inline: 0.6rem;
   border-radius: 0.55rem;
-  font-size: 0.85rem;
+  font-family: var(--font-display);
+  font-size: var(--text-small);
+  font-weight: var(--weight-display);
   cursor: pointer;
 }
 
@@ -1323,11 +1280,21 @@ button.teacher-student-action {
 }
 
 button.teacher-student-action:hover {
-  background: #25251a0d;
+  background: var(--warm-shadow);
+}
+
+.teacher-student-action strong,
+.tv-student-name {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+}
+
+.teacher-student-action strong {
+  font-size: var(--text-card-title);
 }
 
 .teacher-student-action span {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
 }
 
 .attendance-roster {
@@ -1362,26 +1329,21 @@ button.teacher-student-action:hover {
   grid-column: 1 / -1;
 }
 
-.attendance-child h3 {
-  font-size: 1rem;
-  overflow-wrap: anywhere;
-}
-
 .attendance-status,
 .attendance-confirmation-dialog p {
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--text-small);
 }
 
 .attendance-confirmation-dialog .handoff-reminder {
   color: var(--ink);
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
 }
 
 .attendance-result {
   color: var(--green);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .tv-attendance {
@@ -1640,7 +1602,7 @@ button.teacher-student-action:hover {
 }
 
 .attendance-confirmation-dialog::backdrop {
-  background: #422b1973;
+  background: var(--modal-scrim);
 }
 
 .board-section {
@@ -1648,8 +1610,22 @@ button.teacher-student-action:hover {
   gap: 0.45rem;
 }
 
-.board-section h3 {
-  font-size: 0.95rem;
+.board-section-collapsible {
+  display: block;
+}
+
+.board-section-collapsible summary {
+  min-height: 2.75rem;
+  padding-block: 0.6rem;
+  cursor: pointer;
+}
+
+.board-section-collapsible summary h3 {
+  display: inline;
+}
+
+.board-section-collapsible > :not(summary) {
+  margin-block-start: 0.45rem;
 }
 
 .queue-count {
@@ -1658,7 +1634,7 @@ button.teacher-student-action:hover {
   border-radius: 1rem;
   background: var(--sunlight);
   color: var(--ink);
-  font-size: 0.85em;
+  font-size: var(--text-small);
 }
 
 .pickup-board {
@@ -1682,14 +1658,14 @@ button.teacher-student-action:hover {
 .pickup-card h4 {
   padding: 0.1rem 0.15rem;
   color: var(--ink);
+  font-size: var(--text-card-title);
   line-height: 1.2;
-  overflow-wrap: anywhere;
 }
 
 .pickup-card > button {
   min-height: 2.75rem;
   padding: 0.25rem;
-  font-size: 0.85rem;
+  font-size: var(--text-small);
   line-height: 1.2;
 }
 
@@ -1698,30 +1674,29 @@ button.teacher-student-action:hover {
   gap: 0.12rem;
   padding: 0.35rem 0.45rem;
   border-radius: 0.45rem;
-  background: #e9edfa;
-  color: #243e6d;
-  font-size: 0.75rem;
+  background: var(--pollen);
+  color: var(--ink);
+  font-size: var(--text-caption);
   line-height: 1.25;
 }
 
 .pickup-card-time[data-phase='due'] {
-  background: var(--pollen);
-  color: var(--ink);
+  background: var(--sunlight);
 }
 
 .pickup-card-time[data-phase='arrived'] {
   background: var(--sunset);
-  color: var(--ink);
 }
 
 .pickup-card-time strong {
-  font-size: clamp(1.15rem, 4vw, 1.6rem);
+  font-size: var(--text-countdown);
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1.12;
 }
 
 .pickup-card-time time {
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 @media (min-width: 42rem) {

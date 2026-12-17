@@ -76,10 +76,19 @@ test('product statement is collapsed and available in both languages', () => {
   expect(english).toContain('Feedback and technical support:');
 });
 
-test('feedback contact is available on parent, teacher and admin pages', () => {
-  for (const route of ['/parent', '/teacher', '/admin']) {
+test('the product statement and feedback contact appear only in the local admin view', () => {
+  for (const route of [
+    '/admin',
+    '/parent',
+    '/teacher',
+    '/login',
+    '/profile',
+    '/display',
+  ]) {
+    const expected = route === '/admin';
     const markup = renderRoute(route);
-    expect(markup.match(/mailto:fguo81@gmail\.com/g)).toHaveLength(1);
+    expect(markup.includes('About Sunflower Connect')).toBe(expected);
+    expect(markup.includes('mailto:fguo81@gmail.com')).toBe(expected);
     const signedInMarkup = renderToStaticMarkup(
       <MemoryRouter initialEntries={[route]}>
         <LocaleProvider initialLocale="en">
@@ -93,9 +102,11 @@ test('feedback contact is available on parent, teacher and admin pages', () => {
         </LocaleProvider>
       </MemoryRouter>,
     );
-    expect(signedInMarkup.match(/mailto:fguo81@gmail\.com/g)).toHaveLength(1);
+    expect(signedInMarkup.includes('About Sunflower Connect')).toBe(expected);
   }
-  expect(renderRoute('/display')).not.toContain('mailto:fguo81@gmail.com');
+  expect(renderRoute('/admin', 'en', false)).not.toContain(
+    'About Sunflower Connect',
+  );
 });
 
 test('reuses an initialized emulator client when its module reloads', () => {
@@ -388,7 +399,7 @@ test('parent directions prefer the map-checked pin and fall back to the saved ad
     );
     expect(markup).toContain('Check travel time in Google Maps');
     expect(markup).toContain(
-      '<div class="pickup-map-details"><h2>Route and location information</h2>',
+      '</a></section><details class="pickup-note pickup-map-details"><summary><h2>Route and location information</h2></summary>',
     );
     expect(markup).toContain(
       '<details class="pickup-note"><summary><h2>At the pickup door</h2></summary>',
@@ -901,7 +912,9 @@ test('admin attendance offers the same confirmation action only for checked-in s
   expect(markup).toContain('Confirm pickup and clock out Sample Present');
   expect(markup).not.toContain('Confirm pickup and clock out Sample Absent');
   expect(markup).not.toContain('Confirm pickup and clock out Sample Done');
-  expect(markup).toContain('Clock in Sample Absent');
+  expect(markup).toContain(
+    'aria-haspopup="dialog" aria-label="Clock in Sample Absent"',
+  );
 });
 
 test('parent pickup actions reopen only after the completed request is verified against a new check-in', () => {
@@ -959,6 +972,28 @@ test('offers either make-up check-in or confirmed pickup on a countdown card wit
   expect(teacher).not.toContain('Time remaining for Rowan Park');
   expect(teacher).not.toContain('Mark ready');
   expect(teacher).not.toContain('Complete demo pickup');
+});
+
+test('teacher pickup groups start expanded without changing the admin board', () => {
+  const renderBoard = (collapsible: boolean) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="en">
+        <PickupBoard
+          queue={createDemoPickups()}
+          upcoming={createDemoPickupPlans()}
+          collapsible={collapsible}
+        />
+      </LocaleProvider>,
+    );
+  const teacher = renderBoard(true);
+  expect(
+    teacher.match(
+      /<details class="board-section board-section-collapsible" open="">/g,
+    ),
+  ).toHaveLength(2);
+  expect(teacher).toContain('Pickup arrivals');
+  expect(teacher).toContain('Expected pickups');
+  expect(renderBoard(false)).not.toContain('board-section-collapsible');
 });
 
 test('offers pickup confirmation for checked-in children with planned or registered pickups', () => {
@@ -1088,7 +1123,9 @@ test('shows attendance filters and uses the TV order for teacher cards', () => {
   ]);
   expect(markup).toContain('aria-label="确认接领并为 Present Student 签退"');
   expect(markup).toContain('确认接领并签退');
-  expect(markup).toContain('aria-label="签到 Absent Student"');
+  expect(markup).toContain(
+    'aria-haspopup="dialog" aria-label="签到 Absent Student"',
+  );
   expect(markup).toContain(
     'aria-haspopup="dialog" aria-label="再次签到 Picked Up Student"',
   );

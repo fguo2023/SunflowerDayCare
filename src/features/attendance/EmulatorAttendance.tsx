@@ -253,6 +253,7 @@ function DayAttendance({
   };
   const pickupBoard = (
     <PickupBoard
+      collapsible={role === 'teacher'}
       queue={arrivals}
       upcoming={upcoming}
       reportedPickups={reportedPickups}

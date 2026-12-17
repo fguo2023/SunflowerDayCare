@@ -95,7 +95,7 @@ function DemoApp({
 }: AppProps & { onResetTest?: () => void }) {
   const { t } = useLocale();
   const isDisplay = useMatch('/display') !== null;
-  const view = useMatch('/:view')?.params.view;
+  const isAdmin = useMatch('/admin') !== null;
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
   const { version: resetVersion, resetToday } = useDemoDayReset(
@@ -550,6 +550,7 @@ function DemoApp({
           <div id="teacher-pickup-view" hidden={teacherTab !== 'pickup'}>
             <PickupBoard
               key={`${schoolDay}-${resetVersion}`}
+              collapsible
               queue={queue}
               upcoming={upcoming}
               reportedPickups={reportedPickups}
@@ -829,10 +830,7 @@ function DemoApp({
               }
             />
           </Routes>
-          {view &&
-            ['parent', 'teacher', 'admin', 'login', 'profile'].includes(
-              view,
-            ) && <ProductStatement />}
+          {isAdmin && allowManagementPreviews && <ProductStatement />}
         </main>
       </div>
     </div>

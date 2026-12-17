@@ -13,6 +13,18 @@
   --font-interface:
     'Nunito Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   --font-display-chinese: 'ZCOOL KuaiLe', var(--font-interface);
+  --font-display: var(--font-interface);
+  --text-caption: 0.75rem;
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-card-title: 1.125rem;
+  --text-section-title: 1.25rem;
+  --text-page-title: clamp(1.5rem, 4vw, 3rem);
+  --text-countdown: clamp(1.25rem, 4vw, 1.75rem);
+  --weight-medium: 500;
+  --weight-semibold: 650;
+  --weight-bold: 750;
+  --weight-display: 850;
   --ink: #422b19;
   --muted: #684f32;
   --paper: #fff8e7;
@@ -32,10 +44,23 @@
   --sunlight: #ffe28b;
   --sunset: #ffd487;
   --warm-shadow: #84622712;
+  --illustration-shadow: #72451025;
+  --modal-scrim: #422b1973;
+  --neutral-surface: #eeeae0;
+  --neutral-ink: #59574d;
+  --gold-hero-background:
+    linear-gradient(115deg, #fff8dc91, #f8d77f19),
+    #f8d77f url('../assets/access-golden-watercolor.jpg') center 60% / cover
+      no-repeat;
 
   color: var(--ink);
   background: var(--paper);
   font-family: var(--font-interface);
   line-height: 1.5;
   accent-color: var(--green);
+}
+
+:root:lang(zh-CN) {
+  --font-display: var(--font-display-chinese);
+  --weight-display: 400;
 }

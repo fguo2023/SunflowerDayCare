@@ -84,7 +84,7 @@
 .preview-card-body p {
   margin-block-start: 0.2rem;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--text-small);
 }
 
 .preview-arrow {
@@ -96,8 +96,8 @@
   border-radius: 50%;
   background: var(--pollen);
   color: var(--ink);
-  font-size: 1.18rem;
-  font-weight: 750;
+  font-size: var(--text-section-title);
+  font-weight: var(--weight-bold);
 }
 
 .preview-art {
@@ -279,8 +279,8 @@
 
 .profile-details dt {
   color: var(--muted);
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
 }
 
 .profile-details dd {
@@ -340,13 +340,13 @@
 .thread-role {
   display: block;
   color: var(--muted);
-  font-size: 0.83rem;
+  font-size: var(--text-small);
 }
 
 .thread-unread {
   color: var(--green);
-  font-size: 0.75rem;
-  font-weight: 750;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
 }
 
 .message-history {
@@ -377,7 +377,7 @@
   display: block;
   margin-block-start: 0.25rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .message-composer {
@@ -420,7 +420,7 @@
 
 .test-directory summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .test-directory[open] summary {
@@ -445,7 +445,7 @@
 
 .test-pane > h2,
 .test-pane .tv-attendance-heading h2 {
-  font-size: 1.3rem;
+  font-size: var(--text-section-title);
 }
 
 .test-pane .pickup-hero {
@@ -465,7 +465,7 @@
 .test-pane .tv-attendance-counts {
   grid-column: 1 / -1;
   grid-row: 2;
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
 }
 
 .test-pane .tv-header-tools {
@@ -480,17 +480,17 @@
 }
 
 .test-pane .tv-student-name {
-  font-size: 1rem;
+  font-size: var(--text-body);
 }
 
 .test-pane .tv-student[data-status='pickedUp'] .tv-student-name,
 .test-pane .tv-student-status,
 .test-pane .tv-pickup-detail {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
 }
 
 .test-pane .tv-countdown {
-  font-size: 1rem;
+  font-size: var(--text-body);
 }
 
 @media (min-width: 48rem) {
