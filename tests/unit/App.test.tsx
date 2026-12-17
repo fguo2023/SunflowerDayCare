@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { doc } from 'firebase/firestore';
 import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 import App from '../../src/app/App';
@@ -7,6 +8,7 @@ import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
 import { createEmulatorClient } from '../../src/config/firebaseEmulator';
 import { OpeningTimeSettings } from '../../src/features/admin/OpeningTimeSettings';
 import { SchoolSettings } from '../../src/features/admin/SchoolSettings';
+import { TeacherRoster } from '../../src/features/admin/TeacherRoster';
 import {
   isValidOpeningTime,
   isWithinSchoolHours,
@@ -18,6 +20,7 @@ import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
 import { clockInChild } from '../../src/features/attendance/demoAttendance';
 import { parentPickupStatus } from '../../src/features/pickup/firebasePickupRequests';
+import { ProductStatement } from '../../src/features/pickup/ProductStatement';
 import {
   formatPickupAddress,
   pickupAddressFields,
@@ -51,11 +54,72 @@ function renderRoute(
   );
 }
 
+test('product statement is collapsed and available in both languages', () => {
+  const render = (locale: Locale) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale={locale}>
+        <ProductStatement />
+      </LocaleProvider>,
+    );
+  const chinese = render('zh-CN');
+  expect(chinese).toContain('<details class="panel product-statement">');
+  expect(chinese).toContain('关于 Sunflower Connect');
+  expect(chinese).toContain('不必提前在门口等待');
+  expect(chinese).toContain('当面核验接领人身份');
+  expect(chinese).toContain('href="mailto:fguo81@gmail.com"');
+  expect(chinese).toContain('请勿在邮件中填写儿童信息、密码或其他敏感资料');
+  const english = render('en');
+  expect(english).toContain('About Sunflower Connect');
+  expect(english).toContain('verify the pickup person’s identity in person');
+  expect(english).toContain('Feedback and technical support:');
+});
+
+test('feedback contact is available on parent, teacher and admin pages', () => {
+  for (const route of ['/parent', '/teacher', '/admin']) {
+    const markup = renderRoute(route);
+    expect(markup.match(/mailto:fguo81@gmail\.com/g)).toHaveLength(1);
+    const signedInMarkup = renderToStaticMarkup(
+      <MemoryRouter initialEntries={[route]}>
+        <LocaleProvider initialLocale="en">
+          <App
+            allowManagementPreviews
+            previewOrigin="http://127.0.0.1:5174"
+            parentAccount={<p>Signed-in parent</p>}
+            firebaseTeacher={<p>Signed-in teacher</p>}
+            adminAccount={<p>Signed-in admin</p>}
+          />
+        </LocaleProvider>
+      </MemoryRouter>,
+    );
+    expect(signedInMarkup.match(/mailto:fguo81@gmail\.com/g)).toHaveLength(1);
+  }
+  expect(renderRoute('/display')).not.toContain('mailto:fguo81@gmail.com');
+});
+
 test('reuses an initialized emulator client when its module reloads', () => {
   const first = createEmulatorClient('synthetic-reload-test');
   const second = createEmulatorClient('synthetic-reload-test');
   expect(second.auth).toBe(first.auth);
   expect(second.firestore).toBe(first.firestore);
+});
+
+test('teacher roster explains that passwords are shown once', () => {
+  const school = doc(
+    createEmulatorClient('synthetic-teacher-roster').firestore,
+    'schools',
+    'sample-school',
+  );
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <TeacherRoster school={school} reviewerUid="sample-admin" />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('教师名单');
+  expect(markup).toContain('添加教师');
+  expect(markup).toContain('系统生成的密码仅显示一次');
+  expect(markup).toContain('待审核教师申请');
+  expect(markup).toContain('aria-expanded="false"');
+  expect(markup).not.toContain('<input');
 });
 
 test('school hours require valid same-day times and apply in Los Angeles', () => {
@@ -116,6 +180,7 @@ test('shows a saved pickup location with a map pin and a closed address editor',
           mapConfirmed: true,
         }}
         onSave={() => undefined}
+        onDelete={() => undefined}
       />
     </LocaleProvider>,
   );
@@ -126,6 +191,7 @@ test('shows a saved pickup location with a map pin and a closed address editor',
   expect(markup).toContain('经度');
   expect(markup).toContain('-118.24');
   expect(markup).toContain('更改地址');
+  expect(markup).toContain('删除地址');
   expect(markup).toContain('query=34.05%2C-118.24');
   expect(markup).not.toContain('name="street"');
 });
@@ -133,7 +199,11 @@ test('shows a saved pickup location with a map pin and a closed address editor',
 test('pickup address editing has four optional fields and a skip action', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <SchoolSettings location={{ address: '' }} onSave={() => undefined} />
+      <SchoolSettings
+        location={{ address: '' }}
+        onSave={() => undefined}
+        onDelete={() => undefined}
+      />
     </LocaleProvider>,
   );
   for (const field of ['street', 'city', 'state', 'postalCode']) {
@@ -156,6 +226,7 @@ test('does not present unconfirmed coordinates as map verified', () => {
           mapConfirmed: false,
         }}
         onSave={() => undefined}
+        onDelete={() => undefined}
       />
     </LocaleProvider>,
   );

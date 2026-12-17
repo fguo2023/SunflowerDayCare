@@ -38,6 +38,7 @@ export function ClockOutAction({
               '请确认您已当面核验接领人的身份，并已完成孩子的交接。',
             )
       }
+      instructionClassName="handoff-reminder"
       confirmLabel={
         makeUpCheckIn
           ? t('Make up check-in and clock out', '补签到并签退')

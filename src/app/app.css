@@ -200,6 +200,115 @@ h2,
   max-width: 35ch;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.account-access-heading {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.teacher-access-hero,
+.parent-access-hero {
+  min-height: 0;
+  justify-items: center;
+  padding: clamp(0.75rem, 3vw, 1.25rem);
+}
+
+.teacher-access-hero,
+.parent-access-hero,
+.admin-access-hero {
+  background:
+    linear-gradient(115deg, #fff8dc91, #f8d77f19),
+    #f8d77f url('../assets/access-golden-watercolor.jpg') center 60% / cover
+      no-repeat;
+}
+
+.account-access-illustration {
+  display: block;
+  inline-size: auto;
+  block-size: clamp(7.25rem, 36vw, 9.5rem);
+  max-inline-size: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.15rem 0.22rem #72451025);
+}
+
+.teacher-access-hero .account-access-illustration {
+  mask-image: linear-gradient(#000 92%, transparent);
+}
+
+@media (min-width: 36rem) {
+  .teacher-access-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 12rem);
+    align-items: center;
+    justify-items: start;
+    padding-inline: clamp(1.35rem, 5vw, 3rem);
+  }
+
+  .teacher-access-hero .account-access-illustration {
+    justify-self: end;
+  }
+
+  .account-access-illustration {
+    block-size: 12rem;
+  }
+}
+
+.admin-access-hero {
+  --admin-art-size: clamp(11rem, 25vw, 15rem);
+  position: relative;
+  min-height: calc(var(--admin-art-size) + 2rem);
+  padding-inline-end: calc(var(--admin-art-size) + 2rem);
+}
+
+.admin-access-hero::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.5rem;
+  width: var(--admin-art-size);
+  aspect-ratio: 1;
+  background: url('../assets/admin-sunflower-garden.png') center / contain
+    no-repeat;
+  filter: drop-shadow(0 0.15rem 0.22rem #72451025);
+  transform: translateY(-50%);
+  content: '';
+  pointer-events: none;
+}
+
+@media (max-width: 35.99rem) {
+  .teacher-access-hero .account-access-heading {
+    gap: 0.35rem;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .teacher-access-hero h1 {
+    font-size: clamp(1.75rem, 7vw, 2.25rem);
+  }
+
+  .admin-access-hero {
+    --admin-art-size: 11rem;
+    align-content: start;
+    min-height: 17rem;
+    padding-inline-end: clamp(1.35rem, 5vw, 3rem);
+    padding-block-end: 11rem;
+  }
+
+  .admin-access-hero::after {
+    inset-block: auto 0;
+    inset-inline: 0;
+    margin-inline: auto;
+    transform: none;
+  }
+}
+
 .panel,
 .pickup-note,
 .pickup-board {
@@ -211,6 +320,16 @@ h2,
 
 .panel {
   box-shadow: 0 0.2rem 0.65rem var(--warm-shadow);
+}
+
+.product-statement summary {
+  min-height: 2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.product-statement p {
+  margin-block-start: 0.75rem;
 }
 
 .parent-panel,
@@ -963,6 +1082,12 @@ button.teacher-student-action:hover {
 .attendance-confirmation-dialog p {
   color: var(--muted);
   font-size: 0.92rem;
+}
+
+.attendance-confirmation-dialog .handoff-reminder {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .attendance-result {

@@ -7,9 +7,11 @@ import {
   updateProfile,
   type Auth,
 } from 'firebase/auth';
-import { doc } from 'firebase/firestore';
+import { doc, type DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
+import parentIllustration from '../../assets/parent-hero.svg';
+import teacherIllustration from '../../assets/teacher-sunflower.png';
 import {
   emulatorBrowser,
   localSchoolId,
@@ -17,6 +19,18 @@ import {
 import { requestPasswordReset } from './passwordReset';
 import { submitParentApplication } from './parentAccountData';
 import { PhoneInput } from './PhoneInput';
+import { TeacherRecoveryRequest } from './TeacherRecoveryRequest';
+import {
+  isTeacherAccessEmail,
+  submitTeacherApplication,
+  teacherCredentials,
+  teacherLoginEmail,
+} from '../admin/teacherAccess';
+
+const accessIllustrations = {
+  parent: { src: parentIllustration, width: 280, height: 250 },
+  teacher: { src: teacherIllustration, width: 468, height: 512 },
+};
 
 async function checkEmailVerification(auth: Auth) {
   const user = auth.currentUser;
@@ -30,10 +44,12 @@ async function checkEmailVerification(auth: Auth) {
 export default function EmulatorAccountAccess({
   role,
   auth = emulatorBrowser.auth,
+  teacherSchool,
   children,
 }: {
   role: 'parent' | 'admin' | 'teacher';
   auth?: Auth;
+  teacherSchool?: DocumentReference;
   children: (
     uid: string,
     email: string,
@@ -48,6 +64,8 @@ export default function EmulatorAccountAccess({
     verified: boolean;
   } | null>();
   const [registering, setRegistering] = useState(false);
+  const [legacyTeacherLogin, setLegacyTeacherLogin] = useState(false);
+  const [adminTeacherLogin, setAdminTeacherLogin] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const registeringAccount = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -97,7 +115,9 @@ export default function EmulatorAccountAccess({
   }, [auth]);
 
   const awaitingStaffVerification =
-    role !== 'parent' && account?.verified === false;
+    role !== 'parent' &&
+    account?.verified === false &&
+    !(role === 'teacher' && isTeacherAccessEmail(account.email));
 
   async function run(action: () => Promise<void>, error: typeof feedback) {
     setFeedback(undefined);
@@ -119,7 +139,7 @@ export default function EmulatorAccountAccess({
 
   const heading =
     role === 'parent'
-      ? t('Parent account', '家长账号')
+      ? t('Sunflower Gardeners', '向日葵园丁')
       : role === 'teacher'
         ? t('Teacher access', '教师入口')
         : t('Admin access', '管理员入口');
@@ -141,11 +161,32 @@ export default function EmulatorAccountAccess({
 
   return (
     <>
-      <section className="pickup-hero">
-        <h1>{heading}</h1>
-        <p>{t('Local Firebase test', '本机 Firebase 测试')}</p>
-        {account && <div className="board-links">{signOutButton}</div>}
+      <section className={`pickup-hero ${role}-access-hero`}>
+        {role === 'parent' ? (
+          <h1 className="visually-hidden">{heading}</h1>
+        ) : (
+          <div className="account-access-heading">
+            <h1>{heading}</h1>
+            <p>{t('Local Firebase test', '本机 Firebase 测试')}</p>
+            {account && <div className="board-links">{signOutButton}</div>}
+          </div>
+        )}
+        {role !== 'admin' && (
+          <img
+            className="account-access-illustration"
+            {...accessIllustrations[role]}
+            alt=""
+          />
+        )}
       </section>
+      {role === 'parent' && (
+        <div className="board-links">
+          <p className="pickup-status">
+            {t('Local Firebase test', '本机 Firebase 测试')}
+          </p>
+          {account && signOutButton}
+        </div>
+      )}
       {account === undefined && (
         <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
       )}
@@ -153,7 +194,9 @@ export default function EmulatorAccountAccess({
         <section className="panel family-panel">
           <h2>
             {registering
-              ? t('Create a parent account', '创建家长账号')
+              ? role === 'teacher'
+                ? t('Apply for teacher access', '申请教师账号')
+                : t('Create a parent account', '创建家长账号')
               : t('Sign in', '登录')}
           </h2>
           <form
@@ -165,17 +208,26 @@ export default function EmulatorAccountAccess({
               const displayName = String(
                 fields.get('displayName') ?? '',
               ).trim();
-              const email =
-                role === 'teacher'
-                  ? `teacher.${localSchoolId}@example.test`
-                  : String(fields.get('email') ?? '').trim();
-              const password = String(fields.get('password') ?? '');
+              const enteredPassword = String(fields.get('password') ?? '');
+              const username = String(fields.get('teacherUsername') ?? '');
+              const legacyCredentials =
+                role === 'teacher' && !adminTeacherLogin && legacyTeacherLogin
+                  ? teacherCredentials(enteredPassword)
+                  : undefined;
+              const password = legacyCredentials?.password ?? enteredPassword;
               const contact = {
                 email: String(fields.get('contactEmail') ?? '').trim(),
                 phone: String(fields.get('phone') ?? '').trim(),
               };
               if (registering && !displayName) return;
               void run(async () => {
+                const email =
+                  role === 'teacher' && !adminTeacherLogin
+                    ? legacyTeacherLogin
+                      ? (legacyCredentials?.email ??
+                        `teacher.${localSchoolId}@example.test`)
+                      : await teacherLoginEmail(localSchoolId, username)
+                    : String(fields.get('email') ?? '').trim();
                 if (registering) {
                   registeringAccount.current = true;
                   try {
@@ -185,18 +237,29 @@ export default function EmulatorAccountAccess({
                       password,
                     );
                     try {
-                      await updateProfile(user, { displayName });
-                      await submitParentApplication(
-                        doc(
-                          emulatorBrowser.firestore,
-                          'schools',
-                          localSchoolId,
-                        ),
-                        user.uid,
-                        displayName,
-                        email,
-                        contact,
-                      );
+                      if (role === 'teacher') {
+                        if (!teacherSchool)
+                          throw new Error('Teacher school is missing.');
+                        await submitTeacherApplication(
+                          teacherSchool,
+                          user.uid,
+                          displayName,
+                          username,
+                        );
+                      } else {
+                        await updateProfile(user, { displayName });
+                        await submitParentApplication(
+                          doc(
+                            emulatorBrowser.firestore,
+                            'schools',
+                            localSchoolId,
+                          ),
+                          user.uid,
+                          displayName,
+                          email,
+                          contact,
+                        );
+                      }
                     } catch {
                       setFeedback('registration-incomplete');
                     }
@@ -229,7 +292,7 @@ export default function EmulatorAccountAccess({
                 />
               </label>
             )}
-            {role !== 'teacher' && (
+            {(role !== 'teacher' || adminTeacherLogin) && (
               <label className="family-field">
                 {t('Login email', '登录邮箱')}
                 <input
@@ -241,7 +304,22 @@ export default function EmulatorAccountAccess({
                 />
               </label>
             )}
-            {registering && (
+            {role === 'teacher' &&
+              !adminTeacherLogin &&
+              !legacyTeacherLogin && (
+                <label className="family-field">
+                  {t('Teacher username', '教师登录名')}
+                  <input
+                    name="teacherUsername"
+                    autoComplete="username"
+                    minLength={3}
+                    maxLength={32}
+                    pattern="[A-Za-z0-9](?:[A-Za-z0-9_]|-){2,31}"
+                    required
+                  />
+                </label>
+              )}
+            {registering && role === 'parent' && (
               <>
                 <label className="family-field">
                   {t('Contact email (optional)', '联系邮箱（选填）')}
@@ -259,7 +337,7 @@ export default function EmulatorAccountAccess({
               </>
             )}
             <label className="family-field">
-              {role === 'teacher'
+              {role === 'teacher' && !adminTeacherLogin && legacyTeacherLogin
                 ? t('Teacher access code', '教师访问码')
                 : t('Password', '密码')}
               <input
@@ -272,10 +350,15 @@ export default function EmulatorAccountAccess({
             </label>
             {registering && (
               <p className="pickup-status">
-                {t(
-                  'The school will review your name and login email before linking any children.',
-                  '注册后，园方会核验您的身份及登录账号，再为您关联孩子。',
-                )}
+                {role === 'teacher'
+                  ? t(
+                      'Use at least 6 password characters. The school must verify your identity and application number before granting access.',
+                      '密码至少 6 个字符。园方须核验您的身份和申请编号后才会授权。',
+                    )
+                  : t(
+                      'The school will review your name and login email before linking any children.',
+                      '注册后，园方会核验您的身份及登录账号，再为您关联孩子。',
+                    )}
               </p>
             )}
             <div className="board-links">
@@ -284,7 +367,10 @@ export default function EmulatorAccountAccess({
                   ? t('Create account', '创建账号')
                   : t('Sign in', '登录')}
               </button>
-              {role === 'parent' && (
+              {(role === 'parent' ||
+                (role === 'teacher' &&
+                  !adminTeacherLogin &&
+                  !legacyTeacherLogin)) && (
                 <button
                   className="secondary-button"
                   type="button"
@@ -296,26 +382,82 @@ export default function EmulatorAccountAccess({
                 >
                   {registering
                     ? t('Back to sign-in', '返回登录')
-                    : t('Register', '注册家长账号')}
+                    : role === 'teacher'
+                      ? t('Apply for access', '申请教师账号')
+                      : t('Register', '注册家长账号')}
                 </button>
               )}
-              {role === 'parent' && !registering && (
+              {role === 'teacher' && !adminTeacherLogin && !registering && (
                 <button
                   className="secondary-button"
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    setResettingPassword(true);
+                    setLegacyTeacherLogin(!legacyTeacherLogin);
                     setFeedback(undefined);
                   }}
                 >
-                  {t('Forgot password?', '忘记密码？')}
+                  {legacyTeacherLogin
+                    ? t('Use username and password', '使用登录名和密码')
+                    : t('Use existing access code', '使用已有访问码')}
                 </button>
               )}
+              {role === 'teacher' && !registering && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setAdminTeacherLogin(!adminTeacherLogin);
+                    setLegacyTeacherLogin(false);
+                    setFeedback(undefined);
+                  }}
+                >
+                  {adminTeacherLogin
+                    ? t('Use teacher sign-in', '使用教师登录')
+                    : t('Administrator sign-in', '管理员登录')}
+                </button>
+              )}
+              {!registering &&
+                (role === 'parent' ||
+                  (role === 'teacher' &&
+                    !adminTeacherLogin &&
+                    !legacyTeacherLogin)) && (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setResettingPassword(true);
+                      setFeedback(undefined);
+                    }}
+                  >
+                    {role === 'teacher'
+                      ? t('Forgot username or password?', '忘记用户名或密码？')
+                      : t('Forgot password?', '忘记密码？')}
+                  </button>
+                )}
             </div>
           </form>
         </section>
       )}
+      {account === null &&
+        role === 'teacher' &&
+        resettingPassword &&
+        (teacherSchool ? (
+          <TeacherRecoveryRequest
+            school={teacherSchool}
+            auth={auth}
+            onBack={() => {
+              setResettingPassword(false);
+              setFeedback(undefined);
+            }}
+          />
+        ) : (
+          <p role="alert">
+            {t('Could not open account recovery.', '无法打开账号找回。')}
+          </p>
+        ))}
       {account === null && role === 'parent' && resettingPassword && (
         <section className="panel family-panel">
           <h2>{t('Reset password', '重置密码')}</h2>
@@ -330,11 +472,11 @@ export default function EmulatorAccountAccess({
             onSubmit={(event) => {
               event.preventDefault();
               if (busy) return;
-              const email = String(
-                new FormData(event.currentTarget).get('email') ?? '',
+              const identity = String(
+                new FormData(event.currentTarget).get('identity') ?? '',
               ).trim();
               void run(async () => {
-                await requestPasswordReset(auth, email);
+                await requestPasswordReset(auth, identity);
                 setFeedback('reset-requested');
               }, 'reset-error');
             }}
@@ -342,7 +484,7 @@ export default function EmulatorAccountAccess({
             <label className="family-field">
               {t('Login email', '登录邮箱')}
               <input
-                name="email"
+                name="identity"
                 type="email"
                 autoComplete="email"
                 maxLength={254}

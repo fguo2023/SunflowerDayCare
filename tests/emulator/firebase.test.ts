@@ -4,7 +4,12 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import { deleteApp } from 'firebase/app';
-import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  confirmPasswordReset,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -29,6 +34,24 @@ import {
   createStudent,
   renameStudent,
 } from '../../src/features/admin/studentRoster';
+import {
+  changeAccountPassword,
+  changeTeacherPassword,
+  approveTeacherApplication,
+  createTeacherAccount,
+  createTeacherAccess,
+  submitTeacherApplication,
+  TeacherUsernameTakenError,
+  teacherCredentials,
+  teacherLoginEmail,
+  updateTeacher,
+} from '../../src/features/admin/teacherAccess';
+import {
+  completeTeacherRecovery,
+  submitTeacherRecoveryRequest,
+  verifyTeacherRecovery,
+} from '../../src/features/admin/teacherRecovery';
+import { requestTeacherPasswordReset } from '../../src/features/pickup/passwordReset';
 import { studentDisplayLabel } from '../../src/features/attendance/studentDisplayLabel';
 import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
 import {
@@ -149,6 +172,668 @@ test('seeds the same Auth accounts and Firestore documents on a second run', asy
       }
     }
   });
+});
+
+test('changing an account password requires the current password', async () => {
+  const applicant = createEmulatorClient('admin-application-integration');
+  const email = `admin-applicant-${crypto.randomUUID()}@example.test`;
+  await createUserWithEmailAndPassword(applicant.auth, email, 'first-password');
+  await expect(
+    changeAccountPassword(applicant.auth, 'wrong-password', 'second-password'),
+  ).rejects.toThrow();
+  await changeAccountPassword(
+    applicant.auth,
+    'first-password',
+    'second-password',
+  );
+  await signOut(applicant.auth);
+  await expect(
+    signInWithEmailAndPassword(applicant.auth, email, 'first-password'),
+  ).rejects.toThrow();
+  await signInWithEmailAndPassword(applicant.auth, email, 'second-password');
+  await signOut(applicant.auth);
+  await deleteApp(applicant.app);
+});
+
+test('teacher recovery requires administrator verification, disabled access, and approval', async () => {
+  const [ownSchool, anotherSchool] = sampleSchools;
+  await signOut(webClient.auth);
+  const admin = await signInWithEmailAndPassword(
+    webClient.auth,
+    sampleAccountEmail(ownSchool, 'ADMIN'),
+    emulatorPassword,
+  );
+  const school = doc(webClient.firestore, 'schools', ownSchool.id);
+  const issued = await createTeacherAccount(
+    school,
+    'Sample Recovery Teacher',
+    'recovery-teacher',
+  );
+  expect(issued.authorizationConfirmed).toBe(true);
+  const teacherClient = createEmulatorClient('teacher-recovery-integration');
+  const email = await teacherLoginEmail(ownSchool.id, issued.username);
+  const signedIn = await signInWithEmailAndPassword(
+    teacherClient.auth,
+    email,
+    issued.password,
+  );
+  const uid = signedIn.user.uid;
+  const teacherSchool = doc(teacherClient.firestore, 'schools', ownSchool.id);
+  const anonymousSchool = doc(
+    environment.unauthenticatedContext().firestore(),
+    'schools',
+    ownSchool.id,
+  );
+  const request = doc(collection(anonymousSchool, 'teacherRecoveryRequests'));
+  await expect(
+    setDoc(doc(anonymousSchool, 'teacherRecoveryRequests', 'invalid'), {
+      displayName: 'Sample Recovery Teacher',
+      status: 'pending',
+      submittedAt: serverTimestamp(),
+    }),
+  ).rejects.toThrow();
+  await expect(
+    setDoc(request, {
+      displayName: 'Sample Recovery Teacher',
+      status: 'pending',
+      submittedAt: serverTimestamp(),
+      teacherUid: uid,
+    }),
+  ).rejects.toThrow();
+  await submitTeacherRecoveryRequest(request, 'Sample Recovery Teacher');
+  await expect(getDocFromServer(request)).rejects.toThrow();
+  await expect(
+    getDocsFromServer(collection(anonymousSchool, 'teacherRecoveryRequests')),
+  ).rejects.toThrow();
+  await expect(updateDoc(request, { status: 'verified' })).rejects.toThrow();
+  await expect(
+    getDocFromServer(doc(teacherSchool, 'students', sampleStudentId)),
+  ).resolves.toBeDefined();
+
+  const otherAdmin = accounts.find(
+    (account) =>
+      account.schoolId === anotherSchool.id && account.role === 'ADMIN',
+  );
+  if (!otherAdmin) throw new Error('Other admin fixture is missing.');
+  const crossDb = environment
+    .authenticatedContext(otherAdmin.uid, { email_verified: true })
+    .firestore();
+  const crossSchool = doc(crossDb, 'schools', ownSchool.id);
+  await expect(
+    getDocFromServer(doc(crossSchool, 'teacherRecoveryRequests', request.id)),
+  ).rejects.toThrow();
+  await expect(
+    verifyTeacherRecovery(crossSchool, request.id, uid, otherAdmin.uid),
+  ).rejects.toThrow();
+  const adminRequest = doc(school, 'teacherRecoveryRequests', request.id);
+  await expect(
+    updateDoc(adminRequest, {
+      status: 'verified',
+      teacherUid: uid,
+      verifiedAt: serverTimestamp(),
+      verifiedBy: admin.user.uid,
+    }),
+  ).rejects.toThrow();
+  await expect(
+    verifyTeacherRecovery(school, request.id, uid, 'forged-reviewer'),
+  ).rejects.toThrow();
+  await verifyTeacherRecovery(school, request.id, uid, admin.user.uid);
+  await expect(
+    getDocFromServer(doc(teacherSchool, 'students', sampleStudentId)),
+  ).rejects.toThrow();
+  await expect(
+    updateDoc(adminRequest, {
+      status: 'completed',
+      completedAt: serverTimestamp(),
+      completedBy: admin.user.uid,
+    }),
+  ).rejects.toThrow();
+
+  await requestTeacherPasswordReset(
+    webClient.auth,
+    ownSchool.id,
+    issued.username,
+  );
+  const response = await fetch(
+    `http://${firebaseEmulator.host}:${firebaseEmulator.authPort}/emulator/v1/projects/${firebaseEmulator.projectId}/oobCodes`,
+  );
+  expect(response.ok).toBe(true);
+  const data: {
+    oobCodes: { email: string; requestType: string; oobCode: string }[];
+  } = await response.json();
+  const reset = data.oobCodes.find(
+    (code) => code.email === email && code.requestType === 'PASSWORD_RESET',
+  );
+  if (!reset) throw new Error('Reset link was not generated.');
+  await confirmPasswordReset(teacherClient.auth, reset.oobCode, 'abc123');
+  await signOut(teacherClient.auth);
+  await expect(
+    signInWithEmailAndPassword(teacherClient.auth, email, issued.password),
+  ).rejects.toThrow();
+  await signInWithEmailAndPassword(teacherClient.auth, email, 'abc123');
+  await expect(
+    getDocFromServer(doc(teacherSchool, 'students', sampleStudentId)),
+  ).rejects.toThrow();
+  await expect(
+    completeTeacherRecovery(school, request.id, 'forged-reviewer'),
+  ).rejects.toThrow();
+  await completeTeacherRecovery(school, request.id, admin.user.uid);
+  await expect(
+    getDocFromServer(doc(teacherSchool, 'students', sampleStudentId)),
+  ).resolves.toBeDefined();
+  await expect(
+    completeTeacherRecovery(school, request.id, admin.user.uid),
+  ).rejects.toThrow();
+  await signOut(teacherClient.auth);
+  await deleteApp(teacherClient.app);
+});
+
+test('teacher applications require atomic approval by the correct school administrator', async () => {
+  const [ownSchool, anotherSchool] = sampleSchools;
+  const applicantClient = createEmulatorClient('teacher-applicant-integration');
+  const otherClient = createEmulatorClient(
+    'other-teacher-applicant-integration',
+  );
+  const username = 'sample-applicant';
+  const credentials = await teacherLoginEmail(ownSchool.id, username);
+  const applicant = await createUserWithEmailAndPassword(
+    applicantClient.auth,
+    credentials,
+    emulatorPassword,
+  );
+  const other = await createUserWithEmailAndPassword(
+    otherClient.auth,
+    await teacherLoginEmail(ownSchool.id, 'sample-other-applicant'),
+    emulatorPassword,
+  );
+  const school = doc(applicantClient.firestore, 'schools', ownSchool.id);
+  const application = doc(school, 'teacherApplications', applicant.user.uid);
+  const otherApplication = doc(school, 'teacherApplications', other.user.uid);
+  const valid = {
+    displayName: 'Sample Applicant',
+    username,
+    status: 'pending',
+    submittedAt: serverTimestamp(),
+  };
+  await expect(setDoc(otherApplication, valid)).rejects.toThrow();
+  await expect(
+    setDoc(application, { ...valid, status: 'approved' }),
+  ).rejects.toThrow();
+  await expect(
+    setDoc(application, { ...valid, extra: true }),
+  ).rejects.toThrow();
+  await expect(
+    setDoc(application, { ...valid, username: 'INVALID' }),
+  ).rejects.toThrow();
+  await expect(
+    getDocsFromServer(collection(school, 'teacherApplications')),
+  ).rejects.toThrow();
+  await expect(getDocFromServer(otherApplication)).rejects.toThrow();
+  await submitTeacherApplication(
+    school,
+    applicant.user.uid,
+    valid.displayName,
+    username,
+  );
+  await expect(
+    submitTeacherApplication(
+      school,
+      applicant.user.uid,
+      'Different Name',
+      username,
+    ),
+  ).rejects.toThrow();
+  await submitTeacherApplication(
+    school,
+    applicant.user.uid,
+    valid.displayName,
+    username,
+  );
+  expect((await getDocFromServer(application)).data()).toMatchObject({
+    displayName: valid.displayName,
+    username,
+    status: 'pending',
+  });
+  await expect(
+    updateDoc(application, { status: 'approved' }),
+  ).rejects.toThrow();
+  await expect(
+    getDocFromServer(doc(school, 'students', sampleStudentId)),
+  ).rejects.toThrow();
+  await expect(
+    getDocFromServer(
+      doc(
+        school,
+        'attendanceDays',
+        schoolDayAt(Date.now()),
+        'records',
+        sampleStudentId,
+      ),
+    ),
+  ).rejects.toThrow();
+  await expect(
+    setDoc(doc(school, 'members', applicant.user.uid), {
+      displayName: valid.displayName,
+      role: 'TEACHER',
+      active: true,
+      accessAccount: true,
+    }),
+  ).rejects.toThrow();
+
+  const crossAdmin = accounts.find(
+    (account) =>
+      account.schoolId === anotherSchool.id && account.role === 'ADMIN',
+  );
+  const ownAdmin = accounts.find(
+    (account) => account.schoolId === ownSchool.id && account.role === 'ADMIN',
+  );
+  if (!crossAdmin || !ownAdmin) throw new Error('Admin fixtures are missing.');
+  const crossDb = environment
+    .authenticatedContext(crossAdmin.uid, { email_verified: true })
+    .firestore();
+  await expect(
+    approveTeacherApplication(
+      doc(crossDb, 'schools', ownSchool.id),
+      applicant.user.uid,
+      crossAdmin.uid,
+    ),
+  ).rejects.toThrow();
+  const adminDb = environment
+    .authenticatedContext(ownAdmin.uid, { email_verified: true })
+    .firestore();
+  const adminSchool = doc(adminDb, 'schools', ownSchool.id);
+  const adminApplication = doc(
+    adminSchool,
+    'teacherApplications',
+    applicant.user.uid,
+  );
+  const unverifiedAdminDb = environment
+    .authenticatedContext(ownAdmin.uid, { email_verified: false })
+    .firestore();
+  await expect(
+    getDocsFromServer(
+      collection(
+        unverifiedAdminDb,
+        'schools',
+        ownSchool.id,
+        'teacherApplications',
+      ),
+    ),
+  ).rejects.toThrow();
+  await expect(
+    updateDoc(adminApplication, {
+      status: 'approved',
+      reviewedAt: serverTimestamp(),
+      reviewedBy: ownAdmin.uid,
+    }),
+  ).rejects.toThrow();
+  const bypass = writeBatch(adminDb);
+  bypass.set(doc(adminSchool, 'teacherRoster', applicant.user.uid), {
+    displayName: valid.displayName,
+    username,
+    accessAccount: true,
+  });
+  bypass.set(doc(adminSchool, 'members', applicant.user.uid), {
+    displayName: valid.displayName,
+    role: 'TEACHER',
+    active: true,
+    accessAccount: true,
+  });
+  await expect(bypass.commit()).rejects.toThrow();
+  const mismatched = writeBatch(adminDb);
+  mismatched.set(doc(adminSchool, 'teacherRoster', applicant.user.uid), {
+    displayName: valid.displayName,
+    username: 'wrong-username',
+    accessAccount: true,
+  });
+  mismatched.set(doc(adminSchool, 'members', applicant.user.uid), {
+    displayName: valid.displayName,
+    role: 'TEACHER',
+    active: true,
+    accessAccount: true,
+  });
+  mismatched.update(adminApplication, {
+    status: 'approved',
+    reviewedAt: serverTimestamp(),
+    reviewedBy: ownAdmin.uid,
+  });
+  await expect(mismatched.commit()).rejects.toThrow();
+  await expect(
+    approveTeacherApplication(
+      adminSchool,
+      applicant.user.uid,
+      'forged-reviewer',
+    ),
+  ).rejects.toThrow();
+  await approveTeacherApplication(
+    adminSchool,
+    applicant.user.uid,
+    ownAdmin.uid,
+  );
+  await expect(
+    approveTeacherApplication(adminSchool, applicant.user.uid, ownAdmin.uid),
+  ).rejects.toThrow();
+  expect((await getDocFromServer(application)).data()).toMatchObject({
+    status: 'approved',
+    reviewedBy: ownAdmin.uid,
+    reviewedAt: expect.any(Timestamp),
+  });
+  await expect(
+    getDocFromServer(doc(school, 'students', sampleStudentId)),
+  ).resolves.toBeDefined();
+  await expect(
+    getDocFromServer(
+      doc(
+        applicantClient.firestore,
+        'schools',
+        anotherSchool.id,
+        'students',
+        sampleStudentId,
+      ),
+    ),
+  ).rejects.toThrow();
+  await signOut(applicantClient.auth);
+  await signOut(otherClient.auth);
+  await Promise.all([
+    deleteApp(applicantClient.app),
+    deleteApp(otherClient.app),
+  ]);
+});
+
+test('admin provisions distinct teacher access codes without changing its session, and rules enforce membership', async () => {
+  const [ownSchool, anotherSchool] = sampleSchools;
+  await signOut(webClient.auth);
+  const admin = await signInWithEmailAndPassword(
+    webClient.auth,
+    sampleAccountEmail(ownSchool, 'ADMIN'),
+    emulatorPassword,
+  );
+  const school = doc(webClient.firestore, 'schools', ownSchool.id);
+  const first = await createTeacherAccess(school, 'Sample Teacher One');
+  const second = await createTeacherAccess(school, 'Sample Teacher Two');
+  expect(first.authorizationConfirmed).toBe(true);
+  expect(second.authorizationConfirmed).toBe(true);
+  expect(first.signOutFailed).toBe(false);
+  expect(second.signOutFailed).toBe(false);
+  expect(first.code).not.toBe(second.code);
+  expect(webClient.auth.currentUser?.uid).toBe(admin.user.uid);
+
+  const teacherClient = createEmulatorClient('teacher-access-integration');
+  const firstCredentials = teacherCredentials(first.code);
+  const secondCredentials = teacherCredentials(second.code);
+  if (!firstCredentials || !secondCredentials)
+    throw new Error('Invalid generated teacher code.');
+  await expect(
+    signInWithEmailAndPassword(
+      teacherClient.auth,
+      firstCredentials.email,
+      'wrong-password',
+    ),
+  ).rejects.toThrow();
+  const teacher = await signInWithEmailAndPassword(
+    teacherClient.auth,
+    firstCredentials.email,
+    firstCredentials.password,
+  );
+  expect(teacher.user.emailVerified).toBe(false);
+  await expect(
+    changeTeacherPassword(
+      teacherClient.auth,
+      'unused',
+      'synthetic-new-password',
+    ),
+  ).rejects.toThrow();
+  const student = (schoolId: string) =>
+    doc(
+      teacherClient.firestore,
+      'schools',
+      schoolId,
+      'students',
+      sampleStudentId,
+    );
+  expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
+  await expect(
+    getDocFromServer(student(anotherSchool.id)),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  const teacherSchool = doc(teacherClient.firestore, 'schools', ownSchool.id);
+  const unconfirmed = await createTeacherAccess(
+    teacherSchool,
+    'Unauthorized Teacher',
+  );
+  expect(unconfirmed.authorizationConfirmed).toBe(false);
+  expect(unconfirmed.signOutFailed).toBe(false);
+  const unauthorizedCredentials = teacherCredentials(unconfirmed.code);
+  if (!unauthorizedCredentials)
+    throw new Error('Invalid generated teacher code.');
+  const selfGrant = writeBatch(teacherClient.firestore);
+  selfGrant.set(doc(teacherSchool, 'teacherRoster', 'self-grant'), {
+    displayName: 'Fake',
+    accessAccount: true,
+  });
+  selfGrant.set(doc(teacherSchool, 'members', 'self-grant'), {
+    displayName: 'Fake',
+    accessAccount: true,
+    role: 'TEACHER',
+    active: true,
+  });
+  await expect(selfGrant.commit()).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  const member = doc(school, 'members', teacher.user.uid);
+  const roster = doc(school, 'teacherRoster', teacher.user.uid);
+  await expect(
+    updateDoc(member, { displayName: 'Unsynced' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(updateDoc(roster, { active: false })).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(
+    updateTeacher(teacherSchool, teacher.user.uid, {
+      displayName: 'Self rename',
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await updateTeacher(school, teacher.user.uid, {
+    displayName: 'Renamed Teacher',
+  });
+  expect((await getDocFromServer(member)).data()?.displayName).toBe(
+    'Renamed Teacher',
+  );
+  expect((await getDocFromServer(roster)).data()?.displayName).toBe(
+    'Renamed Teacher',
+  );
+  expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
+  await updateTeacher(school, teacher.user.uid, { active: false });
+  expect((await getDocFromServer(member)).data()?.active).toBe(false);
+  expect((await getDocFromServer(roster)).data()?.active).toBe(false);
+  await expect(updateDoc(member, { active: true })).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await updateTeacher(school, teacher.user.uid, { active: true });
+  expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
+  await expect(deleteDoc(member)).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(deleteDoc(roster)).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  const selfDelete = writeBatch(teacherClient.firestore);
+  selfDelete.delete(doc(teacherSchool, 'teacherRoster', teacher.user.uid));
+  selfDelete.delete(doc(teacherSchool, 'members', teacher.user.uid));
+  await expect(selfDelete.commit()).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  const otherAdmin = accounts.find(
+    ({ schoolId, role }) => schoolId === anotherSchool.id && role === 'ADMIN',
+  );
+  if (!otherAdmin) throw new Error('Missing synthetic administrator.');
+  const otherSchoolDb = environment
+    .authenticatedContext(otherAdmin.uid, { email_verified: true })
+    .firestore();
+  await expect(
+    updateTeacher(
+      doc(otherSchoolDb, 'schools', ownSchool.id),
+      teacher.user.uid,
+      { active: false },
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    updateTeacher(
+      doc(otherSchoolDb, 'schools', ownSchool.id),
+      teacher.user.uid,
+      'delete',
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(
+        context.firestore(),
+        'schools',
+        ownSchool.id,
+        'attendanceDays',
+        '2001-01-01',
+        'records',
+        'synthetic-delete-check',
+      ),
+      { recordedBy: teacher.user.uid },
+    );
+  });
+  await updateTeacher(school, teacher.user.uid, 'delete');
+  expect((await getDocFromServer(member)).exists()).toBe(false);
+  expect((await getDocFromServer(roster)).exists()).toBe(false);
+  await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    expect(
+      (
+        await getDocFromServer(
+          doc(
+            context.firestore(),
+            'schools',
+            ownSchool.id,
+            'attendanceDays',
+            '2001-01-01',
+            'records',
+            'synthetic-delete-check',
+          ),
+        )
+      ).data(),
+    ).toEqual({ recordedBy: teacher.user.uid });
+  });
+  await signOut(teacherClient.auth);
+  await signInWithEmailAndPassword(
+    teacherClient.auth,
+    firstCredentials.email,
+    firstCredentials.password,
+  );
+  await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await signOut(teacherClient.auth);
+  await signInWithEmailAndPassword(
+    teacherClient.auth,
+    unauthorizedCredentials.email,
+    unauthorizedCredentials.password,
+  );
+  await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await signOut(teacherClient.auth);
+  const otherTeacher = await signInWithEmailAndPassword(
+    teacherClient.auth,
+    secondCredentials.email,
+    secondCredentials.password,
+  );
+  expect(otherTeacher.user.uid).not.toBe(teacher.user.uid);
+  expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
+  await signOut(teacherClient.auth);
+});
+
+test('teacher username and password sign-in stays school-scoped and respects revocation', async () => {
+  const [ownSchool, anotherSchool] = sampleSchools;
+  await signOut(webClient.auth);
+  const admin = await signInWithEmailAndPassword(
+    webClient.auth,
+    sampleAccountEmail(ownSchool, 'ADMIN'),
+    emulatorPassword,
+  );
+  const school = doc(webClient.firestore, 'schools', ownSchool.id);
+  const issued = await createTeacherAccount(
+    school,
+    'Sample Username Teacher',
+    'Example_Teacher',
+  );
+  expect(issued.authorizationConfirmed).toBe(true);
+  expect(issued.username).toBe('example_teacher');
+  expect(issued.signOutFailed).toBe(false);
+  expect(webClient.auth.currentUser?.uid).toBe(admin.user.uid);
+  await expect(
+    createTeacherAccount(school, 'Duplicate', 'EXAMPLE_TEACHER'),
+  ).rejects.toBeInstanceOf(TeacherUsernameTakenError);
+  await expect(createTeacherAccount(school, 'Invalid', 'a!')).rejects.toThrow();
+
+  const email = await teacherLoginEmail(ownSchool.id, 'EXAMPLE_TEACHER');
+  expect(email).not.toBe(
+    await teacherLoginEmail(anotherSchool.id, issued.username),
+  );
+  const client = createEmulatorClient('teacher-username-integration');
+  await expect(
+    signInWithEmailAndPassword(client.auth, email, 'wrong-password'),
+  ).rejects.toThrow();
+  const teacher = await signInWithEmailAndPassword(
+    client.auth,
+    email,
+    issued.password,
+  );
+  const roster = doc(school, 'teacherRoster', teacher.user.uid);
+  expect((await getDocFromServer(roster)).data()).toMatchObject({
+    displayName: 'Sample Username Teacher',
+    username: 'example_teacher',
+    accessAccount: true,
+  });
+  const student = (schoolId: string) =>
+    doc(client.firestore, 'schools', schoolId, 'students', sampleStudentId);
+  expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
+  await expect(
+    getDocFromServer(student(anotherSchool.id)),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    updateDoc(roster, { username: 'different' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    changeTeacherPassword(
+      client.auth,
+      'incorrect-password',
+      'synthetic-new-password',
+    ),
+  ).rejects.toThrow();
+  await expect(
+    changeTeacherPassword(client.auth, issued.password, 'short'),
+  ).rejects.toThrow();
+  await changeTeacherPassword(client.auth, issued.password, 'abc123');
+  await signOut(client.auth);
+  await expect(
+    signInWithEmailAndPassword(client.auth, email, issued.password),
+  ).rejects.toThrow();
+  await signInWithEmailAndPassword(client.auth, email, 'abc123');
+  expect(webClient.auth.currentUser?.uid).toBe(admin.user.uid);
+  await updateTeacher(school, teacher.user.uid, { active: false });
+  await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await updateTeacher(school, teacher.user.uid, { active: true });
+  expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
+  await updateTeacher(school, teacher.user.uid, 'delete');
+  await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(
+    createTeacherAccount(school, 'Another', issued.username),
+  ).rejects.toBeInstanceOf(TeacherUsernameTakenError);
+  await signOut(client.auth);
 });
 
 test('verified parents can read only authorized children and their own profile', async () => {

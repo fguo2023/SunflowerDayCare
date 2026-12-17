@@ -21,15 +21,18 @@ import {
   watchParentContact,
   type ParentContact,
 } from '../pickup/parentContact';
-import { PhoneInput } from '../pickup/PhoneInput';
+import { formatUsPhoneForDisplay, PhoneInput } from '../pickup/PhoneInput';
 import type { PickupLocation } from '../pickup/pickupLocation';
 import { createStudent, renameStudent } from './studentRoster';
 import { AdminNavigation } from './AdminNavigation';
+import { AdminPasswordChange } from './AdminPasswordChange';
 import { RoleAccess } from './RoleAccess';
 import { SchoolSettings } from './SchoolSettings';
+import { TeacherRoster } from './TeacherRoster';
 import { OpeningTimeSettings } from './OpeningTimeSettings';
 import type { SchoolHours } from './openingTime';
 import {
+  deleteSchoolPickupLocation,
   saveSchoolPickupLocation,
   watchSchoolPickupLocation,
 } from './schoolAddress';
@@ -47,17 +50,24 @@ type Application = {
 export default function EmulatorParentApprovals() {
   return (
     <EmulatorAccountAccess role="admin">
-      {(uid) => <Approvals key={uid} reviewerUid={uid} />}
+      {(uid, email) => <Approvals key={uid} reviewerUid={uid} email={email} />}
     </EmulatorAccountAccess>
   );
 }
 
-function Approvals({ reviewerUid }: { reviewerUid: string }) {
+function Approvals({
+  reviewerUid,
+  email,
+}: {
+  reviewerUid: string;
+  email: string;
+}) {
   const { t } = useLocale();
   const [view, setView] = useState<
     | 'pickup'
     | 'attendance'
     | 'students'
+    | 'teachers'
     | 'pending'
     | 'linked'
     | 'access'
@@ -123,6 +133,10 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
 
   return (
     <>
+      <p className="pickup-status">
+        {t('Signed in', '已登录')}：{email}
+      </p>
+      <AdminPasswordChange />
       <AdminNavigation
         active={view}
         onChange={setView}
@@ -130,6 +144,7 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
           { id: 'pickup', label: t('Pickup', '接领队列') },
           { id: 'attendance', label: t('Attendance', '考勤') },
           { id: 'students', label: t('Students', '学生名册') },
+          { id: 'teachers', label: t('Teachers', '教师名单') },
           { id: 'pending', label: t('Pending parents', '待关联家长') },
           { id: 'linked', label: t('Linked parents', '已关联家长') },
           { id: 'access', label: t('Role access', '各端入口') },
@@ -149,6 +164,9 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
       <div hidden={view !== 'students'}>
         <StudentRoster students={students} />
       </div>
+      {view === 'teachers' && (
+        <TeacherRoster school={school} reviewerUid={reviewerUid} />
+      )}
       <div hidden={view !== 'pending'}>
         <h2>{t('Parents waiting for a child link', '待关联学生的家长')}</h2>
         <p className="pickup-status">
@@ -204,6 +222,12 @@ function Approvals({ reviewerUid }: { reviewerUid: string }) {
               await saveSchoolPickupLocation(school, location);
               setPickupLocation((current) =>
                 current === pickupLocation ? location : current,
+              );
+            }}
+            onDelete={async (location) => {
+              await deleteSchoolPickupLocation(school, location);
+              setPickupLocation((current) =>
+                current === pickupLocation ? { address: '' } : current,
               );
             }}
             serverBacked
@@ -483,6 +507,9 @@ function ApplicationCard({
   const pending = application.status === 'pending';
   const replacing = edit?.kind === 'replace';
   const saving = status === 'saving';
+  const formattedPhone = contact
+    ? formatUsPhoneForDisplay(contact.phone)
+    : undefined;
 
   function openEdit(next?: typeof edit) {
     setEdit(next);
@@ -511,7 +538,13 @@ function ApplicationCard({
           <h3>{displayName}</h3>
           {contact && (
             <p>
-              {t('Phone', '联系电话')}: {contact.phone}
+              {t('Phone', '联系电话')}: {formattedPhone ?? contact.phone}
+              {formattedPhone === undefined && (
+                <span role="alert">
+                  {' '}
+                  {t('Check phone format.', '请检查电话号码格式。')}
+                </span>
+              )}
             </p>
           )}
           {contact === null && (

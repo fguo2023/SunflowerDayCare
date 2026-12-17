@@ -12,14 +12,17 @@ import {
 export function SchoolSettings({
   location,
   onSave,
+  onDelete,
   serverBacked = false,
 }: {
   location: PickupLocation;
   onSave: (location: PickupLocation) => void | Promise<void>;
+  onDelete: (location: PickupLocation) => void | Promise<void>;
   serverBacked?: boolean;
 }) {
   const { t } = useLocale();
   const [editing, setEditing] = useState(!location.address);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draft, setDraft] = useState(() => pickupAddressFields(location));
   const [latitude, setLatitude] = useState(
     () => location.coordinates?.latitude.toString() ?? '',
@@ -37,6 +40,9 @@ export function SchoolSettings({
     | 'unconfirmed'
     | 'saving'
     | 'failed'
+    | 'deleting'
+    | 'deleted'
+    | 'deleteUnconfirmed'
     | null
   >(null);
   const addressFields = {
@@ -46,7 +52,7 @@ export function SchoolSettings({
     postalCode: draft.postalCode.trim(),
   };
   const address = formatPickupAddress(addressFields);
-  const saving = feedback === 'saving';
+  const saving = feedback === 'saving' || feedback === 'deleting';
   const fields = [
     {
       field: 'street',
@@ -314,9 +320,23 @@ export function SchoolSettings({
                   )}
             </p>
           )}
+          {feedback === 'deleted' && (
+            <p role="status">
+              {t('Pickup address deleted.', '接领地址已删除。')}
+            </p>
+          )}
+          {feedback === 'deleteUnconfirmed' && (
+            <p role="alert">
+              {t(
+                'Deletion could not be confirmed. Check the current address before retrying.',
+                '无法确认是否删除，请检查当前地址后再重试。',
+              )}
+            </p>
+          )}
           <button
             className="secondary-button"
             type="button"
+            disabled={saving || confirmingDelete}
             onClick={() => {
               setDraft(pickupAddressFields(location));
               setLatitude(location.coordinates?.latitude.toString() ?? '');
@@ -330,6 +350,53 @@ export function SchoolSettings({
               ? t('Edit address', '更改地址')
               : t('Add address', '填写地址')}
           </button>
+          {location.address && !confirmingDelete && (
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setConfirmingDelete(true);
+                setFeedback(null);
+              }}
+            >
+              {t('Delete address', '删除地址')}
+            </button>
+          )}
+          {location.address && confirmingDelete && (
+            <div>
+              <p>
+                {t('Delete the address and coordinates?', '删除地址及坐标？')}
+              </p>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  if (saving) return;
+                  setFeedback('deleting');
+                  try {
+                    await onDelete(location);
+                    setConfirmingDelete(false);
+                    setFeedback('deleted');
+                  } catch {
+                    setConfirmingDelete(false);
+                    setFeedback('deleteUnconfirmed');
+                  }
+                }}
+              >
+                {saving
+                  ? t('Deleting…', '正在删除…')
+                  : t('Confirm deletion', '确认删除')}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                {t('Cancel', '取消')}
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>

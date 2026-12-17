@@ -29,15 +29,18 @@ service cloud.firestore {
     }
 
     function schoolTeacher(schoolId) {
-      return request.auth != null && request.auth.token.email_verified == true
-        && activeSchool(schoolId) && hasRole(schoolId, 'TEACHER');
+      let member = get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid));
+      return request.auth != null && activeSchool(schoolId)
+        && member.data.active == true && member.data.role == 'TEACHER'
+        && (request.auth.token.email_verified == true
+          || (member.data.get('accessAccount', false) == true
+            && request.auth.token.email is string
+            && request.auth.token.email.matches('^[a-f0-9]{16}([a-f0-9]{48})?@teacher\\.sunflower\\.invalid$')
+            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.auth.uid)).data.accessAccount == true));
     }
 
     function schoolStaff(schoolId) {
-      let member = get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid));
-      return request.auth != null && request.auth.token.email_verified == true
-        && activeSchool(schoolId) && member.data.active == true
-        && member.data.role in ['ADMIN', 'TEACHER'];
+      return schoolAdmin(schoolId) || schoolTeacher(schoolId);
     }
 
     function twoDigits(value) {
@@ -367,6 +370,7 @@ service cloud.firestore {
       match /settings/pickup {
         allow get: if schoolAdmin(schoolId) || (request.auth != null
           && activeSchool(schoolId) && approvedParent(schoolId));
+        allow delete: if schoolAdmin(schoolId);
         allow create, update: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['address', 'addressFields', 'coordinates', 'mapConfirmed'])
           && request.resource.data.address is string
@@ -435,6 +439,69 @@ service cloud.firestore {
           && studentRefAfter(schoolId, request.resource.data.firstStudentId, uid);
       }
 
+      match /teacherApplications/{uid} {
+        allow get: if (accountOwner(uid) && activeSchool(schoolId))
+          || schoolAdmin(schoolId);
+        allow list: if schoolAdmin(schoolId);
+        allow create: if accountOwner(uid) && activeSchool(schoolId)
+          && request.auth.token.email is string
+          && request.auth.token.email.matches('^[a-f0-9]{64}@teacher\\.sunflower\\.invalid$')
+          && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid))
+          && request.resource.data.keys().hasOnly(['displayName', 'username', 'status', 'submittedAt'])
+          && validName(request.resource.data.displayName)
+          && request.resource.data.username is string
+          && request.resource.data.username.matches('^[a-z0-9][a-z0-9_-]{2,31}$')
+          && request.resource.data.status == 'pending'
+          && request.resource.data.submittedAt == request.time;
+        allow update: if schoolAdmin(schoolId) && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy'])
+          && request.resource.data.status == 'approved'
+          && request.resource.data.reviewedAt == request.time
+          && request.resource.data.reviewedBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.displayName == resource.data.displayName
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.username == resource.data.username
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.accessAccount == true
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)).data.role == 'TEACHER'
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)).data.active == true
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)).data.accessAccount == true
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)).data.displayName == resource.data.displayName;
+      }
+
+      match /teacherRecoveryRequests/{requestId} {
+        allow get, list: if schoolAdmin(schoolId);
+        allow create: if activeSchool(schoolId)
+          && requestId.matches('^[A-Za-z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(['displayName', 'status', 'submittedAt'])
+          && validName(request.resource.data.displayName)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.submittedAt == request.time;
+        allow update: if schoolAdmin(schoolId) && (
+          (resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'teacherUid', 'verifiedAt', 'verifiedBy'])
+            && request.resource.data.status == 'verified'
+            && request.resource.data.teacherUid is string
+            && request.resource.data.verifiedAt == request.time
+            && request.resource.data.verifiedBy == request.auth.uid
+            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.role == 'TEACHER'
+            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.active == true
+            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.accessAccount == true
+            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.resource.data.teacherUid)).data.username is string
+            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.resource.data.teacherUid)).data.get('active', true) == true
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.active == false
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.resource.data.teacherUid)).data.active == false)
+          || (resource.data.status == 'verified'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedAt', 'completedBy'])
+            && request.resource.data.status == 'completed'
+            && request.resource.data.completedAt == request.time
+            && request.resource.data.completedBy == request.auth.uid
+            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(resource.data.teacherUid)).data.role == 'TEACHER'
+            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(resource.data.teacherUid)).data.active == false
+            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(resource.data.teacherUid)).data.active == false
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(resource.data.teacherUid)).data.active == true
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(resource.data.teacherUid)).data.active == true)
+        );
+      }
+
       match /members/{uid} {
         allow get: if schoolAdmin(schoolId) || (accountOwner(uid) && activeSchool(schoolId));
         allow create: if schoolAdmin(schoolId) && applicant(schoolId, uid)
@@ -443,6 +510,33 @@ service cloud.firestore {
           && request.resource.data.active == true
           && request.resource.data.displayName == get(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(uid)).data.displayName
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(uid)).data.status == 'linked';
+        allow create: if schoolAdmin(schoolId) && uid != request.auth.uid
+          && request.resource.data.keys().hasOnly(['role', 'active', 'displayName', 'accessAccount'])
+          && request.resource.data.role == 'TEACHER'
+          && request.resource.data.active == true
+          && request.resource.data.accessAccount == true
+          && validName(request.resource.data.displayName)
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.accessAccount == true
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.displayName == request.resource.data.displayName
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.get('active', true) == true
+          && (!exists(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid))
+            || (get(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid)).data.status == 'approved'
+              && get(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid)).data.displayName == request.resource.data.displayName
+              && get(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid)).data.username == getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.username));
+        allow update: if schoolAdmin(schoolId)
+          && resource.data.role == 'TEACHER' && resource.data.active is bool
+          && resource.data.get('accessAccount', false) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'active'])
+          && validName(request.resource.data.displayName)
+          && request.resource.data.active is bool
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.get('accessAccount', false) == true
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.displayName == request.resource.data.displayName
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.get('active', true) == request.resource.data.active;
+        allow delete: if schoolAdmin(schoolId) && resource.data.role == 'TEACHER'
+          && resource.data.get('accessAccount', false) == true
+          && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.get('accessAccount', false) == true
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid));
       }
 
       match /members/{uid}/studentRefs/{studentId} {
@@ -455,6 +549,41 @@ service cloud.firestore {
           && grantAfter(schoolId, studentId, uid);
         allow delete: if schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
           && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(uid));
+      }
+
+      match /teacherRoster/{teacherId} {
+        allow get, list: if schoolAdmin(schoolId);
+        allow create: if schoolAdmin(schoolId)
+          && validName(request.resource.data.displayName)
+          && (
+            request.resource.data.keys().hasOnly(['displayName'])
+            || (request.resource.data.keys().hasOnly(['displayName', 'accessAccount', 'username'])
+              && request.resource.data.accessAccount == true
+              && (!('username' in request.resource.data)
+                || (request.resource.data.username is string
+                  && request.resource.data.username.matches('^[a-z0-9][a-z0-9_-]{2,31}$')))
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.role == 'TEACHER'
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.active == true
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.accessAccount == true
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.displayName == request.resource.data.displayName)
+          );
+        allow update: if schoolAdmin(schoolId)
+          && resource.data.get('active', true) is bool
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'active'])
+          && validName(request.resource.data.displayName)
+          && request.resource.data.get('active', true) is bool
+          && (resource.data.get('accessAccount', false) == false
+            || (getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.role == 'TEACHER'
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.accessAccount == true
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.displayName == request.resource.data.displayName
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.active == request.resource.data.get('active', true)));
+        allow delete: if schoolAdmin(schoolId)
+          && ((resource.data.get('accessAccount', false) == false
+              && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)))
+            || (resource.data.get('accessAccount', false) == true
+              && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.role == 'TEACHER'
+              && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.get('accessAccount', false) == true
+              && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId))));
       }
 
       match /students/{studentId} {

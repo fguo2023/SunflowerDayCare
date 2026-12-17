@@ -6,6 +6,7 @@ export function AttendanceConfirmationAction({
   label,
   question,
   instruction,
+  instructionClassName,
   confirmLabel,
   onConfirm,
   disabled = false,
@@ -15,6 +16,7 @@ export function AttendanceConfirmationAction({
   label: string;
   question: string;
   instruction?: string;
+  instructionClassName?: string;
   confirmLabel: string;
   onConfirm: () => void;
   disabled?: boolean;
@@ -51,7 +53,11 @@ export function AttendanceConfirmationAction({
           onClose={() => setConfirming(false)}
         >
           <h3 id={titleId}>{question}</h3>
-          {instruction && <p id={instructionId}>{instruction}</p>}
+          {instruction && (
+            <p id={instructionId} className={instructionClassName}>
+              {instruction}
+            </p>
+          )}
           <div className="board-links">
             <button
               className="secondary-button"

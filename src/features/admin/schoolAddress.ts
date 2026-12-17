@@ -1,6 +1,7 @@
 import {
   doc,
   onSnapshot,
+  runTransaction,
   setDoc,
   type DocumentReference,
 } from 'firebase/firestore';
@@ -58,4 +59,28 @@ export async function saveSchoolPickupLocation(
   location: PickupLocation,
 ) {
   await setDoc(doc(school, 'settings', 'pickup'), location);
+}
+
+export async function deleteSchoolPickupLocation(
+  school: DocumentReference,
+  expected: PickupLocation,
+) {
+  const reference = doc(school, 'settings', 'pickup');
+  await runTransaction(school.firestore, async (transaction) => {
+    const snapshot = await transaction.get(reference);
+    if (!snapshot.exists()) return;
+    const current = snapshot.data();
+    if (
+      current.address !== expected.address ||
+      current.mapConfirmed !== expected.mapConfirmed ||
+      current.coordinates?.latitude !== expected.coordinates?.latitude ||
+      current.coordinates?.longitude !== expected.coordinates?.longitude ||
+      current.addressFields?.street !== expected.addressFields?.street ||
+      current.addressFields?.city !== expected.addressFields?.city ||
+      current.addressFields?.state !== expected.addressFields?.state ||
+      current.addressFields?.postalCode !== expected.addressFields?.postalCode
+    )
+      throw new Error('The pickup address changed.');
+    transaction.delete(reference);
+  });
 }

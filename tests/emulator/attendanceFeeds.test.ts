@@ -28,6 +28,7 @@ import {
 import { loadAttendanceMonth } from '../../src/features/attendance/EmulatorAttendanceReports';
 import { saveAttendanceCorrection } from '../../src/features/attendance/AttendanceArchiveCorrections';
 import {
+  deleteSchoolPickupLocation,
   saveSchoolPickupLocation,
   watchSchoolPickupLocation,
 } from '../../src/features/admin/schoolAddress';
@@ -1408,10 +1409,149 @@ test('only the school administrator edits the pickup location and the approved p
     await vi.waitFor(() =>
       expect(updates).toHaveBeenLastCalledWith(unverified),
     );
+    for (const role of ['PARENT', 'TEACHER', 'DISPLAY', 'OTHER_ADMIN']) {
+      await expect(deleteDoc(pickupSetting(role))).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+    }
+    await expect(
+      deleteSchoolPickupLocation(adminSchool, changed),
+    ).rejects.toThrow();
+    await deleteSchoolPickupLocation(adminSchool, unverified);
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith({ address: '' }),
+    );
+    expect((await getDocFromServer(pickupSetting('ADMIN'))).exists()).toBe(
+      false,
+    );
     expect(errors).not.toHaveBeenCalled();
   } finally {
     stop();
   }
+});
+
+test('only an active school administrator can add and list teacher roster names without granting roles', async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const batch = writeBatch(context.firestore());
+    batch.set(
+      doc(
+        context.firestore(),
+        'schools',
+        schoolId,
+        'members',
+        'INACTIVE_TEACHER_ADMIN',
+      ),
+      {
+        role: 'ADMIN',
+        active: false,
+      },
+    );
+    batch.set(doc(context.firestore(), 'schools', 'inactive-teacher-school'), {
+      active: false,
+    });
+    batch.set(
+      doc(
+        context.firestore(),
+        'schools',
+        'inactive-teacher-school',
+        'members',
+        'ADMIN',
+      ),
+      {
+        role: 'ADMIN',
+        active: true,
+      },
+    );
+    await batch.commit();
+  });
+  const db = (uid: string) =>
+    environment.authenticatedContext(uid, { email_verified: true }).firestore();
+  const roster = (uid: string) =>
+    collection(db(uid), 'schools', schoolId, 'teacherRoster');
+  const teacher = doc(roster('ADMIN'), 'sample-teacher');
+  await setDoc(teacher, { displayName: 'Sample Teacher' });
+  expect((await getDocFromServer(teacher)).data()).toEqual({
+    displayName: 'Sample Teacher',
+  });
+  expect(
+    (await getDocsFromServer(roster('ADMIN'))).docs.map((entry) => entry.id),
+  ).toContain('sample-teacher');
+
+  for (const uid of [
+    'TEACHER',
+    'PARENT',
+    'DISPLAY',
+    'OTHER_ADMIN',
+    'INACTIVE_TEACHER_ADMIN',
+  ]) {
+    await expect(getDocsFromServer(roster(uid))).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    await expect(
+      setDoc(doc(roster(uid), 'unauthorized'), { displayName: 'Sample Other' }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  }
+  const anonymous = collection(
+    environment.unauthenticatedContext().firestore(),
+    'schools',
+    schoolId,
+    'teacherRoster',
+  );
+  await expect(getDocsFromServer(anonymous)).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  const unverified = environment
+    .authenticatedContext('ADMIN', { email_verified: false })
+    .firestore();
+  await expect(
+    getDocsFromServer(
+      collection(unverified, 'schools', schoolId, 'teacherRoster'),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    getDocsFromServer(
+      collection(
+        db('ADMIN'),
+        'schools',
+        'inactive-teacher-school',
+        'teacherRoster',
+      ),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  for (const value of [
+    { displayName: '' },
+    { displayName: '   ' },
+    { displayName: 'x'.repeat(101) },
+    { displayName: 'Sample Teacher', role: 'TEACHER' },
+  ]) {
+    await expect(
+      setDoc(doc(roster('ADMIN'), 'invalid'), value),
+    ).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+  }
+  await updateDoc(teacher, { displayName: 'Changed' });
+  expect((await getDocFromServer(teacher)).data()?.displayName).toBe('Changed');
+  await deleteDoc(teacher);
+  expect((await getDocFromServer(teacher)).exists()).toBe(false);
+  await expect(
+    setDoc(doc(db('ADMIN'), 'schools', schoolId, 'members', 'sample-teacher'), {
+      displayName: 'Sample Teacher',
+      role: 'TEACHER',
+      active: true,
+    }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    getDocFromServer(
+      doc(
+        db('sample-teacher'),
+        'schools',
+        schoolId,
+        'students',
+        'concurrent-check-in',
+      ),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
 });
 
 test('school hours use exact Los Angeles boundaries including daylight saving transitions', async () => {

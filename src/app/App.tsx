@@ -28,6 +28,7 @@ import { useDemoDayReset } from '../features/attendance/useDemoDayReset';
 import { useSchoolDay } from '../features/attendance/useSchoolDay';
 import type { ParentProfileDetails } from '../features/pickup/ParentProfile';
 import type { PickupLocation } from '../features/pickup/pickupLocation';
+import { ProductStatement } from '../features/pickup/ProductStatement';
 import {
   createDemoAttendance,
   createDemoPickupPlans,
@@ -93,6 +94,7 @@ function DemoApp({
 }: AppProps & { onResetTest?: () => void }) {
   const { t } = useLocale();
   const isDisplay = useMatch('/display') !== null;
+  const view = useMatch('/:view')?.params.view;
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
   const { version: resetVersion, resetToday } = useDemoDayReset(
@@ -758,6 +760,7 @@ function DemoApp({
                         <SchoolSettings
                           location={pickupLocation}
                           onSave={setPickupLocation}
+                          onDelete={() => setPickupLocation({ address: '' })}
                         />
                         <OpeningTimeSettings
                           hours={schoolHours}
@@ -822,6 +825,10 @@ function DemoApp({
               }
             />
           </Routes>
+          {view &&
+            ['parent', 'teacher', 'admin', 'login', 'profile'].includes(
+              view,
+            ) && <ProductStatement />}
         </main>
       </div>
     </div>
