@@ -1,7 +1,8 @@
 import { browserSessionPersistence } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
+import teacherIllustration from '../../assets/teacher-sunflower.png';
 import {
   createEmulatorClient,
   localSchoolId,
@@ -30,16 +31,32 @@ export default function EmulatorTeacher() {
       auth={teacherClient.auth}
       teacherSchool={school}
     >
-      {(uid, email) => <TeacherRoster key={uid} uid={uid} email={email} />}
+      {(uid, email, _displayName, signOutButton) => (
+        <TeacherRoster
+          key={uid}
+          uid={uid}
+          email={email}
+          signOutButton={signOutButton}
+        />
+      )}
     </EmulatorAccountAccess>
   );
 }
 
-function TeacherRoster({ uid, email }: { uid: string; email: string }) {
+type TeacherMembership =
+  { name: string } | 'missing' | 'inactive' | 'denied' | undefined;
+
+function TeacherRoster({
+  uid,
+  email,
+  signOutButton,
+}: {
+  uid: string;
+  email: string;
+  signOutButton: ReactNode;
+}) {
   const { t } = useLocale();
-  const [membership, setMembership] = useState<
-    { name: string } | 'missing' | 'inactive' | 'denied'
-  >();
+  const [membership, setMembership] = useState<TeacherMembership>();
   useEffect(
     () =>
       onSnapshot(
@@ -69,10 +86,11 @@ function TeacherRoster({ uid, email }: { uid: string; email: string }) {
       ),
     [uid],
   );
+  let content: ReactNode;
   if (membership === 'missing' && isTeacherUsernameEmail(email))
-    return <TeacherApplicationStatus uid={uid} email={email} />;
-  if (membership === 'inactive' && isTeacherUsernameEmail(email)) {
-    return (
+    content = <TeacherApplicationStatus uid={uid} email={email} />;
+  else if (membership === 'inactive' && isTeacherUsernameEmail(email)) {
+    content = (
       <section className="panel family-panel">
         <p role="status">
           {t(
@@ -85,13 +103,12 @@ function TeacherRoster({ uid, email }: { uid: string; email: string }) {
         </p>
       </section>
     );
-  }
-  if (
+  } else if (
     membership === 'denied' ||
     membership === 'missing' ||
     membership === 'inactive'
   ) {
-    return (
+    content = (
       <p role="alert">
         {t(
           'Could not open the school roster. Sign in with an authorized school account.',
@@ -99,26 +116,28 @@ function TeacherRoster({ uid, email }: { uid: string; email: string }) {
         )}
       </p>
     );
-  }
-  if (!membership) {
-    return (
+  } else if (!membership) {
+    content = (
       <p role="status">
         {t('Connecting to the school roster…', '正在连接本园学生名册…')}
       </p>
     );
+  } else {
+    content = <TeacherWorkspace uid={uid} name={membership.name} />;
   }
-  return <TeacherWorkspace uid={uid} email={email} name={membership.name} />;
+  return (
+    <>
+      <TeacherAccountControls
+        email={email}
+        canChangePassword={typeof membership === 'object'}
+        signOutButton={signOutButton}
+      />
+      {content}
+    </>
+  );
 }
 
-function TeacherWorkspace({
-  uid,
-  email,
-  name,
-}: {
-  uid: string;
-  email: string;
-  name: string;
-}) {
+function TeacherWorkspace({ uid, name }: { uid: string; name: string }) {
   const { t } = useLocale();
   const students = useStudentRoster(school);
   if (students === 'denied')
@@ -138,15 +157,6 @@ function TeacherWorkspace({
       <p className="pickup-status">
         {t('Signed in', '已登录')}：{name}
       </p>
-      {isTeacherUsernameEmail(email) && <TeacherPasswordChange />}
-      {isTeacherAccessEmail(email) && !isTeacherUsernameEmail(email) && (
-        <p className="pickup-status">
-          {t(
-            'Older access-code accounts cannot change their password here.',
-            '旧访问码账号暂不支持在此更改密码。',
-          )}
-        </p>
-      )}
       <EmulatorAttendance
         school={school}
         role="teacher"
@@ -305,28 +315,65 @@ function TeacherApplicationStatus({
   );
 }
 
-function TeacherPasswordChange() {
+function TeacherAccountControls({
+  email,
+  canChangePassword,
+  signOutButton,
+}: {
+  email: string;
+  canChangePassword: boolean;
+  signOutButton: ReactNode;
+}) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<
     'saving' | 'mismatch' | 'failed' | 'saved'
   >();
+  const formId = useId();
+  const canEdit = canChangePassword && isTeacherUsernameEmail(email);
   const busy = status === 'saving';
   return (
-    <section className="panel family-panel">
-      <button
-        className="secondary-button"
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          setOpen(!open);
-          setStatus(undefined);
-        }}
-      >
-        {open ? t('Close', '关闭') : t('Change password', '更改密码')}
-      </button>
-      {open && (
+    <section className="panel teacher-account-controls">
+      <div className="teacher-account-heading">
+        <div className="board-links">
+          {canEdit && (
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={busy}
+              aria-expanded={open}
+              aria-controls={open ? formId : undefined}
+              onClick={() => {
+                setOpen(!open);
+                setStatus(undefined);
+              }}
+            >
+              {open ? t('Close', '关闭') : t('Change password', '更改密码')}
+            </button>
+          )}
+          {signOutButton}
+        </div>
+        <img
+          className="teacher-account-illustration"
+          src={teacherIllustration}
+          alt=""
+          width={468}
+          height={512}
+        />
+      </div>
+      {canChangePassword &&
+        isTeacherAccessEmail(email) &&
+        !isTeacherUsernameEmail(email) && (
+          <p className="pickup-status">
+            {t(
+              'Older access-code accounts cannot change their password here.',
+              '旧访问码账号暂不支持在此更改密码。',
+            )}
+          </p>
+        )}
+      {canEdit && open && (
         <form
+          id={formId}
           className="family-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -403,7 +450,7 @@ function TeacherPasswordChange() {
           )}
         </form>
       )}
-      {status === 'saved' && (
+      {canEdit && status === 'saved' && (
         <p role="status">{t('Password updated.', '密码已更新。')}</p>
       )}
     </section>

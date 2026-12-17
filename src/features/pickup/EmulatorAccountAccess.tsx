@@ -54,6 +54,7 @@ export default function EmulatorAccountAccess({
     uid: string,
     email: string,
     displayName: string | null,
+    signOutButton: ReactNode,
   ) => ReactNode;
 }) {
   const { t } = useLocale();
@@ -161,31 +162,36 @@ export default function EmulatorAccountAccess({
 
   return (
     <>
-      <section className={`pickup-hero ${role}-access-hero`}>
-        {role === 'parent' ? (
-          <h1 className="visually-hidden">{heading}</h1>
-        ) : (
-          <div className="account-access-heading">
-            <h1>{heading}</h1>
-            <p>{t('Local Firebase test', '本机 Firebase 测试')}</p>
-            {account && <div className="board-links">{signOutButton}</div>}
-          </div>
+      {(role !== 'parent' || !account) &&
+        !(role === 'teacher' && account && !awaitingStaffVerification) && (
+          <section className={`pickup-hero ${role}-access-hero`}>
+            {role === 'parent' ? (
+              <h1 className="visually-hidden">{heading}</h1>
+            ) : (
+              <div className="account-access-heading">
+                <h1
+                  className={
+                    role === 'teacher' && account
+                      ? 'visually-hidden'
+                      : undefined
+                  }
+                >
+                  {heading}
+                </h1>
+                {account && <div className="board-links">{signOutButton}</div>}
+              </div>
+            )}
+            {role !== 'admin' && (
+              <img
+                className="account-access-illustration"
+                {...accessIllustrations[role]}
+                alt=""
+              />
+            )}
+          </section>
         )}
-        {role !== 'admin' && (
-          <img
-            className="account-access-illustration"
-            {...accessIllustrations[role]}
-            alt=""
-          />
-        )}
-      </section>
-      {role === 'parent' && (
-        <div className="board-links">
-          <p className="pickup-status">
-            {t('Local Firebase test', '本机 Firebase 测试')}
-          </p>
-          {account && signOutButton}
-        </div>
+      {role === 'teacher' && account && !awaitingStaffVerification && (
+        <h1 className="visually-hidden">{heading}</h1>
       )}
       {account === undefined && (
         <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
@@ -603,7 +609,12 @@ export default function EmulatorAccountAccess({
       )}
       {account &&
         !awaitingStaffVerification &&
-        children(account.uid, account.email, account.displayName)}
+        children(
+          account.uid,
+          account.email,
+          account.displayName,
+          signOutButton,
+        )}
     </>
   );
 }

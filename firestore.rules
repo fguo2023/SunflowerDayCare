@@ -382,7 +382,8 @@ service cloud.firestore {
       }
 
       match /settings/opening {
-        allow get: if schoolAdmin(schoolId);
+        allow get: if schoolAdmin(schoolId) || (request.auth != null
+          && activeSchool(schoolId) && approvedParent(schoolId));
         allow create, update: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['openingTime', 'closingTime'])
           && request.resource.data.openingTime is string

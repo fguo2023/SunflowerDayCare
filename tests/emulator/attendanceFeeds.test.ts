@@ -1674,6 +1674,14 @@ test('school hours are validated and restrict teacher check-ins but not administ
       role: 'ADMIN',
       active: false,
     });
+    batch.set(doc(school, 'members', 'INACTIVE_PARENT'), {
+      role: 'PARENT',
+      active: false,
+    });
+    batch.set(doc(school, 'members', 'UNVERIFIED_PARENT'), {
+      role: 'PARENT',
+      active: true,
+    });
     batch.set(doc(school, 'students', 'opening-test'), {
       displayName: 'Sample Student',
       active: true,
@@ -1742,10 +1750,33 @@ test('school hours are validated and restrict teacher check-ins but not administ
   } finally {
     stop();
   }
-  for (const role of ['TEACHER', 'PARENT', 'DISPLAY', 'INACTIVE']) {
+  expect((await getDocFromServer(setting('PARENT'))).data()).toEqual(closed);
+  for (const role of ['TEACHER', 'DISPLAY', 'INACTIVE', 'INACTIVE_PARENT']) {
     await expect(getDocFromServer(setting(role))).rejects.toMatchObject({
       code: 'permission-denied',
     });
+  }
+  await expect(
+    getDocFromServer(
+      doc(
+        environment
+          .authenticatedContext('UNVERIFIED_PARENT', {
+            email_verified: false,
+          })
+          .firestore(),
+        'schools',
+        schoolId,
+        'settings',
+        'opening',
+      ),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(
+    getDocFromServer(
+      doc(db('PARENT'), 'schools', 'other-school', 'settings', 'opening'),
+    ),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  for (const role of ['TEACHER', 'PARENT', 'DISPLAY', 'INACTIVE']) {
     await expect(
       setDoc(setting(role), { openingTime: '09:00', closingTime: '18:00' }),
     ).rejects.toMatchObject({ code: 'permission-denied' });

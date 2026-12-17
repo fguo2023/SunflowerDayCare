@@ -7,7 +7,7 @@
 | `users/{uid}` | `schoolIds`（由运营人员管理）、`displayName`、`contactEmail`（可选） |
 | `schools/{sid}` | `name`、`timezone`、`active`、`parentEnrollmentOpen`（由运营人员管理） |
 | `schools/{sid}/settings/pickup` | `address`（用于展示的园所接领地址）、`addressFields`（街道、城市、州、ZIP 邮编的分栏内容，可留空）。兼容已有的 `coordinates`（入口经纬度）和 `mapConfirmed`（手动核对状态）。本园管理员可写或删除，本园经批准的家长可读。仅存有旧版地址的记录继续有效。 |
-| `schools/{sid}/settings/opening` | `openingTime`、`closingTime`（`HH:mm`，洛杉矶当地时间，每天相同，关园须晚于开园）；仅本园有效管理员读写。尚未设置时文档不存在；旧版仅含开园时间的记录在补齐关园时间前不限制签到。 |
+| `schools/{sid}/settings/opening` | `openingTime`、`closingTime`（`HH:mm`，洛杉矶当地时间，每天相同，关园须晚于开园）；本园有效管理员读写，经批准的有效家长只读。尚未设置时文档不存在；旧版仅含开园时间的记录在补齐关园时间前不限制签到，也不触发关园提醒。 |
 | `schools/{sid}/parentApplications/{uid}` | `displayName`、注册使用的 `email`、`status`（`pending` 或 `linked`）、`submittedAt`、首次关联的 `firstStudentId`、`reviewedAt` 和 `reviewedBy` |
 | `schools/{sid}/teacherApplications/{uid}` | `displayName`、申请人声明的 `username`、`status`（`pending` 或 `approved`）、`submittedAt`；批准后另含 `reviewedAt`、`reviewedBy`。仅申请人本人及本园有效管理员可读取；批准与教师名单、成员资格原子写入。申请记录保留期限须在生产前批准。 |
 | `schools/{sid}/teacherRecoveryRequests/{requestId}` | 随机编号；`displayName`、`status`、`submittedAt`；核验及完成时增加教师 UID、审核人及服务端时间。匿名者只可创建规定格式的申请，本园有效管理员可读取并按状态流转。保留期限及防滥用方案须在生产前批准。 |

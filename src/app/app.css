@@ -215,6 +215,34 @@ h2,
   min-width: 0;
 }
 
+.teacher-account-controls {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  background:
+    linear-gradient(115deg, #fff8dce0, #f8d77f80),
+    #f8d77f url('../assets/access-golden-watercolor.jpg') center / cover
+      no-repeat;
+}
+
+.teacher-account-controls .family-form {
+  padding-block-start: 0.6rem;
+}
+
+.teacher-account-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.teacher-account-illustration {
+  flex: none;
+  width: 3.25rem;
+  height: 3.55rem;
+  object-fit: contain;
+}
+
 .teacher-access-hero,
 .parent-access-hero {
   min-height: 0;
@@ -224,7 +252,8 @@ h2,
 
 .teacher-access-hero,
 .parent-access-hero,
-.admin-access-hero {
+.admin-access-hero,
+.parent-pickup-hero[data-illustrated] {
   background:
     linear-gradient(115deg, #fff8dc91, #f8d77f19),
     #f8d77f url('../assets/access-golden-watercolor.jpg') center 60% / cover
@@ -283,6 +312,39 @@ h2,
 }
 
 @media (max-width: 35.99rem) {
+  .app-shell:has(.parent-pickup-hero) .site-header-inner {
+    gap: 0.15rem 0.5rem;
+    min-height: 0;
+    padding-block: 0.3rem;
+  }
+
+  .app-shell:has(.teacher-account-controls) .site-header-inner {
+    gap: 0.15rem 0.5rem;
+    min-height: 0;
+    padding-block: 0.3rem;
+  }
+
+  .workspace:has(.teacher-account-controls) {
+    padding-block-start: 0.6rem;
+  }
+
+  .content:has(.teacher-account-controls) {
+    gap: 0.6rem;
+  }
+
+  .teacher-account-heading .board-links {
+    gap: 0.35rem;
+  }
+
+  .teacher-account-heading button {
+    padding-inline: 0.25rem;
+    font-size: 0.8rem;
+  }
+
+  .teacher-account-illustration {
+    width: 2.8rem;
+  }
+
   .teacher-access-hero .account-access-heading {
     gap: 0.35rem;
     justify-items: center;
@@ -340,6 +402,22 @@ h2,
   min-width: 0;
 }
 
+.closing-reminder {
+  padding: 0.6rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--surface-soft);
+  font-weight: 700;
+}
+
+.parent-actions .pickup-status {
+  font-size: 0.85rem;
+}
+
+.parent-actions button {
+  padding-inline: 0.6rem;
+}
+
 .parent-pickup-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -380,6 +458,11 @@ h2,
   display: flex;
   align-items: center;
   gap: 0.85rem;
+  min-width: 0;
+}
+
+.child-identity h2 {
+  overflow-wrap: anywhere;
 }
 
 .child-identity p,
@@ -476,19 +559,36 @@ a.secondary-button:hover {
   background: var(--pollen);
 }
 
-.pickup-custom-button {
-  margin-block-start: 0.85rem;
+.pickup-time-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-block-start: 0.4rem;
 }
 
-.pickup-time-summary p {
-  margin-block-start: 0.25rem;
+.pickup-time-question > p:first-child {
+  font-weight: 650;
+}
+
+.pickup-parent-countdown {
+  flex: none;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.45rem;
+  background: var(--pollen);
+  color: var(--ink);
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .pickup-time-editor {
-  display: grid;
-  gap: 1rem;
-  margin-block-start: 1rem;
-  padding-block-start: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block-start: 0.5rem;
+  padding-block-start: 0.5rem;
   border-block-start: 1px solid var(--border);
 }
 
@@ -497,12 +597,6 @@ a.secondary-button:hover {
   margin: 0.9rem 0 0;
   padding: 0;
   border: 0;
-}
-
-.pickup-presets legend {
-  margin-block-end: 0.55rem;
-  padding: 0;
-  font-weight: 650;
 }
 
 .pickup-minute-options {
@@ -515,6 +609,13 @@ a.secondary-button:hover {
 .pickup-minute-options button {
   padding-inline: 0.2rem;
   white-space: nowrap;
+}
+
+.pickup-minute-options .pickup-custom-button {
+  font-size: 0.8rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .pickup-minute-options button[aria-pressed='true'] {
@@ -538,17 +639,37 @@ a.secondary-button:hover {
 
 .pickup-minute-stepper {
   display: grid;
-  grid-template-columns: 3rem minmax(4.5rem, auto) 3rem;
+  flex: 1 1 8rem;
+  grid-template-columns: minmax(2.75rem, 1fr) minmax(2.2rem, auto) minmax(
+      2.75rem,
+      1fr
+    );
   align-items: center;
   justify-self: start;
-  gap: 0.5rem;
+  gap: 0.15rem;
 }
 
 .pickup-minute-stepper output {
-  font-size: 1.1rem;
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   font-weight: 750;
   text-align: center;
+}
+
+.pickup-time-editor .pickup-time-buttons {
+  flex: 1 1 5.7rem;
+  flex-wrap: nowrap;
+  gap: 0.2rem;
+}
+
+.pickup-time-editor .pickup-time-buttons button {
+  flex: 1;
+}
+
+.pickup-time-editor button {
+  min-width: 2.75rem;
+  padding-inline: 0.25rem;
+  font-size: 0.8rem;
 }
 
 .pickup-time-buttons {
@@ -561,6 +682,174 @@ a.secondary-button:hover {
 .pickup-note {
   background: var(--leaf-light);
   border-color: var(--leaf-border);
+}
+
+.pickup-note summary {
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.pickup-note summary h2 {
+  display: inline;
+}
+
+.pickup-map-details h2 {
+  font-size: 1rem;
+}
+
+.pickup-map-details p {
+  margin-block-start: 0.1rem;
+}
+
+.pickup-map-button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  text-decoration: none;
+}
+
+.parent-pickup-hero[data-illustrated] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.parent-pickup-illustration {
+  display: block;
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  justify-self: end;
+  width: clamp(6rem, 17vw, 11rem);
+  height: auto;
+}
+
+.parent-pickup-hero .parent-account-email {
+  grid-column: 1 / -1;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 35.99rem) {
+  .workspace:has(.parent-pickup-hero) {
+    padding-block-start: 0.5rem;
+  }
+
+  .content:has(.parent-pickup-hero) {
+    gap: 0.25rem;
+  }
+
+  .pickup-map-panel,
+  .pickup-note {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .pickup-map-panel {
+    gap: 0.1rem;
+    padding-block: 0.3rem;
+  }
+
+  .pickup-note:not([open]),
+  .content:has(.parent-pickup-hero) > .product-statement:not([open]) {
+    padding-block: 0;
+  }
+
+  .content:has(.parent-pickup-hero) > .product-statement summary {
+    min-height: 2.75rem;
+  }
+
+  .parent-pickup-hero[data-illustrated]:has(.parent-account-email)
+    > p:not(.parent-account-email) {
+    grid-column: 1 / -1;
+  }
+
+  .parent-pickup-hero[data-illustrated]:has(.parent-account-email)
+    .parent-pickup-illustration {
+    grid-row: 3;
+    align-self: center;
+  }
+
+  .parent-pickup-hero[data-illustrated] .parent-account-email {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    padding-inline-end: calc(clamp(3rem, 16vw, 4.5rem) + 0.3rem);
+  }
+
+  .parent-pickup-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 0;
+    gap: 0.2rem 0.5rem;
+    padding: 0.65rem 0.8rem;
+  }
+
+  .parent-pickup-hero h1 {
+    font-size: 1.35rem;
+  }
+
+  .parent-pickup-hero p {
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+  }
+
+  .parent-pickup-hero[data-illustrated] p {
+    grid-column: 1;
+  }
+
+  .parent-pickup-illustration {
+    grid-row: 2;
+    width: clamp(3rem, 16vw, 4.5rem);
+  }
+
+  .parent-pickup-hero .board-links {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .parent-pickup-hero .board-links button {
+    padding-inline: 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  .parent-panel {
+    gap: 0.4rem;
+    padding: 0.7rem;
+  }
+
+  .parent-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding-block-start: 0.4rem;
+  }
+
+  .parent-panel .pickup-time-panel {
+    padding-block-start: 0.4rem;
+  }
+
+  .parent-panel .pickup-presets {
+    margin-block-start: 0.4rem;
+  }
+
+  .parent-panel .pickup-time-panel[data-confirming='true'] .pickup-presets {
+    display: none;
+  }
+
+  .parent-panel .pickup-time-confirmation {
+    gap: 0.4rem;
+    margin-block-start: 0.4rem;
+    padding: 0.6rem;
+  }
+
+  .parent-panel .pickup-time-confirmation .pickup-time-buttons {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .parent-panel .pickup-time-confirmation button {
+    padding-inline: 0.45rem;
+    font-size: 0.85rem;
+  }
 }
 
 .school-address {

@@ -20,6 +20,7 @@ import { AttendancePanel } from '../features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../features/attendance/TeacherAttendance';
 import { TeacherRegistration } from '../features/attendance/TeacherRegistration';
 import {
+  canConfirmPickup,
   clockInChild,
   confirmPickup,
 } from '../features/attendance/demoAttendance';
@@ -416,6 +417,7 @@ function DemoApp({
             actionStatus: demoPickupConflicts[conflictKey(id)]
               ? 'already-handled'
               : undefined,
+            inSchool: canConfirmPickup(entry),
           },
         ];
       },
@@ -427,6 +429,7 @@ function DemoApp({
         familyChildren={familyChildren}
         pickupChildren={pickupChildren}
         pickupLocation={pickupLocation}
+        schoolHours={schoolHours}
         profile={profile}
         onSaveProfile={(details) => saveParentProfile(guardianId, details)}
         onArrive={(child) =>
@@ -454,6 +457,7 @@ function DemoApp({
           )
         }
         testParentName={isTest ? profile?.name : undefined}
+        showIllustration={!isTest}
       />
     );
   }

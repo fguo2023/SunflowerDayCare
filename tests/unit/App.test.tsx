@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { doc } from 'firebase/firestore';
 import { MemoryRouter } from 'react-router';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import App from '../../src/app/App';
 import { LocaleProvider, type Locale } from '../../src/app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
@@ -11,6 +11,7 @@ import { SchoolSettings } from '../../src/features/admin/SchoolSettings';
 import { TeacherRoster } from '../../src/features/admin/TeacherRoster';
 import {
   isValidOpeningTime,
+  isSchoolClosingSoon,
   isWithinSchoolHours,
   validSchoolHours,
 } from '../../src/features/admin/openingTime';
@@ -21,6 +22,7 @@ import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendan
 import { clockInChild } from '../../src/features/attendance/demoAttendance';
 import { parentPickupStatus } from '../../src/features/pickup/firebasePickupRequests';
 import { ProductStatement } from '../../src/features/pickup/ProductStatement';
+import { PickupTimePicker } from '../../src/features/pickup/PickupTimePicker';
 import {
   formatPickupAddress,
   pickupAddressFields,
@@ -170,6 +172,114 @@ test('school hours require valid same-day times and apply in Los Angeles', () =>
   expect(markup).not.toContain('type="time"');
 });
 
+test('closing reminders use the final ten minutes of valid school hours', () => {
+  const hours = { openingTime: '08:30', closingTime: '18:00' };
+  expect(isSchoolClosingSoon(hours, Date.parse('2026-12-16T01:49:59Z'))).toBe(
+    false,
+  );
+  expect(isSchoolClosingSoon(hours, Date.parse('2026-12-16T01:50:00Z'))).toBe(
+    true,
+  );
+  expect(isSchoolClosingSoon(hours, Date.parse('2026-12-16T01:59:59Z'))).toBe(
+    true,
+  );
+  expect(isSchoolClosingSoon(hours, Date.parse('2026-12-16T02:00:00Z'))).toBe(
+    false,
+  );
+  expect(isSchoolClosingSoon(hours, Date.parse('2026-07-16T00:50:00Z'))).toBe(
+    true,
+  );
+  expect(
+    isSchoolClosingSoon(
+      { openingTime: '08:30', closingTime: '' },
+      Date.parse('2026-12-16T01:55:00Z'),
+    ),
+  ).toBe(false);
+  expect(
+    isSchoolClosingSoon(
+      { openingTime: '00:00', closingTime: '02:05' },
+      Date.parse('2026-11-01T08:55:00Z'),
+    ),
+  ).toBe(false);
+});
+
+test('parent countdown shows seconds and stops when the estimate is reached', () => {
+  const start = Date.parse('2026-12-16T01:00:00Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const render = () =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <PickupTimePicker
+          value={new Date(start + 90_000)}
+          arrived={false}
+          onSave={() => {}}
+        />
+      </LocaleProvider>,
+    );
+  try {
+    const initial = render();
+    expect(initial).toContain('class="visually-hidden">接领倒计时</h3>');
+    expect(initial).toContain('role="timer" aria-label="接领剩余时间">01:30');
+    expect(initial.indexOf('您还有几分钟到园？')).toBeLessThan(
+      initial.indexOf('role="timer"'),
+    );
+    clock.mockReturnValue(start + 1_000);
+    expect(render()).toContain('role="timer" aria-label="接领剩余时间">01:29');
+    clock.mockReturnValue(start + 90_000);
+    const finished = render();
+    expect(finished).toContain('预计到园时间已到。');
+    expect(finished).not.toContain('role="timer"');
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test('closing reminder names only children confirmed to be at school', () => {
+  const clock = vi
+    .spyOn(Date, 'now')
+    .mockReturnValue(Date.parse('2026-12-16T01:55:00Z'));
+  try {
+    const sibling = createFamilyChild('sibling', {
+      firstName: 'Sample',
+      lastName: 'Sibling',
+      classroom: '',
+    });
+
+    const markup = renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <ParentView
+          familyChildren={[familyChild, sibling]}
+          pickupChildren={[
+            {
+              child: familyChild,
+              status: undefined,
+              pickupTime: null,
+              inSchool: true,
+            },
+            {
+              child: sibling,
+              status: 'completed',
+              pickupTime: null,
+              inSchool: false,
+            },
+          ]}
+          schoolHours={{ openingTime: '08:30', closingTime: '18:00' }}
+          pickupLocation={{ address: '' }}
+          onSaveProfile={() => {}}
+          onArrive={() => {}}
+          onCancel={() => {}}
+          onSavePickupTime={() => {}}
+        />
+      </LocaleProvider>,
+    );
+    expect(markup).toContain(`请尽快接走 ${familyChild.name}`);
+    expect(markup).not.toContain(`请尽快接走 ${sibling.name}`);
+    expect(markup).toContain('在下方选择预计到园时间');
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test('shows a saved pickup location with a map pin and a closed address editor', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
@@ -276,13 +386,45 @@ test('parent directions prefer the map-checked pin and fall back to the saved ad
         />
       </LocaleProvider>,
     );
-    expect(markup).toContain('Directions in Google Maps');
+    expect(markup).toContain('Check travel time in Google Maps');
+    expect(markup).toContain(
+      '<div class="pickup-map-details"><h2>Route and location information</h2>',
+    );
+    expect(markup).toContain(
+      '<details class="pickup-note"><summary><h2>At the pickup door</h2></summary>',
+    );
+    expect(markup).toContain(
+      'Staff verify the pickup person’s identity in person',
+    );
+    expect(markup).toContain(
+      'Return here to choose and confirm your countdown.',
+    );
+    expect(markup).not.toContain('origin=');
     expect(markup).toContain(
       mapConfirmed
         ? 'destination=34.05%2C-118.24'
         : 'destination=1+Sample+Lane%2C+Example+City%2C+CA+90000',
     );
   }
+});
+
+test('travel time guidance keeps manual countdown available without a school address', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <ParentView
+        familyChildren={[]}
+        pickupChildren={[]}
+        pickupLocation={{ address: '' }}
+        onSaveProfile={() => undefined}
+        onArrive={() => undefined}
+        onCancel={() => undefined}
+        onSavePickupTime={() => undefined}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('园所尚未设置接领地址');
+  expect(markup).toContain('您仍可手动选择倒计时');
+  expect(markup).not.toContain('google.com/maps/dir/');
 });
 
 test('a preferred student name is shown while the display uses an abbreviation', () => {
@@ -477,6 +619,16 @@ test('the standalone parent preview displays only the student linked to its samp
   ]) {
     expect(parent).not.toContain(name);
   }
+});
+
+test('puts the family illustration in the pickup heading and omits it from the workbench', () => {
+  const parent = renderRoute('/parent');
+  const headingStart = parent.indexOf('class="pickup-hero parent-pickup-hero"');
+  const headingEnd = parent.indexOf('</section>', headingStart);
+  const pickupHeading = parent.slice(headingStart, headingEnd);
+  expect(pickupHeading).toContain('School pickup');
+  expect(pickupHeading).toContain('class="parent-pickup-illustration"');
+  expect(renderRoute('/test')).not.toContain('parent-pickup-illustration');
 });
 
 test('renders three caregivers with five authorized children each alongside teacher and TV', () => {
@@ -1070,6 +1222,9 @@ test('places minute-based pickup estimates on the parent route only', () => {
           { child: familyChild, status: undefined, pickupTime: null },
         ]}
         pickupLocation={{ address: '' }}
+        profile={{ name: 'Sample Parent', email: 'parent@example.test' }}
+        accountActions={<button type="button">Sign out</button>}
+        signedInEmail="parent@example.test"
         onSaveProfile={() => {}}
         onArrive={() => {}}
         onCancel={() => {}}
@@ -1082,6 +1237,19 @@ test('places minute-based pickup estimates on the parent route only', () => {
   expect(parent).toContain('15 min');
   expect(parent).toContain('Custom minutes');
   expect(parent).toContain('5 min');
+  expect(parent).toMatch(
+    /<header class="parent-child-heading">[\s\S]*?I’m here[\s\S]*?<\/header>/,
+  );
+  expect(parent).toMatch(
+    /<div class="board-links"><button[^>]*>Profile<\/button><button[^>]*>Sign out<\/button><\/div>/,
+  );
+  expect(parent.indexOf('Pickup countdown')).toBeLessThan(
+    parent.indexOf('The school has not set a pickup address'),
+  );
+  expect(parent).toMatch(
+    /class="parent-account-email">Signed in as parent@example\.test<\/p><\/section>/,
+  );
+  expect(parent).not.toContain('Estimate your travel time');
   expect(parent).not.toContain('I picked up my child');
   expect(parent).not.toContain('Confirm picked up');
   expect(parent).not.toContain('Confirm countdown');
@@ -1163,10 +1331,12 @@ test('a slow pickup update only blocks submissions for the child being saved', (
     /<button class="primary-button" type="button">我到了<\/button>/,
   );
   for (const card of [savingCard, otherCard]) {
-    expect(card).toContain('<fieldset class="pickup-presets">');
+    expect(card).toContain('<fieldset class="pickup-presets"');
     expect(card).toMatch(
       /<button class="secondary-button pickup-custom-button" type="button">自定义分钟数<\/button>/,
     );
+    expect(card).not.toContain('90 分钟');
+    expect(card.indexOf('60 分钟')).toBeLessThan(card.indexOf('自定义分钟数'));
   }
 });
 
@@ -1197,7 +1367,7 @@ test('shows an existing pickup without disabling the other caregiver’s buttons
   expect(parent).toMatch(
     /<button class="primary-button" type="button">我到了<\/button>/,
   );
-  expect(parent).toContain('<fieldset class="pickup-presets">');
+  expect(parent).toContain('<fieldset class="pickup-presets"');
   expect(parent).not.toContain('取消到达登记');
   expect(parent).not.toContain('正在保存接领更新');
 });

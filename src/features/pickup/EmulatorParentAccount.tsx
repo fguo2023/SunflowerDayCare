@@ -1,15 +1,20 @@
 import { doc, onSnapshot } from 'firebase/firestore';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMatch } from 'react-router';
 import { useLocale } from '../../app/locale';
 import { watchSchoolPickupLocation } from '../admin/schoolAddress';
+import { watchOpeningTime } from '../admin/schoolOpeningTime';
+import type { SchoolHours } from '../admin/openingTime';
 import type { PickupLocation } from './pickupLocation';
 import {
   emulatorBrowser,
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import EmulatorAccountAccess from './EmulatorAccountAccess';
-import type { DemoAttendance } from '../attendance/demoAttendance';
+import {
+  canConfirmPickup,
+  type DemoAttendance,
+} from '../attendance/demoAttendance';
 import { watchDisplayAttendance } from '../attendance/firebaseAttendance';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
@@ -48,12 +53,13 @@ const school = doc(db, 'schools', localSchoolId);
 export default function EmulatorParentAccount() {
   return (
     <EmulatorAccountAccess role="parent">
-      {(uid, email, displayName) => (
+      {(uid, email, displayName, signOutButton) => (
         <ParentHome
           key={uid}
           uid={uid}
           email={email}
           displayName={displayName}
+          signOutButton={signOutButton}
         />
       )}
     </EmulatorAccountAccess>
@@ -64,10 +70,12 @@ function ParentHome({
   uid,
   email,
   displayName,
+  signOutButton,
 }: {
   uid: string;
   email: string;
   displayName: string | null;
+  signOutButton: ReactNode;
 }) {
   const { t } = useLocale();
   const [membership, setMembership] = useState<'parent' | 'other' | 'none'>();
@@ -120,72 +128,101 @@ function ParentHome({
 
   if (failed) {
     return (
-      <section className="panel family-panel">
-        <p role="alert">
-          {t(
-            'Could not load access. Check the emulator connection.',
-            '无法读取账号权限，请检查模拟器连接。',
-          )}
-        </p>
-        <div className="board-links">
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() => {
-              setFailed(false);
-              setMembership(undefined);
-              setApplication(undefined);
-              setAttempt((current) => current + 1);
-            }}
-          >
-            {t('Retry', '重试')}
-          </button>
-        </div>
-      </section>
+      <ParentAccessFallback signOutButton={signOutButton}>
+        <section className="panel family-panel">
+          <p role="alert">
+            {t(
+              'Could not load access. Check the emulator connection.',
+              '无法读取账号权限，请检查模拟器连接。',
+            )}
+          </p>
+          <div className="board-links">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setMembership(undefined);
+                setApplication(undefined);
+                setAttempt((current) => current + 1);
+              }}
+            >
+              {t('Retry', '重试')}
+            </button>
+          </div>
+        </section>
+      </ParentAccessFallback>
     );
   }
   if (!membership || !application) {
     return (
-      <p role="status">{t('Checking school access…', '正在检查园所权限…')}</p>
+      <ParentAccessFallback signOutButton={signOutButton}>
+        <p role="status">{t('Checking school access…', '正在检查园所权限…')}</p>
+      </ParentAccessFallback>
     );
   }
   if (membership === 'parent')
-    return <ParentChildren uid={uid} email={email} />;
+    return (
+      <ParentChildren uid={uid} email={email} signOutButton={signOutButton} />
+    );
   if (membership === 'other' || application === 'linked') {
     return (
-      <p role="status">
-        {t(
-          'This account has no active parent access. Contact the school.',
-          '此账号没有有效的家长权限，请联系园方。',
-        )}
-      </p>
+      <ParentAccessFallback signOutButton={signOutButton}>
+        <p role="status">
+          {t(
+            'This account has no active parent access. Contact the school.',
+            '此账号没有有效的家长权限，请联系园方。',
+          )}
+        </p>
+      </ParentAccessFallback>
     );
   }
   if (application === 'pending') {
     return (
-      <section className="panel family-panel">
-        <h2>
-          {t('Waiting for the school to link children', '等待园方关联孩子')}
-        </h2>
-        <p role="status">
-          {t(
-            'The school has received your application. Show the administrator this application number when they confirm your account.',
-            '园方已收到您的申请。请在管理员核验身份时出示此申请编号。',
-          )}
-        </p>
-        <p className="application-number">
-          {t('Application number', '申请编号')} <strong>{uid}</strong>
-        </p>
-      </section>
+      <ParentAccessFallback signOutButton={signOutButton}>
+        <section className="panel family-panel">
+          <h2>
+            {t('Waiting for the school to link children', '等待园方关联孩子')}
+          </h2>
+          <p role="status">
+            {t(
+              'The school has received your application. Show the administrator this application number when they confirm your account.',
+              '园方已收到您的申请。请在管理员核验身份时出示此申请编号。',
+            )}
+          </p>
+          <p className="application-number">
+            {t('Application number', '申请编号')} <strong>{uid}</strong>
+          </p>
+        </section>
+      </ParentAccessFallback>
     );
   }
   const registrationName = displayName?.trim() ?? '';
   return (
-    <ParentApplication
-      uid={uid}
-      email={email}
-      registrationName={registrationName.length <= 100 ? registrationName : ''}
-    />
+    <ParentAccessFallback signOutButton={signOutButton}>
+      <ParentApplication
+        uid={uid}
+        email={email}
+        registrationName={
+          registrationName.length <= 100 ? registrationName : ''
+        }
+      />
+    </ParentAccessFallback>
+  );
+}
+
+function ParentAccessFallback({
+  children,
+  signOutButton,
+}: {
+  children: ReactNode;
+  signOutButton: ReactNode;
+}) {
+  return (
+    <>
+      {children}
+      <div className="board-links">{signOutButton}</div>
+    </>
   );
 }
 
@@ -278,7 +315,15 @@ function ParentApplication({
   );
 }
 
-function ParentChildren({ uid, email }: { uid: string; email: string }) {
+function ParentChildren({
+  uid,
+  email,
+  signOutButton,
+}: {
+  uid: string;
+  email: string;
+  signOutButton: ReactNode;
+}) {
   const { t } = useLocale();
   const profileRoute = useMatch('/profile');
   const day = useSchoolDay();
@@ -287,6 +332,8 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
   const [contactFailed, setContactFailed] = useState(false);
   const [children, setChildren] = useState<FamilyChild[]>();
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
+  const [schoolHours, setSchoolHours] = useState<SchoolHours>();
+  const [schoolHoursFailed, setSchoolHoursFailed] = useState(false);
   const [pickupStates, setPickupStates] =
     useState<ReadonlyMap<string, ParentPickupState>>();
   const [estimates, setEstimates] =
@@ -335,11 +382,23 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
       setPickupLocation,
       fail,
     );
+    const stopHours = watchOpeningTime(
+      school,
+      (hours) => {
+        setSchoolHours(hours);
+        setSchoolHoursFailed(hours === undefined);
+      },
+      () => {
+        setSchoolHours(undefined);
+        setSchoolHoursFailed(true);
+      },
+    );
     return () => {
       stopProfile();
       stopChildren();
       stopContact();
       stopAddress();
+      stopHours();
     };
   }, [uid]);
 
@@ -450,12 +509,14 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
 
   if (failed) {
     return (
-      <p role="alert">
-        {t(
-          'Could not load authorized children. Refresh this page to try again.',
-          '无法读取获授权的孩子，请刷新页面重试。',
-        )}
-      </p>
+      <ParentAccessFallback signOutButton={signOutButton}>
+        <p role="alert">
+          {t(
+            'Could not load authorized children. Refresh this page to try again.',
+            '无法读取获授权的孩子，请刷新页面重试。',
+          )}
+        </p>
+      </ParentAccessFallback>
     );
   }
   if (
@@ -467,12 +528,14 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
     pickupLocation === undefined
   ) {
     return (
-      <p role="status">
-        {t(
-          'Connecting to your children and today’s pickup status…',
-          '正在连接已关联孩子和今日接领状态…',
-        )}
-      </p>
+      <ParentAccessFallback signOutButton={signOutButton}>
+        <p role="status">
+          {t(
+            'Connecting to your children and today’s pickup status…',
+            '正在连接已关联孩子和今日接领状态…',
+          )}
+        </p>
+      </ParentAccessFallback>
     );
   }
 
@@ -504,6 +567,7 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
             ? shared.status
             : undefined,
         actionStatus: pickupActions.get(`${day}/${id}`),
+        inSchool: canConfirmPickup(attendance[id]),
       },
     ];
   });
@@ -549,13 +613,6 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
 
   return (
     <>
-      {profile && (
-        <>
-          <p className="pickup-status">
-            {t('Signed in as', '登录账号')} {email}
-          </p>
-        </>
-      )}
       {contactFailed && (
         <p role="alert">
           {t(
@@ -564,10 +621,21 @@ function ParentChildren({ uid, email }: { uid: string; email: string }) {
           )}
         </p>
       )}
+      {schoolHoursFailed && (
+        <p role="alert">
+          {t(
+            'School hours are unavailable, so closing reminders cannot be shown.',
+            '无法读取园所时间，因此无法显示关园提醒。',
+          )}
+        </p>
+      )}
       <ParentView
         familyChildren={demoChildren}
         pickupChildren={pickupChildren}
         pickupLocation={pickupLocation}
+        schoolHours={schoolHours}
+        accountActions={signOutButton}
+        signedInEmail={email}
         profile={
           !contactFailed && profile
             ? {

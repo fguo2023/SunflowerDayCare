@@ -1,21 +1,35 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
+  formatPickupCountdown,
   pickupEstimateFromMinutes,
   pickupMinutesRemaining,
+  pickupSecondsRemaining,
 } from './schoolPickupTime';
 import { usePickupClock } from './usePickupClock';
 
-const presets = [5, 10, 15, 20, 30, 45, 60, 90];
+const presets = [5, 10, 15, 20, 30, 45, 60];
 
 function PickupEstimateValue({ expectedAt }: { expectedAt: Date }) {
   const { t } = useLocale();
   const now = usePickupClock();
-  const remaining = pickupMinutesRemaining(expectedAt, now);
+  const remaining = pickupSecondsRemaining(expectedAt, now);
 
-  return remaining > 0
-    ? t(`${remaining} min remaining`, `还剩 ${remaining} 分钟`)
-    : t('Estimated arrival time reached.', '预计到园时间已到。');
+  if (remaining === 0)
+    return (
+      <p role="status" className="pickup-status">
+        {t('Estimated arrival time reached.', '预计到园时间已到。')}
+      </p>
+    );
+  return (
+    <strong
+      className="pickup-parent-countdown"
+      role="timer"
+      aria-label={t('Pickup time remaining', '接领剩余时间')}
+    >
+      {formatPickupCountdown(remaining)}
+    </strong>
+  );
 }
 
 function CustomMinutesEditor({
@@ -70,7 +84,9 @@ function CustomMinutesEditor({
         >
           −
         </button>
-        <output>{t(`${minutes} min`, `${minutes} 分钟`)}</output>
+        <output aria-label={t(`${minutes} minutes`, `${minutes} 分钟`)}>
+          {t(`${minutes}m`, `${minutes}分`)}
+        </output>
         <button
           className="secondary-button"
           type="button"
@@ -85,8 +101,13 @@ function CustomMinutesEditor({
         <button className="secondary-button" type="button" onClick={onCancel}>
           {t('Cancel', '取消')}
         </button>
-        <button className="primary-button" type="submit" disabled={busy}>
-          {t('Confirm countdown', '确认倒计时')}
+        <button
+          className="primary-button"
+          type="submit"
+          disabled={busy}
+          aria-label={t('Confirm countdown', '确认倒计时')}
+        >
+          {t('Confirm', '确认')}
         </button>
       </div>
     </form>
@@ -109,6 +130,7 @@ export function PickupTimePicker({
   const { t } = useLocale();
   const [selection, setSelection] = useState<number | 'custom' | null>(null);
   const countdownHeadingId = useId();
+  const questionId = useId();
   const confirmationHeadingId = useId();
   const customButtonRef = useRef<HTMLButtonElement>(null);
   const presetButtonRef = useRef<HTMLButtonElement>(null);
@@ -139,6 +161,7 @@ export function PickupTimePicker({
   return (
     <section
       className="pickup-time-panel"
+      data-confirming={typeof selection === 'number' ? 'true' : undefined}
       aria-labelledby={countdownHeadingId}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && typeof selection === 'number') {
@@ -147,25 +170,26 @@ export function PickupTimePicker({
         }
       }}
     >
-      <div className="pickup-time-summary">
-        <h3 id={countdownHeadingId}>{t('Pickup countdown', '接领倒计时')}</h3>
-        {!arrived && (
-          <p role="status" className="pickup-status">
-            {value ? (
-              <PickupEstimateValue key={value.getTime()} expectedAt={value} />
-            ) : (
-              t('No estimate set.', '尚未设置预计到园时间。')
-            )}
-          </p>
-        )}
+      <h3 id={countdownHeadingId} className="visually-hidden">
+        {t('Pickup countdown', '接领倒计时')}
+      </h3>
+      <div className="pickup-time-question">
+        <p id={questionId}>
+          {t('How many minutes until you arrive?', '您还有几分钟到园？')}
+        </p>
+        {!arrived &&
+          (value ? (
+            <PickupEstimateValue key={value.getTime()} expectedAt={value} />
+          ) : (
+            <p role="status" className="pickup-status">
+              {t('No estimate set.', '尚未设置预计到园时间。')}
+            </p>
+          ))}
       </div>
 
       {selection !== 'custom' && (
         <>
-          <fieldset className="pickup-presets">
-            <legend>
-              {t('How many minutes until you arrive?', '您还有几分钟到园？')}
-            </legend>
+          <fieldset className="pickup-presets" aria-labelledby={questionId}>
             <div className="pickup-minute-options">
               {presets.map((minutes) => (
                 <button
@@ -181,6 +205,17 @@ export function PickupTimePicker({
                   {t(`${minutes} min`, `${minutes} 分钟`)}
                 </button>
               ))}
+              <button
+                ref={customButtonRef}
+                className="secondary-button pickup-custom-button"
+                type="button"
+                onClick={() => {
+                  presetButtonRef.current = null;
+                  setSelection('custom');
+                }}
+              >
+                {t('Custom minutes', '自定义分钟数')}
+              </button>
             </div>
           </fieldset>
           {typeof selection === 'number' && (
@@ -224,17 +259,6 @@ export function PickupTimePicker({
               </div>
             </section>
           )}
-          <button
-            ref={customButtonRef}
-            className="secondary-button pickup-custom-button"
-            type="button"
-            onClick={() => {
-              presetButtonRef.current = null;
-              setSelection('custom');
-            }}
-          >
-            {t('Custom minutes', '自定义分钟数')}
-          </button>
         </>
       )}
 

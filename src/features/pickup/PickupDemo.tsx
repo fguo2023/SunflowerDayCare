@@ -1,5 +1,7 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
+import parentIllustration from '../../assets/parent-hero.svg?no-inline';
+import { isSchoolClosingSoon, type SchoolHours } from '../admin/openingTime';
 import { ClockOutAction } from '../attendance/ClockOutAction';
 import {
   canConfirmPickup,
@@ -259,6 +261,7 @@ export type ParentPickupChild = {
   pickupTime: Date | null;
   actionStatus?: ParentPickupActionStatus;
   otherGuardianPickup?: 'arrived' | 'reported';
+  inSchool?: boolean;
 };
 
 function ParentPickupCard({
@@ -270,12 +273,15 @@ function ParentPickupCard({
   onSavePickupTime,
   actionStatus,
   otherGuardianPickup,
+  inSchool,
   maxMinutes,
+  closingSoon,
 }: ParentPickupChild & {
   onArrive: () => void;
   onCancel: () => void;
   onSavePickupTime: (time: Date, minutes: number) => void;
   maxMinutes?: number;
+  closingSoon: boolean;
 }) {
   const { t, localize } = useLocale();
   const childHeadingId = useId();
@@ -286,25 +292,6 @@ function ParentPickupCard({
     <section className="panel parent-panel" aria-labelledby={childHeadingId}>
       <header className="parent-child-heading">
         <ChildIdentity child={child} headingId={childHeadingId} />
-      </header>
-      <div className="parent-actions">
-        <p className="pickup-status" role="status">
-          {otherGuardianPickup === 'arrived'
-            ? t('Another caregiver has arrived.', '另一位家长已登记到达。')
-            : otherGuardianPickup === 'reported'
-              ? localize(pickupMessages.collected)
-              : status
-                ? localize(pickupMessages[status])
-                : t('Ready when you arrive.', '到园后可登记到达。')}
-        </p>
-        {actionStatus && (
-          <p
-            className="pickup-status"
-            role={actionStatus === 'failed' ? 'alert' : 'status'}
-          >
-            {localize(pickupActionMessages[actionStatus])}
-          </p>
-        )}
         {canUpdatePickup && (
           <div className="board-links">
             {status === 'arrived' ? (
@@ -327,6 +314,38 @@ function ParentPickupCard({
               </button>
             )}
           </div>
+        )}
+      </header>
+      {closingSoon && inSchool && (
+        <p className="closing-reminder" role="status">
+          {canUpdatePickup
+            ? t(
+                `The school closes in 10 minutes or less. Please pick up ${child.name} soon, or choose your estimated arrival time below.`,
+                `园所将在 10 分钟内关闭，请尽快接走 ${child.name}，或在下方选择预计到园时间。`,
+              )
+            : t(
+                `The school closes in 10 minutes or less. Please contact the school about ${child.name}.`,
+                `园所将在 10 分钟内关闭，请联系园所确认 ${child.name} 的接领情况。`,
+              )}
+        </p>
+      )}
+      <div className="parent-actions">
+        <p className="pickup-status" role="status">
+          {otherGuardianPickup === 'arrived'
+            ? t('Another caregiver has arrived.', '另一位家长已登记到达。')
+            : otherGuardianPickup === 'reported'
+              ? localize(pickupMessages.collected)
+              : status
+                ? localize(pickupMessages[status])
+                : t('Ready when you arrive.', '到园后可登记到达。')}
+        </p>
+        {actionStatus && (
+          <p
+            className="pickup-status"
+            role={actionStatus === 'failed' ? 'alert' : 'status'}
+          >
+            {localize(pickupActionMessages[actionStatus])}
+          </p>
         )}
       </div>
       {canUpdatePickup && (
@@ -352,9 +371,13 @@ export function ParentView({
   onCancel,
   onSavePickupTime,
   testParentName,
+  showIllustration = true,
   showProfileInitially = false,
   profileServerBacked = false,
   maxPickupMinutes,
+  schoolHours,
+  accountActions,
+  signedInEmail,
 }: {
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
@@ -365,9 +388,13 @@ export function ParentView({
   onCancel: (childId: string) => void;
   onSavePickupTime: (child: DemoChild, time: Date, minutes: number) => void;
   testParentName?: string;
+  showIllustration?: boolean;
   showProfileInitially?: boolean;
   profileServerBacked?: boolean;
   maxPickupMinutes?: number;
+  schoolHours?: SchoolHours;
+  accountActions?: ReactNode;
+  signedInEmail?: string;
 }) {
   const { t } = useLocale();
   const Heading = testParentName ? 'h2' : 'h1';
@@ -376,10 +403,18 @@ export function ParentView({
   const profileHeadingId = useId();
   const profileButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(showProfileInitially);
+  const now = usePickupClock();
+  const closingSoon = schoolHours
+    ? isSchoolClosingSoon(schoolHours, now)
+    : false;
 
   return (
     <>
-      <section className="pickup-hero" aria-labelledby={pickupHeadingId}>
+      <section
+        className="pickup-hero parent-pickup-hero"
+        data-illustrated={showIllustration || undefined}
+        aria-labelledby={pickupHeadingId}
+      >
         <Heading id={pickupHeadingId}>
           {testParentName ?? t('School pickup', '接孩子')}
         </Heading>
@@ -404,7 +439,22 @@ export function ParentView({
               {t('Profile', '个人资料')}
             </button>
           )}
+          {accountActions}
         </div>
+        {showIllustration && (
+          <img
+            className="parent-pickup-illustration"
+            src={parentIllustration}
+            width={280}
+            height={250}
+            alt=""
+          />
+        )}
+        {signedInEmail && (
+          <p className="parent-account-email">
+            {t('Signed in as', '登录账号')} {signedInEmail}
+          </p>
+        )}
       </section>
 
       {profile && profileOpen && (
@@ -448,20 +498,17 @@ export function ParentView({
                   onSavePickupTime(child, time, minutes)
                 }
                 maxMinutes={maxPickupMinutes}
+                closingSoon={closingSoon}
               />
             );
           })}
         </div>
       )}
-
-      <aside className="pickup-note">
-        <h2>{t('At the pickup door', '到园接领')}</h2>
-        {pickupLocation.address && (
+      <section className="panel family-panel pickup-map-panel">
+        {pickupLocation.address ? (
           <>
-            <address className="school-address">
-              {pickupLocation.address}
-            </address>
             <a
+              className="secondary-button pickup-map-button"
               href={pickupMapUrl(
                 pickupLocation.mapConfirmed
                   ? pickupLocation
@@ -471,9 +518,36 @@ export function ParentView({
               target="_blank"
               rel="noreferrer"
             >
-              {t('Directions in Google Maps', '用 Google Maps 导航')}
+              {t(
+                'Check travel time in Google Maps',
+                '打开 Google Maps 查看路程时间',
+              )}
             </a>
+            <div className="pickup-map-details">
+              <h2>{t('Route and location information', '路线与定位说明')}</h2>
+              <p>
+                {t(
+                  'Open Google Maps to check the route. Google Maps may ask to use your current location. Return here to choose and confirm your countdown.',
+                  '打开 Google Maps 查看路线，地图可能会请求使用您的当前位置。查看后返回这里选择并确认倒计时。',
+                )}
+              </p>
+            </div>
           </>
+        ) : (
+          <p>
+            {t(
+              'The school has not set a pickup address. You can still enter the countdown manually.',
+              '园所尚未设置接领地址，您仍可手动选择倒计时。',
+            )}
+          </p>
+        )}
+      </section>
+      <details className="pickup-note">
+        <summary>
+          <h2>{t('At the pickup door', '到园接领')}</h2>
+        </summary>
+        {pickupLocation.address && (
+          <address className="school-address">{pickupLocation.address}</address>
         )}
         <p>
           {t(
@@ -481,7 +555,7 @@ export function ParentView({
             '工作人员会当面核验接领人的身份，再交接孩子。',
           )}
         </p>
-      </aside>
+      </details>
     </>
   );
 }
