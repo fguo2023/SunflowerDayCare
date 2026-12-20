@@ -410,6 +410,25 @@ service cloud.firestore {
         && validProfile(request.resource.data);
     }
 
+    // An active administrator of an existing school asks the project owner
+    // for another school: one request per account, kept under the account's
+    // uid. The owner provisions the school and its members outside the app;
+    // no client can create a school or a role here. The request cannot be
+    // edited: withdraw it and ask again. Only the requester can read it.
+    match /schoolRequests/{uid} {
+      allow get: if accountOwner(uid);
+      allow create: if accountOwner(uid)
+        && request.resource.data.keys().hasOnly(['name', 'requestedFrom', 'requestedAt'])
+        && request.resource.data.keys().hasAll(['name', 'requestedFrom', 'requestedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.name.matches('(?s)\\S(.*\\S)?')
+        && request.resource.data.requestedFrom is string
+        && schoolAdmin(request.resource.data.requestedFrom)
+        && request.resource.data.requestedAt == request.time;
+      allow delete: if accountOwner(uid);
+    }
+
     function validPickupCoordinates(coordinates) {
       return coordinates is map
         && coordinates.keys().hasOnly(['latitude', 'longitude'])

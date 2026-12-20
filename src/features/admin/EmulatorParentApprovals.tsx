@@ -1,5 +1,5 @@
 import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import {
   emulatorBrowser,
@@ -78,6 +78,7 @@ import {
 import { emptyCalendar, type SchoolCalendar } from './schoolCalendar';
 import { ClosureDaysSettings, ProgramSettings } from './SchoolCalendarSettings';
 import { SchoolNameSettings } from './SchoolNameSettings';
+import { SchoolRequestPanel } from './SchoolRequestPanel';
 import { saveSchoolName, watchSchoolName } from './schoolName';
 
 const db = emulatorBrowser.firestore;
@@ -93,7 +94,14 @@ type Application = {
 export default function EmulatorParentApprovals() {
   return (
     <EmulatorAccountAccess role="admin">
-      {(uid, email) => <Approvals key={uid} reviewerUid={uid} email={email} />}
+      {(uid, email, _displayName, signOutButton) => (
+        <Approvals
+          key={uid}
+          reviewerUid={uid}
+          email={email}
+          signOutButton={signOutButton}
+        />
+      )}
     </EmulatorAccountAccess>
   );
 }
@@ -111,13 +119,16 @@ type DailyView =
 function Approvals({
   reviewerUid,
   email,
+  signOutButton,
 }: {
   reviewerUid: string;
   email: string;
+  signOutButton: ReactNode;
 }) {
   const { t } = useLocale();
   const today = useSchoolDay();
-  const [tool, setTool] = useState<AdminTool>();
+  // addSchool opens the request to the owner for another school.
+  const [tool, setTool] = useState<AdminTool | 'addSchool'>();
   const [selectedSchoolId, setSelectedSchoolId] = useState('');
   const [dailyView, setDailyView] = useState<DailyView>('pickup');
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
@@ -163,21 +174,46 @@ function Approvals({
     [],
   );
 
+  function header(withTools: boolean) {
+    return (
+      <section className="pickup-hero admin-access-hero admin-signed-in-hero">
+        <div className="account-access-heading">
+          <h1>{t('School administration', '园所管理')}</h1>
+          {withTools ? (
+            <AdminTools
+              active={tool === 'addSchool' ? undefined : tool}
+              onChange={(next) => setTool(tool === next ? undefined : next)}
+              signOutButton={signOutButton}
+            />
+          ) : (
+            <div className="board-links">{signOutButton}</div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   if (failed || students === 'denied') {
     return (
-      <p role="alert">
-        {t(
-          'Could not open the dashboard. Sign in with an active administrator account for this school.',
-          '无法打开管理界面，请使用本园有效的管理员账号登录。',
-        )}
-      </p>
+      <>
+        {header(false)}
+        <p role="alert">
+          {t(
+            'Could not open the dashboard. Sign in with an active administrator account for this school.',
+            '无法打开管理界面，请使用本园有效的管理员账号登录。',
+          )}
+        </p>
+      </>
     );
   }
   if (!applications || !students || schoolName === undefined || !schoolHours) {
     return (
-      <p role="status">
-        {t('Loading parent applications…', '正在读取家长申请…')}
-      </p>
+      <>
+        {header(false)}
+        <p role="status">
+          {t('Loading parent applications…', '正在读取家长申请…')}
+        </p>
+      </>
     );
   }
 
@@ -192,14 +228,21 @@ function Approvals({
   const view =
     tool ?? (!added ? 'settings' : schoolSelected ? dailyView : undefined);
   const activeTool =
-    view === 'settings' || view === 'access' || view === 'manual'
+    view === 'settings' ||
+    view === 'access' ||
+    view === 'manual' ||
+    view === 'addSchool'
       ? view
       : undefined;
+  // With no school chosen, the page offers Add school.
+  const requesting =
+    added && (view === 'addSchool' || (!tool && !schoolSelected));
   const pending = sorted('pending');
   const linked = sorted('linked');
 
   return (
     <>
+      {header(true)}
       <div className="panel admin-account-bar">
         <p className="pickup-status">
           <span className="admin-account-label">
@@ -209,16 +252,40 @@ function Approvals({
         </p>
         <AdminPasswordChange />
       </div>
-      <AdminTools
-        active={activeTool}
-        onChange={(next) => setTool(activeTool === next ? undefined : next)}
-      />
+      <div className="admin-school-actions">
+        <button
+          type="button"
+          className="secondary-button admin-settings-button"
+          onClick={() =>
+            setTool(activeTool === 'settings' ? undefined : 'settings')
+          }
+        >
+          {/* While settings are open the same button leads back. Before the
+            school is added there is nothing to go back to. */}
+          {added && activeTool === 'settings'
+            ? t('Daily management', '日常管理')
+            : t('School settings', '园所设置')}
+        </button>
+        {added && (
+          <button
+            type="button"
+            className="secondary-button"
+            aria-pressed={view === 'addSchool'}
+            onClick={() =>
+              setTool(view === 'addSchool' ? undefined : 'addSchool')
+            }
+          >
+            {t('Add school', '添加园所')}
+          </button>
+        )}
+      </div>
       {added && (
         <AdminSchoolSelector
           school={{ id: school.id, name: schoolName }}
           selected={selectedSchoolId}
           onChange={(id) => {
-            if (id !== school.id) return;
+            // '' clears the choice: no school is open.
+            if (id !== school.id && id !== '') return;
             setSelectedSchoolId(id);
             setTool(undefined);
           }}
@@ -248,15 +315,17 @@ function Approvals({
           ]}
         />
       )}
-      {schoolSelected && <div hidden={view !== 'pickup' && view !== 'attendance'}>
-        <EmulatorAttendance
-          school={school}
-          students={students}
-          role="admin"
-          actorUid={reviewerUid}
-          adminView={view === 'attendance' ? 'attendance' : 'pickup'}
-        />
-      </div>}
+      {schoolSelected && (
+        <div hidden={view !== 'pickup' && view !== 'attendance'}>
+          <EmulatorAttendance
+            school={school}
+            students={students}
+            role="admin"
+            actorUid={reviewerUid}
+            adminView={view === 'attendance' ? 'attendance' : 'pickup'}
+          />
+        </div>
+      )}
       {view === 'activity' && (
         <AttendanceActivity
           today={today}
@@ -265,46 +334,52 @@ function Approvals({
           viewerUid={reviewerUid}
         />
       )}
-      {schoolSelected && <div hidden={view !== 'students'}>
-        <StudentRoster students={students} reviewerUid={reviewerUid} />
-      </div>}
+      {schoolSelected && (
+        <div hidden={view !== 'students'}>
+          <StudentRoster students={students} reviewerUid={reviewerUid} />
+        </div>
+      )}
       {view === 'teachers' && (
         <TeacherRoster school={school} reviewerUid={reviewerUid} />
       )}
-      {schoolSelected && <div hidden={view !== 'pending'}>
-        <h2>{t('Parents waiting for a child link', '待关联学生的家长')}</h2>
-        <p className="pickup-status">
-          {t(
-            'Confirm the caregiver’s identity using school records and match the application number shown on their signed-in page.',
-            '请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。',
+      {schoolSelected && (
+        <div hidden={view !== 'pending'}>
+          <h2>{t('Parents waiting for a child link', '待关联学生的家长')}</h2>
+          <p className="pickup-status">
+            {t(
+              'Confirm the caregiver’s identity using school records and match the application number shown on their signed-in page.',
+              '请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。',
+            )}
+          </p>
+          {pending.length === 0 && (
+            <p>{t('No pending applications.', '暂无待关联申请。')}</p>
           )}
-        </p>
-        {pending.length === 0 && (
-          <p>{t('No pending applications.', '暂无待关联申请。')}</p>
-        )}
-        {pending.map((application) => (
-          <ApplicationCard
-            key={application.uid}
-            application={application}
-            students={students}
-            reviewerUid={reviewerUid}
-          />
-        ))}
-      </div>}
-      {schoolSelected && <div hidden={view !== 'linked'}>
-        <h2>{t('Linked parents', '已关联的家长')}</h2>
-        {linked.length === 0 && (
-          <p>{t('No linked applications yet.', '暂无已关联的申请。')}</p>
-        )}
-        {linked.map((application) => (
-          <ApplicationCard
-            key={application.uid}
-            application={application}
-            students={students}
-            reviewerUid={reviewerUid}
-          />
-        ))}
-      </div>}
+          {pending.map((application) => (
+            <ApplicationCard
+              key={application.uid}
+              application={application}
+              students={students}
+              reviewerUid={reviewerUid}
+            />
+          ))}
+        </div>
+      )}
+      {schoolSelected && (
+        <div hidden={view !== 'linked'}>
+          <h2>{t('Linked parents', '已关联的家长')}</h2>
+          {linked.length === 0 && (
+            <p>{t('No linked applications yet.', '暂无已关联的申请。')}</p>
+          )}
+          {linked.map((application) => (
+            <ApplicationCard
+              key={application.uid}
+              application={application}
+              students={students}
+              reviewerUid={reviewerUid}
+            />
+          ))}
+        </div>
+      )}
       <div hidden={view !== 'access'}>
         <RoleAccess initialOrigin={window.location.origin} />
         <p className="pickup-status">
@@ -342,6 +417,7 @@ function Approvals({
           <OpeningTimePanel reviewerUid={reviewerUid} />
         )}
       </div>
+      {requesting && <SchoolRequestPanel school={school} uid={reviewerUid} />}
       {view === 'manual' && <AdminManual />}
       {view === 'reports' && (
         <EmulatorAttendanceReports

@@ -25,22 +25,17 @@ export function SchoolNameSettings({
       <h2 id="school-name-heading">
         {name ? t('School name', '园所名称') : t('Add school', '添加园所')}
       </h2>
-      <p className="pickup-status">
-        {name
-          ? t(
-              'Shown in the administrator’s school selector and at the top of the teacher page.',
-              '显示在管理员的园所选择框和教师页面顶部。',
-            )
-          : t(
-              'Add the school first. Its name will appear in the school selector. Choose it to open attendance and the other management pages.',
-              '请先添加园所。保存后名称会出现在园所选择框中，选择园所即可打开出勤等管理页面。',
-            )}
-      </p>
+      {!name && (
+        <p className="pickup-status">
+          {t(
+            'Add the school first. Its name will appear in the school selector. Choose it to open attendance and the other management pages.',
+            '请先添加园所。保存后名称会出现在园所选择框中，选择园所即可打开出勤等管理页面。',
+          )}
+        </p>
+      )}
       {!editing ? (
         <div className="school-name-summary">
-          <p>
-            <strong>{name}</strong>
-          </p>
+          <p>{name}</p>
           <button
             className="secondary-button"
             type="button"
@@ -54,7 +49,7 @@ export function SchoolNameSettings({
         </div>
       ) : (
         <form
-          className="school-settings"
+          className="school-name-form"
           onSubmit={async (event) => {
             event.preventDefault();
             if (feedback === 'saving') return;

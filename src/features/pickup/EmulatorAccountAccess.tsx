@@ -405,7 +405,11 @@ export default function EmulatorAccountAccess({
   return (
     <>
       {(role !== 'parent' || !account) &&
-        !(role === 'teacher' && account && !awaitingStaffVerification) && (
+        !(
+          (role === 'teacher' || role === 'admin') &&
+          account &&
+          !awaitingStaffVerification
+        ) && (
           <section
             className={`pickup-hero ${role}-access-hero${role === 'admin' && account ? ' admin-signed-in-hero' : ''}`}
           >

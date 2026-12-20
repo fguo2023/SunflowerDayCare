@@ -1,13 +1,16 @@
 import { useLocale } from '../../app/locale';
+import type { ReactNode } from 'react';
 
 export type AdminTool = 'settings' | 'access' | 'manual';
 
 export function AdminTools({
   active,
   onChange,
+  signOutButton,
 }: {
   active?: AdminTool;
   onChange: (tool: AdminTool) => void;
+  signOutButton?: ReactNode;
 }) {
   const { t } = useLocale();
   const tools = [
@@ -17,20 +20,29 @@ export function AdminTools({
   ] as const;
   return (
     <nav
-      className="admin-tools"
-      aria-label={t('School settings and tools', '园所设置与工具')}
+      className={
+        signOutButton ? 'admin-tools admin-header-actions' : 'admin-tools'
+      }
+      aria-label={
+        signOutButton
+          ? t('Account and help', '账号与帮助')
+          : t('School settings and tools', '园所设置与工具')
+      }
     >
-      {tools.map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          className="secondary-button"
-          aria-pressed={active === id}
-          onClick={() => onChange(id)}
-        >
-          {label}
-        </button>
-      ))}
+      {tools
+        .filter(({ id }) => !signOutButton || id !== 'settings')
+        .map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            className="secondary-button"
+            aria-pressed={active === id}
+            onClick={() => onChange(id)}
+          >
+            {label}
+          </button>
+        ))}
+      {signOutButton}
     </nav>
   );
 }
@@ -52,9 +64,7 @@ export function AdminSchoolSelector({
         value={selected}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="" disabled>
-          {t('Choose a school', '请选择园所')}
-        </option>
+        <option value="">{t('No school selected', '不选择园所')}</option>
         <option value={school.id}>{school.name}</option>
       </select>
     </label>
