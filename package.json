@@ -14,6 +14,7 @@
     "dev:firebase": "vite --mode firebase-emulator --host 127.0.0.1 --port 5174 --strictPort",
     "dev:lan": "firebase emulators:exec --config firebase.lan.json --project demo-sunflower-connect --only auth,firestore \"npm run firebase:verify && npm run dev:lan:vite\"",
     "dev:lan:vite": "vite --mode firebase-emulator-lan --host 0.0.0.0 --port 5175 --strictPort --bypass-lock",
+    "dev:lan:accounts": "vite --mode firebase-emulator-lan-accounts --host 0.0.0.0 --port 5176 --strictPort --bypass-lock",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -48,6 +49,7 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "vite": "8.4.2",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.2"
   }
 }

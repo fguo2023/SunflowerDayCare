@@ -128,6 +128,14 @@ body {
   margin: 0;
 }
 
+.guide-reminder .guide-voice-note {
+  margin-top: 0.08in;
+}
+
+.guide-voice-note strong {
+  display: block;
+}
+
 .guide-demo-note {
   margin: 0.18in 0 0;
   font-size: 10pt;

@@ -22,10 +22,11 @@ function emulatorPort(endpoint: string | undefined, defaultPort: number) {
   return Number(match[1]);
 }
 
-// Opt-in mode for testing the display on a tablet over the local network.
-// It uses its own emulator ports so the shared loopback emulator is untouched.
+// Opt-in LAN modes use separate ports from the shared loopback emulator.
 export const lanDisplayMode =
-  import.meta.env.DEV && import.meta.env.MODE === 'firebase-emulator-lan';
+  import.meta.env.DEV &&
+  (import.meta.env.MODE === 'firebase-emulator-lan' ||
+    import.meta.env.MODE === 'firebase-emulator-lan-accounts');
 
 // In LAN mode a page opened from a private network address reaches the
 // emulator on the same computer through that address; every other page,

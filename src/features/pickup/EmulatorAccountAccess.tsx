@@ -7,8 +7,9 @@ import {
   updateProfile,
   type Auth,
 } from 'firebase/auth';
+import { FirebaseError } from 'firebase/app';
 import { doc, type DocumentReference } from 'firebase/firestore';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import parentIllustration from '../../assets/parent-hero.svg';
 import teacherIllustration from '../../assets/teacher-sunflower.png';
@@ -19,6 +20,11 @@ import {
 import { requestPasswordReset } from './passwordReset';
 import { submitParentApplication } from './parentAccountData';
 import { PhoneInput } from './PhoneInput';
+import {
+  validateParentRegistration,
+  type ParentRegistrationErrors,
+  type ParentRegistrationField,
+} from './parentRegistration';
 import { TeacherRecoveryRequest } from './TeacherRecoveryRequest';
 import { resetAdminPassword } from '../admin/adminRecovery';
 import {
@@ -32,6 +38,27 @@ const accessIllustrations = {
   parent: { src: parentIllustration, width: 280, height: 250 },
   teacher: { src: teacherIllustration, width: 468, height: 512 },
 };
+
+function registrationInput(form: HTMLFormElement, name: string) {
+  const input = form.elements.namedItem(name);
+  if (!(input instanceof HTMLInputElement))
+    throw new Error(`Registration field "${name}" is missing.`);
+  return input;
+}
+
+function registrationErrors(form: HTMLFormElement) {
+  const email = registrationInput(form, 'email');
+  const contactEmail = registrationInput(form, 'contactEmail');
+  return validateParentRegistration({
+    displayName: registrationInput(form, 'displayName').value,
+    email: email.value,
+    emailTypeMismatch: email.validity.typeMismatch,
+    contactEmail: contactEmail.value,
+    contactEmailTypeMismatch: contactEmail.validity.typeMismatch,
+    phone: registrationInput(form, 'phone').value,
+    password: registrationInput(form, 'password').value,
+  });
+}
 
 async function checkEmailVerification(auth: Auth) {
   const user = auth.currentUser;
@@ -190,11 +217,15 @@ export default function EmulatorAccountAccess({
   role,
   auth = emulatorBrowser.auth,
   teacherSchool,
+  allowAdminSignIn = true,
+  teacherUsernameAvailable = true,
   children,
 }: {
   role: 'parent' | 'admin' | 'teacher';
   auth?: Auth;
   teacherSchool?: DocumentReference;
+  allowAdminSignIn?: boolean;
+  teacherUsernameAvailable?: boolean;
   children: (
     uid: string,
     email: string,
@@ -210,10 +241,16 @@ export default function EmulatorAccountAccess({
     verified: boolean;
   } | null>();
   const [registering, setRegistering] = useState(false);
-  const [legacyTeacherLogin, setLegacyTeacherLogin] = useState(false);
+  const [legacyTeacherLogin, setLegacyTeacherLogin] = useState(
+    role === 'teacher' && !teacherUsernameAvailable,
+  );
   const [adminTeacherLogin, setAdminTeacherLogin] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const registrationId = useId();
+  const [registrationAttempted, setRegistrationAttempted] = useState(false);
+  const [registrationFieldErrors, setRegistrationFieldErrors] =
+    useState<ParentRegistrationErrors>({});
   const registeringAccount = useRef(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<
@@ -290,6 +327,66 @@ export default function EmulatorAccountAccess({
       : role === 'teacher'
         ? t('Teacher access', '教师入口')
         : t('Admin access', '管理员入口');
+  const parentRegistration = role === 'parent' && registering;
+  const registrationMessages = {
+    displayName: {
+      required: t('Enter your name.', '请输入姓名，不能只有空格。'),
+      invalid: t('Use at most 100 characters.', '姓名不能超过 100 个字符。'),
+      server: '',
+    },
+    email: {
+      required: t('Enter your login email.', '请输入登录邮箱。'),
+      invalid: t('Enter a valid login email.', '请输入格式正确的登录邮箱。'),
+      server: t(
+        'The account service rejected this email. Check its format.',
+        '账号服务不接受此登录邮箱，请检查邮箱格式。',
+      ),
+    },
+    contactEmail: {
+      required: '',
+      invalid: t(
+        'Enter a valid contact email, or leave it blank.',
+        '请输入格式正确的联系邮箱，或留空。',
+      ),
+      server: '',
+    },
+    phone: {
+      required: t('Enter your phone number.', '请输入联系电话。'),
+      invalid: t(
+        'Enter a 10-digit US phone number.',
+        '请输入 10 位美国电话号码。',
+      ),
+      server: '',
+    },
+    password: {
+      required: t('Enter a password.', '请输入密码。'),
+      invalid: t(
+        'Use at least 6 password characters.',
+        '密码至少需要 6 个字符。',
+      ),
+      server: t(
+        'The account service rejected this password. Choose another.',
+        '密码不符合账号服务要求，请更换密码后重试。',
+      ),
+    },
+  };
+  function fieldError(field: ParentRegistrationField) {
+    const error = registrationFieldErrors[field];
+    return (
+      error && (
+        <span className="field-error" id={`${registrationId}-${field}`}>
+          {registrationMessages[field][error]}
+        </span>
+      )
+    );
+  }
+  function errorAttributes(field: ParentRegistrationField) {
+    const invalid = parentRegistration && !!registrationFieldErrors[field];
+    return {
+      'aria-invalid': invalid || undefined,
+      'aria-describedby': invalid ? `${registrationId}-${field}` : undefined,
+    };
+  }
   const signOutButton = (
     <button
       className="secondary-button"
@@ -352,12 +449,39 @@ export default function EmulatorAccountAccess({
                 : t('Create a parent account', '创建家长账号')
               : t('Sign in', '登录')}
           </h2>
+          {role === 'teacher' && !teacherUsernameAvailable && (
+            <p className="pickup-status" role="status">
+              {t(
+                'Username sign-in and applications require a secure browser context. Use an existing teacher access code for this LAN test.',
+                '教师登录名和申请需要安全的浏览器环境。本次局域网测试请使用已有教师访问码。',
+              )}
+            </p>
+          )}
           <form
             className="family-form"
+            noValidate={parentRegistration}
+            onChange={(event) => {
+              if (parentRegistration && registrationAttempted)
+                setRegistrationFieldErrors(
+                  registrationErrors(event.currentTarget),
+                );
+            }}
             onSubmit={(event) => {
               event.preventDefault();
               if (busy) return;
-              const fields = new FormData(event.currentTarget);
+              const form = event.currentTarget;
+              if (parentRegistration) {
+                const errors = registrationErrors(form);
+                setRegistrationAttempted(true);
+                setRegistrationFieldErrors(errors);
+                setFeedback(undefined);
+                const first = Object.keys(errors)[0];
+                if (first) {
+                  registrationInput(form, first).focus();
+                  return;
+                }
+              }
+              const fields = new FormData(form);
               const displayName = String(
                 fields.get('displayName') ?? '',
               ).trim();
@@ -384,11 +508,36 @@ export default function EmulatorAccountAccess({
                 if (registering) {
                   registeringAccount.current = true;
                   try {
-                    const { user } = await createUserWithEmailAndPassword(
+                    const credential = await createUserWithEmailAndPassword(
                       auth,
                       email,
                       password,
-                    );
+                    ).catch((error: unknown) => {
+                      const field =
+                        error instanceof FirebaseError &&
+                        error.code === 'auth/invalid-email'
+                          ? 'email'
+                          : error instanceof FirebaseError &&
+                              error.code === 'auth/weak-password'
+                            ? 'password'
+                            : undefined;
+                      if (
+                        parentRegistration &&
+                        field &&
+                        registrationInput(form, field).value ===
+                          (field === 'email' ? email : password)
+                      ) {
+                        setRegistrationFieldErrors((previous) => ({
+                          ...previous,
+                          [field]: 'server',
+                        }));
+                        registrationInput(form, field).focus();
+                        return undefined;
+                      }
+                      throw error;
+                    });
+                    if (!credential) return;
+                    const { user } = credential;
                     try {
                       if (role === 'teacher') {
                         if (!teacherSchool)
@@ -443,7 +592,9 @@ export default function EmulatorAccountAccess({
                   maxLength={100}
                   required
                   pattern=".*\S.*"
+                  {...errorAttributes('displayName')}
                 />
+                {parentRegistration && fieldError('displayName')}
               </label>
             )}
             {(role !== 'teacher' || adminTeacherLogin) && (
@@ -455,7 +606,9 @@ export default function EmulatorAccountAccess({
                   autoComplete="username"
                   maxLength={254}
                   required
+                  {...errorAttributes('email')}
                 />
+                {parentRegistration && fieldError('email')}
               </label>
             )}
             {role === 'teacher' &&
@@ -482,11 +635,20 @@ export default function EmulatorAccountAccess({
                     type="email"
                     autoComplete="email"
                     maxLength={254}
+                    {...errorAttributes('contactEmail')}
                   />
+                  {fieldError('contactEmail')}
                 </label>
                 <label className="family-field">
                   {t('Phone number (required)', '联系电话（必填）')}
-                  <PhoneInput required />
+                  <PhoneInput
+                    required
+                    ariaInvalid={errorAttributes('phone')['aria-invalid']}
+                    ariaDescribedBy={
+                      errorAttributes('phone')['aria-describedby']
+                    }
+                  />
+                  {fieldError('phone')}
                 </label>
               </>
             )}
@@ -502,7 +664,9 @@ export default function EmulatorAccountAccess({
                 autoComplete={registering ? 'new-password' : 'current-password'}
                 minLength={registering ? 6 : undefined}
                 required
+                {...errorAttributes('password')}
               />
+              {parentRegistration && fieldError('password')}
             </label>
             {role === 'admin' && (
               <label className="password-visibility">
@@ -527,6 +691,15 @@ export default function EmulatorAccountAccess({
                       'The school will review your name and login email before linking any children.',
                       '注册后，园方会核验您的身份及登录账号，再为您关联孩子。',
                     )}
+                    {parentRegistration &&
+                      Object.keys(registrationFieldErrors).length > 0 && (
+                        <p role="alert">
+                          {t(
+                            'Please correct the highlighted fields.',
+                            '请修改下方标出的输入内容。',
+                          )}
+                        </p>
+                      )}
               </p>
             )}
             <div className="board-links">
@@ -546,6 +719,8 @@ export default function EmulatorAccountAccess({
                   onClick={() => {
                     setRegistering(!registering);
                     setFeedback(undefined);
+                    setRegistrationAttempted(false);
+                    setRegistrationFieldErrors({});
                   }}
                 >
                   {registering
@@ -555,22 +730,25 @@ export default function EmulatorAccountAccess({
                       : t('Register', '注册家长账号')}
                 </button>
               )}
-              {role === 'teacher' && !adminTeacherLogin && !registering && (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setLegacyTeacherLogin(!legacyTeacherLogin);
-                    setFeedback(undefined);
-                  }}
-                >
-                  {legacyTeacherLogin
-                    ? t('Use username and password', '使用登录名和密码')
-                    : t('Use existing access code', '使用已有访问码')}
-                </button>
-              )}
-              {role === 'teacher' && !registering && (
+              {role === 'teacher' &&
+                teacherUsernameAvailable &&
+                !adminTeacherLogin &&
+                !registering && (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setLegacyTeacherLogin(!legacyTeacherLogin);
+                      setFeedback(undefined);
+                    }}
+                  >
+                    {legacyTeacherLogin
+                      ? t('Use username and password', '使用登录名和密码')
+                      : t('Use existing access code', '使用已有访问码')}
+                  </button>
+                )}
+              {role === 'teacher' && allowAdminSignIn && !registering && (
                 <button
                   className="secondary-button"
                   type="button"

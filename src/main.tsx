@@ -3,32 +3,28 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './app/App';
 import { LocaleProvider } from './app/locale';
-import { isLoopbackHost, isPrivateLanIPv4 } from './app/previewAccess';
-import { lanDisplayMode } from './config/firebaseEmulator';
+import { emulatorPreviewAccess } from './app/previewAccess';
 import '@fontsource-variable/nunito';
 import './app/theme.css';
 import './app/app.css';
 import './app/page-templates.css';
 
 const root = document.getElementById('root');
-const loopback = isLoopbackHost(window.location.hostname);
-const firebaseAccounts =
-  import.meta.env.DEV &&
-  (import.meta.env.MODE === 'firebase-emulator' || lanDisplayMode) &&
-  loopback;
-// LAN test mode opens only the read-only display to other devices.
-const lanDisplay = lanDisplayMode && isPrivateLanIPv4(window.location.hostname);
-const ParentAccount = firebaseAccounts
+const access = emulatorPreviewAccess(
+  import.meta.env.DEV,
+  import.meta.env.MODE,
+  window.location.hostname,
+);
+const ParentAccount = access.accounts
   ? lazy(() => import('./features/pickup/EmulatorParentAccount'))
   : undefined;
-const AdminAccounts = firebaseAccounts
+const AdminAccounts = access.admin
   ? lazy(() => import('./features/admin/EmulatorParentApprovals'))
   : undefined;
-const FirebaseDisplay =
-  firebaseAccounts || lanDisplay
-    ? lazy(() => import('./features/attendance/EmulatorDisplayRoster'))
-    : undefined;
-const FirebaseTeacher = firebaseAccounts
+const FirebaseDisplay = access.display
+  ? lazy(() => import('./features/attendance/EmulatorDisplayRoster'))
+  : undefined;
+const FirebaseTeacher = access.accounts
   ? lazy(() => import('./features/attendance/EmulatorTeacher'))
   : undefined;
 
@@ -41,7 +37,8 @@ createRoot(root).render(
     <BrowserRouter>
       <LocaleProvider>
         <App
-          allowManagementPreviews={loopback}
+          allowManagementPreviews={access.management}
+          lanAccountTest={access.lanAccounts}
           adminAccount={
             AdminAccounts && (
               <Suspense>
@@ -59,7 +56,12 @@ createRoot(root).render(
           firebaseTeacher={
             FirebaseTeacher && (
               <Suspense>
-                <FirebaseTeacher />
+                <FirebaseTeacher
+                  allowAdminSignIn={access.management}
+                  teacherUsernameAvailable={
+                    !access.lanAccounts || !!window.crypto?.subtle
+                  }
+                />
               </Suspense>
             )
           }

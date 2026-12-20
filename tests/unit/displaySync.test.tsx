@@ -7,6 +7,7 @@ import {
   toggleInSet,
 } from '../../src/features/attendance/displaySync';
 import { createArrivalChimeTracker } from '../../src/features/pickup/arrivalChime';
+import { localArrivalVoice } from '../../src/features/pickup/arrivalSpeech';
 
 const arrived = (requestId: string) => ({ requestId, status: 'arrived' });
 
@@ -129,9 +130,9 @@ test('the display warns that data may be out of date and when it last synced', (
 test('the display sound button is off until staff turn it on', () => {
   const onToggle = () => undefined;
   const off = renderDisplay('en', { chime: { status: 'off', onToggle } });
-  expect(off).toMatch(/aria-pressed="false"[^>]*>Turn on sound<\/button>/);
+  expect(off).toMatch(/data-active="false"[^>]*>Turn on sound<\/button>/);
   const on = renderDisplay('zh-CN', { chime: { status: 'on', onToggle } });
-  expect(on).toMatch(/aria-pressed="true"[^>]*>提示音已开<\/button>/);
+  expect(on).toMatch(/data-active="true"[^>]*>关闭提示音<\/button>/);
   const blocked = renderDisplay('en', {
     chime: { status: 'blocked', onToggle },
   });
@@ -144,4 +145,63 @@ test('the display sound button is off until staff turn it on', () => {
   expect(
     renderDisplay('en', { embedded: true, chime: { status: 'off', onToggle } }),
   ).not.toContain('tv-sound-toggle');
+});
+
+test('voice announcements only select local voices in the selected language', () => {
+  const voice = (
+    lang: string,
+    localService: boolean,
+  ): SpeechSynthesisVoice => ({
+    default: false,
+    lang,
+    localService,
+    name: lang,
+    voiceURI: lang,
+  });
+  const remoteChinese = voice('zh-CN', false);
+  const localEnglish = voice('en-US', true);
+  const localChinese = voice('zh-CN', true);
+  expect(
+    localArrivalVoice([remoteChinese, localEnglish], 'zh-CN'),
+  ).toBeUndefined();
+  expect(
+    localArrivalVoice([remoteChinese, localEnglish, localChinese], 'zh-CN'),
+  ).toBe(localChinese);
+  expect(localArrivalVoice([localChinese, localEnglish], 'en')).toBe(
+    localEnglish,
+  );
+});
+
+test('voice controls and errors are shown only on the standalone display', () => {
+  const onToggle = () => undefined;
+  expect(
+    renderDisplay('en', { speech: { status: 'off', onToggle } }),
+  ).not.toContain('Voice announcements can be heard nearby');
+  expect(
+    renderDisplay('zh-CN', { speech: { status: 'on', onToggle } }),
+  ).not.toContain('附近的人可能听到');
+  expect(
+    renderDisplay('zh-CN', { speech: { status: 'off', onToggle } }),
+  ).toContain('开启语音');
+  expect(
+    renderDisplay('zh-CN', { speech: { status: 'on', onToggle } }),
+  ).toMatch(/data-active="true"[^>]*>关闭语音<\/button>/);
+  expect(renderDisplay('en', { speech: { status: 'on', onToggle } })).toMatch(
+    /data-active="true"[^>]*>Turn off voice<\/button>/,
+  );
+  expect(renderDisplay('en', { speech: { status: 'off', onToggle } })).toMatch(
+    /data-active="false"[^>]*>Turn on voice<\/button>/,
+  );
+  expect(
+    renderDisplay('en', { speech: { status: 'unavailable', onToggle } }),
+  ).toContain('No local voice is available');
+  expect(
+    renderDisplay('en', { speech: { status: 'failed', onToggle } }),
+  ).toContain('Voice playback failed');
+  expect(
+    renderDisplay('en', {
+      embedded: true,
+      speech: { status: 'off', onToggle },
+    }),
+  ).not.toContain('Turn on voice');
 });

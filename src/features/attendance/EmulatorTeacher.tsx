@@ -24,12 +24,20 @@ const teacherClient = createEmulatorClient(
 );
 const school = doc(teacherClient.firestore, 'schools', localSchoolId);
 
-export default function EmulatorTeacher() {
+export default function EmulatorTeacher({
+  allowAdminSignIn = true,
+  teacherUsernameAvailable = true,
+}: {
+  allowAdminSignIn?: boolean;
+  teacherUsernameAvailable?: boolean;
+}) {
   return (
     <EmulatorAccountAccess
       role="teacher"
       auth={teacherClient.auth}
       teacherSchool={school}
+      allowAdminSignIn={allowAdminSignIn}
+      teacherUsernameAvailable={teacherUsernameAvailable}
     >
       {(uid, email, _displayName, signOutButton) => (
         <TeacherRoster

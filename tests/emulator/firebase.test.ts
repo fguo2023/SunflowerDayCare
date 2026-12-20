@@ -33,6 +33,7 @@ import {
 import {
   createStudent,
   renameStudent,
+  setStudentActive,
 } from '../../src/features/admin/studentRoster';
 import {
   changeAccountPassword,
@@ -973,9 +974,13 @@ test('student writes synchronize an abbreviated roster readable only by the scho
         ?.data(),
     ).toEqual({ label: 'Sample S.', active: true });
     await expect(getDocsFromServer(tvRoster)).rejects.toMatchObject(denied);
-    await expect(getDocFromServer(doc(tv, student.path))).rejects.toMatchObject(
-      denied,
-    );
+    expect((await getDocFromServer(doc(tv, student.path))).data()).toEqual({
+      displayName: 'Sample Roster Student',
+      active: true,
+    });
+    await expect(
+      getDocsFromServer(collection(tv, 'schools', school.id, 'students')),
+    ).rejects.toMatchObject(denied);
     await expect(
       getDocFromServer(doc(client(otherSchool.id, 'DISPLAY'), projection.path)),
     ).rejects.toMatchObject(denied);
@@ -1061,6 +1066,108 @@ test('student writes synchronize an abbreviated roster readable only by the scho
       await Promise.all([
         deleteDoc(doc(context.firestore(), student.path)),
         deleteDoc(doc(context.firestore(), projection.path)),
+      ]);
+    });
+  }
+});
+
+test('display accounts can read a single absent student name only while no current attendance or pickup exists', async () => {
+  const [school, otherSchool] = sampleSchools;
+  const client = (
+    schoolId: string,
+    role: (typeof accounts)[number]['role'],
+    emailVerified = true,
+  ) =>
+    environment
+      .authenticatedContext(
+        accounts.find(
+          (account) => account.schoolId === schoolId && account.role === role,
+        )!.uid,
+        { email_verified: emailVerified },
+      )
+      .firestore();
+  const adminSchool = doc(client(school.id, 'ADMIN'), 'schools', school.id);
+  const student = await createStudent(
+    adminSchool,
+    'Sample Absent Student',
+    'Sample Preferred',
+  );
+  const display = client(school.id, 'DISPLAY');
+  const displayStudent = doc(display, student.path);
+  const denied = { code: 'permission-denied' };
+  const day = schoolDayAt(Date.now());
+  const schoolPath = ['schools', school.id];
+  const paths = [
+    [...schoolPath, 'attendanceDays', day, 'records', student.id],
+    [...schoolPath, 'displayAttendanceDays', day, 'records', student.id],
+    [...schoolPath, 'displayClockOutDays', day, 'records', student.id],
+    [...schoolPath, 'pickupEstimateDays', day, 'records', student.id],
+    [...schoolPath, 'activePickups', student.id],
+  ];
+  const markerPath = (db: ReturnType<typeof client>, path: string[]) =>
+    doc(db, path.join('/'));
+
+  try {
+    expect((await getDocFromServer(displayStudent)).data()?.displayName).toBe(
+      'Sample Absent Student',
+    );
+    for (const db of [
+      environment.unauthenticatedContext().firestore(),
+      client(otherSchool.id, 'DISPLAY'),
+      client(school.id, 'DISPLAY', false),
+      client(school.id, 'PARENT'),
+    ]) {
+      await expect(
+        getDocFromServer(doc(db, student.path)),
+      ).rejects.toMatchObject(denied);
+    }
+    await expect(
+      getDocsFromServer(
+        query(
+          collection(display, 'schools', school.id, 'students'),
+          where('active', '==', true),
+        ),
+      ),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      updateDoc(displayStudent, { displayName: 'Forged Name' }),
+    ).rejects.toMatchObject(denied);
+
+    for (const path of paths) {
+      await environment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(markerPath(context.firestore(), path), { day });
+      });
+      await expect(getDocFromServer(displayStudent)).rejects.toMatchObject(
+        denied,
+      );
+      await environment.withSecurityRulesDisabled(async (context) => {
+        await deleteDoc(markerPath(context.firestore(), path));
+      });
+      expect((await getDocFromServer(displayStudent)).data()?.displayName).toBe(
+        'Sample Absent Student',
+      );
+    }
+
+    await setStudentActive(adminSchool, student.id, false);
+    await expect(getDocFromServer(displayStudent)).rejects.toMatchObject(
+      denied,
+    );
+    await setStudentActive(adminSchool, student.id, true);
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), student.path), {
+        privateField: 'synthetic',
+      });
+    });
+    await expect(getDocFromServer(displayStudent)).rejects.toMatchObject(
+      denied,
+    );
+  } finally {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await Promise.all([
+        deleteDoc(doc(db, student.path)),
+        deleteDoc(doc(db, 'schools', school.id, 'displayRoster', student.id)),
+        ...paths.map((path) => deleteDoc(markerPath(db, path))),
       ]);
     });
   }

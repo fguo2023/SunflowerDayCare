@@ -13,6 +13,10 @@ import {
   useArrivalChime,
   type ArrivalChimeStatus,
 } from '../pickup/arrivalChime';
+import {
+  useArrivalSpeech,
+  type ArrivalSpeechStatus,
+} from '../pickup/arrivalSpeech';
 import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
 import {
   watchActivePickups,
@@ -42,6 +46,29 @@ const noConfirmedAttendance: DisplayAttendanceFeed = {
 };
 const noClockOuts: ReadonlyMap<string, number> = new Map();
 
+function ConfirmedAbsentName({ id, displayName }: DisplayChild) {
+  const [name, setName] = useState<string>();
+
+  useEffect(() => {
+    setName(undefined);
+    return onSnapshot(
+      doc(school, 'students', id),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        const fullName = snapshot.data()?.displayName;
+        setName(
+          !snapshot.metadata.fromCache && typeof fullName === 'string'
+            ? fullName
+            : undefined,
+        );
+      },
+      () => setName(undefined),
+    );
+  }, [id]);
+
+  return name ?? displayName;
+}
+
 function connectDisplayAccount() {
   if (auth.currentUser?.email === displayEmail) return Promise.resolve();
   signingIn ??= signInWithEmailAndPassword(
@@ -56,8 +83,10 @@ function connectDisplayAccount() {
 
 export default function EmulatorDisplayRoster() {
   const day = useSchoolDay();
+  const { locale } = useLocale();
   // Sound stays enabled across the midnight day change.
   const chime = useArrivalChime();
+  const speech = useArrivalSpeech(locale);
   return (
     <DayDisplayRoster
       key={day}
@@ -65,6 +94,10 @@ export default function EmulatorDisplayRoster() {
       chimeStatus={chime.status}
       onToggleChime={chime.toggle}
       playChime={chime.play}
+      speechStatus={speech.status}
+      onToggleSpeech={speech.toggle}
+      announceArrivals={speech.announce}
+      stopSpeech={speech.stop}
     />
   );
 }
@@ -74,11 +107,19 @@ function DayDisplayRoster({
   chimeStatus,
   onToggleChime,
   playChime,
+  speechStatus,
+  onToggleSpeech,
+  announceArrivals,
+  stopSpeech,
 }: {
   day: string;
   chimeStatus: ArrivalChimeStatus;
   onToggleChime: () => void;
   playChime: () => void;
+  speechStatus: ArrivalSpeechStatus;
+  onToggleSpeech: () => void;
+  announceArrivals: (labels: readonly string[]) => void;
+  stopSpeech: () => void;
 }) {
   const { t } = useLocale();
   const online = useBrowserOnline();
@@ -161,14 +202,24 @@ function DayDisplayRoster({
             markOffline('pickups', active === undefined);
             if (active === undefined) {
               tracker.pause();
+              stopSpeech();
               return;
             }
             setPickups(active);
-            if (tracker.update(active).length > 0) playChime();
+            const fresh = new Set(tracker.update(active));
+            if (fresh.size > 0) {
+              playChime();
+              announceArrivals(
+                active
+                  .filter(({ requestId }) => fresh.has(requestId))
+                  .map(({ label }) => label),
+              );
+            }
           },
           () => {
             if (!mounted) return;
             tracker.pause();
+            stopSpeech();
             markFailed('pickups');
           },
         );
@@ -194,10 +245,11 @@ function DayDisplayRoster({
       stopPickups?.();
       stopEstimates?.();
       tracker.pause();
+      stopSpeech();
       for (const name of ['roster', 'pickups', 'estimates'] as const)
         markOffline(name, false);
     };
-  }, [attempt, day, playChime, tracker]);
+  }, [attempt, day, playChime, announceArrivals, stopSpeech, tracker]);
 
   useEffect(() => {
     if (studentIdsKey === undefined) return;
@@ -343,6 +395,12 @@ function DayDisplayRoster({
       staleSince={stale ? (staleSince ?? Date.now()) : undefined}
       onReconnect={reconnect}
       chime={{ status: chimeStatus, onToggle: onToggleChime }}
+      speech={{ status: speechStatus, onToggle: onToggleSpeech }}
+      renderAbsentName={
+        !loading && !stale && failedFeeds.size === 0
+          ? (child) => <ConfirmedAbsentName {...child} />
+          : undefined
+      }
     />
   );
 }

@@ -470,16 +470,25 @@
 
 .test-pane .tv-attendance-heading {
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title clock'
+    'counts counts';
 }
 
 .test-pane .tv-attendance-counts {
-  grid-column: 1 / -1;
-  grid-row: 2;
   font-size: var(--text-caption);
 }
 
-.test-pane .tv-header-tools {
-  grid-column: 2;
+.test-pane .tv-attendance-heading > .device-clock {
+  display: grid;
+  gap: 0.2rem;
+  font-size: var(--text-caption);
+}
+
+.test-pane .tv-attendance-heading > .device-clock strong {
+  padding: 0;
+  border: 0;
+  font-size: var(--text-body);
 }
 
 .test-pane .tv-student {
@@ -501,6 +510,11 @@
 
 .test-pane .tv-countdown {
   font-size: var(--text-body);
+}
+
+.test-pane .tv-absent-heading,
+.test-pane .tv-absent-student {
+  font-size: var(--text-caption);
 }
 
 @media (min-width: 48rem) {

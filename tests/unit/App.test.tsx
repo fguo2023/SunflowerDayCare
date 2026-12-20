@@ -862,6 +862,11 @@ test('the printed role guides contain separate parent and teacher instructions a
         ? 'verify the pickup person in person'
         : '当面核验接领人的身份',
     );
+    const [, parent, teacher] = markup.split('class="guide-sheet"');
+    const voiceNotice =
+      locale === 'en' ? 'Display voice announcements' : '显示屏语音播报';
+    expect(parent).not.toContain(voiceNotice);
+    expect(teacher).toContain(voiceNotice);
   }
 });
 
@@ -904,8 +909,13 @@ test('puts arrivals and the shortest pickup countdowns first on the 12-student T
     'awaitingClockOut',
     ...Array(5).fill('checkedIn'),
     ...Array(2).fill('pickedUp'),
-    ...Array(4).fill('notArrived'),
   ]);
+  expect(
+    markup.match(/class="tv-absent-student" data-status="notArrived"/g),
+  ).toHaveLength(4);
+  expect(markup.indexOf('class="tv-absent-group"')).toBeGreaterThan(
+    markup.lastIndexOf('class="tv-student"'),
+  );
   const names = Array.from(
     markup.matchAll(/<strong class="tv-student-name">([^<]+)<\/strong>/g),
     (match) => match[1],
@@ -921,7 +931,9 @@ test('puts arrivals and the shortest pickup countdowns first on the 12-student T
   expect(markup).toContain('Rowan P.');
   expect(markup).toContain('Pickup arrived');
   expect(markup).not.toContain('Rowan Park');
-  expect(markup).not.toContain('Avery Lane');
+  expect(markup).toContain(
+    'class="tv-absent-student" data-status="notArrived">Avery Lane</li>',
+  );
   expect(markup).toContain('Time remaining for Casey R.');
   expect(markup).not.toContain('Casey Rivers');
   expect(markup).not.toContain('Sunflower Room');
@@ -932,8 +944,14 @@ test('puts arrivals and the shortest pickup countdowns first on the 12-student T
 test('a standalone TV preview starts with the complete roster awaiting check-in', () => {
   const markup = renderRoute('/display');
   expect(
-    markup.match(/<li class="tv-student" data-status="notArrived"/g),
+    markup.match(/<li class="tv-absent-student" data-status="notArrived"/g),
   ).toHaveLength(12);
+  expect(markup).not.toContain('class="tv-student"');
+  expect(markup).toContain(
+    'class="tv-absent-heading">Absent <strong>12</strong>',
+  );
+  expect(markup).toContain('>Avery Lane</li>');
+  expect(markup).toContain('>Rowan Park</li>');
   expect(markup).not.toContain('Pickup arrived');
   expect(markup.match(/<button\b/g)).toHaveLength(2);
   expect(markup).toContain('Switch to 24-hour time');
@@ -970,10 +988,49 @@ test('moves a normally checked-in student out of the absent section and updates 
     ),
     (match) => match.slice(1),
   );
-  expect(rows).toEqual([
-    ['checkedIn', 'Avery L.'],
-    ['notArrived', 'Casey R.'],
-  ]);
+  expect(rows).toEqual([['checkedIn', 'Avery L.']]);
+  expect(markup).toContain(
+    'class="tv-absent-student" data-status="notArrived">Casey R.',
+  );
+});
+
+test('the compact absent group preserves full detail for children who need pickup attention', () => {
+  const arriving = { id: 'arrival', displayName: 'Sample T.' };
+  const renderAbsentName = vi.fn(() => 'Sample Absent');
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <AttendanceDisplay
+        roster={[
+          { id: 'absent', displayName: 'Sample A.' },
+          { id: 'estimated', displayName: 'Sample E.' },
+        ]}
+        records={{}}
+        arrivals={[{ child: arriving, arrivedAt: new Date() }]}
+        upcoming={[
+          {
+            child: { id: 'estimated', displayName: 'Sample E.' },
+            expectedAt: new Date(Date.now() + 300_000),
+          },
+        ]}
+        renderAbsentName={renderAbsentName}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain(
+    'class="tv-student" data-status="needsCheckIn"><strong class="tv-student-name">Sample E.',
+  );
+  expect(markup).toContain('Time remaining for Sample E.');
+  expect(markup).toContain(
+    'class="tv-student" data-status="notArrived"><strong class="tv-student-name">Sample T.',
+  );
+  expect(markup).toContain('Pickup arrived');
+  expect(markup).toContain(
+    'class="tv-absent-student" data-status="notArrived">Sample Absent',
+  );
+  expect(renderAbsentName).toHaveBeenCalledExactlyOnceWith({
+    id: 'absent',
+    displayName: 'Sample A.',
+  });
 });
 
 test('the TV shows confirmed names and attendance while pickup data is still loading', () => {
@@ -999,6 +1056,7 @@ test('the TV shows confirmed names and attendance while pickup data is still loa
   expect(markup).toMatch(/data-status="checkedIn"><strong[^>]*>Avery L\./);
   expect(markup).toMatch(/data-status="loading"><strong[^>]*>Casey R\./);
   expect(markup).not.toMatch(/<li class="tv-student" data-status="notArrived"/);
+  expect(markup).not.toContain('class="tv-absent-group"');
 });
 
 test('offers the admin directory from the preview and keeps its editing UI on the admin page', () => {
@@ -1391,7 +1449,7 @@ test('prioritizes an unrecorded check-in with a pickup over handed-off or absent
     /data-status="needsCheckIn"><strong[^>]*>Casey R\.<\/strong>/,
   );
   expect(markup).toMatch(
-    /data-status="notArrived"><strong[^>]*>River K\.<\/strong>/,
+    /class="tv-absent-student" data-status="notArrived">River K\.<\/li>/,
   );
   expect(markup).toMatch(
     /data-status="awaitingClockOut"><strong[^>]*>Avery L\.<\/strong>[^]*?Awaiting clock-out/,
@@ -1405,7 +1463,7 @@ test('prioritizes an unrecorded check-in with a pickup over handed-off or absent
     markup.indexOf('>Rowan P.</strong>'),
   );
   expect(markup.indexOf('>Rowan P.</strong>')).toBeLessThan(
-    markup.indexOf('>River K.</strong>'),
+    markup.indexOf('>River K.</li>'),
   );
 });
 

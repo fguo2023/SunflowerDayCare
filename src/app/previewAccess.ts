@@ -2,8 +2,7 @@ export function isLoopbackHost(hostname: string) {
   return ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
 }
 
-// Private home or office network addresses (RFC 1918), used only by the
-// opt-in LAN display test mode.
+// Private home or office network addresses (RFC 1918), used only by opt-in tests.
 export function isPrivateLanIPv4(hostname: string) {
   const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
   if (!match) return false;
@@ -12,6 +11,31 @@ export function isPrivateLanIPv4(hostname: string) {
   return (
     a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
   );
+}
+
+export function emulatorPreviewAccess(
+  development: boolean,
+  mode: string,
+  hostname: string,
+) {
+  const loopback = isLoopbackHost(hostname);
+  const lan = isPrivateLanIPv4(hostname);
+  const lanDisplay =
+    development &&
+    (mode === 'firebase-emulator-lan' ||
+      mode === 'firebase-emulator-lan-accounts');
+  const localAccounts =
+    development && (mode === 'firebase-emulator' || lanDisplay) && loopback;
+  const lanAccounts =
+    development && mode === 'firebase-emulator-lan-accounts' && lan;
+
+  return {
+    management: loopback,
+    admin: localAccounts,
+    accounts: localAccounts || lanAccounts,
+    display: localAccounts || (lanDisplay && lan),
+    lanAccounts,
+  };
 }
 
 export function readPreviewOrigin(value: string) {

@@ -133,6 +133,20 @@ export function RoleAccessGuide({
             <aside className="guide-reminder">
               <h2>{localize(['Pickup safety', '接领安全'])}</h2>
               <p>{localize(reminder)}</p>
+              {path === '/teacher' && (
+                <p className="guide-voice-note">
+                  <strong>
+                    {localize([
+                      'Display voice announcements',
+                      '显示屏语音播报',
+                    ])}
+                  </strong>
+                  {localize([
+                    'Enable voice on a staff-only display. People nearby may hear the abbreviated names. Only voices the device reports as local in the selected language are used. Check the device voice settings and volume if needed.',
+                    '请在仅供工作人员使用的显示屏上开启语音。附近人员可能听到姓名简写。系统仅选择设备标记为本机、与界面语言相符的语音；必要时请检查设备语音设置和音量。',
+                  ])}
+                </p>
+              )}
             </aside>
             <p className="guide-demo-note">
               {localize([

@@ -67,6 +67,7 @@ type AppProps = {
   adminAccount?: ReactNode;
   firebaseDisplay?: ReactNode;
   firebaseTeacher?: ReactNode;
+  lanAccountTest?: boolean;
   parentAccount?: ReactNode;
   previewOrigin: string;
 };
@@ -90,6 +91,7 @@ function DemoApp({
   adminAccount,
   firebaseDisplay,
   firebaseTeacher,
+  lanAccountTest,
   parentAccount,
   previewOrigin,
   onResetTest,
@@ -598,6 +600,12 @@ function DemoApp({
       arrivals={queue}
       upcoming={upcoming}
       embedded={isTest}
+      renderAbsentName={({ id, displayName }) => {
+        const student = studentsById.get(id);
+        return student
+          ? [student.firstName, student.lastName].filter(Boolean).join(' ')
+          : displayName;
+      }}
     />
   );
   const directoryView = (
@@ -609,7 +617,7 @@ function DemoApp({
   );
 
   return (
-    <div className="app-shell">
+    <div className={isAdmin ? 'app-shell admin-shell' : 'app-shell'}>
       <a className="skip-link" href="#main-content">
         {t('Skip to content', '跳转到主要内容')}
       </a>
@@ -645,6 +653,14 @@ function DemoApp({
         }
       >
         <main className="content" id="main-content" tabIndex={-1}>
+          {lanAccountTest && (
+            <p className="panel pickup-status" role="status">
+              {t(
+                'LAN emulator test only. Use synthetic data and accounts; this connection is not encrypted.',
+                '仅供局域网模拟器测试。请使用合成数据和账号；此连接未加密。',
+              )}
+            </p>
+          )}
           <Routes>
             <Route index element={<Navigate to="/parent" replace />} />
             <Route

@@ -588,7 +588,22 @@ service cloud.firestore {
       }
 
       match /students/{studentId} {
-        allow get: if schoolAdmin(schoolId) || schoolTeacher(schoolId) || (request.auth != null
+        function displayMayReadAbsentName() {
+          let day = schoolDate(schoolLocalTimeAt(request.time));
+          let activePickup = /databases/$(database)/documents/schools/$(schoolId)/activePickups/$(studentId);
+          return schoolDisplay(schoolId)
+            && resource.data.active == true
+            && resource.data.keys().hasOnly(['displayName', 'preferredName', 'active'])
+            && resource.data.displayName is string
+            && get(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId)).data.active == true
+            && !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
+            && !exists(/databases/$(database)/documents/schools/$(schoolId)/displayAttendanceDays/$(day)/records/$(studentId))
+            && !exists(/databases/$(database)/documents/schools/$(schoolId)/displayClockOutDays/$(day)/records/$(studentId))
+            && !exists(/databases/$(database)/documents/schools/$(schoolId)/pickupEstimateDays/$(day)/records/$(studentId))
+            && (!exists(activePickup) || get(activePickup).data.day != day);
+        }
+
+        allow get: if schoolAdmin(schoolId) || schoolTeacher(schoolId) || displayMayReadAbsentName() || (request.auth != null
           && resource.data.active == true && activeSchool(schoolId)
           && approvedParent(schoolId) && hasGuardianGrant(schoolId, studentId));
         allow list: if schoolAdmin(schoolId) || schoolTeacher(schoolId);

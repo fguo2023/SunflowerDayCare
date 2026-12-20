@@ -38,10 +38,14 @@ export function PhoneInput({
   defaultValue = '',
   disabled = false,
   required = false,
+  ariaInvalid,
+  ariaDescribedBy,
 }: {
   defaultValue?: string;
   disabled?: boolean;
   required?: boolean;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
 }) {
   const { t } = useLocale();
   const [initialValue] = useState(() => formatUsPhone(defaultValue));
@@ -64,6 +68,8 @@ export function PhoneInput({
         defaultValue={initialValue}
         disabled={disabled}
         required={required}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         onChange={(event) => {
           const input = event.currentTarget;
           const position = input.selectionStart ?? input.value.length;

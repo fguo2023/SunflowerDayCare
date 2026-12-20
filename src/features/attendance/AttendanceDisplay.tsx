@@ -1,6 +1,8 @@
 import { DeviceClock } from '../../app/DeviceClock';
+import type { ReactNode } from 'react';
 import { ClockFormatToggle, LanguageToggle, useLocale } from '../../app/locale';
 import type { ArrivalChimeStatus } from '../pickup/arrivalChime';
+import type { ArrivalSpeechStatus } from '../pickup/arrivalSpeech';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   formatPickupCountdown,
@@ -24,6 +26,8 @@ export function AttendanceDisplay({
   staleSince,
   onReconnect,
   chime,
+  speech,
+  renderAbsentName,
 }: {
   roster: DisplayChild[];
   records: DemoAttendance;
@@ -41,6 +45,8 @@ export function AttendanceDisplay({
   staleSince?: number;
   onReconnect?: () => void;
   chime?: { status: ArrivalChimeStatus; onToggle: () => void };
+  speech?: { status: ArrivalSpeechStatus; onToggle: () => void };
+  renderAbsentName?: (child: DisplayChild) => ReactNode;
 }) {
   const { t, localize } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
@@ -56,6 +62,19 @@ export function AttendanceDisplay({
       upcoming.filter(({ child }) => confirmed(child)),
       now,
     );
+  const lastClockOutFor = (id: string) =>
+    lastClockOuts === undefined
+      ? (records[id]?.clockOut?.at ?? records[id]?.lastClockOutAt)
+      : lastClockOuts.get(id);
+  const absentStudents = byStatus.notArrived.filter(
+    ({ id }) =>
+      !arrivalsByChild.has(id) &&
+      !estimatesByChild.has(id) &&
+      records[id]?.parentCollectedAt === undefined &&
+      lastClockOutFor(id) === undefined,
+  );
+  const absentIds = new Set(absentStudents.map(({ id }) => id));
+  const detailedRows = rows.filter(({ child }) => !absentIds.has(child.id));
 
   return (
     <section
@@ -67,6 +86,7 @@ export function AttendanceDisplay({
         <Heading id="tv-attendance-heading">
           {embedded ? t('TV attendance', '电视考勤') : t('Attendance', '考勤')}
         </Heading>
+        <DeviceClock />
         <ul
           className="tv-attendance-counts"
           role="list"
@@ -116,32 +136,62 @@ export function AttendanceDisplay({
             </li>
           )}
         </ul>
-        <div className="tv-header-tools">
-          <DeviceClock />
-          {!embedded && chime && (
-            <button
-              type="button"
-              className="secondary-button language-toggle tv-sound-toggle"
-              aria-pressed={chime.status === 'on'}
-              disabled={chime.status === 'unsupported'}
-              onClick={chime.onToggle}
-            >
-              {chime.status === 'on'
-                ? t('Sound on', '提示音已开')
-                : chime.status === 'unsupported'
-                  ? t('Sound unavailable', '不支持提示音')
-                  : t('Turn on sound', '开启提示音')}
-            </button>
-          )}
-          {!embedded && <ClockFormatToggle />}
-          {!embedded && <LanguageToggle />}
-        </div>
+        {!embedded && (
+          <div className="tv-header-tools">
+            {chime && (
+              <button
+                type="button"
+                className="secondary-button language-toggle tv-sound-toggle"
+                data-active={chime.status === 'on'}
+                disabled={chime.status === 'unsupported'}
+                onClick={chime.onToggle}
+              >
+                {/* The label names the next action, so aria-pressed is not used. */}
+                {chime.status === 'on'
+                  ? t('Turn off sound', '关闭提示音')
+                  : chime.status === 'unsupported'
+                    ? t('Sound unavailable', '不支持提示音')
+                    : t('Turn on sound', '开启提示音')}
+              </button>
+            )}
+            {speech && (
+              <button
+                type="button"
+                className="secondary-button language-toggle tv-sound-toggle"
+                data-active={speech.status === 'on'}
+                onClick={speech.onToggle}
+              >
+                {speech.status === 'on'
+                  ? t('Turn off voice', '关闭语音')
+                  : t('Turn on voice', '开启语音')}
+              </button>
+            )}
+            <ClockFormatToggle />
+            <LanguageToggle />
+          </div>
+        )}
       </header>
       {chime?.status === 'blocked' && (
         <p className="tv-sync-notice" role="alert">
           {t(
             'The browser did not allow sound. Press “Turn on sound” again.',
             '浏览器未允许播放提示音，请再次点击「开启提示音」。',
+          )}
+        </p>
+      )}
+      {speech?.status === 'unavailable' && (
+        <p className="tv-sync-notice" role="alert">
+          {t(
+            'No local voice is available for this language. Check the device voice settings and try again.',
+            '此语言没有可用的本地语音，请检查设备语音设置后重试。',
+          )}
+        </p>
+      )}
+      {speech?.status === 'failed' && (
+        <p className="tv-sync-notice" role="alert">
+          {t(
+            'Voice playback failed. Check the device and turn voice on again.',
+            '语音播放失败，请检查设备后重新开启语音。',
           )}
         </p>
       )}
@@ -172,75 +222,77 @@ export function AttendanceDisplay({
           role="list"
           aria-label={t('Attendance roster', '考勤名单')}
         >
-          {rows.map(({ group: { key, label }, child: { id, displayName } }) => {
-            const arrivedAt =
-              key === 'pickedUp' ? undefined : arrivalsByChild.get(id);
-            const expectedAt =
-              key === 'pickedUp' ? undefined : estimatesByChild.get(id);
-            const reportedAt =
-              key === 'pickedUp' ? undefined : records[id]?.parentCollectedAt;
-            const remaining = expectedAt
-              ? pickupSecondsRemaining(expectedAt, now)
-              : 0;
-            const lastClockOut =
-              lastClockOuts === undefined
-                ? (records[id]?.clockOut?.at ?? records[id]?.lastClockOutAt)
-                : lastClockOuts.get(id);
-            return (
-              <li className="tv-student" data-status={key} key={id}>
-                <strong className="tv-student-name">{displayName}</strong>
-                <p className="tv-student-status">
-                  {localize(label)}
-                  {key === 'pickedUp' && ` · ${t('Clocked out', '已签退')}`}
-                </p>
-                {lastClockOut !== undefined && (
+          {detailedRows.map(
+            ({ group: { key, label }, child: { id, displayName } }) => {
+              const arrivedAt =
+                key === 'pickedUp' ? undefined : arrivalsByChild.get(id);
+              const expectedAt =
+                key === 'pickedUp' ? undefined : estimatesByChild.get(id);
+              const reportedAt =
+                key === 'pickedUp' ? undefined : records[id]?.parentCollectedAt;
+              const remaining = expectedAt
+                ? pickupSecondsRemaining(expectedAt, now)
+                : 0;
+              const lastClockOut = lastClockOutFor(id);
+              return (
+                <li className="tv-student" data-status={key} key={id}>
+                  <strong className="tv-student-name">{displayName}</strong>
                   <p className="tv-student-status">
-                    {t('Last clock-out', '最后签退')}{' '}
-                    <SchoolTime at={lastClockOut} shortZone />
+                    {localize(label)}
+                    {key === 'pickedUp' && ` · ${t('Clocked out', '已签退')}`}
                   </p>
-                )}
-                {reportedAt !== undefined ? (
-                  <div className="tv-pickup-detail tv-pickup-arrival">
-                    <SchoolTime at={reportedAt} shortZone />
-                    <strong>
-                      {t('Awaiting staff confirmation', '等待工作人员确认接领')}
-                    </strong>
-                  </div>
-                ) : arrivedAt ? (
-                  <div className="tv-pickup-detail tv-pickup-arrival">
-                    <SchoolTime at={arrivedAt} shortZone />
-                    <strong>{t('Pickup arrived', '接领人已到园')}</strong>
-                  </div>
-                ) : (
-                  expectedAt && (
-                    <div
-                      className="tv-pickup-detail tv-pickup-estimate"
-                      data-due={remaining === 0}
-                    >
-                      <span className="tv-expected-time">
-                        <span>
-                          {remaining === 0
-                            ? t('Time reached', '时间已到')
-                            : t('Expected', '预计到园')}
-                        </span>
-                        <SchoolTime at={expectedAt} shortZone />
-                      </span>
-                      <strong
-                        className="tv-countdown"
-                        role="timer"
-                        aria-label={t(
-                          `Time remaining for ${displayName}`,
-                          `${displayName} 的接领倒计时`,
+                  {lastClockOut !== undefined && (
+                    <p className="tv-student-status">
+                      {t('Last clock-out', '最后签退')}{' '}
+                      <SchoolTime at={lastClockOut} shortZone />
+                    </p>
+                  )}
+                  {reportedAt !== undefined ? (
+                    <div className="tv-pickup-detail tv-pickup-arrival">
+                      <SchoolTime at={reportedAt} shortZone />
+                      <strong>
+                        {t(
+                          'Awaiting staff confirmation',
+                          '等待工作人员确认接领',
                         )}
-                      >
-                        {formatPickupCountdown(remaining)}
                       </strong>
                     </div>
-                  )
-                )}
-              </li>
-            );
-          })}
+                  ) : arrivedAt ? (
+                    <div className="tv-pickup-detail tv-pickup-arrival">
+                      <SchoolTime at={arrivedAt} shortZone />
+                      <strong>{t('Pickup arrived', '接领人已到园')}</strong>
+                    </div>
+                  ) : (
+                    expectedAt && (
+                      <div
+                        className="tv-pickup-detail tv-pickup-estimate"
+                        data-due={remaining === 0}
+                      >
+                        <span className="tv-expected-time">
+                          <span>
+                            {remaining === 0
+                              ? t('Time reached', '时间已到')
+                              : t('Expected', '预计到园')}
+                          </span>
+                          <SchoolTime at={expectedAt} shortZone />
+                        </span>
+                        <strong
+                          className="tv-countdown"
+                          role="timer"
+                          aria-label={t(
+                            `Time remaining for ${displayName}`,
+                            `${displayName} 的接领倒计时`,
+                          )}
+                        >
+                          {formatPickupCountdown(remaining)}
+                        </strong>
+                      </div>
+                    )
+                  )}
+                </li>
+              );
+            },
+          )}
           {waiting.map(({ id, displayName }) => (
             <li className="tv-student" data-status="loading" key={id}>
               <strong className="tv-student-name">{displayName}</strong>
@@ -249,6 +301,28 @@ export function AttendanceDisplay({
               </p>
             </li>
           ))}
+          {absentStudents.length > 0 && (
+            <li className="tv-absent-group">
+              <p className="tv-absent-heading">
+                {t('Absent', '缺席')} <strong>{absentStudents.length}</strong>
+              </p>
+              <ul
+                className="tv-absent-list"
+                role="list"
+                aria-label={t('Absent students', '缺席学生')}
+              >
+                {absentStudents.map((child) => (
+                  <li
+                    className="tv-absent-student"
+                    data-status="notArrived"
+                    key={child.id}
+                  >
+                    {renderAbsentName?.(child) ?? child.displayName}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          )}
         </ul>
       )}
     </section>

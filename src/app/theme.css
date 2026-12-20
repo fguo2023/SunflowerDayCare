@@ -62,5 +62,16 @@
 
 :root:lang(zh-CN) {
   --font-display: var(--font-display-chinese);
-  --weight-display: 400;
+}
+
+.admin-shell {
+  --font-display: var(--font-interface);
+  --text-page-title: clamp(1.6rem, 2.6vw, 2.125rem);
+  --text-section-title: 1.2rem;
+  --text-card-title: 1.0625rem;
+  --text-caption: 0.8125rem;
+  --weight-display: 700;
+  --weight-bold: 650;
+  --weight-semibold: 600;
+  line-height: 1.55;
 }
