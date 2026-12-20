@@ -76,12 +76,25 @@ service cloud.firestore {
         && opening < closing && time >= opening && time < closing;
     }
 
+    // The hours that apply on a Los Angeles day: a holiday program's hours
+    // inside its dates (found through holidayDays), else the regular hours.
+    function hoursOnDay(settings, day) {
+      let programId = settings.get('holidayDays', {}).get(day, null);
+      return programId == null ? settings : settings.holidayPrograms[programId];
+    }
+
+    function closedOnDay(settings, day) {
+      return day in settings.get('closures', {});
+    }
+
     function teacherCheckInAllowed(schoolId) {
       let path = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
+      let today = schoolDate(schoolLocalTimeAt(request.time));
       return schoolAdmin(schoolId)
         || !exists(path)
         || (!('closingTime' in get(path).data))
-        || schoolHoursAt(request.time, get(path).data.openingTime, get(path).data.closingTime);
+        || (!closedOnDay(get(path).data, today)
+          && schoolHoursAt(request.time, hoursOnDay(get(path).data, today).openingTime, hoursOnDay(get(path).data, today).closingTime));
     }
 
     function isRecentSchoolDay(day) {
@@ -207,7 +220,10 @@ service cloud.firestore {
       let hours = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
       let local = schoolLocalTimeAt(request.time);
       // One lookup only: a missing document or closing time fails the get.
-      return twoDigits(local.hours()) + ':' + twoDigits(local.minutes()) >= get(hours).data.closingTime;
+      // A holiday-program day closes at that program's closing time.
+      let closing = hoursOnDay(get(hours).data, schoolDate(local)).closingTime;
+      return closing.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && twoDigits(local.hours()) + ':' + twoDigits(local.minutes()) >= closing;
     }
 
     // An admin saved today's attendance in this request, like the 20:50 save.
@@ -484,6 +500,26 @@ service cloud.firestore {
                     && (!existsAfter(metadata) || !('graduatedAt' in getAfter(metadata).data))))))));
     }
 
+    // The programs a current student is enrolled in. No record means the
+    // regular program only; an older holidayOnly record means neither.
+    function enrolledRegular(data) {
+      return data.get('regular', !data.get('holidayOnly', false));
+    }
+
+    function studentProgramEvent(schoolId, event) {
+      let program = /databases/$(database)/documents/schools/$(schoolId)/studentPrograms/$(event.subjectId);
+      let student = getAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(event.subjectId)).data;
+      let before = exists(program) ? get(program).data : {};
+      let after = existsAfter(program) ? getAfter(program).data : {};
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'regular', 'weekend'])
+        && event.regular == enrolledRegular(after)
+        && event.weekend == after.get('weekend', false)
+        && (enrolledRegular(before) != event.regular
+          || before.get('weekend', false) != event.weekend)
+        && student.active == true
+        && event.name == student.displayName;
+    }
+
     function teacherManagementEvent(schoolId, event) {
       let path = /databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(event.subjectId);
       let before = get(path).data;
@@ -540,13 +576,30 @@ service cloud.firestore {
         && ((event.kind == 'pickup-address-deleted' && event.subjectId == 'pickup'
           && exists(path) && !existsAfter(path))
           || (((event.kind == 'pickup-address-saved' && event.subjectId == 'pickup')
-            || (event.kind == 'school-hours-saved' && event.subjectId == 'opening'))
+            || (event.kind in ['school-hours-saved', 'school-calendar-saved'] && event.subjectId == 'opening'))
             && existsAfter(path) && (!exists(path) || get(path).data != getAfter(path).data)));
     }
 
+    // The school name shown on the admin and teacher pages; one event per change.
+    function schoolNameEvent(schoolId, event) {
+      let path = /databases/$(database)/documents/schools/$(schoolId);
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'previousName'])
+        && event.subjectId == 'school'
+        && event.name == getAfter(path).data.get('name', null)
+        && event.previousName == get(path).data.get('name', '')
+        && event.name != event.previousName;
+    }
+
     match /schools/{schoolId} {
-      allow get: if schoolAdmin(schoolId) || (request.auth != null
+      allow get: if schoolAdmin(schoolId) || schoolTeacher(schoolId) || (request.auth != null
         && resource.data.active == true && approvedParent(schoolId));
+      // Only the name may change, and only by this school's administrator.
+      allow update: if schoolAdmin(schoolId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.name.matches('(?s)\\S(.*\\S)?')
+        && recordsManagementActivity(schoolId, ['school-renamed'], 'school');
 
       match /managementActivityHeads/{actorUid} {
         allow create, update: if schoolAdmin(schoolId) && request.auth.uid == actorUid
@@ -568,12 +621,16 @@ service cloud.firestore {
           && getAfter(managementHeadPath(schoolId, request.auth.uid)).data.at == request.time
           && ((request.resource.data.kind in ['student-enrolled', 'student-graduated', 'student-deactivated', 'student-restored', 'student-renamed', 'student-deleted']
               && studentManagementEvent(schoolId, request.resource.data))
+            || (request.resource.data.kind == 'student-program-changed'
+              && studentProgramEvent(schoolId, request.resource.data))
             || (request.resource.data.kind in ['teacher-added', 'teacher-deleted', 'teacher-deactivated', 'teacher-restored', 'teacher-renamed']
               && teacherManagementEvent(schoolId, request.resource.data))
             || (request.resource.data.kind in ['parent-linked', 'parent-unlinked', 'parent-link-replaced']
               && parentManagementEvent(schoolId, request.resource.data))
-            || (request.resource.data.kind in ['pickup-address-saved', 'pickup-address-deleted', 'school-hours-saved']
-              && settingManagementEvent(schoolId, request.resource.data)));
+            || (request.resource.data.kind in ['pickup-address-saved', 'pickup-address-deleted', 'school-hours-saved', 'school-calendar-saved']
+              && settingManagementEvent(schoolId, request.resource.data))
+            || (request.resource.data.kind == 'school-renamed'
+              && schoolNameEvent(schoolId, request.resource.data)));
       }
 
       match /settings/pickup {
@@ -599,14 +656,22 @@ service cloud.firestore {
         allow get: if schoolStaff(schoolId) || schoolDisplay(schoolId)
           || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId));
         allow create, update: if schoolAdmin(schoolId)
-          && request.resource.data.keys().hasOnly(['openingTime', 'closingTime'])
+          && request.resource.data.keys().hasOnly(['openingTime', 'closingTime', 'closures', 'holidayPrograms', 'holidayDays'])
+          // Closure days and holiday programs; the app checks each entry and the
+          // rules check a day's hours whenever they are used.
+          && (!('closures' in request.resource.data)
+            || (request.resource.data.closures is map && request.resource.data.closures.size() <= 120))
+          && (!('holidayPrograms' in request.resource.data)
+            || (request.resource.data.holidayPrograms is map && request.resource.data.holidayPrograms.size() <= 24))
+          && (!('holidayDays' in request.resource.data)
+            || (request.resource.data.holidayDays is map && request.resource.data.holidayDays.size() <= 400))
           && request.resource.data.openingTime is string
           && request.resource.data.closingTime is string
           && request.resource.data.openingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && request.resource.data.closingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && request.resource.data.openingTime < request.resource.data.closingTime
           && ((request.method == 'update' && request.resource.data == resource.data)
-            || recordsManagementActivity(schoolId, ['school-hours-saved'], 'opening'));
+            || recordsManagementActivity(schoolId, ['school-hours-saved', 'school-calendar-saved'], 'opening'));
       }
 
       match /parentContacts/{uid} {
@@ -1316,6 +1381,91 @@ service cloud.firestore {
         allow delete: if schoolAdmin(schoolId)
           && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId))
           && recordsManagementActivity(schoolId, ['student-deleted'], studentId);
+      }
+
+      // Leave: staff record a date range and an optional reason. The reason
+      // stays here, readable by staff only; the display reads the mirror.
+      match /studentLeaves/{leaveId} {
+        function leaveDay(value) {
+          return value is string
+            && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+        }
+
+        function validLeave(data) {
+          let local = schoolLocalTimeAt(request.time);
+          return data.keys().hasOnly(['studentId', 'startDate', 'endDate', 'reason', 'createdBy', 'createdAt'])
+            && data.keys().hasAll(['studentId', 'startDate', 'endDate', 'reason', 'createdBy', 'createdAt'])
+            && data.studentId is string
+            && leaveDay(data.startDate) && leaveDay(data.endDate)
+            && data.startDate <= data.endDate
+            && data.startDate >= schoolDate(local - duration.value(60, 'd'))
+            && data.endDate <= schoolDate(local + duration.value(365, 'd'))
+            && data.reason is string && data.reason.size() <= 200
+            && data.createdBy == request.auth.uid
+            && data.createdAt == request.time;
+        }
+
+        allow get, list: if schoolStaff(schoolId);
+        allow create: if schoolStaff(schoolId)
+          && leaveId.matches('^[A-Za-z0-9]{1,40}$')
+          && validLeave(request.resource.data)
+          && activeStudent(schoolId, request.resource.data.studentId)
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/displayLeaves/$(leaveId)).data == {
+            'studentId': request.resource.data.studentId,
+            'startDate': request.resource.data.startDate,
+            'endDate': request.resource.data.endDate
+          };
+        allow delete: if schoolStaff(schoolId)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/displayLeaves/$(leaveId));
+      }
+
+      match /displayLeaves/{leaveId} {
+        allow get, list: if schoolStaff(schoolId) || schoolDisplay(schoolId);
+        allow create: if schoolStaff(schoolId)
+          && request.resource.data.keys().hasOnly(['studentId', 'startDate', 'endDate'])
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(leaveId)).data.studentId == request.resource.data.studentId
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(leaveId)).data.startDate == request.resource.data.startDate
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(leaveId)).data.endDate == request.resource.data.endDate;
+        allow delete: if schoolStaff(schoolId)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(leaveId));
+      }
+
+      // The programs a student is enrolled in: regular and/or weekend. With
+      // neither, the student comes to holiday programs only. Holiday programs
+      // need no enrollment. No record means the regular program only.
+      match /studentPrograms/{studentId} {
+        allow get, list: if schoolStaff(schoolId) || schoolDisplay(schoolId);
+        allow create, update: if schoolAdmin(schoolId)
+          && request.resource.data.keys().hasOnly(['regular', 'weekend'])
+          && request.resource.data.keys().hasAll(['regular', 'weekend'])
+          && request.resource.data.regular is bool
+          && request.resource.data.weekend is bool
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data.active == true
+          && recordsManagementActivity(schoolId, ['student-enrolled', 'student-program-changed'], studentId);
+        allow delete: if schoolAdmin(schoolId)
+          && recordsManagementActivity(schoolId, ['student-program-changed'], studentId);
+      }
+
+      // Who attends a holiday program day. Staff add several students at once;
+      // the id is the day and student, so each student is listed once a day.
+      match /programEnrollments/{enrollmentId} {
+        function enrollmentDay() {
+          return request.resource.data.day;
+        }
+
+        allow get, list: if schoolStaff(schoolId) || schoolDisplay(schoolId);
+        allow create: if schoolStaff(schoolId)
+          && request.resource.data.keys().hasOnly(['day', 'studentId', 'addedBy', 'addedAt'])
+          && enrollmentDay() is string
+          && enrollmentDay().matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+          && request.resource.data.studentId is string
+          && enrollmentId == enrollmentDay() + '_' + request.resource.data.studentId
+          && enrollmentDay() >= schoolDate(schoolLocalTimeAt(request.time))
+          && enrollmentDay() in get(/databases/$(database)/documents/schools/$(schoolId)/settings/opening).data.get('holidayDays', {})
+          && activeStudent(schoolId, request.resource.data.studentId)
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.addedAt == request.time;
+        allow delete: if schoolStaff(schoolId);
       }
 
       match /guardians/{studentId}/grants/{uid} {

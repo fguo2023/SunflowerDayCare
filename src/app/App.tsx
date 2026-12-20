@@ -1,7 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router';
 import { AdminDirectory } from '../features/admin/AdminDirectory';
-import { AdminNavigation } from '../features/admin/AdminNavigation';
+import {
+  AdminNavigation,
+  AdminSchoolSelector,
+  AdminTools,
+} from '../features/admin/AdminNavigation';
 import {
   authorizedDemoStudentIds,
   createDemoDirectory,
@@ -143,6 +147,10 @@ function DemoApp({
     | 'reports'
     | 'manual'
   >('pickup');
+  const adminTool =
+    adminTab === 'settings' || adminTab === 'access' || adminTab === 'manual'
+      ? adminTab
+      : undefined;
   const [attendance, updateAttendance, attendanceByDay, archiveUnavailable] =
     useDemoAttendance(
       schoolDay,
@@ -156,8 +164,12 @@ function DemoApp({
       isTest ? 'test' : 'preview',
     ),
   );
-  const [managementEvents, setManagementEvents] = useState<AttendanceActivityEvent[]>([]);
-  const [graduatedStudentIds, setGraduatedStudentIds] = useState<Set<string>>(() => new Set());
+  const [managementEvents, setManagementEvents] = useState<
+    AttendanceActivityEvent[]
+  >([]);
+  const [graduatedStudentIds, setGraduatedStudentIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const nextManagementEvent = useRef(1);
   const [parentProfiles, setParentProfiles] = useState<
     Record<string, ParentProfileDetails | undefined>
@@ -292,8 +304,13 @@ function DemoApp({
 
   function recordDemoManagement(details: ManagementActivityDetails) {
     const event: AttendanceActivityEvent = {
-      kind: details.kind, at: Date.now(),
-      management: { ...details, id: String(nextManagementEvent.current++), actorUid: 'demo-admin' },
+      kind: details.kind,
+      at: Date.now(),
+      management: {
+        ...details,
+        id: String(nextManagementEvent.current++),
+        actorUid: 'demo-admin',
+      },
     };
     setManagementEvents((current) => [...current, event]);
   }
@@ -308,8 +325,17 @@ function DemoApp({
       const previousName = before && directoryName(before);
       if (!before || previousName !== name) {
         recordDemoManagement({
-          kind: details.role === 'student' ? (before ? 'student-renamed' : 'student-enrolled') : (before ? 'teacher-renamed' : 'teacher-added'),
-          subjectId: id, name, ...(previousName && { previousName }),
+          kind:
+            details.role === 'student'
+              ? before
+                ? 'student-renamed'
+                : 'student-enrolled'
+              : before
+                ? 'teacher-renamed'
+                : 'teacher-added',
+          subjectId: id,
+          name,
+          ...(previousName && { previousName }),
         });
       }
     }
@@ -321,16 +347,27 @@ function DemoApp({
     const before = directory.find((entry) => entry.id === id);
     if (before && before.active !== active && before.role !== 'parent') {
       recordDemoManagement({
-        kind: before.role === 'student' ? (active ? 'student-restored' : graduated ? 'student-graduated' : 'student-deactivated') : (active ? 'teacher-restored' : 'teacher-deactivated'),
-        subjectId: id, name: directoryName(before),
+        kind:
+          before.role === 'student'
+            ? active
+              ? 'student-restored'
+              : graduated
+                ? 'student-graduated'
+                : 'student-deactivated'
+            : active
+              ? 'teacher-restored'
+              : 'teacher-deactivated',
+        subjectId: id,
+        name: directoryName(before),
       });
     }
-    if (graduated || active) setGraduatedStudentIds((current) => {
-      const updated = new Set(current);
-      if (graduated) updated.add(id);
-      else updated.delete(id);
-      return updated;
-    });
+    if (graduated || active)
+      setGraduatedStudentIds((current) => {
+        const updated = new Set(current);
+        if (graduated) updated.add(id);
+        else updated.delete(id);
+        return updated;
+      });
     setDirectory((current) => updateDirectoryStatus(current, id, active));
     if (active || !studentsById.has(id)) return;
 
@@ -789,29 +826,42 @@ function DemoApp({
                           </Link>
                         </div>
                       </header>
-                      <AdminNavigation
-                        active={adminTab}
-                        onChange={setAdminTab}
-                        items={[
-                          { id: 'attendance', label: t('Attendance', '出勤') },
-                          { id: 'pickup', label: t('Pickup', '接领队列') },
-                          {
-                            id: 'directory',
-                            label: t('Directory', '人员名册'),
-                          },
-                          {
-                            id: 'settings',
-                            label: t('School settings', '园所设置'),
-                          },
-                          { id: 'reports', label: t('Reports', '出勤报表') },
-                          {
-                            id: 'activity',
-                            label: t('Activity log', '操作记录'),
-                          },
-                          { id: 'access', label: t('Role access', '各端入口') },
-                          { id: 'manual', label: t('Guide', '使用手册') },
-                        ]}
+                      <AdminTools
+                        active={adminTool}
+                        onChange={(tool) =>
+                          setAdminTab(adminTool === tool ? 'pickup' : tool)
+                        }
                       />
+                      <AdminSchoolSelector
+                        school={{
+                          id: 'demo-school',
+                          name: t('Sample Sunflower School', '向日葵示例园所'),
+                        }}
+                        selected="demo-school"
+                        onChange={() => setAdminTab('pickup')}
+                      />
+                      {!adminTool && (
+                        <AdminNavigation
+                          active={adminTab}
+                          onChange={setAdminTab}
+                          items={[
+                            {
+                              id: 'attendance',
+                              label: t('Attendance', '出勤'),
+                            },
+                            { id: 'pickup', label: t('Pickup', '接领队列') },
+                            {
+                              id: 'directory',
+                              label: t('Directory', '人员名册'),
+                            },
+                            { id: 'reports', label: t('Reports', '出勤报表') },
+                            {
+                              id: 'activity',
+                              label: t('Activity log', '操作记录'),
+                            },
+                          ]}
+                        />
+                      )}
                       <div hidden={adminTab !== 'pickup'}>
                         <PickupBoard
                           queue={queue}
@@ -856,12 +906,30 @@ function DemoApp({
                       <div hidden={adminTab !== 'settings'}>
                         <SchoolSettings
                           location={pickupLocation}
-                          onSave={(location) => {setPickupLocation(location); recordDemoManagement({kind:'pickup-address-saved', subjectId:'pickup'});}}
-                          onDelete={() => {setPickupLocation({ address: '' }); recordDemoManagement({kind:'pickup-address-deleted', subjectId:'pickup'});}}
+                          onSave={(location) => {
+                            setPickupLocation(location);
+                            recordDemoManagement({
+                              kind: 'pickup-address-saved',
+                              subjectId: 'pickup',
+                            });
+                          }}
+                          onDelete={() => {
+                            setPickupLocation({ address: '' });
+                            recordDemoManagement({
+                              kind: 'pickup-address-deleted',
+                              subjectId: 'pickup',
+                            });
+                          }}
                         />
                         <OpeningTimeSettings
                           hours={schoolHours}
-                          onSave={(hours) => {setSchoolHours(hours); recordDemoManagement({kind:'school-hours-saved', subjectId:'opening'});}}
+                          onSave={(hours) => {
+                            setSchoolHours(hours);
+                            recordDemoManagement({
+                              kind: 'school-hours-saved',
+                              subjectId: 'opening',
+                            });
+                          }}
                         />
                       </div>
                       <div hidden={adminTab !== 'reports'}>

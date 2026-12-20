@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'vitest';
+import {
+  leaveProblem,
+  leaveWindow,
+  studentsOnLeave,
+} from '../../src/features/attendance/studentLeaves';
+
+const today = '2026-12-20';
+
+describe('student leave', () => {
+  test('the window runs from 60 days back to one year ahead', () => {
+    expect(leaveWindow(today)).toEqual({
+      earliest: '2026-10-21',
+      latest: '2027-12-20',
+    });
+  });
+
+  test('drafts are checked before saving', () => {
+    const draft = { startDate: today, endDate: today, reason: '' };
+    expect(leaveProblem(draft, today)).toBeUndefined();
+    expect(leaveProblem({ ...draft, endDate: '' }, today)).toBe('dates');
+    expect(leaveProblem({ ...draft, endDate: '2026-12-19' }, today)).toBe(
+      'order',
+    );
+    expect(leaveProblem({ ...draft, startDate: '2026-10-20' }, today)).toBe(
+      'range',
+    );
+    expect(leaveProblem({ ...draft, endDate: '2027-12-21' }, today)).toBe(
+      'range',
+    );
+    expect(leaveProblem({ ...draft, reason: 'x'.repeat(201) }, today)).toBe(
+      'reason',
+    );
+  });
+
+  test('a multi-day leave covers each day in its range', () => {
+    const leaves = [
+      {
+        id: '1',
+        studentId: 'a',
+        startDate: '2026-12-18',
+        endDate: '2026-12-22',
+      },
+      {
+        id: '2',
+        studentId: 'b',
+        startDate: '2026-12-21',
+        endDate: '2026-12-21',
+      },
+    ];
+    expect([...studentsOnLeave(leaves, '2026-12-20')]).toEqual(['a']);
+    expect([...studentsOnLeave(leaves, '2026-12-21')].sort()).toEqual([
+      'a',
+      'b',
+    ]);
+    expect(studentsOnLeave(leaves, '2026-12-23').size).toBe(0);
+  });
+});

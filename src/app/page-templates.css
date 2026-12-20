@@ -42,6 +42,32 @@
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 41.99rem) {
+  .role-access-card {
+    justify-items: center;
+    text-align: center;
+    padding: 0.75rem;
+  }
+
+  .role-access
+    :is(
+      .role-access-address,
+      .role-access-print-actions button,
+      .role-access-card .settings-link
+    ) {
+    width: 100%;
+  }
+
+  .role-access-card .settings-link {
+    justify-content: center;
+  }
+
+  .role-access-url {
+    font-size: var(--text-small);
+    line-height: 1.4;
+  }
+}
+
 .preview-hero {
   min-height: 11rem;
 }
@@ -332,7 +358,7 @@
 }
 
 /* Status change confirmation: a compact card under the row, readable on phones. */
-.student-roster-row .student-active-confirm {
+.family-panel .student-active-confirm {
   display: grid;
   gap: 0.6rem;
   margin-block: 0.35rem 0.2rem;
@@ -343,12 +369,12 @@
   background: #fffaf0;
 }
 
-.student-roster-row .student-active-confirm[data-kind='graduate'] {
+.family-panel .student-active-confirm[data-kind='graduate'] {
   border-inline-start-color: #5575ad;
   background: #f5f7fd;
 }
 
-.student-roster-row .student-active-confirm[data-kind='restore'] {
+.family-panel .student-active-confirm[data-kind='restore'] {
   border-inline-start-color: #33804b;
   background: #f3f8f3;
 }
@@ -367,7 +393,7 @@
   line-height: 1.45;
 }
 
-.profile-children .student-confirm-points li {
+.student-confirm-points li {
   display: list-item;
   padding: 0;
   border: 0;

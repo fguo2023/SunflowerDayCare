@@ -70,7 +70,10 @@ export function summarizeAttendanceMonth(
     total += checkIns.length;
     return { date, dayNumber, count: available ? checkIns.length : undefined };
   });
+  // The chart shows current students only; graduated and inactive students
+  // still count in each day's total.
   const chartStudents = students
+    .filter(({ active }) => active !== false)
     .map(({ id, name }) => ({ id, name, count: studentDays.get(id) ?? 0 }))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
 

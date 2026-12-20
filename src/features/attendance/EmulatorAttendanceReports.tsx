@@ -15,6 +15,18 @@ import {
 import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { watchOpeningTime } from '../admin/schoolOpeningTime';
+import {
+  hoursOnDay,
+  scheduleOn,
+  type SchoolCalendar,
+} from '../admin/schoolCalendar';
+import {
+  enrollmentOf,
+  watchProgramEnrollments,
+  watchStudentEnrollments,
+  type EnrollmentMap,
+  type ProgramEnrollment,
+} from './studentPrograms';
 import type { SchoolHours } from '../admin/openingTime';
 import {
   BeforeClosingError,
@@ -27,6 +39,12 @@ import {
   type AttendanceSaveState,
 } from './firebaseAttendance';
 import { AttendanceHistory } from './AttendanceHistory';
+import type { DayMark } from './AttendanceMonthSummary';
+import {
+  onLeaveDay,
+  watchDisplayLeaves,
+  type LeaveRange,
+} from './studentLeaves';
 import { AttendanceArchiveCorrections } from './AttendanceArchiveCorrections';
 import { earliestAttendanceDay } from './attendanceReport';
 import { useSchoolDay } from './useSchoolDay';
@@ -123,6 +141,8 @@ export async function loadAttendanceMonth(
   return Object.fromEntries(days);
 }
 
+type DayFilter = 'all' | 'regular' | 'weekend' | 'holiday';
+
 export function EmulatorAttendanceReports({
   school,
   students,
@@ -132,13 +152,98 @@ export function EmulatorAttendanceReports({
   students: SchoolStudent[];
   actorUid: string;
 }) {
+  const { t } = useLocale();
   const today = useSchoolDay();
   const minimumDay = earliestAttendanceDay(today);
   const [revision, setRevision] = useState(0);
+  const [dayFilter, setDayFilter] = useState<DayFilter>('all');
+  // Leave over the report period, so absent students on leave read as on leave.
+  const [leaves, setLeaves] = useState<LeaveRange[]>([]);
+  useEffect(
+    () =>
+      watchDisplayLeaves(school, minimumDay, setLeaves, () => setLeaves([])),
+    [school, minimumDay],
+  );
+  // Who was expected each day: holiday program days count only the students
+  // added to that day; other days everyone but holiday-only students. The
+  // holiday-only mark is the current one, not as it was on the day.
+  const [calendar, setCalendar] = useState<SchoolCalendar>();
+  const [programs, setPrograms] = useState<EnrollmentMap>();
+  const [enrollments, setEnrollments] = useState<ProgramEnrollment[]>([]);
+  useEffect(
+    () =>
+      watchOpeningTime(
+        school,
+        (hours) => setCalendar(hours?.calendar),
+        () => setCalendar(undefined),
+      ),
+    [school],
+  );
+  useEffect(
+    () =>
+      watchStudentEnrollments(school, setPrograms, () =>
+        setPrograms(undefined),
+      ),
+    [school],
+  );
+  useEffect(
+    () =>
+      watchProgramEnrollments(school, minimumDay, setEnrollments, () =>
+        setEnrollments([]),
+      ),
+    [school, minimumDay],
+  );
+  const expectedOn = useCallback(
+    (studentId: string, day: string) =>
+      scheduleOn(calendar, day).kind === 'holiday'
+        ? enrollments.some(
+            (entry) => entry.day === day && entry.studentId === studentId,
+          )
+        : enrollmentOf(programs, studentId).regular,
+    [calendar, enrollments, programs],
+  );
+  // What ran on a day, for the program filter and the calendar marks.
+  const dayKind = useCallback(
+    (day: string): DayFilter | 'closed' => {
+      const schedule = scheduleOn(calendar, day);
+      return schedule.kind === 'holiday' ? schedule.programKind : schedule.kind;
+    },
+    [calendar],
+  );
+  // The filter keeps only the chosen kind of day, so the chart, day counts,
+  // calendar and PDF all follow it.
   const loadMonth = useCallback(
-    (month: string) =>
-      loadAttendanceMonth(school, month, today, attendanceArchiveEnabled),
-    [school, today],
+    async (month: string) => {
+      const records = await loadAttendanceMonth(
+        school,
+        month,
+        today,
+        attendanceArchiveEnabled,
+      );
+      if (dayFilter === 'all') return records;
+      return Object.fromEntries(
+        Object.entries(records).filter(([day]) => dayKind(day) === dayFilter),
+      );
+    },
+    [school, today, dayFilter, dayKind],
+  );
+  const dayMark = useCallback(
+    (day: string): DayMark | undefined => {
+      const schedule = scheduleOn(calendar, day);
+      if (schedule.kind === 'closed')
+        return { kind: 'closed', name: schedule.name };
+      if (schedule.kind === 'holiday')
+        return { kind: schedule.programKind, name: schedule.program.name };
+      return undefined;
+    },
+    [calendar],
+  );
+  const onLeave = useCallback(
+    (studentId: string, day: string) =>
+      leaves.some(
+        (leave) => leave.studentId === studentId && onLeaveDay(leave, day),
+      ),
+    [leaves],
   );
 
   return (
@@ -160,6 +265,30 @@ export function EmulatorAttendanceReports({
         students={students.map((student) => ({ ...student, classroom: '' }))}
         loadMonth={loadMonth}
         reportRevision={revision}
+        onLeave={onLeave}
+        expectedOn={expectedOn}
+        dayMark={dayMark}
+        extraFilters={
+          <label className="family-field history-program">
+            {t('Program', '班型')}
+            <select
+              value={dayFilter}
+              aria-controls="attendance-history"
+              onChange={(event) =>
+                setDayFilter(event.currentTarget.value as DayFilter)
+              }
+            >
+              <option value="all">{t('All days', '全部日期')}</option>
+              <option value="regular">{t('Regular days', '常规班日')}</option>
+              <option value="weekend">
+                {t('Weekend program days', '周末班日')}
+              </option>
+              <option value="holiday">
+                {t('Holiday program days', '假期班日')}
+              </option>
+            </select>
+          </label>
+        }
         renderDayDetails={
           attendanceArchiveEnabled
             ? (day) => (
@@ -212,8 +341,13 @@ function AttendanceDaySave({
   const [hours, setHours] = useState<SchoolHours>();
   const [now, setNow] = useState(() => Date.now());
   useEffect(
-    () => watchOpeningTime(school, setHours, () => setHours(undefined)),
-    [school],
+    () =>
+      watchOpeningTime(
+        school,
+        (value) => setHours(hoursOnDay(value, day)),
+        () => setHours(undefined),
+      ),
+    [school, day],
   );
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -313,6 +447,22 @@ function AttendanceDaySave({
           {stillInIds === undefined && (
             <p className="pickup-status" role="status">
               {t('Checking clock-outs…', '正在读取学员签退状态…')}
+            </p>
+          )}
+          {hours?.closed && (
+            <p className="pickup-status" role="status">
+              {t(
+                `Today is a closure day (${hours.closed}). There is usually nothing to save.`,
+                `今天是闭园日（${hours.closed}），通常无需保存出勤。`,
+              )}
+            </p>
+          )}
+          {hours?.programName && (
+            <p className="pickup-status" role="status">
+              {t(
+                `Today runs the holiday program ${hours.programName} (${hours.openingTime}–${hours.closingTime} PT).`,
+                `今天按假期班「${hours.programName}」运行（${hours.openingTime}–${hours.closingTime} PT）。`,
+              )}
             </p>
           )}
           {hours !== undefined && !closingTime && (

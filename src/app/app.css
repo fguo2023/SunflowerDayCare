@@ -369,6 +369,17 @@ h4 {
     padding: 0.5rem 0.75rem;
   }
 
+  .admin-access-hero:not(.admin-signed-in-hero) {
+    --admin-art-size: clamp(4rem, 19vw, 5rem);
+    padding-block: 0.75rem;
+  }
+
+  .admin-access-hero h1 {
+    font-size: 1.375rem;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
   .admin-signed-in-hero::after {
     display: none;
   }
@@ -911,6 +922,173 @@ a.secondary-button:hover {
   flex-wrap: wrap;
 }
 
+/* School name at the top of the administrator and teacher pages. */
+.school-name-heading {
+  flex-basis: 100%;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-section-title);
+  font-weight: var(--weight-display);
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+
+.school-name-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.school-name-summary p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Closure days and programs in School settings. */
+.school-calendar-year {
+  justify-self: start;
+  min-width: 8rem;
+}
+
+.school-calendar-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.school-calendar-presets legend {
+  padding-inline: 0.25rem;
+  font-weight: var(--weight-semibold);
+}
+
+.school-calendar-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+
+.school-calendar-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.school-calendar-check time,
+.school-calendar-list time {
+  color: var(--muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.school-calendar-custom {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.school-calendar-custom h3 {
+  margin: 0;
+}
+
+.school-calendar-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.school-calendar-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.school-calendar-add {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.school-program-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.school-program {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border);
+  border-inline-start: 0.35rem solid var(--leaf);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.school-program[data-kind='holiday'] {
+  border-inline-start-color: var(--yellow-edge);
+  background: var(--surface-soft);
+}
+
+.school-program p {
+  margin: 0;
+}
+
+.school-program-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-weight: var(--weight-semibold);
+}
+
+.school-program-kind,
+.school-program-active {
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--paper);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.school-program-active {
+  border-color: var(--leaf-border);
+  background: var(--leaf-light);
+}
+
+.school-program-form {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--border-warm);
+  border-radius: 0.75rem;
+}
+
+.school-program-form h3 {
+  margin: 0;
+}
+
+.school-program-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
 .school-settings button {
   justify-self: start;
 }
@@ -936,9 +1114,20 @@ a.secondary-button:hover {
   padding: 0.5rem 0.75rem;
 }
 
-.admin-account-bar > p {
+.admin-account-bar > .school-name-heading {
+  flex: 0 0 100%;
+  line-height: 1.3;
+  font-weight: var(--weight-semibold);
+}
+
+.admin-account-bar > .pickup-status {
   flex: 1 1 9rem;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-account-email {
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -988,6 +1177,29 @@ a.secondary-button:hover {
     min-height: 0;
     gap: 0.15rem 0.5rem;
     padding-block: 0.3rem;
+  }
+
+  .admin-shell .admin-account-bar {
+    display: grid;
+    gap: 0.35rem;
+    align-items: start;
+  }
+
+  .admin-account-bar > .pickup-status {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .admin-account-label {
+    font-size: var(--text-caption);
+  }
+
+  .admin-account-email {
+    font-size: var(--text-small);
+  }
+
+  .admin-account-bar .school-name-heading {
+    font-size: 1.0625rem;
   }
 
   .admin-shell .school-address-fields {
@@ -1420,7 +1632,7 @@ a.secondary-button:hover {
 .attendance-export-actions {
   display: flex;
   flex: 0 1 auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.4rem;
@@ -1444,12 +1656,6 @@ a.secondary-button:hover {
   flex: none;
   min-height: 2.6rem;
   white-space: nowrap;
-}
-
-.attendance-export-error {
-  flex-basis: 100%;
-  margin: 0;
-  text-align: end;
 }
 
 @media (max-width: 35.99rem) {
@@ -1731,6 +1937,11 @@ a.secondary-button:hover {
   border-color: var(--yellow-edge);
   background: var(--yellow);
   color: var(--ink);
+}
+
+.admin-setup-notice {
+  margin: 0;
+  border-inline-start: 0.35rem solid var(--yellow-edge);
 }
 
 .attendance-filters {
@@ -2509,4 +2720,428 @@ button.teacher-student-action:hover {
   .workspace:not(.workspace-display) {
     padding-block-start: 2.25rem;
   }
+}
+
+/* Leave: a calm teal so it reads apart from absent (grey) and the day's statuses. */
+:is(
+  .tv-attendance-counts li,
+  .teacher-student,
+  .attendance-filters button,
+  .tv-absent-group
+)[data-status='onLeave'] {
+  --status-background: #e3f2f1;
+  --status-border: #b9dcd8;
+  --status-accent: #2f7f78;
+  --status-text: #1f4f4b;
+}
+
+.tv-absent-group[data-status='onLeave'] {
+  border-color: var(--status-border);
+  background: var(--status-background);
+  color: var(--status-text);
+}
+
+.tv-attendance[data-theme='dark'] .tv-absent-group[data-status='onLeave'] {
+  border-color: #3f6763;
+  background: #1f3735;
+  color: #dff5f2;
+}
+
+.teacher-student-note {
+  font-weight: var(--weight-semibold);
+  color: var(--status-accent);
+}
+
+.history-day-chip[data-status='leave'],
+.student-leave-badge {
+  border: 1px solid #b9dcd8;
+  border-radius: 2rem;
+  background: #e3f2f1;
+  color: #1f4f4b;
+}
+
+.student-leave-badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.student-leave-badge[data-today='false'] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.history-day-table tr[data-status='leave'] .history-day-status {
+  color: #1f4f4b;
+}
+
+/* Roster: one toolbar for every action instead of buttons on each row. */
+.student-roster-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-block: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-soft, transparent);
+}
+
+.student-roster-toolbar .family-field {
+  margin: 0;
+}
+
+.student-roster-toolbar select {
+  width: 100%;
+}
+
+.student-leave-panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+.student-leave-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.student-leave-dates input {
+  width: 100%;
+  min-width: 0;
+}
+
+.student-leave-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.student-leave-list h4 {
+  margin: 0 0 0.4rem;
+}
+
+.student-leave-list ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.student-leave-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.student-leave-list li[data-today='true'] {
+  border-color: #b9dcd8;
+  background: #e3f2f1;
+}
+
+.student-leave-list li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  min-width: 0;
+}
+
+.student-leave-reason {
+  color: var(--muted, inherit);
+  overflow-wrap: anywhere;
+}
+
+.teacher-leave > summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.teacher-leave > summary h2 {
+  display: inline;
+}
+
+/* Holiday-only students and holiday program day lists. */
+.student-program-badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid #c9d4ec;
+  border-radius: 2rem;
+  background: #e9edfa;
+  color: #243e6d;
+  font-size: 0.85rem;
+}
+
+.student-holiday-only {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.student-holiday-only input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-block-start: 0.15rem;
+  flex: none;
+}
+
+.student-holiday-only span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.student-holiday-only small {
+  color: var(--muted);
+}
+
+.student-class-filter {
+  max-inline-size: 22rem;
+  margin-block: 0.6rem;
+}
+
+.student-program-change {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #c9d4ec;
+  border-inline-start: 0.25rem solid #5575ad;
+  border-radius: 0.6rem;
+  background: #f5f7fd;
+}
+
+.student-program-change p {
+  margin: 0;
+}
+
+.program-day-panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+.program-day-panel .pickup-status {
+  margin: 0;
+}
+
+.program-day-add h4 {
+  margin: 0 0 0.4rem;
+}
+
+.program-day-group {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.program-day-group legend {
+  padding-inline: 0.3rem;
+  font-weight: var(--weight-semibold);
+}
+
+.program-day-group > button {
+  justify-self: start;
+}
+
+.program-day-group ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.program-day-group label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2.25rem;
+  cursor: pointer;
+}
+
+.program-day-group input {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  flex: none;
+}
+
+/* Printing and help sit apart from the management levels. */
+.admin-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.admin-tools button[aria-pressed='true'] {
+  border-color: var(--yellow-edge, var(--border-warm));
+  background: var(--pollen, var(--surface-soft));
+  font-weight: var(--weight-semibold);
+}
+
+.admin-school-select {
+  width: min(100%, 30rem);
+}
+
+@media (max-width: 41.99rem) {
+  .admin-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-block: 0;
+  }
+
+  .admin-tools button {
+    padding-inline: 0.3rem;
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    line-height: 1.2;
+  }
+}
+
+/* Calendar marks: closure days, weekend and holiday program days. */
+.attendance-calendar-day[data-mark] {
+  position: relative;
+}
+
+.attendance-calendar-mark {
+  display: block;
+  font-size: 0.62rem;
+  line-height: 1.1;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.attendance-calendar-day[data-mark='closed'] {
+  background: repeating-linear-gradient(
+    -45deg,
+    #f1eeea,
+    #f1eeea 4px,
+    #e6e1da 4px,
+    #e6e1da 8px
+  );
+  color: #5b5248;
+}
+
+.attendance-calendar-day[data-mark='weekend'] {
+  box-shadow: inset 0 -3px 0 #5575ad;
+}
+
+.attendance-calendar-day[data-mark='weekend'] .attendance-calendar-mark {
+  color: #243e6d;
+}
+
+.attendance-calendar-day[data-mark='holiday'] {
+  box-shadow: inset 0 -3px 0 #2f7f78;
+}
+
+.attendance-calendar-day[data-mark='holiday'] .attendance-calendar-mark {
+  color: #1f4f4b;
+}
+
+.attendance-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small, 0.875rem);
+}
+
+.attendance-calendar-legend li::before {
+  content: '';
+  display: inline-block;
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+  margin-inline-end: 0.35rem;
+  vertical-align: -0.1rem;
+  border-radius: 0.2rem;
+}
+
+.attendance-calendar-legend li[data-mark='closed']::before {
+  background: repeating-linear-gradient(
+    -45deg,
+    #f1eeea,
+    #f1eeea 3px,
+    #d8d1c7 3px,
+    #d8d1c7 6px
+  );
+}
+
+.attendance-calendar-legend li[data-mark='weekend']::before {
+  background: #5575ad;
+}
+
+.attendance-calendar-legend li[data-mark='holiday']::before {
+  background: #2f7f78;
+}
+
+/* Enrollment checkboxes, weekday choice and today's program list. */
+.student-enrollment {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.student-enrollment legend {
+  padding-inline: 0.3rem;
+  font-weight: var(--weight-semibold);
+}
+
+.student-enrollment small {
+  color: var(--muted);
+}
+
+.school-program-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.school-program-weekdays label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 2.25rem;
+  cursor: pointer;
+}
+
+.school-program[data-kind='weekend'] {
+  border-inline-start-color: #5575ad;
+}
+
+.today-program-list > summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.today-program-list > summary h2 {
+  display: inline;
 }

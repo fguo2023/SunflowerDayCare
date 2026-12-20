@@ -6,11 +6,14 @@ export function ClockInAction({
   onClockIn,
   showName = false,
   mode = 'normal',
+  note,
 }: {
   child: { id: string; name: string };
   onClockIn: (childId: string) => void;
   showName?: boolean;
   mode?: 'normal' | 'again' | 'makeup';
+  /** A short status shown under the name, such as on leave. */
+  note?: string;
 }) {
   const { t } = useLocale();
   const action =
@@ -52,6 +55,7 @@ export function ClockInAction({
       {showName ? (
         <>
           <strong>{child.name}</strong>
+          {note && <span className="teacher-student-note">{note}</span>}
           <span>{action}</span>
         </>
       ) : (

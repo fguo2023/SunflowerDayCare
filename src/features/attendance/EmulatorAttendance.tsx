@@ -2,7 +2,8 @@ import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { attendanceArchiveEnabled } from '../../config/firebaseEmulator';
-import { useAbsenceWindow } from './absenceWindow';
+import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
+import { ProgramDayPanel } from './ProgramDayPanel';
 import { ClockOutAllAction } from './ClockOutAllAction';
 import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
 import {
@@ -267,6 +268,35 @@ function DayAttendance({
     // One at a time: each clock-out is its own checked transaction.
     for (const id of ids) await update(id, 'out');
   }
+  // On a weekend or holiday program day, staff tick who comes today.
+  const programDay = absenceWindow.hours?.programName;
+  const todayList = programDay !== undefined && (
+    <details
+      className="panel family-panel today-program-list"
+      open={absenceWindow.enrolled?.size === 0}
+    >
+      <summary>
+        <h2>
+          {absenceWindow.hours?.programKind === 'weekend'
+            ? t(
+                `Today’s list · weekend: ${programDay}`,
+                `今日名单 · 周末班：${programDay}`,
+              )
+            : t(
+                `Today’s list · holiday: ${programDay}`,
+                `今日名单 · 假期班：${programDay}`,
+              )}{' '}
+          <span>{absenceWindow.enrolled?.size ?? 0}</span>
+        </h2>
+      </summary>
+      <ProgramDayPanel
+        school={school}
+        actorUid={actorUid}
+        students={students.filter(({ active }) => active)}
+        fixedDay={day}
+      />
+    </details>
+  );
   const clockOutAllAction = (
     <ClockOutAllAction students={remaining} onConfirm={clockOutAll} />
   );
@@ -355,6 +385,7 @@ function DayAttendance({
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
+              {todayList}
               {clockOutAllAction}
               <TeacherAttendance
                 roster={roster}
@@ -372,9 +403,16 @@ function DayAttendance({
         pickupBoard
       ) : (
         <>
+          {todayList}
           {clockOutAllAction}
           <AttendancePanel
-            roster={roster.map((student) => ({ ...student, classroom: '' }))}
+            roster={roster
+              .filter(
+                ({ id }) =>
+                  isExpectedToday(absenceWindow, id) ||
+                  records[id] !== undefined,
+              )
+              .map((student) => ({ ...student, classroom: '' }))}
             records={withReports}
             today={day}
             onClockIn={(id) => void update(id, 'in')}

@@ -322,7 +322,9 @@ export default function EmulatorAccountAccess({
       ? t('Sunflower Gardeners', '向日葵园丁')
       : role === 'teacher'
         ? t('Teacher access', '教师入口')
-        : t('Admin access', '管理员入口');
+        : account
+          ? t('School administration', '园所管理')
+          : t('Admin access', '管理员入口');
   const parentRegistration = role === 'parent' && registering;
   const registrationMessages = {
     displayName: {

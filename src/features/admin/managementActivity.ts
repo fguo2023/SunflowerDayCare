@@ -14,6 +14,7 @@ export const managementActivityKinds = [
   'student-restored',
   'student-renamed',
   'student-deleted',
+  'student-program-changed',
   'teacher-added',
   'teacher-deleted',
   'teacher-deactivated',
@@ -25,6 +26,8 @@ export const managementActivityKinds = [
   'pickup-address-saved',
   'pickup-address-deleted',
   'school-hours-saved',
+  'school-calendar-saved',
+  'school-renamed',
 ] as const;
 
 export type ManagementActivityKind = (typeof managementActivityKinds)[number];
@@ -40,6 +43,9 @@ export type ManagementActivityDetails = {
   relatedName?: string;
   replacementId?: string;
   replacementName?: string;
+  /** For student-program-changed: the programs the student is now in. */
+  regular?: boolean;
+  weekend?: boolean;
 };
 
 // The rules require the actor's head and the matching immutable event to be
@@ -51,7 +57,9 @@ export function writeManagementActivity(
   details: ManagementActivityDetails,
 ) {
   const day = schoolDayAt(Date.now());
-  const event = doc(collection(school, 'managementActivityDays', day, 'events'));
+  const event = doc(
+    collection(school, 'managementActivityDays', day, 'events'),
+  );
   transaction.set(event, {
     ...details,
     actorUid,

@@ -27,6 +27,20 @@ import {
 import { formatUsPhoneForDisplay, PhoneInput } from '../pickup/PhoneInput';
 import type { PickupLocation } from '../pickup/pickupLocation';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
+import {
+  StudentLeavePanel,
+  useStudentLeaves,
+} from '../attendance/StudentLeavePanel';
+import {
+  ProgramDayPanel,
+  useStudentEnrollments,
+} from '../attendance/ProgramDayPanel';
+import {
+  defaultEnrollment,
+  enrollmentOf,
+  setStudentEnrollment,
+  type StudentEnrollment,
+} from '../attendance/studentPrograms';
 import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmationAction';
 import {
   deleteExpiredGraduate,
@@ -38,20 +52,33 @@ import {
   setStudentActive,
 } from './studentRoster';
 import { AdminManual } from './AdminManual';
-import { AdminNavigation } from './AdminNavigation';
+import {
+  AdminNavigation,
+  AdminSchoolSelector,
+  AdminTools,
+  type AdminTool,
+} from './AdminNavigation';
 import { AdminPasswordChange } from './AdminPasswordChange';
 import { StudentAddedTime, StudentTenure } from './StudentAddedTime';
 import { RoleAccess } from './RoleAccess';
 import { SchoolSettings } from './SchoolSettings';
 import { TeacherRoster } from './TeacherRoster';
 import { OpeningTimeSettings } from './OpeningTimeSettings';
-import type { SchoolHours } from './openingTime';
+import { validSchoolHours, type SchoolHours } from './openingTime';
 import {
   deleteSchoolPickupLocation,
   saveSchoolPickupLocation,
   watchSchoolPickupLocation,
 } from './schoolAddress';
-import { saveOpeningTime, watchOpeningTime } from './schoolOpeningTime';
+import {
+  saveOpeningTime,
+  saveSchoolCalendar,
+  watchOpeningTime,
+} from './schoolOpeningTime';
+import { emptyCalendar, type SchoolCalendar } from './schoolCalendar';
+import { ClosureDaysSettings, ProgramSettings } from './SchoolCalendarSettings';
+import { SchoolNameSettings } from './SchoolNameSettings';
+import { saveSchoolName, watchSchoolName } from './schoolName';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -71,6 +98,16 @@ export default function EmulatorParentApprovals() {
   );
 }
 
+type DailyView =
+  | 'pickup'
+  | 'attendance'
+  | 'activity'
+  | 'students'
+  | 'teachers'
+  | 'pending'
+  | 'linked'
+  | 'reports';
+
 function Approvals({
   reviewerUid,
   email,
@@ -80,23 +117,24 @@ function Approvals({
 }) {
   const { t } = useLocale();
   const today = useSchoolDay();
-  const [view, setView] = useState<
-    | 'pickup'
-    | 'attendance'
-    | 'activity'
-    | 'students'
-    | 'teachers'
-    | 'pending'
-    | 'linked'
-    | 'access'
-    | 'settings'
-    | 'reports'
-    | 'manual'
-  >('pickup');
+  const [tool, setTool] = useState<AdminTool>();
+  const [selectedSchoolId, setSelectedSchoolId] = useState('');
+  const [dailyView, setDailyView] = useState<DailyView>('pickup');
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [applications, setApplications] = useState<Application[]>();
   const students = useStudentRoster(school);
   const [failed, setFailed] = useState(false);
+  // The daily pages appear once the school has a name and regular hours.
+  const [schoolName, setSchoolName] = useState<string>();
+  const [schoolHours, setSchoolHours] = useState<SchoolHours>();
+  useEffect(
+    () => watchSchoolName(school, setSchoolName, () => setFailed(true)),
+    [],
+  );
+  useEffect(
+    () => watchOpeningTime(school, setSchoolHours, () => setFailed(true)),
+    [],
+  );
 
   useEffect(() => {
     const fail = () => setFailed(true);
@@ -135,7 +173,7 @@ function Approvals({
       </p>
     );
   }
-  if (!applications || !students) {
+  if (!applications || !students || schoolName === undefined || !schoolHours) {
     return (
       <p role="status">
         {t('Loading parent applications…', '正在读取家长申请…')}
@@ -147,6 +185,16 @@ function Approvals({
     applications
       .filter((application) => application.status === status)
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  // Until the school is added (named), only School settings is shown, and it
+  // holds only the add-school step.
+  const added = schoolName.trim().length > 0;
+  const schoolSelected = added && selectedSchoolId === school.id;
+  const view =
+    tool ?? (!added ? 'settings' : schoolSelected ? dailyView : undefined);
+  const activeTool =
+    view === 'settings' || view === 'access' || view === 'manual'
+      ? view
+      : undefined;
   const pending = sorted('pending');
   const linked = sorted('linked');
 
@@ -154,28 +202,53 @@ function Approvals({
     <>
       <div className="panel admin-account-bar">
         <p className="pickup-status">
-          {t('Signed in', '已登录')}：{email}
+          <span className="admin-account-label">
+            {t('Signed in', '已登录')}
+          </span>{' '}
+          <span className="admin-account-email">{email}</span>
         </p>
         <AdminPasswordChange />
       </div>
-      <AdminNavigation
-        active={view}
-        onChange={setView}
-        items={[
-          { id: 'attendance', label: t('Attendance', '出勤') },
-          { id: 'pickup', label: t('Pickup', '接领队列') },
-          { id: 'teachers', label: t('Teachers', '教师名单') },
-          { id: 'students', label: t('Students', '学生名册') },
-          { id: 'pending', label: t('Pending parents', '待关联家长') },
-          { id: 'linked', label: t('Linked parents', '已关联家长') },
-          { id: 'settings', label: t('School settings', '园所设置') },
-          { id: 'reports', label: t('Reports', '出勤报表') },
-          { id: 'activity', label: t('Activity log', '操作记录') },
-          { id: 'access', label: t('Role access', '各端入口') },
-          { id: 'manual', label: t('Guide', '使用手册') },
-        ]}
+      <AdminTools
+        active={activeTool}
+        onChange={(next) => setTool(activeTool === next ? undefined : next)}
       />
-      <div hidden={view !== 'pickup' && view !== 'attendance'}>
+      {added && (
+        <AdminSchoolSelector
+          school={{ id: school.id, name: schoolName }}
+          selected={selectedSchoolId}
+          onChange={(id) => {
+            if (id !== school.id) return;
+            setSelectedSchoolId(id);
+            setTool(undefined);
+          }}
+        />
+      )}
+      {!activeTool && schoolSelected && !validSchoolHours(schoolHours) && (
+        <p className="panel pickup-status admin-setup-notice" role="status">
+          {t(
+            'Set the regular program hours in School settings. Until then check-in has no time limit and no closing reminder is sent.',
+            '请在园所设置中填写常规班开关园时间。设定前签到不受时间限制，也没有关园提醒。',
+          )}
+        </p>
+      )}
+      {!activeTool && schoolSelected && (
+        <AdminNavigation
+          active={dailyView}
+          onChange={setDailyView}
+          items={[
+            { id: 'attendance', label: t('Attendance', '出勤') },
+            { id: 'pickup', label: t('Pickup', '接领队列') },
+            { id: 'teachers', label: t('Teachers', '教师名单') },
+            { id: 'students', label: t('Students', '学生名册') },
+            { id: 'pending', label: t('Pending parents', '待关联家长') },
+            { id: 'linked', label: t('Linked parents', '已关联家长') },
+            { id: 'reports', label: t('Reports', '出勤报表') },
+            { id: 'activity', label: t('Activity log', '操作记录') },
+          ]}
+        />
+      )}
+      {schoolSelected && <div hidden={view !== 'pickup' && view !== 'attendance'}>
         <EmulatorAttendance
           school={school}
           students={students}
@@ -183,7 +256,7 @@ function Approvals({
           actorUid={reviewerUid}
           adminView={view === 'attendance' ? 'attendance' : 'pickup'}
         />
-      </div>
+      </div>}
       {view === 'activity' && (
         <AttendanceActivity
           today={today}
@@ -192,13 +265,13 @@ function Approvals({
           viewerUid={reviewerUid}
         />
       )}
-      <div hidden={view !== 'students'}>
+      {schoolSelected && <div hidden={view !== 'students'}>
         <StudentRoster students={students} reviewerUid={reviewerUid} />
-      </div>
+      </div>}
       {view === 'teachers' && (
         <TeacherRoster school={school} reviewerUid={reviewerUid} />
       )}
-      <div hidden={view !== 'pending'}>
+      {schoolSelected && <div hidden={view !== 'pending'}>
         <h2>{t('Parents waiting for a child link', '待关联学生的家长')}</h2>
         <p className="pickup-status">
           {t(
@@ -217,8 +290,8 @@ function Approvals({
             reviewerUid={reviewerUid}
           />
         ))}
-      </div>
-      <div hidden={view !== 'linked'}>
+      </div>}
+      {schoolSelected && <div hidden={view !== 'linked'}>
         <h2>{t('Linked parents', '已关联的家长')}</h2>
         {linked.length === 0 && (
           <p>{t('No linked applications yet.', '暂无已关联的申请。')}</p>
@@ -231,7 +304,7 @@ function Approvals({
             reviewerUid={reviewerUid}
           />
         ))}
-      </div>
+      </div>}
       <div hidden={view !== 'access'}>
         <RoleAccess initialOrigin={window.location.origin} />
         <p className="pickup-status">
@@ -242,7 +315,8 @@ function Approvals({
         </p>
       </div>
       <div hidden={view !== 'settings'}>
-        {pickupLocation === undefined ? (
+        {view === 'settings' && <SchoolNamePanel reviewerUid={reviewerUid} />}
+        {!added ? null : pickupLocation === undefined ? (
           <p role="status">
             {t('Loading school settings…', '正在读取园所设置…')}
           </p>
@@ -264,7 +338,9 @@ function Approvals({
             serverBacked
           />
         )}
-        {view === 'settings' && <OpeningTimePanel reviewerUid={reviewerUid} />}
+        {view === 'settings' && added && (
+          <OpeningTimePanel reviewerUid={reviewerUid} />
+        )}
       </div>
       {view === 'manual' && <AdminManual />}
       {view === 'reports' && (
@@ -280,6 +356,7 @@ function Approvals({
 
 function OpeningTimePanel({ reviewerUid }: { reviewerUid: string }) {
   const { t } = useLocale();
+  const today = useSchoolDay();
   const [time, setTime] = useState<SchoolHours>();
   const [failed, setFailed] = useState(false);
 
@@ -297,19 +374,176 @@ function OpeningTimePanel({ reviewerUid }: { reviewerUid: string }) {
       <p role="status">{t('Loading school hours…', '正在读取开关园时间…')}</p>
     );
   }
+  const calendar = time.calendar ?? emptyCalendar;
+  const saveCalendar = (next: SchoolCalendar) =>
+    saveSchoolCalendar(school, reviewerUid, next);
   return (
-    <OpeningTimeSettings
-      hours={time}
-      onSave={async (value) => {
-        await saveOpeningTime(school, reviewerUid, value);
-        setTime((current) => (current === time ? value : current));
-      }}
-      serverBacked
+    <>
+      <OpeningTimeSettings
+        hours={time}
+        onSave={async (value) => {
+          await saveOpeningTime(school, reviewerUid, value);
+          setTime((current) =>
+            current === time ? { ...value, calendar } : current,
+          );
+        }}
+        serverBacked
+      />
+      <ProgramSettings
+        calendar={calendar}
+        regularHours={time}
+        today={today}
+        onSave={saveCalendar}
+      />
+      <ClosureDaysSettings
+        calendar={calendar}
+        today={today}
+        onSave={saveCalendar}
+      />
+    </>
+  );
+}
+
+function SchoolNamePanel({ reviewerUid }: { reviewerUid: string }) {
+  const { t } = useLocale();
+  const [name, setName] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => watchSchoolName(school, setName, () => setFailed(true)), []);
+  if (failed)
+    return (
+      <p role="alert">
+        {t('Could not load the school name.', '无法读取园所名称。')}
+      </p>
+    );
+  if (name === undefined)
+    return (
+      <p role="status">{t('Loading school name…', '正在读取园所名称…')}</p>
+    );
+  return (
+    <SchoolNameSettings
+      name={name}
+      onSave={(value) => saveSchoolName(school, reviewerUid, value)}
     />
   );
 }
 
 type StudentView = 'current' | 'inactive' | 'graduated';
+type RosterAction =
+  | ''
+  | 'rename'
+  | 'leave'
+  | 'program'
+  | 'programDay'
+  | 'deactivate'
+  | 'graduate'
+  | 'restore';
+type ClassFilter = 'all' | 'regular' | 'weekend' | 'holiday';
+
+/** Regular and weekend checkboxes; neither means holiday programs only. */
+function EnrollmentFields({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: StudentEnrollment;
+  disabled: boolean;
+  onChange: (next: StudentEnrollment) => void;
+}) {
+  const { t } = useLocale();
+  return (
+    <fieldset className="student-enrollment">
+      <legend>{t('Enrolled in', '报读班型')}</legend>
+      {(['regular', 'weekend'] as const).map((key) => (
+        <label key={key} className="student-holiday-only">
+          <input
+            type="checkbox"
+            checked={value[key]}
+            disabled={disabled}
+            onChange={(event) =>
+              onChange({ ...value, [key]: event.currentTarget.checked })
+            }
+          />
+          <span>
+            {key === 'regular'
+              ? t('Regular program', '常规班')
+              : t('Weekend program', '周末班')}
+          </span>
+        </label>
+      ))}
+      <small>
+        {!value.regular && !value.weekend
+          ? t(
+              'Neither: holiday programs only. Not shown or counted absent on regular days.',
+              '都不勾：只上假期班，常规班日不显示、不算缺席。',
+            )
+          : t(
+              'Holiday programs need no enrollment: anyone can be added to a holiday day. Weekend students are grouped first on weekend days but still need to be ticked for the day.',
+              '假期班不需要报读，任何学员都能加入假期班当天名单。周末班学员在周末当天名单中排在最前，但仍需勾选加入当天名单。',
+            )}
+      </small>
+    </fieldset>
+  );
+}
+
+function EnrollmentEditor({
+  student,
+  current,
+  onSave,
+}: {
+  student: Student;
+  current: StudentEnrollment;
+  onSave: (next: StudentEnrollment) => Promise<void>;
+}) {
+  const { t } = useLocale();
+  const [draft, setDraft] = useState(current);
+  const [status, setStatus] = useState<'saving' | 'saved' | 'failed'>();
+  return (
+    <div className="student-program-change" role="group">
+      <p>{student.name}</p>
+      <EnrollmentFields
+        value={draft}
+        disabled={status === 'saving'}
+        onChange={(next) => {
+          setDraft(next);
+          setStatus(undefined);
+        }}
+      />
+      <button
+        className="primary-button"
+        type="button"
+        disabled={
+          status === 'saving' ||
+          (draft.regular === current.regular &&
+            draft.weekend === current.weekend)
+        }
+        onClick={async () => {
+          setStatus('saving');
+          try {
+            await onSave(draft);
+            setStatus('saved');
+          } catch {
+            setStatus('failed');
+          }
+        }}
+      >
+        {status === 'saving'
+          ? t('Saving…', '正在保存…')
+          : t('Save program', '保存班型')}
+      </button>
+      {status === 'saved' && (
+        <p role="status">{t('Program updated.', '班型已更新。')}</p>
+      )}
+      {status === 'failed' && (
+        <p role="alert">
+          {t(
+            'Could not change the program. Please try again.',
+            '无法更改班型，请重试。',
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
 const rosterTimeKeys = ['createdAt', 'deactivatedAt', 'graduatedAt'] as const;
 // Midday Pacific time lands on the chosen calendar day whatever the DST offset.
 function enrollmentDay(day: string | undefined) {
@@ -358,6 +592,14 @@ function StudentRoster({
     graduated: boolean;
   }>();
   const [graduationDay, setGraduationDay] = useState('');
+  // One toolbar picks an action, then the student it applies to.
+  const [action, setAction] = useState<RosterAction>('');
+  const [actionStudentId, setActionStudentId] = useState('');
+  const leaves = useStudentLeaves(school);
+  const programs = useStudentEnrollments(school);
+  const [classFilter, setClassFilter] = useState<ClassFilter>('all');
+  const [newEnrollment, setNewEnrollment] =
+    useState<StudentEnrollment>(defaultEnrollment);
   const [addedTimes, setAddedTimes] = useState<
     Map<string, RosterTimes> | 'denied'
   >();
@@ -415,18 +657,30 @@ function StudentRoster({
     setStatus(undefined);
     setConfirming(undefined);
     setActiveStatus(undefined);
+    setAction('');
+    setActionStudentId('');
   }
 
-  function confirmActive(student: Student, graduated: boolean) {
+  // Clears the chosen student but keeps the action, ready for the next one.
+  function closeAction() {
+    setActionStudentId('');
     setEditor(null);
+    setConfirming(undefined);
+  }
+
+  function chooseAction(next: RosterAction, studentId: string) {
+    const student = actionCandidates(next).find(({ id }) => id === studentId);
+    setAction(next);
+    setActionStudentId(student?.id ?? '');
     setStatus(undefined);
     setActiveStatus(undefined);
     setGraduationDay(schoolDayAt(Date.now()));
+    setEditor(student && next === 'rename' ? { student } : null);
     setConfirming(
-      confirming?.student.id === student.id &&
-        confirming.graduated === graduated
-        ? undefined
-        : { student, graduated },
+      student &&
+        (next === 'deactivate' || next === 'graduate' || next === 'restore')
+        ? { student, graduated: next === 'graduate' }
+        : undefined,
     );
   }
 
@@ -490,6 +744,45 @@ function StudentRoster({
     },
   ];
 
+  // Restore applies to inactive students; every other action to current ones.
+  // The holiday program day list works on many students at once instead.
+  function actionCandidates(next: RosterAction) {
+    if (!next || next === 'programDay') return [];
+    return studentGroups[next === 'restore' ? 1 : 0].students;
+  }
+  const enrollment = (student: Student) =>
+    enrollmentOf(programs instanceof Map ? programs : undefined, student.id);
+  const isHolidayOnly = (student: Student) =>
+    !enrollment(student).regular && !enrollment(student).weekend;
+  const matchesClass = (student: Student) =>
+    classFilter === 'all' ||
+    (classFilter === 'regular' && enrollment(student).regular) ||
+    (classFilter === 'weekend' && enrollment(student).weekend) ||
+    (classFilter === 'holiday' && isHolidayOnly(student));
+  const actionLabels: Record<Exclude<RosterAction, ''>, string> = {
+    rename: t('Edit name', '编辑姓名'),
+    leave: t('Leave', '请假'),
+    program: t('Change program', '更改班型'),
+    programDay: t('Weekend / holiday day list', '周末班 / 假期班名单'),
+    deactivate: t('Deactivate', '停用'),
+    graduate: t('Graduate', '毕业'),
+    restore: t('Restore', '恢复'),
+  };
+  const today = schoolDayAt(Date.now());
+  // The row badge: on leave today, or the next leave already recorded.
+  function currentLeave(student: Student) {
+    if (!student.active || !(leaves instanceof Array)) return undefined;
+    const next = leaves.find((leave) => leave.studentId === student.id);
+    if (!next) return undefined;
+    const onToday = next.startDate <= today;
+    return {
+      today: onToday,
+      label: onToday
+        ? t(`On leave until ${next.endDate}`, `请假中（至 ${next.endDate}）`)
+        : t(`Leave from ${next.startDate}`, `${next.startDate} 起请假`),
+    };
+  }
+
   // Graduates are grouped by their Pacific graduation year, newest first;
   // other lists stay as one section.
   function rosterSections(group: (typeof studentGroups)[number]) {
@@ -526,6 +819,7 @@ function StudentRoster({
         graduated ? graduationDay : '',
       );
       setConfirming(undefined);
+      setActionStudentId('');
       setActiveStatus({
         kind: active ? 'restored' : graduated ? 'graduated' : 'deactivated',
         student,
@@ -555,6 +849,246 @@ function StudentRoster({
           </button>
         )}
       </div>
+      {students.length > 0 && (
+        <div
+          className="student-roster-toolbar"
+          role="group"
+          aria-label={t('Student actions', '学员操作')}
+        >
+          <label className="family-field">
+            {t('Action', '操作')}
+            <select
+              value={action}
+              disabled={saving}
+              onChange={(event) =>
+                chooseAction(
+                  event.currentTarget.value as RosterAction,
+                  actionStudentId,
+                )
+              }
+            >
+              <option value="">{t('Choose an action', '选择操作')}</option>
+              {(Object.keys(actionLabels) as Exclude<RosterAction, ''>[]).map(
+                (key) => (
+                  <option key={key} value={key}>
+                    {actionLabels[key]}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <label className="family-field">
+            {t('Student', '学员')}
+            <select
+              value={actionStudentId}
+              disabled={!action || action === 'programDay' || saving}
+              onChange={(event) =>
+                chooseAction(action, event.currentTarget.value)
+              }
+            >
+              <option value="">
+                {action && actionCandidates(action).length === 0
+                  ? t('No students for this action', '没有可操作的学员')
+                  : t('Choose a student', '选择学员')}
+              </option>
+              {actionCandidates(action).map((student) => (
+                <option key={student.id} value={student.id}>
+                  {student.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {action === 'programDay' && (
+        <ProgramDayPanel
+          school={school}
+          actorUid={reviewerUid}
+          students={studentGroups[0].students}
+        />
+      )}
+      {action === 'program' &&
+        (() => {
+          const student = studentGroups[0].students.find(
+            ({ id }) => id === actionStudentId,
+          );
+          if (!student)
+            return (
+              <p className="pickup-status">
+                {t(
+                  'Choose a student to set the programs they enrolled in: regular and/or weekend. With neither they come to holiday programs only.',
+                  '选择学员后设定报读班型：常规班和/或周末班；都不勾就是只上假期班。',
+                )}
+              </p>
+            );
+          return (
+            <EnrollmentEditor
+              key={student.id}
+              student={student}
+              current={enrollment(student)}
+              onSave={(next) =>
+                setStudentEnrollment(school, reviewerUid, student.id, next)
+              }
+            />
+          );
+        })()}
+      {action === 'leave' &&
+        (actionStudentId ? (
+          <StudentLeavePanel
+            key={actionStudentId}
+            school={school}
+            actorUid={reviewerUid}
+            students={studentGroups[0].students}
+            studentId={actionStudentId}
+            leaves={leaves}
+          />
+        ) : (
+          <p className="pickup-status">
+            {t(
+              'Choose a student to record leave. Leave can span several days and the reason is optional.',
+              '选择学员后登记请假，可跨多天，原因选填。',
+            )}
+          </p>
+        ))}
+      {confirming && (
+        <div
+          className="student-active-confirm"
+          data-kind={
+            confirming.graduated
+              ? 'graduate'
+              : confirming.student.active
+                ? 'deactivate'
+                : 'restore'
+          }
+          role="group"
+          aria-labelledby={`${headingId}-${confirming.student.id}-confirm`}
+        >
+          <p
+            className="student-confirm-title"
+            id={`${headingId}-${confirming.student.id}-confirm`}
+          >
+            {confirming.graduated
+              ? t(
+                  `Graduate ${confirming.student.name}?`,
+                  `确认 ${confirming.student.name} 毕业？`,
+                )
+              : confirming.student.active
+                ? t(
+                    `Deactivate ${confirming.student.name}?`,
+                    `停用 ${confirming.student.name}？`,
+                  )
+                : t(
+                    `Restore ${confirming.student.name}?`,
+                    `恢复 ${confirming.student.name}？`,
+                  )}
+          </p>
+          <ul className="student-confirm-points">
+            {(confirming.graduated
+              ? [
+                  t(
+                    'Graduation cannot be undone. For a temporary absence, use Deactivate.',
+                    '毕业后不能恢复；暂时不来园请改用“停用”。',
+                  ),
+                  t(
+                    'Check-ins and parent arrivals stop; the TV hides the child.',
+                    '不再签到或登记到达，显示屏不再显示。',
+                  ),
+                  t(
+                    'Attendance and guardian links are kept. A child here today can still be clocked out.',
+                    '保留出勤和家长关联；今天在园的仍可签退。',
+                  ),
+                ]
+              : confirming.student.active
+                ? [
+                    t(
+                      'For a temporary absence, such as a summer break or a trip back home.',
+                      '适用于暂时不来园，如暑期休假、回国等。',
+                    ),
+                    t(
+                      'Check-ins and parent arrivals stop; the TV hides the child.',
+                      '停用期间不能签到或登记到达，显示屏不显示。',
+                    ),
+                    t(
+                      'Guardian links and attendance are kept. Restore any time.',
+                      '保留家长关联和出勤，回来后可随时恢复。',
+                    ),
+                  ]
+                : [
+                    t(
+                      'Linked parents can use pickup again.',
+                      '已关联的家长可重新使用接领功能。',
+                    ),
+                  ]
+            ).map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+          {confirming.graduated && (
+            <label className="family-field">
+              {t('Graduation date', '毕业日期')}
+              <input
+                type="date"
+                required
+                autoFocus
+                value={graduationDay}
+                min={
+                  addedTimes instanceof Map
+                    ? addedTimes.get(confirming.student.id)?.enrolledOn
+                    : undefined
+                }
+                max={schoolDayAt(Date.now())}
+                disabled={saving}
+                onChange={(event) =>
+                  setGraduationDay(event.currentTarget.value)
+                }
+              />
+            </label>
+          )}
+          <div className="confirm-actions">
+            <button
+              className="primary-button"
+              type="button"
+              disabled={
+                saving ||
+                (confirming.graduated &&
+                  !validGraduationDay(
+                    graduationDay,
+                    addedTimes instanceof Map
+                      ? addedTimes.get(confirming.student.id)?.enrolledOn
+                      : undefined,
+                  ))
+              }
+              onClick={() =>
+                void changeActive(confirming.student, confirming.graduated)
+              }
+            >
+              {activeStatus?.kind === 'saving'
+                ? t('Saving…', '正在保存…')
+                : confirming.graduated
+                  ? t('Graduate', '确认毕业')
+                  : confirming.student.active
+                    ? t('Deactivate', '确认停用')
+                    : t('Restore', '确认恢复')}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={saving}
+              onClick={closeAction}
+            >
+              {t('Cancel', '取消')}
+            </button>
+          </div>
+          {activeStatus?.kind === 'failed' && (
+            <p role="alert">
+              {t(
+                'Could not update the student. Please try again.',
+                '无法更新学生状态，请重试。',
+              )}
+            </p>
+          )}
+        </div>
+      )}
       {editor && !editingLocked && (
         <form
           id={formId}
@@ -584,6 +1118,7 @@ function StudentRoster({
                   preferredName,
                 );
                 setEditor(null);
+                setActionStudentId('');
                 setStatus('renamed');
               } else {
                 await createStudent(
@@ -592,8 +1127,10 @@ function StudentRoster({
                   displayName,
                   preferredName,
                   String(fields.get('enrolledOn') ?? ''),
+                  newEnrollment,
                 );
                 form.reset();
+                setNewEnrollment(defaultEnrollment);
                 setStatus('saved');
               }
             } catch {
@@ -645,6 +1182,13 @@ function StudentRoster({
                 disabled={saving}
               />
             </label>
+          )}
+          {!editing && (
+            <EnrollmentFields
+              value={newEnrollment}
+              disabled={saving}
+              onChange={setNewEnrollment}
+            />
           )}
           <div className="board-links">
             <button className="primary-button" type="submit" disabled={saving}>
@@ -740,17 +1284,45 @@ function StudentRoster({
                 aria-controls={`${headingId}-list`}
                 onClick={() => {
                   setStudentView(group.key);
-                  setConfirming(undefined);
-                  // Close any open add or rename form when changing lists.
-                  if (group.key !== 'current') setEditor(null);
+                  // New students join the current list: close the add form
+                  // elsewhere. The action toolbar works across lists.
+                  if (group.key !== 'current' && editor === 'add')
+                    setEditor(null);
                 }}
               >
-                {group.title} <strong>{group.students.length}</strong>
+                {group.title}{' '}
+                <strong>{group.students.filter(matchesClass).length}</strong>
               </button>
             ))}
           </div>
+          <label className="family-field student-class-filter">
+            {t('Program', '班型')}
+            <select
+              value={classFilter}
+              aria-controls={`${headingId}-list`}
+              onChange={(event) =>
+                setClassFilter(event.currentTarget.value as ClassFilter)
+              }
+            >
+              <option value="all">
+                {t(
+                  'All students (incl. weekend and holiday only)',
+                  '全部学员（含周末班、仅假期班）',
+                )}
+              </option>
+              <option value="regular">{t('Regular', '常规班')}</option>
+              <option value="weekend">{t('Weekend', '周末班')}</option>
+              <option value="holiday">
+                {t('Holiday program only', '仅假期班')}
+              </option>
+            </select>
+          </label>
           {studentGroups
             .filter((group) => group.key === studentView)
+            .map((group) => ({
+              ...group,
+              students: group.students.filter(matchesClass),
+            }))
             .map((group) => (
               <section
                 key={group.key}
@@ -892,221 +1464,29 @@ function StudentRoster({
                                     />
                                   )}
                               </div>
-                              <div className="student-roster-actions">
-                                {student.active && (
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    disabled={saving}
-                                    aria-expanded={editing?.id === student.id}
-                                    aria-controls={
-                                      editing?.id === student.id
-                                        ? formId
-                                        : undefined
-                                    }
-                                    aria-label={t(
-                                      `Edit name for ${student.name}`,
-                                      `编辑 ${student.name} 的姓名`,
-                                    )}
-                                    onClick={() => openEditor({ student })}
-                                  >
-                                    {t('Edit name', '编辑姓名')}
-                                  </button>
-                                )}
-                                {/* Graduation is final: no restore. */}
-                                {group.key !== 'graduated' && (
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    disabled={saving}
-                                    aria-expanded={
-                                      confirming?.student.id === student.id &&
-                                      !confirming.graduated
-                                    }
-                                    aria-label={
-                                      student.active
-                                        ? t(
-                                            `Deactivate ${student.name}`,
-                                            `停用 ${student.name}`,
-                                          )
-                                        : t(
-                                            `Restore ${student.name}`,
-                                            `恢复 ${student.name}`,
-                                          )
-                                    }
-                                    onClick={() =>
-                                      confirmActive(student, false)
-                                    }
-                                  >
-                                    {student.active
-                                      ? t('Deactivate', '停用')
-                                      : t('Restore', '恢复')}
-                                  </button>
-                                )}
-                                {student.active && (
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    disabled={saving}
-                                    aria-expanded={
-                                      confirming?.student.id === student.id &&
-                                      confirming.graduated
-                                    }
-                                    aria-label={t(
-                                      `Graduate ${student.name}`,
-                                      `为 ${student.name} 办理毕业`,
-                                    )}
-                                    onClick={() => confirmActive(student, true)}
-                                  >
-                                    {t('Graduate', '毕业')}
-                                  </button>
-                                )}
-                              </div>
-                              {confirming?.student.id === student.id && (
-                                <div
-                                  className="student-active-confirm"
-                                  data-kind={
-                                    confirming.graduated
-                                      ? 'graduate'
-                                      : confirming.student.active
-                                        ? 'deactivate'
-                                        : 'restore'
-                                  }
-                                  role="group"
-                                  aria-labelledby={`${headingId}-${student.id}-confirm`}
-                                >
-                                  <p
-                                    className="student-confirm-title"
-                                    id={`${headingId}-${student.id}-confirm`}
-                                  >
-                                    {confirming.graduated
+                              {student.active &&
+                                enrollment(student).weekend && (
+                                  <span className="student-program-badge">
+                                    {enrollment(student).regular
                                       ? t(
-                                          `Graduate ${student.name}?`,
-                                          `确认 ${student.name} 毕业？`,
+                                          'Regular + weekend',
+                                          '常规班 + 周末班',
                                         )
-                                      : confirming.student.active
-                                        ? t(
-                                            `Deactivate ${student.name}?`,
-                                            `停用 ${student.name}？`,
-                                          )
-                                        : t(
-                                            `Restore ${student.name}?`,
-                                            `恢复 ${student.name}？`,
-                                          )}
-                                  </p>
-                                  <ul className="student-confirm-points">
-                                    {(confirming.graduated
-                                      ? [
-                                          t(
-                                            'Graduation cannot be undone. For a temporary absence, use Deactivate.',
-                                            '毕业后不能恢复；暂时不来园请改用“停用”。',
-                                          ),
-                                          t(
-                                            'Check-ins and parent arrivals stop; the TV hides the child.',
-                                            '不再签到或登记到达，显示屏不再显示。',
-                                          ),
-                                          t(
-                                            'Attendance and guardian links are kept. A child here today can still be clocked out.',
-                                            '保留出勤和家长关联；今天在园的仍可签退。',
-                                          ),
-                                        ]
-                                      : confirming.student.active
-                                        ? [
-                                            t(
-                                              'For a temporary absence, such as a summer break or a trip back home.',
-                                              '适用于暂时不来园，如暑期休假、回国等。',
-                                            ),
-                                            t(
-                                              'Check-ins and parent arrivals stop; the TV hides the child.',
-                                              '停用期间不能签到或登记到达，显示屏不显示。',
-                                            ),
-                                            t(
-                                              'Guardian links and attendance are kept. Restore any time.',
-                                              '保留家长关联和出勤，回来后可随时恢复。',
-                                            ),
-                                          ]
-                                        : [
-                                            t(
-                                              'Linked parents can use pickup again.',
-                                              '已关联的家长可重新使用接领功能。',
-                                            ),
-                                          ]
-                                    ).map((point) => (
-                                      <li key={point}>{point}</li>
-                                    ))}
-                                  </ul>
-                                  {confirming.graduated && (
-                                    <label className="family-field">
-                                      {t('Graduation date', '毕业日期')}
-                                      <input
-                                        type="date"
-                                        required
-                                        autoFocus
-                                        value={graduationDay}
-                                        min={
-                                          addedTimes instanceof Map
-                                            ? addedTimes.get(student.id)
-                                                ?.enrolledOn
-                                            : undefined
-                                        }
-                                        max={schoolDayAt(Date.now())}
-                                        disabled={saving}
-                                        onChange={(event) =>
-                                          setGraduationDay(
-                                            event.currentTarget.value,
-                                          )
-                                        }
-                                      />
-                                    </label>
-                                  )}
-                                  <div className="confirm-actions">
-                                    <button
-                                      className="primary-button"
-                                      type="button"
-                                      disabled={
-                                        saving ||
-                                        (confirming.graduated &&
-                                          !validGraduationDay(
-                                            graduationDay,
-                                            addedTimes instanceof Map
-                                              ? addedTimes.get(student.id)
-                                                  ?.enrolledOn
-                                              : undefined,
-                                          ))
-                                      }
-                                      onClick={() =>
-                                        void changeActive(
-                                          confirming.student,
-                                          confirming.graduated,
-                                        )
-                                      }
-                                    >
-                                      {activeStatus?.kind === 'saving'
-                                        ? t('Saving…', '正在保存…')
-                                        : confirming.graduated
-                                          ? t('Graduate', '确认毕业')
-                                          : confirming.student.active
-                                            ? t('Deactivate', '确认停用')
-                                            : t('Restore', '确认恢复')}
-                                    </button>
-                                    <button
-                                      className="secondary-button"
-                                      type="button"
-                                      disabled={saving}
-                                      onClick={() => setConfirming(undefined)}
-                                    >
-                                      {t('Cancel', '取消')}
-                                    </button>
-                                  </div>
-                                  {activeStatus?.kind === 'failed' && (
-                                    <p role="alert">
-                                      {t(
-                                        'Could not update the student. Please try again.',
-                                        '无法更新学生状态，请重试。',
-                                      )}
-                                    </p>
-                                  )}
-                                </div>
+                                      : t('Weekend', '周末班')}
+                                  </span>
+                                )}
+                              {isHolidayOnly(student) && (
+                                <span className="student-program-badge">
+                                  {t('Holiday only', '仅假期班')}
+                                </span>
+                              )}
+                              {currentLeave(student) && (
+                                <span
+                                  className="student-leave-badge"
+                                  data-today={currentLeave(student)?.today}
+                                >
+                                  {currentLeave(student)?.label}
+                                </span>
                               )}
                             </li>
                           ))}

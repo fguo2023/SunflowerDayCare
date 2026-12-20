@@ -1,0 +1,183 @@
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  runTransaction,
+  serverTimestamp,
+  where,
+  type DocumentReference,
+} from 'firebase/firestore';
+import { writeManagementActivity } from '../admin/managementActivity';
+
+/** The programs a student enrolled in. Holiday programs need no enrollment. */
+export type StudentEnrollment = { regular: boolean; weekend: boolean };
+
+/** No record: the regular program only. */
+export const defaultEnrollment: StudentEnrollment = {
+  regular: true,
+  weekend: false,
+};
+
+export function parseEnrollment(
+  data: Record<string, unknown> | undefined,
+): StudentEnrollment {
+  if (!data) return defaultEnrollment;
+  // Records from before weekend programs marked holiday-only students.
+  const regular =
+    typeof data.regular === 'boolean' ? data.regular : data.holidayOnly !== true;
+  return { regular, weekend: data.weekend === true };
+}
+
+export function sameEnrollment(a: StudentEnrollment, b: StudentEnrollment) {
+  return a.regular === b.regular && a.weekend === b.weekend;
+}
+
+/** Students whose enrollment is not the default (regular only). */
+export type EnrollmentMap = ReadonlyMap<string, StudentEnrollment>;
+
+export function enrollmentOf(map: EnrollmentMap | undefined, id: string) {
+  return map?.get(id) ?? defaultEnrollment;
+}
+
+/**
+ * Watches student enrollments. Cached snapshots are skipped so the map
+ * reflects what the server has.
+ */
+export function watchStudentEnrollments(
+  school: DocumentReference,
+  onMap: (map: EnrollmentMap) => void,
+  onError: () => void,
+) {
+  return onSnapshot(
+    collection(school, 'studentPrograms'),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
+        return;
+      onMap(
+        new Map(
+          snapshot.docs.map((entry) => [entry.id, parseEnrollment(entry.data())]),
+        ),
+      );
+    },
+    onError,
+  );
+}
+
+/** Admin only: changes which programs a current student is enrolled in. */
+export async function setStudentEnrollment(
+  school: DocumentReference,
+  actorUid: string,
+  studentId: string,
+  enrollment: StudentEnrollment,
+) {
+  const student = doc(school, 'students', studentId);
+  const program = doc(school, 'studentPrograms', studentId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const data = (await transaction.get(student)).data();
+    if (!data || data.active !== true || typeof data.displayName !== 'string')
+      throw new Error('Only current students change program.');
+    const saved = await transaction.get(program);
+    const before = saved.exists()
+      ? parseEnrollment(saved.data())
+      : defaultEnrollment;
+    if (sameEnrollment(before, enrollment)) return;
+    if (sameEnrollment(enrollment, defaultEnrollment))
+      transaction.delete(program);
+    else
+      transaction.set(program, {
+        regular: enrollment.regular,
+        weekend: enrollment.weekend,
+      });
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'student-program-changed',
+      subjectId: studentId,
+      name: data.displayName,
+      regular: enrollment.regular,
+      weekend: enrollment.weekend,
+    });
+  });
+}
+export type ProgramEnrollment = { day: string; studentId: string };
+
+export function enrollmentId(day: string, studentId: string) {
+  return `${day}_${studentId}`;
+}
+
+/** Holiday program day lists from `fromDay` on (staff and display). */
+export function watchProgramEnrollments(
+  school: DocumentReference,
+  fromDay: string,
+  onEnrollments: (enrollments: ProgramEnrollment[]) => void,
+  onError: () => void,
+  onlyDay = false,
+) {
+  return onSnapshot(
+    query(
+      collection(school, 'programEnrollments'),
+      where('day', onlyDay ? '==' : '>=', fromDay),
+    ),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
+        return;
+      onEnrollments(
+        snapshot.docs.flatMap((entry) => {
+          const { day, studentId } = entry.data();
+          return typeof day === 'string' && typeof studentId === 'string'
+            ? [{ day, studentId }]
+            : [];
+        }),
+      );
+    },
+    onError,
+  );
+}
+
+/** The rules read each student once per write, so large lists go in groups. */
+export const enrollmentGroupSize = 10;
+
+/**
+ * Adds students to a holiday program day. Each group is a transaction, so
+ * nothing is queued offline. Returns how many were added before any failure.
+ */
+export async function addProgramEnrollments(
+  school: DocumentReference,
+  actorUid: string,
+  day: string,
+  studentIds: readonly string[],
+) {
+  let added = 0;
+  for (let start = 0; start < studentIds.length; start += enrollmentGroupSize) {
+    const group = studentIds.slice(start, start + enrollmentGroupSize);
+    try {
+      await runTransaction(school.firestore, async (transaction) => {
+        for (const studentId of group)
+          transaction.set(
+            doc(school, 'programEnrollments', enrollmentId(day, studentId)),
+            { day, studentId, addedBy: actorUid, addedAt: serverTimestamp() },
+          );
+      });
+    } catch (error) {
+      throw Object.assign(new Error('Some students were not added.'), {
+        added,
+        cause: error,
+      });
+    }
+    added += group.length;
+  }
+  return added;
+}
+
+export async function removeProgramEnrollment(
+  school: DocumentReference,
+  day: string,
+  studentId: string,
+) {
+  await runTransaction(school.firestore, async (transaction) => {
+    transaction.delete(
+      doc(school, 'programEnrollments', enrollmentId(day, studentId)),
+    );
+  });
+}

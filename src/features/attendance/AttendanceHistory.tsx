@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
-import { AttendanceMonthSummary } from './AttendanceMonthSummary';
+import { AttendanceMonthSummary, type DayMark } from './AttendanceMonthSummary';
 import {
   dailyCheckIns,
   summarizeAttendanceMonth,
@@ -18,6 +18,10 @@ export function AttendanceHistory({
   loadMonth,
   reportRevision,
   renderDayDetails,
+  onLeave,
+  expectedOn,
+  dayMark,
+  extraFilters,
 }: {
   today: string;
   attendanceByDay: DemoAttendanceByDay;
@@ -27,6 +31,14 @@ export function AttendanceHistory({
   loadMonth?: (month: string) => Promise<DemoAttendanceByDay>;
   reportRevision?: number;
   renderDayDetails?: (day: string) => ReactNode;
+  /** Whether a student had recorded leave on a day. */
+  onLeave?: (studentId: string, day: string) => boolean;
+  /** Whether a student was expected that day (regular or holiday program). */
+  expectedOn?: (studentId: string, day: string) => boolean;
+  /** Closure, weekend or holiday program marks for the month calendar. */
+  dayMark?: (day: string) => DayMark | undefined;
+  /** More filters beside the month and student, e.g. the program filter. */
+  extraFilters?: ReactNode;
 }) {
   const { locale, t } = useLocale();
   const [selectedDay, setSelectedDay] = useState('');
@@ -166,6 +178,7 @@ export function AttendanceHistory({
           historyHeading.current?.scrollIntoView({ block: 'nearest' });
         }}
         onBrowseMonth={browseMonth}
+        dayMark={dayMark}
         exportMonths={months}
         loadReport={async (value) =>
           summarizeAttendanceMonth(
@@ -178,6 +191,7 @@ export function AttendanceHistory({
         }
         studentFilter={
           <div className="attendance-chart-filters">
+            {extraFilters}
             <label className="family-field history-month">
               {t('Attendance month', '出勤月份')}
               <select
@@ -242,6 +256,8 @@ export function AttendanceHistory({
               today={today}
               entry={checkIns[0]}
               recorded={Object.keys(records[day] ?? {}).length > 0}
+              onLeave={onLeave?.(filteredStudent.id, day) === true}
+              expected={expectedOn?.(filteredStudent.id, day) !== false}
             />
           )}
           {filteredStudent && (
@@ -343,6 +359,8 @@ export function AttendanceHistory({
               checkIns={checkIns}
               recorded={Object.keys(records[day] ?? {}).length > 0}
               onSelectStudent={setStudentFilter}
+              onLeave={onLeave}
+              expectedOn={expectedOn}
             />
           )}
         </section>
@@ -374,21 +392,30 @@ function StudentDayStatus({
   today,
   entry,
   recorded,
+  onLeave = false,
+  expected = true,
 }: {
   name: string;
   day: string;
   today: string;
   entry: ReturnType<typeof dailyCheckIns>[number] | undefined;
   recorded: boolean;
+  onLeave?: boolean;
+  /** False when the student was not in that day's program. */
+  expected?: boolean;
 }) {
   const { locale, t } = useLocale();
   const status = entry
     ? entry.clockOutAt !== undefined
       ? 'out'
       : 'in'
-    : recorded
-      ? 'absent'
-      : 'none';
+    : !expected
+      ? 'notExpected'
+      : onLeave
+        ? 'leave'
+        : recorded
+          ? 'absent'
+          : 'none';
   return (
     <div
       className="history-student-day"
@@ -409,11 +436,15 @@ function StudentDayStatus({
               ? day < today
                 ? t('No clock-out recorded', '未记录签退')
                 : t('Checked in', '已签到')
-              : status === 'absent'
-                ? t('Absent', '缺席')
-                : day === today
-                  ? t('Not saved yet', '尚未保存')
-                  : t('No record', '无出勤记录')}
+              : status === 'notExpected'
+                ? t('Not in that day’s program', '不在当天班型')
+                : status === 'leave'
+                  ? t('On leave', '请假')
+                  : status === 'absent'
+                    ? t('Absent', '缺席')
+                    : day === today
+                      ? t('Not saved yet', '尚未保存')
+                      : t('No record', '无出勤记录')}
         </span>
       </p>
       {entry ? (
@@ -443,20 +474,27 @@ function StudentDayStatus({
         </dl>
       ) : (
         <p className="pickup-status">
-          {status === 'absent'
+          {status === 'notExpected'
             ? t(
-                `${name} did not check in on this day.`,
-                `${name}当天没有签到。`,
+                `${name} was not in the program that ran on this day, so this is not an absence.`,
+                `${name}不在当天的班型名单中，不算缺席。`,
               )
-            : day === today
-              ? t(
-                  'Today appears in the report after it is saved.',
-                  '今日出勤保存后才会显示在报表中。',
-                )
-              : t(
-                  'No attendance was recorded on this day.',
-                  '这一天没有出勤记录。',
-                )}
+            : status === 'leave'
+              ? t(`${name} was on leave on this day.`, `${name}当天请假。`)
+              : status === 'absent'
+                ? t(
+                    `${name} did not check in on this day.`,
+                    `${name}当天没有签到。`,
+                  )
+                : day === today
+                  ? t(
+                      'Today appears in the report after it is saved.',
+                      '今日出勤保存后才会显示在报表中。',
+                    )
+                  : t(
+                      'No attendance was recorded on this day.',
+                      '这一天没有出勤记录。',
+                    )}
         </p>
       )}
     </div>
@@ -472,6 +510,8 @@ function AllStudentsDay({
   checkIns,
   recorded,
   onSelectStudent,
+  onLeave,
+  expectedOn,
 }: {
   day: string;
   today: string;
@@ -479,6 +519,8 @@ function AllStudentsDay({
   checkIns: ReturnType<typeof dailyCheckIns>;
   recorded: boolean;
   onSelectStudent: (studentId: string) => void;
+  onLeave?: (studentId: string, day: string) => boolean;
+  expectedOn?: (studentId: string, day: string) => boolean;
 }) {
   const { locale, t } = useLocale();
   const dayLabel = dayFormats[locale].format(new Date(`${day}T00:00:00Z`));
@@ -498,12 +540,25 @@ function AllStudentsDay({
     );
   }
   const attended = new Set(checkIns.map(({ student }) => student.id));
-  const absent = students
-    .filter(({ id, active }) => active !== false && !attended.has(id))
+  const notAttended = students
+    // Students outside that day's program are not absent and not listed.
+    .filter(
+      ({ id, active }) =>
+        active !== false &&
+        !attended.has(id) &&
+        expectedOn?.(id, day) !== false,
+    )
     .sort((a, b) => a.name.localeCompare(b.name));
+  // Students with recorded leave read as on leave, not absent.
+  const leaveIds = new Set(
+    notAttended
+      .filter(({ id }) => onLeave?.(id, day) === true)
+      .map(({ id }) => id),
+  );
+  const absent = notAttended.filter(({ id }) => !leaveIds.has(id));
   const rows = [
     ...checkIns.map((entry) => ({ student: entry.student, entry })),
-    ...absent.map((student) => ({ student, entry: undefined })),
+    ...notAttended.map((student) => ({ student, entry: undefined })),
   ];
   return (
     <div className="history-day-all">
@@ -515,6 +570,11 @@ function AllStudentsDay({
         <span className="history-day-chip" data-status="absent">
           {t(`${absent.length} absent`, `缺席 ${absent.length} 人`)}
         </span>
+        {leaveIds.size > 0 && (
+          <span className="history-day-chip" data-status="leave">
+            {t(`${leaveIds.size} on leave`, `请假 ${leaveIds.size} 人`)}
+          </span>
+        )}
       </p>
       <table className="history-student-table history-day-table">
         <thead>
@@ -528,7 +588,9 @@ function AllStudentsDay({
         <tbody>
           {rows.map(({ student, entry }) => {
             const status = !entry
-              ? 'absent'
+              ? leaveIds.has(student.id)
+                ? 'leave'
+                : 'absent'
               : entry.clockOutAt !== undefined
                 ? 'out'
                 : 'in';
@@ -555,7 +617,9 @@ function AllStudentsDay({
                         ? day < today
                           ? t('No clock-out', '未记录签退')
                           : t('Checked in', '已签到')
-                        : t('Absent', '缺席')}
+                        : status === 'leave'
+                          ? t('On leave', '请假')
+                          : t('Absent', '缺席')}
                   </span>
                 </td>
                 <td>

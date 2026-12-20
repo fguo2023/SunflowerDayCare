@@ -178,6 +178,22 @@ const sections: readonly Section[] = [
         '默认显示「当前学员」，在此新增学生；入园日期可选填，学龄按入园日期计算。',
       ],
       [
+        'To change a student, use the toolbar above the list: pick the action (Edit name, Leave, Deactivate, Graduate or Restore), then the student. Restore lists inactive students only; the other actions list current students.',
+        '修改学员时，在名册上方的操作栏先选操作（编辑姓名、请假、停用、毕业、恢复），再选学员。「恢复」只列出停用学员，其余操作只列出当前学员。',
+      ],
+      [
+        'Leave covers one or more days; the reason is optional and only staff can read it. Students on leave show as On leave, not absent, on the attendance page, the TV and the report. Leave cannot be edited: cancel it and record it again. Teachers can also record leave.',
+        '「请假」可跨多天，原因选填且仅工作人员可见。请假学员在出勤页、显示屏和报表上显示为「请假」，不算缺席。请假不能修改，需取消后重新登记。教师也可以登记请假。',
+      ],
+      [
+        'Tick Holiday program student only when adding a child who comes to holiday programs only. They are hidden and never absent on regular days. Change program switches a current student either way. The Program filter shows all students, regular only, or holiday only.',
+        '新增只上假期班的学生时勾选「仅假期班学生」：常规班日不显示、不算缺席。「更改班型」可把当前学员在常规班和仅假期班之间切换。名册的「班型」下拉可筛选全部学员、常规班或仅假期班。',
+      ],
+      [
+        'On a holiday program day the attendance page and TV show only the students on that day’s list. In Holiday program day list, pick the day, tick several students (Select all works per group) and add them at once; regular students join only this way. Teachers can do this too.',
+        '假期班当天，出勤页和显示屏只显示当天名单中的学生。在「假期班名单（按日）」里选日期，勾选多名学生（每组可全选）后一次加入；常规班学生也要这样手动加入。教师也可以操作。',
+      ],
+      [
         'Deactivate a student who is away for a while, such as a summer trip abroad. Restore them when they return.',
         '学员暂时不来（如暑期回国）时选择「停用」，回来后可恢复。',
       ],
@@ -240,6 +256,18 @@ const sections: readonly Section[] = [
         '开关园时间决定未到园的学员何时显示为「缺席」。',
       ],
       [
+        'Start with Add school in School settings. The rest of the settings and the daily pages appear only after the school is added. The name appears at the top of the administrator and teacher pages and can be edited later.',
+        '先在「园所设置」中「添加园所」。添加后才会出现其余园所设置和日常管理页面。园所名称显示在管理端和教师端页面顶部，之后可以编辑。',
+      ],
+      [
+        'Programs: the regular program uses the school hours. Add a holiday program with its dates and hours; on those days its hours decide check-in, absence, the closing reminder and when the day can be saved. Programs cannot overlap.',
+        '班型：常规班使用开关园时间。可添加假期班并设定日期和时间，假期班日期内的签到、缺席、关园提醒和保存时间都按假期班；假期班日期不能重叠。',
+      ],
+      [
+        'Closure days: tick this year’s holidays or add other days, then select Save closure days. On a closure day nobody shows as absent, teachers cannot check in and parents get no closing reminder.',
+        '假期（闭园日）：勾选今年的假日或添加其他日期，再点「保存闭园日」。闭园日学员不显示缺席，教师不能签到，家长不会收到关园提醒。',
+      ],
+      [
         'The pickup address and map link help parents find the entrance.',
         '接领地址和地图链接帮助家长找到入口。',
       ],
@@ -248,8 +276,8 @@ const sections: readonly Section[] = [
         '显示屏为只读，显示全部学员人数，以及在园、已签退、未签到或缺席人数。',
       ],
       [
-        'Role access lists the sign-in links for each role. Activity log records administrator actions.',
-        '「各端入口」列出各角色的登录入口；「操作记录」记录管理员的操作。',
+        'Print role links and Guide sit in their own area under the account bar, apart from management: print the sign-in links for parents, or read this guide. Back to management returns. Activity log records administrator actions.',
+        '「打印各端入口」和「使用手册」在账号栏下方单独一栏，不属于管理层级：用来打印给家长的登录入口，或阅读本手册；点「返回管理」回到管理页面。「操作记录」记录管理员的操作。',
       ],
     ],
   },

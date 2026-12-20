@@ -117,11 +117,13 @@ export function OpeningTimeSettings({
       className="panel school-settings"
       aria-labelledby="opening-time-heading"
     >
-      <h2 id="opening-time-heading">{t('School hours', '开园和关园时间')}</h2>
+      <h2 id="opening-time-heading">
+        {t('Regular program hours', '常规班开关园时间')}
+      </h2>
       <p className="pickup-status" id="opening-time-help">
         {t(
-          'Daily Los Angeles time. Teachers can check in from opening until closing; administrators and check-outs are not restricted. Both times must be set.',
-          '每天按洛杉矶时间计算。教师只能在开园后至关园前签到；管理员和签退不受限制。须设置两个时间。',
+          'Daily Los Angeles time for the regular program. Teachers can check in from opening until closing; administrators and check-outs are not restricted. Both times must be set. Holiday programs use their own hours.',
+          '常规班每天的洛杉矶时间。教师只能在开园后至关园前签到；管理员和签退不受限制。须设置两个时间。假期班按各自的时间。',
         )}
       </p>
       {!serverBacked && (

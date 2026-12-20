@@ -19,6 +19,7 @@ import {
 } from '../pickup/firebasePickupEstimates';
 import { pickupRequestDocument } from '../pickup/firebasePickupRequests';
 import type { DemoAttendance } from './demoAttendance';
+import { hoursOnDay, parseSchoolCalendar } from '../admin/schoolCalendar';
 
 function attendanceRecords(school: DocumentReference, day: string) {
   return collection(school, 'attendanceDays', day, 'records');
@@ -434,8 +435,21 @@ async function archiveAndReset(
       throw new Error('Today’s attendance is already saved.');
     }
     if (save) {
-      const closingTime: unknown = hoursSnapshot?.data()?.closingTime;
-      if (typeof closingTime !== 'string' || !isAfterClosing(closingTime))
+      // A holiday-program day closes at that program's closing time.
+      const data = hoursSnapshot?.data();
+      const regular: unknown = data?.closingTime;
+      const closingTime =
+        typeof regular === 'string'
+          ? hoursOnDay(
+              {
+                openingTime: '',
+                closingTime: regular,
+                calendar: parseSchoolCalendar(data),
+              },
+              day,
+            )?.closingTime
+          : undefined;
+      if (!closingTime || !isAfterClosing(closingTime))
         throw new BeforeClosingError();
     }
     const generation = controlSnapshot.data()?.generation ?? 0;

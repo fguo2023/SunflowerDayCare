@@ -9,6 +9,11 @@ import {
 import { studentDisplayLabel } from '../attendance/studentDisplayLabel';
 import { studentName } from '../attendance/studentName';
 import { writeManagementActivity } from './managementActivity';
+import {
+  defaultEnrollment,
+  sameEnrollment,
+  type StudentEnrollment,
+} from '../attendance/studentPrograms';
 
 export async function createStudent(
   school: DocumentReference,
@@ -16,6 +21,8 @@ export async function createStudent(
   displayName: string,
   preferredName = '',
   enrolledOn = '',
+  // Which programs the child enrolls in; holiday programs need none.
+  enrollment: StudentEnrollment = defaultEnrollment,
 ) {
   const student = doc(collection(school, 'students'));
   const name = displayName.trim();
@@ -36,6 +43,11 @@ export async function createStudent(
       createdAt: serverTimestamp(),
       ...(enrolledOn && { enrolledOn }),
     });
+    if (!sameEnrollment(enrollment, defaultEnrollment))
+      transaction.set(doc(school, 'studentPrograms', student.id), {
+        regular: enrollment.regular,
+        weekend: enrollment.weekend,
+      });
     writeManagementActivity(transaction, school, actorUid, {
       kind: 'student-enrolled',
       subjectId: student.id,

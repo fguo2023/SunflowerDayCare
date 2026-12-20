@@ -92,7 +92,9 @@ let environment: RulesTestEnvironment;
 let accounts: Awaited<ReturnType<typeof seedEmulatorFixtures>>;
 
 function fixtureAdminUid(schoolId: string) {
-  return accounts.find((account) => account.schoolId === schoolId && account.role === 'ADMIN')!.uid;
+  return accounts.find(
+    (account) => account.schoolId === schoolId && account.role === 'ADMIN',
+  )!.uid;
 }
 
 beforeAll(async () => {
@@ -209,7 +211,9 @@ test('teacher recovery requires administrator verification, disabled access, and
     emulatorPassword,
   );
   const school = doc(webClient.firestore, 'schools', ownSchool.id);
-  const issued = await createTeacherAccount(school, admin.user.uid,
+  const issued = await createTeacherAccount(
+    school,
+    admin.user.uid,
     'Sample Recovery Teacher',
     'recovery-teacher',
   );
@@ -553,8 +557,16 @@ test('admin provisions distinct teacher access codes without changing its sessio
     emulatorPassword,
   );
   const school = doc(webClient.firestore, 'schools', ownSchool.id);
-  const first = await createTeacherAccess(school, admin.user.uid, 'Sample Teacher One');
-  const second = await createTeacherAccess(school, admin.user.uid, 'Sample Teacher Two');
+  const first = await createTeacherAccess(
+    school,
+    admin.user.uid,
+    'Sample Teacher One',
+  );
+  const second = await createTeacherAccess(
+    school,
+    admin.user.uid,
+    'Sample Teacher Two',
+  );
   expect(first.authorizationConfirmed).toBe(true);
   expect(second.authorizationConfirmed).toBe(true);
   expect(first.signOutFailed).toBe(false);
@@ -600,7 +612,9 @@ test('admin provisions distinct teacher access codes without changing its sessio
     getDocFromServer(student(anotherSchool.id)),
   ).rejects.toMatchObject({ code: 'permission-denied' });
   const teacherSchool = doc(teacherClient.firestore, 'schools', ownSchool.id);
-  const unconfirmed = await createTeacherAccess(teacherSchool, teacher.user.uid,
+  const unconfirmed = await createTeacherAccess(
+    teacherSchool,
+    teacher.user.uid,
     'Unauthorized Teacher',
   );
   expect(unconfirmed.authorizationConfirmed).toBe(false);
@@ -645,7 +659,9 @@ test('admin provisions distinct teacher access codes without changing its sessio
     'Renamed Teacher',
   );
   expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
-  await updateTeacher(school, admin.user.uid, teacher.user.uid, { active: false });
+  await updateTeacher(school, admin.user.uid, teacher.user.uid, {
+    active: false,
+  });
   expect((await getDocFromServer(member)).data()?.active).toBe(false);
   expect((await getDocFromServer(roster)).data()?.active).toBe(false);
   await expect(updateDoc(member, { active: true })).rejects.toMatchObject({
@@ -654,7 +670,9 @@ test('admin provisions distinct teacher access codes without changing its sessio
   await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
     code: 'permission-denied',
   });
-  await updateTeacher(school, admin.user.uid, teacher.user.uid, { active: true });
+  await updateTeacher(school, admin.user.uid, teacher.user.uid, {
+    active: true,
+  });
   expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
   await expect(deleteDoc(member)).rejects.toMatchObject({
     code: 'permission-denied',
@@ -677,14 +695,16 @@ test('admin provisions distinct teacher access codes without changing its sessio
     .firestore();
   await expect(
     updateTeacher(
-      doc(otherSchoolDb, 'schools', ownSchool.id), otherAdmin.uid,
+      doc(otherSchoolDb, 'schools', ownSchool.id),
+      otherAdmin.uid,
       teacher.user.uid,
       { active: false },
     ),
   ).rejects.toMatchObject({ code: 'permission-denied' });
   await expect(
     updateTeacher(
-      doc(otherSchoolDb, 'schools', ownSchool.id), otherAdmin.uid,
+      doc(otherSchoolDb, 'schools', ownSchool.id),
+      otherAdmin.uid,
       teacher.user.uid,
       'delete',
     ),
@@ -764,7 +784,9 @@ test('teacher username and password sign-in stays school-scoped and respects rev
     emulatorPassword,
   );
   const school = doc(webClient.firestore, 'schools', ownSchool.id);
-  const issued = await createTeacherAccount(school, admin.user.uid,
+  const issued = await createTeacherAccount(
+    school,
+    admin.user.uid,
     'Sample Username Teacher',
     'Example_Teacher',
   );
@@ -773,9 +795,16 @@ test('teacher username and password sign-in stays school-scoped and respects rev
   expect(issued.signOutFailed).toBe(false);
   expect(webClient.auth.currentUser?.uid).toBe(admin.user.uid);
   await expect(
-    createTeacherAccount(school, admin.user.uid, 'Duplicate', 'EXAMPLE_TEACHER'),
+    createTeacherAccount(
+      school,
+      admin.user.uid,
+      'Duplicate',
+      'EXAMPLE_TEACHER',
+    ),
   ).rejects.toBeInstanceOf(TeacherUsernameTakenError);
-  await expect(createTeacherAccount(school, admin.user.uid, 'Invalid', 'a!')).rejects.toThrow();
+  await expect(
+    createTeacherAccount(school, admin.user.uid, 'Invalid', 'a!'),
+  ).rejects.toThrow();
 
   const email = await teacherLoginEmail(ownSchool.id, 'EXAMPLE_TEACHER');
   expect(email).not.toBe(
@@ -822,11 +851,15 @@ test('teacher username and password sign-in stays school-scoped and respects rev
   ).rejects.toThrow();
   await signInWithEmailAndPassword(client.auth, email, 'abc123');
   expect(webClient.auth.currentUser?.uid).toBe(admin.user.uid);
-  await updateTeacher(school, admin.user.uid, teacher.user.uid, { active: false });
+  await updateTeacher(school, admin.user.uid, teacher.user.uid, {
+    active: false,
+  });
   await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
     code: 'permission-denied',
   });
-  await updateTeacher(school, admin.user.uid, teacher.user.uid, { active: true });
+  await updateTeacher(school, admin.user.uid, teacher.user.uid, {
+    active: true,
+  });
   expect((await getDocFromServer(student(ownSchool.id))).exists()).toBe(true);
   await updateTeacher(school, admin.user.uid, teacher.user.uid, 'delete');
   await expect(getDocFromServer(student(ownSchool.id))).rejects.toMatchObject({
@@ -959,7 +992,11 @@ test('student writes synchronize an abbreviated roster readable only by the scho
   const tv = client(school.id, 'DISPLAY');
   const tvRoster = collection(tv, 'schools', school.id, 'displayRoster');
   const beforeCreation = Date.now();
-  const student = await createStudent(adminSchool, fixtureAdminUid(school.id), ' Sample Roster Student ');
+  const student = await createStudent(
+    adminSchool,
+    fixtureAdminUid(school.id),
+    ' Sample Roster Student ',
+  );
   const projection = doc(tvRoster, student.id);
   const metadata = doc(adminSchool, 'studentRosterMetadata', student.id);
   const denied = { code: 'permission-denied' };
@@ -1106,7 +1143,12 @@ test('student writes synchronize an abbreviated roster readable only by the scho
         guardianUid: 'forged-uid',
       }),
     ).rejects.toMatchObject(denied);
-    await renameStudent(adminSchool, fixtureAdminUid(school.id), student.id, ' Sample Renamed ');
+    await renameStudent(
+      adminSchool,
+      fixtureAdminUid(school.id),
+      student.id,
+      ' Sample Renamed ',
+    );
     expect((await getDocFromServer(metadata)).data()?.createdAt).toEqual(added);
     expect((await getDocFromServer(student)).data()).toEqual({
       displayName: 'Sample Renamed',
@@ -1143,7 +1185,9 @@ test('display accounts can read a single absent student name only while no curre
       )
       .firestore();
   const adminSchool = doc(client(school.id, 'ADMIN'), 'schools', school.id);
-  const student = await createStudent(adminSchool, fixtureAdminUid(school.id),
+  const student = await createStudent(
+    adminSchool,
+    fixtureAdminUid(school.id),
     'Sample Absent Student',
     'Sample Preferred',
   );
@@ -1203,11 +1247,21 @@ test('display accounts can read a single absent student name only while no curre
       );
     }
 
-    await setStudentActive(adminSchool, fixtureAdminUid(school.id), student.id, false);
+    await setStudentActive(
+      adminSchool,
+      fixtureAdminUid(school.id),
+      student.id,
+      false,
+    );
     await expect(getDocFromServer(displayStudent)).rejects.toMatchObject(
       denied,
     );
-    await setStudentActive(adminSchool, fixtureAdminUid(school.id), student.id, true);
+    await setStudentActive(
+      adminSchool,
+      fixtureAdminUid(school.id),
+      student.id,
+      true,
+    );
     await environment.withSecurityRulesDisabled(async (context) => {
       await updateDoc(doc(context.firestore(), student.path), {
         privateField: 'synthetic',
@@ -1253,7 +1307,11 @@ test('school staff share daily attendance and cannot forge its dates or transiti
   )!.uid;
   const display = client(school.id, 'DISPLAY');
   const day = schoolDayAt(Date.now());
-  const student = await createStudent(adminSchool, fixtureAdminUid(school.id), 'Sample Attendance Student');
+  const student = await createStudent(
+    adminSchool,
+    fixtureAdminUid(school.id),
+    'Sample Attendance Student',
+  );
   const teacherRecord = doc(
     teacherSchool,
     'attendanceDays',
@@ -1507,7 +1565,11 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
   const teacherSchool = doc(teacher.db, 'schools', school.id);
   const displaySchool = doc(display.db, 'schools', school.id);
   const day = schoolDayAt(Date.now());
-  const student = await createStudent(adminSchool, fixtureAdminUid(school.id), 'Sample Pickup Student');
+  const student = await createStudent(
+    adminSchool,
+    fixtureAdminUid(school.id),
+    'Sample Pickup Student',
+  );
   const lock = doc(parentSchool, 'activePickups', student.id);
   const attendance = doc(
     teacherSchool,
@@ -1785,7 +1847,11 @@ test('guardians share a server-timed countdown with only the school display, and
     return { uid, email, school: doc(db, 'schools', school.id) };
   });
   const [primary, secondary] = guardians;
-  const student = await createStudent(admin.school, admin.uid, 'Sample Estimate Student');
+  const student = await createStudent(
+    admin.school,
+    admin.uid,
+    'Sample Estimate Student',
+  );
   const day = schoolDayAt(Date.now());
   const requestIds: string[] = [];
   const tv = pickupEstimateDocument(display.school, day, student.id);
@@ -2295,7 +2361,7 @@ test('only the school admin can approve applications and grant children to unver
         'missing-student',
         reviewerUid,
       ),
-    ).rejects.toMatchObject(deny);
+    ).rejects.toThrow('Parent or student is missing.');
     await expect(
       linkParentStudent(
         doc(adminDb, 'schools', schoolId),
@@ -2368,29 +2434,39 @@ test('only the school admin can approve applications and grant children to unver
       deleteDoc(doc(adminSchool, 'guardians', studentId, 'grants', first)),
     ).rejects.toMatchObject(deny);
     await expect(
-      changeParentStudent(doc(firstDb, 'schools', schoolId), first, first, studentId),
-    ).rejects.toMatchObject(deny);
-    await expect(
       changeParentStudent(
-        doc(otherAdmin, 'schools', schoolId), adminUid(otherSchool.id),
+        doc(firstDb, 'schools', schoolId),
+        first,
         first,
         studentId,
       ),
     ).rejects.toMatchObject(deny);
     await expect(
-      changeParentStudent(adminSchool, reviewerUid,
+      changeParentStudent(
+        doc(otherAdmin, 'schools', schoolId),
+        adminUid(otherSchool.id),
+        first,
+        studentId,
+      ),
+    ).rejects.toMatchObject(deny);
+    await expect(
+      changeParentStudent(
+        adminSchool,
+        reviewerUid,
         first,
         anotherStudentId,
         'missing-student',
       ),
-    ).rejects.toMatchObject(deny);
+    ).rejects.toThrow('The student links changed');
     expect(
       await readParentChildren(doc(firstDb, 'schools', schoolId), [
         anotherStudentId,
       ]),
     ).toHaveLength(1);
 
-    await changeParentStudent(adminSchool, reviewerUid,
+    await changeParentStudent(
+      adminSchool,
+      reviewerUid,
       first,
       anotherStudentId,
       replacementId,

@@ -18,7 +18,9 @@ import { usePickupClock } from '../pickup/usePickupClock';
 import {
   absentLabel,
   isAbsenceTime,
+  isExpectedToday,
   notCheckedInLabel,
+  onLeaveLabel,
   type AbsenceWindow,
 } from './absenceWindow';
 import { attendanceGroups, buildAttendanceRoster } from './attendanceRoster';
@@ -74,6 +76,14 @@ export function AttendanceDisplay({
     localize(key === 'notArrived' ? notArrivedLabel : label);
   const confirmed = (child: DisplayChild) =>
     confirmedAttendance === undefined || confirmedAttendance.has(child.id);
+  // Only students expected today, or already with attendance or a pickup.
+  const expected = (child: DisplayChild) =>
+    isExpectedToday(absenceWindow, child.id) ||
+    records[child.id] !== undefined ||
+    attendanceTimes?.has(child.id) === true ||
+    arrivals.some((arrival) => arrival.child.id === child.id) ||
+    upcoming.some((plan) => plan.child.id === child.id);
+  roster = roster.filter(expected);
   const waiting = roster.filter((child) => !confirmed(child));
   const { rows, byStatus, arrivalsByChild, estimatesByChild } =
     buildAttendanceRoster(
@@ -91,14 +101,24 @@ export function AttendanceDisplay({
     attendanceTimes === undefined
       ? records[id]?.clockInAt
       : attendanceTimes.get(id)?.clockInAt;
-  const absentStudents = byStatus.notArrived.filter(
+  const notArrivedStudents = byStatus.notArrived.filter(
     ({ id }) =>
       !arrivalsByChild.has(id) &&
       !estimatesByChild.has(id) &&
       records[id]?.parentCollectedAt === undefined &&
       lastClockOutFor(id) === undefined,
   );
-  const absentIds = new Set(absentStudents.map(({ id }) => id));
+  // Students on leave get their own group; the reason is never shown here.
+  const leaveStudents = notArrivedStudents.filter(
+    ({ id }) => absenceWindow?.onLeave?.has(id) === true,
+  );
+  const leaveIdSet = new Set(leaveStudents.map(({ id }) => id));
+  const absentStudents = notArrivedStudents.filter(
+    ({ id }) => !leaveIdSet.has(id),
+  );
+  const absentIds = new Set(notArrivedStudents.map(({ id }) => id));
+  const countFor = (key: (typeof attendanceGroups)[number]['key']) =>
+    byStatus[key].length - (key === 'notArrived' ? leaveStudents.length : 0);
   const detailedRows = rows.filter(({ child }) => !absentIds.has(child.id));
 
   return (
@@ -136,10 +156,14 @@ export function AttendanceDisplay({
               )
               .map(({ key, label }) => (
                 <li data-status={key} key={key}>
-                  {groupLabel(key, label)}{' '}
-                  <strong>{byStatus[key].length}</strong>
+                  {groupLabel(key, label)} <strong>{countFor(key)}</strong>
                 </li>
               ))}
+          {leaveStudents.length > 0 && (
+            <li data-status="onLeave">
+              {localize(onLeaveLabel)} <strong>{leaveStudents.length}</strong>
+            </li>
+          )}
           {syncStatus === 'loading' && staleSince === undefined && (
             <li>
               <span role="status">
@@ -368,6 +392,28 @@ export function AttendanceDisplay({
                   <li
                     className="tv-absent-student"
                     data-status="notArrived"
+                    key={child.id}
+                  >
+                    {renderAbsentName?.(child) ?? child.displayName}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          )}
+          {leaveStudents.length > 0 && (
+            <li className="tv-absent-group" data-status="onLeave">
+              <p className="tv-absent-heading">
+                {localize(onLeaveLabel)} <strong>{leaveStudents.length}</strong>
+              </p>
+              <ul
+                className="tv-absent-list"
+                role="list"
+                aria-label={t('Students on leave', '请假学生')}
+              >
+                {leaveStudents.map((child) => (
+                  <li
+                    className="tv-absent-student"
+                    data-status="onLeave"
                     key={child.id}
                   >
                     {renderAbsentName?.(child) ?? child.displayName}

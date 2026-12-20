@@ -10,7 +10,9 @@ import {
 import {
   absentLabel,
   isAbsenceTime,
+  isExpectedToday,
   notCheckedInLabel,
+  onLeaveLabel,
   type AbsenceWindow,
 } from './absenceWindow';
 import { ClockInAction } from './ClockInAction';
@@ -35,7 +37,9 @@ export function TeacherAttendance({
   absenceWindow?: AbsenceWindow;
 }) {
   const { t, localize: localizeText } = useLocale();
-  const [filter, setFilter] = useState<AttendanceStatus | 'all'>('all');
+  const [filter, setFilter] = useState<AttendanceStatus | 'all' | 'onLeave'>(
+    'all',
+  );
   const now = usePickupClock();
   const notArrivedLabel = isAbsenceTime(absenceWindow, now)
     ? absentLabel
@@ -44,16 +48,37 @@ export function TeacherAttendance({
   // during school hours.
   const localize = (label: readonly [string, string]) =>
     localizeText(label[0] === 'Absent' ? notArrivedLabel : label);
+  // Holiday-only students on regular days, and students not added to a
+  // holiday program day, stay off the board unless they already have
+  // attendance or a pickup today.
+  const shownRoster = roster.filter(
+    ({ id }) =>
+      isExpectedToday(absenceWindow, id) ||
+      records[id] !== undefined ||
+      arrivals.some(({ child }) => child.id === id) ||
+      upcoming.some(({ child }) => child.id === id),
+  );
   const { rows, byStatus } = buildAttendanceRoster(
-    roster,
+    shownRoster,
     records,
     arrivals,
     upcoming,
     now,
   );
-  const rosterIds = new Set(roster.map(({ id }) => id));
-  const visibleRows = rows.filter(
-    ({ group }) => filter === 'all' || group.key === filter,
+  const rosterIds = new Set(shownRoster.map(({ id }) => id));
+  // A student on leave who has not checked in reads as on leave, not absent.
+  const leaveIds = absenceWindow?.onLeave;
+  const isOnLeave = (row: (typeof rows)[number]) =>
+    row.group.key === 'notArrived' && leaveIds?.has(row.child.id) === true;
+  const leaveCount = rows.filter(isOnLeave).length;
+  const countFor = (key: AttendanceStatus) =>
+    byStatus[key].length - (key === 'notArrived' ? leaveCount : 0);
+  const visibleRows = rows.filter((row) =>
+    filter === 'all'
+      ? true
+      : filter === 'onLeave'
+        ? isOnLeave(row)
+        : row.group.key === filter && !isOnLeave(row),
   );
 
   return (
@@ -89,9 +114,19 @@ export function TeacherAttendance({
               aria-pressed={filter === key}
               onClick={() => setFilter(key)}
             >
-              {localize(label)} <strong>{byStatus[key].length}</strong>
+              {localize(label)} <strong>{countFor(key)}</strong>
             </button>
           ))}
+        {(leaveCount > 0 || filter === 'onLeave') && (
+          <button
+            type="button"
+            data-status="onLeave"
+            aria-pressed={filter === 'onLeave'}
+            onClick={() => setFilter('onLeave')}
+          >
+            {localizeText(onLeaveLabel)} <strong>{leaveCount}</strong>
+          </button>
+        )}
       </div>
       {visibleRows.length === 0 ? (
         <p className="pickup-status" role="status">
@@ -103,11 +138,13 @@ export function TeacherAttendance({
           role="list"
           aria-label={t('Attendance roster', '出勤名单')}
         >
-          {visibleRows.map(({ group, child }) => {
+          {visibleRows.map((row) => {
+            const { group, child } = row;
+            const leave = isOnLeave(row);
             return (
               <li
                 className="teacher-student"
-                data-status={group.key}
+                data-status={leave ? 'onLeave' : group.key}
                 key={child.id}
               >
                 {group.key === 'awaitingClockOut' ||
@@ -136,6 +173,7 @@ export function TeacherAttendance({
                     onClockIn={onClockIn}
                     showName
                     mode={group.key === 'needsCheckIn' ? 'makeup' : 'normal'}
+                    note={leave ? localizeText(onLeaveLabel) : undefined}
                   />
                 ) : (
                   <div className="teacher-student-action">

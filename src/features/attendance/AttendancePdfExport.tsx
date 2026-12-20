@@ -116,16 +116,20 @@ export function AttendancePdfExport({
           disabled={busy}
           onClick={() => void generate()}
         >
-          {busy ? t('Generating…', '生成中…') : t('Export PDF', '导出 PDF')}
+          {busy
+            ? t('Generating…', '生成中…')
+            : failed
+              ? t('Retry PDF', '重新导出')
+              : t('Export PDF', '导出 PDF')}
         </button>
       )}
       {failed && (
-        <p className="pickup-status attendance-export-error" role="alert">
+        <span className="visually-hidden" role="alert">
           {t(
             'Could not generate the PDF. Try again.',
             '无法生成 PDF，请重试。',
           )}
-        </p>
+        </span>
       )}
     </div>
   );

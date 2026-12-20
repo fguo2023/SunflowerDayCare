@@ -2,7 +2,20 @@ export function isValidOpeningTime(value: string) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
-export type SchoolHours = { openingTime: string; closingTime: string };
+import type { SchoolCalendar } from './schoolCalendar';
+
+export type SchoolHours = {
+  openingTime: string;
+  closingTime: string;
+  /** Closure days and holiday programs, when loaded from the school. */
+  calendar?: SchoolCalendar;
+  /** Set by hoursOnDay: the day is a closure day with this name. */
+  closed?: string;
+  /** Set by hoursOnDay: a holiday program with this name runs that day. */
+  programName?: string;
+  /** Set by hoursOnDay with programName: a weekend or a holiday program. */
+  programKind?: 'holiday' | 'weekend';
+};
 
 const schoolTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'America/Los_Angeles',
@@ -11,7 +24,10 @@ const schoolTime = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
-export function validSchoolHours({ openingTime, closingTime }: SchoolHours) {
+export function validSchoolHours({
+  openingTime,
+  closingTime,
+}: Pick<SchoolHours, 'openingTime' | 'closingTime'>) {
   return (
     isValidOpeningTime(openingTime) &&
     isValidOpeningTime(closingTime) &&
@@ -20,6 +36,7 @@ export function validSchoolHours({ openingTime, closingTime }: SchoolHours) {
 }
 
 export function isWithinSchoolHours(hours: SchoolHours, at: number) {
+  if (hours.closed) return false;
   if (!hours.openingTime || !hours.closingTime) return true;
   if (!validSchoolHours(hours)) return false;
   const time = schoolTime.format(at);

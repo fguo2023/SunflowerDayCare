@@ -733,7 +733,7 @@ test('shows the admin activity log with available punch times in newest-first or
     </LocaleProvider>,
   );
   expect(markup).toContain('操作记录');
-  expect(markup).toContain('搜索学生姓名');
+  expect(markup).toContain('搜索姓名');
   expect(
     [...markup.matchAll(/datetime="([^"]+)"/gi)].map((match) => match[1]),
   ).toEqual([latest, mid, first].map((time) => new Date(time).toISOString()));
@@ -742,6 +742,51 @@ test('shows the admin activity log with available punch times in newest-first or
   for (const route of ['/parent', '/teacher', '/display', '/test']) {
     expect(renderRoute(route)).not.toContain('Activity log');
   }
+});
+
+test('admin activity retains the historical student name and deleted teacher name', () => {
+  const date = '2026-12-17';
+  const at = Date.parse(`${date}T20:00:00Z`);
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendanceActivity
+        today={date}
+        students={[]}
+        viewerUid="sample-admin"
+        managementEvents={[
+          {
+            kind: 'student-renamed',
+            at,
+            management: {
+              id: 'rename',
+              actorUid: 'sample-admin',
+              subjectId: 'student',
+              name: 'Sample New',
+              previousName: 'Sample Old',
+            },
+          },
+          {
+            kind: 'teacher-deleted',
+            at: at + 1000,
+            management: {
+              id: 'deleted',
+              actorUid: 'sample-admin',
+              subjectId: 'teacher',
+              name: 'Sample Removed',
+            },
+          },
+        ]}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('学生改名');
+  expect(markup).toContain('Sample Old → Sample New');
+  expect(markup).toContain('删除教师');
+  expect(markup).toContain('Sample Removed');
+  expect(markup).toContain('操作人');
+  expect(markup.indexOf('Sample Removed')).toBeLessThan(
+    markup.indexOf('Sample Old'),
+  );
 });
 
 test('summarizes a leap month in the calendar and chart, counting each student once per day', () => {
@@ -1207,30 +1252,33 @@ test('admin preview separates pickup, attendance and management into navigable v
     '<option value="attendance">Attendance</option>',
     '<option value="pickup" selected="">Pickup</option>',
     '<option value="directory">Directory</option>',
-    '<option value="settings">School settings</option>',
     '<option value="reports">Reports</option>',
     '<option value="activity">Activity log</option>',
-    '<option value="access">Role access</option>',
-    '<option value="manual">Guide</option>',
   ]);
   expect(
     [...(navigation?.matchAll(/<button[^>]*>([^<]+)<\/button>/g) ?? [])].map(
       (match) => match[1],
     ),
-  ).toEqual([
-    'Attendance',
-    'Pickup',
-    'Directory',
-    'School settings',
-    'Reports',
-    'Activity log',
-    'Role access',
-    'Guide',
-  ]);
+  ).toEqual(['Attendance', 'Pickup', 'Directory', 'Reports', 'Activity log']);
+  const tools = admin.match(/<nav class="admin-tools"[\s\S]*?<\/nav>/)?.[0];
+  expect(
+    [...(tools?.matchAll(/<button[^>]*>([^<]+)<\/button>/g) ?? [])].map(
+      (match) => match[1],
+    ),
+  ).toEqual(['School settings', 'Print role links', 'Guide']);
+  expect(admin).toContain(
+    '<option value="demo-school" selected="">Sample Sunflower School</option>',
+  );
+  expect(admin.indexOf('class="admin-tools"')).toBeLessThan(
+    admin.indexOf('class="family-field admin-school-select"'),
+  );
+  expect(
+    admin.indexOf('class="family-field admin-school-select"'),
+  ).toBeLessThan(admin.indexOf('class="admin-views"'));
   expect(admin).toMatch(/aria-pressed="true"[^>]*>Pickup<\/button>/);
   expect(admin).toMatch(/aria-pressed="false"[^>]*>Attendance<\/button>/);
   expect(admin).toContain('>Directory</button>');
-  expect(admin).toContain('>Role access</button>');
+  expect(admin).toContain('>Print role links</button>');
   expect(admin).toContain('>School settings</button>');
   expect(admin).toContain('>Reports</button>');
   expect(admin).toMatch(

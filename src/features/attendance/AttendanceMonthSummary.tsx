@@ -31,6 +31,9 @@ const formats = {
   },
 };
 
+/** What the calendar marks on a day besides attendance. */
+export type DayMark = { kind: 'closed' | 'weekend' | 'holiday'; name: string };
+
 export function AttendanceMonthSummary({
   today,
   day,
@@ -46,6 +49,7 @@ export function AttendanceMonthSummary({
   studentFilter,
   exportMonths,
   loadReport,
+  dayMark,
 }: {
   today: string;
   day: string;
@@ -63,6 +67,7 @@ export function AttendanceMonthSummary({
   // Months the PDF export can include, newest first.
   exportMonths?: string[];
   loadReport?: (month: string) => Promise<MonthlyAttendanceReport>;
+  dayMark?: (day: string) => DayMark | undefined;
 }) {
   const { locale, t } = useLocale();
   const firstWeekday = monthStart(month).getUTCDay();
@@ -79,11 +84,32 @@ export function AttendanceMonthSummary({
   const selectedBars = chartStudents.filter(
     ({ id }) => !selectedStudentId || id === selectedStudentId,
   );
-  const shownBars = selectedBars.length > 0 ? selectedBars : chartStudents;
+  // A graduated or inactive student has no bar; the chart then says so.
+  const shownBars = selectedStudentId ? selectedBars : chartStudents;
   const weekdays = weekdayNames[locale];
   const currentStudents = students.filter(
     ({ active }) => active !== false,
   ).length;
+  const markLabel = (mark: DayMark) =>
+    mark.kind === 'closed'
+      ? t(`Closed: ${mark.name}`, `闭园：${mark.name}`)
+      : mark.kind === 'weekend'
+        ? t(`Weekend program: ${mark.name}`, `周末班：${mark.name}`)
+        : t(`Holiday program: ${mark.name}`, `假期班：${mark.name}`);
+  const markShort = (mark: DayMark) =>
+    mark.kind === 'closed'
+      ? t('Closed', '闭园')
+      : mark.kind === 'weekend'
+        ? t('Wknd', '周末')
+        : t('Hol.', '假期');
+  const monthMarks = new Set(
+    dayMark
+      ? dates.flatMap(({ date }) => {
+          const mark = dayMark(date);
+          return mark ? [mark.kind] : [];
+        })
+      : [],
+  );
   const weeks = Array.from({
     length: Math.ceil((dates.length + firstWeekday) / weekdays.length),
   });
@@ -183,12 +209,15 @@ export function AttendanceMonthSummary({
                       count === undefined
                         ? t('no record', '暂无记录')
                         : t(`${count} checked in`, `${count} 人签到`);
+                    const mark = dayMark?.(date);
                     return (
                       <td key={weekday}>
                         <button
                           className="attendance-calendar-day"
                           type="button"
-                          aria-label={`${dateLabel} · ${date > today ? t('upcoming', '未到日期') : countLabel}`}
+                          data-mark={mark?.kind}
+                          title={mark ? markLabel(mark) : undefined}
+                          aria-label={`${dateLabel}${mark ? ` · ${markLabel(mark)}` : ''} · ${date > today ? t('upcoming', '未到日期') : countLabel}`}
                           aria-controls="attendance-history"
                           aria-current={date === today ? 'date' : undefined}
                           aria-pressed={date === day}
@@ -200,6 +229,11 @@ export function AttendanceMonthSummary({
                         >
                           <time dateTime={date}>{dayNumber}</time>
                           <span>{date <= today && (count ?? '—')}</span>
+                          {mark && (
+                            <small className="attendance-calendar-mark">
+                              {markShort(mark)}
+                            </small>
+                          )}
                         </button>
                       </td>
                     );
@@ -208,6 +242,21 @@ export function AttendanceMonthSummary({
               ))}
             </tbody>
           </table>
+          {monthMarks.size > 0 && (
+            <ul className="attendance-calendar-legend" role="list">
+              {(['closed', 'weekend', 'holiday'] as const)
+                .filter((kind) => monthMarks.has(kind))
+                .map((kind) => (
+                  <li key={kind} data-mark={kind}>
+                    {kind === 'closed'
+                      ? t('Closure day', '闭园日')
+                      : kind === 'weekend'
+                        ? t('Weekend program', '周末班')
+                        : t('Holiday program', '假期班')}
+                  </li>
+                ))}
+            </ul>
+          )}
           {dates.some(
             ({ date, count }) => date <= today && count === undefined,
           ) && (
@@ -291,17 +340,23 @@ export function AttendanceMonthSummary({
               ))}
             </ul>
           ) : null}
-          {selectedStudentId &&
-            selectedBars.length === 1 &&
-            onSelectStudent && (
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => onSelectStudent('')}
-              >
-                {t('Show all students', '显示全部学员')}
-              </button>
-            )}
+          {selectedStudentId && selectedBars.length === 0 && (
+            <p className="pickup-status">
+              {t(
+                'Graduated and inactive students are not shown in the chart.',
+                '毕业和停用的学员不显示在柱状图中。',
+              )}
+            </p>
+          )}
+          {selectedStudentId && onSelectStudent && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => onSelectStudent('')}
+            >
+              {t('Show all students', '显示全部学员')}
+            </button>
+          )}
           {students.length > 0 ? null : (
             <p className="pickup-status">
               {t('No students in the roster.', '学生名册暂无记录。')}

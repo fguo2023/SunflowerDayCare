@@ -10,6 +10,14 @@ import {
   type SchoolHours,
 } from './openingTime';
 import { writeManagementActivity } from './managementActivity';
+import {
+  calendarKey,
+  calendarProblem,
+  emptyCalendar,
+  holidayDays,
+  parseSchoolCalendar,
+  type SchoolCalendar,
+} from './schoolCalendar';
 
 export function watchOpeningTime(
   school: DocumentReference,
@@ -26,7 +34,7 @@ export function watchOpeningTime(
         return;
       }
       if (!snapshot.exists()) {
-        onTime({ openingTime: '', closingTime: '' });
+        onTime({ openingTime: '', closingTime: '', calendar: emptyCalendar });
         return;
       }
       const time: unknown = snapshot.data().openingTime;
@@ -41,7 +49,11 @@ export function watchOpeningTime(
         onError();
         return;
       }
-      onTime({ openingTime: time, closingTime: closing ?? '' });
+      onTime({
+        openingTime: time,
+        closingTime: closing ?? '',
+        calendar: parseSchoolCalendar(snapshot.data()),
+      });
     },
     onError,
   );
@@ -56,10 +68,54 @@ export async function saveOpeningTime(
   const reference = doc(school, 'settings', 'opening');
   await runTransaction(school.firestore, async (transaction) => {
     const current = (await transaction.get(reference)).data();
-    if (current?.openingTime === hours.openingTime && current?.closingTime === hours.closingTime) return;
-    transaction.set(reference, hours);
+    if (
+      current?.openingTime === hours.openingTime &&
+      current?.closingTime === hours.closingTime
+    )
+      return;
+    // Merge keeps the closure days and holiday programs stored beside them.
+    transaction.set(
+      reference,
+      { openingTime: hours.openingTime, closingTime: hours.closingTime },
+      { merge: true },
+    );
     writeManagementActivity(transaction, school, actorUid, {
-      kind: 'school-hours-saved', subjectId: 'opening',
+      kind: 'school-hours-saved',
+      subjectId: 'opening',
+    });
+  });
+}
+
+/**
+ * Saves closure days and holiday programs beside the regular hours. The
+ * regular hours must be set first; holidayDays lets the rules find the hours
+ * of a holiday-program day with one lookup.
+ */
+export async function saveSchoolCalendar(
+  school: DocumentReference,
+  actorUid: string,
+  calendar: SchoolCalendar,
+) {
+  if (calendarProblem(calendar)) throw new Error('Invalid school calendar.');
+  const reference = doc(school, 'settings', 'opening');
+  await runTransaction(school.firestore, async (transaction) => {
+    const current = (await transaction.get(reference)).data();
+    if (
+      typeof current?.openingTime !== 'string' ||
+      typeof current.closingTime !== 'string'
+    )
+      throw new Error('Set the regular school hours first.');
+    const next = {
+      closures: calendar.closures,
+      holidayPrograms: calendar.holidayPrograms,
+      holidayDays: holidayDays(calendar.holidayPrograms),
+    };
+    if (calendarKey(parseSchoolCalendar(current)) === calendarKey(calendar))
+      return;
+    transaction.update(reference, next);
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'school-calendar-saved',
+      subjectId: 'opening',
     });
   });
 }

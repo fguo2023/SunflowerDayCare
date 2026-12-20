@@ -2,6 +2,8 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import parentIllustration from '../../assets/parent-hero.svg?no-inline';
 import { isSchoolClosingSoon, type SchoolHours } from '../admin/openingTime';
+import { hoursOnDay } from '../admin/schoolCalendar';
+import { schoolDayAt } from './schoolPickupTime';
 import { ClockOutAction } from '../attendance/ClockOutAction';
 import {
   canConfirmPickup,
@@ -404,9 +406,9 @@ export function ParentView({
   const profileButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(showProfileInitially);
   const now = usePickupClock();
-  const closingSoon = schoolHours
-    ? isSchoolClosingSoon(schoolHours, now)
-    : false;
+  // A closure day has no reminder; a holiday-program day uses its own hours.
+  const todayHours = hoursOnDay(schoolHours, schoolDayAt(now));
+  const closingSoon = todayHours ? isSchoolClosingSoon(todayHours, now) : false;
   const allChildrenPickedUp =
     familyChildren.length > 0 &&
     familyChildren.every((child) =>

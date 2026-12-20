@@ -207,14 +207,16 @@ export async function linkParentStudent(
   const { grant, reference } = studentLink(school, uid, studentId);
 
   await runTransaction(db, async (transaction) => {
-    const [applicationSnapshot, studentSnapshot, existingLink] = await Promise.all([
-      transaction.get(application),
-      transaction.get(doc(school, 'students', studentId)),
-      transaction.get(reference),
-    ]);
+    const [applicationSnapshot, studentSnapshot, existingLink] =
+      await Promise.all([
+        transaction.get(application),
+        transaction.get(doc(school, 'students', studentId)),
+        transaction.get(reference),
+      ]);
     const applicant = applicationSnapshot.data();
     const student = studentSnapshot.data();
-    if (!applicant || !student) throw new Error('Parent or student is missing.');
+    if (!applicant || !student)
+      throw new Error('Parent or student is missing.');
     if (existingLink.exists()) return;
     if (applicant.status === 'pending') {
       transaction.set(member, {
@@ -232,8 +234,11 @@ export async function linkParentStudent(
     transaction.set(grant, guardianGrant);
     transaction.set(reference, { studentId });
     writeManagementActivity(transaction, school, reviewerUid, {
-      kind: 'parent-linked', subjectId: uid, name: applicant.displayName,
-      relatedId: studentId, relatedName: studentName(student.displayName, student.preferredName),
+      kind: 'parent-linked',
+      subjectId: uid,
+      name: applicant.displayName,
+      relatedId: studentId,
+      relatedName: studentName(student.displayName, student.preferredName),
     });
   });
 }
@@ -252,17 +257,28 @@ export async function changeParentStudent(
     : undefined;
 
   await runTransaction(school.firestore, async (transaction) => {
-    const [oldLink, application, studentSnapshot, newLink, replacementSnapshot] = await Promise.all([
+    const [
+      oldLink,
+      application,
+      studentSnapshot,
+      newLink,
+      replacementSnapshot,
+    ] = await Promise.all([
       transaction.get(current.reference),
       transaction.get(doc(school, 'parentApplications', uid)),
       transaction.get(doc(school, 'students', studentId)),
-      replacement ? transaction.get(replacement.reference) : Promise.resolve(undefined),
-      replacementId ? transaction.get(doc(school, 'students', replacementId)) : Promise.resolve(undefined),
+      replacement
+        ? transaction.get(replacement.reference)
+        : Promise.resolve(undefined),
+      replacementId
+        ? transaction.get(doc(school, 'students', replacementId))
+        : Promise.resolve(undefined),
     ]);
     const applicant = application.data();
     const student = studentSnapshot.data();
     const nextStudent = replacementSnapshot?.data();
-    if (!applicant || !student) throw new Error('Parent or student is missing.');
+    if (!applicant || !student)
+      throw new Error('Parent or student is missing.');
     if (replacement && replacementId) {
       if (!oldLink.exists() && newLink?.exists()) return;
       if (!oldLink.exists() || newLink?.exists() || !nextStudent) {
@@ -276,11 +292,18 @@ export async function changeParentStudent(
     transaction.delete(current.reference);
     writeManagementActivity(transaction, school, actorUid, {
       kind: replacementId ? 'parent-link-replaced' : 'parent-unlinked',
-      subjectId: uid, name: applicant.displayName,
-      relatedId: studentId, relatedName: studentName(student.displayName, student.preferredName),
-      ...(replacementId && nextStudent && {
-        replacementId, replacementName: studentName(nextStudent.displayName, nextStudent.preferredName),
-      }),
+      subjectId: uid,
+      name: applicant.displayName,
+      relatedId: studentId,
+      relatedName: studentName(student.displayName, student.preferredName),
+      ...(replacementId &&
+        nextStudent && {
+          replacementId,
+          replacementName: studentName(
+            nextStudent.displayName,
+            nextStudent.preferredName,
+          ),
+        }),
     });
   });
 }

@@ -66,20 +66,23 @@ export async function saveSchoolPickupLocation(
     if (current && samePickupLocation(current, location)) return;
     transaction.set(reference, location);
     writeManagementActivity(transaction, school, actorUid, {
-      kind: 'pickup-address-saved', subjectId: 'pickup',
+      kind: 'pickup-address-saved',
+      subjectId: 'pickup',
     });
   });
 }
 
 function samePickupLocation(current: DocumentData, expected: PickupLocation) {
-  return current.address === expected.address &&
+  return (
+    current.address === expected.address &&
     current.mapConfirmed === expected.mapConfirmed &&
     current.coordinates?.latitude === expected.coordinates?.latitude &&
     current.coordinates?.longitude === expected.coordinates?.longitude &&
     current.addressFields?.street === expected.addressFields?.street &&
     current.addressFields?.city === expected.addressFields?.city &&
     current.addressFields?.state === expected.addressFields?.state &&
-    current.addressFields?.postalCode === expected.addressFields?.postalCode;
+    current.addressFields?.postalCode === expected.addressFields?.postalCode
+  );
 }
 
 export async function deleteSchoolPickupLocation(
@@ -96,7 +99,8 @@ export async function deleteSchoolPickupLocation(
       throw new Error('The pickup address changed.');
     transaction.delete(reference);
     writeManagementActivity(transaction, school, actorUid, {
-      kind: 'pickup-address-deleted', subjectId: 'pickup',
+      kind: 'pickup-address-deleted',
+      subjectId: 'pickup',
     });
   });
 }

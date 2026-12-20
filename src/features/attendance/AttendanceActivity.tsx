@@ -23,6 +23,7 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
   'student-deactivated': ['Student deactivated', '学生停用'],
   'student-restored': ['Student restored', '学生恢复'],
   'student-renamed': ['Student renamed', '学生改名'],
+  'student-program-changed': ['Student program changed', '更改学生班型'],
   'student-deleted': [
     'Graduate deleted after 10 years',
     '删除毕业满 10 年的学员',
@@ -38,6 +39,11 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
   'pickup-address-saved': ['Pickup address updated', '更新园所接领地址'],
   'pickup-address-deleted': ['Pickup address removed', '删除园所接领地址'],
   'school-hours-saved': ['School hours updated', '更新开关园时间'],
+  'school-calendar-saved': [
+    'Closure days or programs updated',
+    '更新闭园日或班型',
+  ],
+  'school-renamed': ['School name updated', '修改园所名称'],
 };
 
 type ActivityFilter =

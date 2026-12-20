@@ -324,15 +324,24 @@ export async function updateTeacher(
       transaction.delete(roster);
       if (data.accessAccount === true) transaction.delete(member);
       writeManagementActivity(transaction, school, actorUid, {
-        kind: 'teacher-deleted', subjectId: teacherId, name: data.displayName,
+        kind: 'teacher-deleted',
+        subjectId: teacherId,
+        name: data.displayName,
       });
     } else {
-      if ('displayName' in change && change.displayName === data.displayName) return;
-      if ('active' in change && change.active === (data.active !== false)) return;
+      if ('displayName' in change && change.displayName === data.displayName)
+        return;
+      if ('active' in change && change.active === (data.active !== false))
+        return;
       transaction.update(roster, change);
       if (data.accessAccount === true) transaction.update(member, change);
       writeManagementActivity(transaction, school, actorUid, {
-        kind: 'displayName' in change ? 'teacher-renamed' : change.active ? 'teacher-restored' : 'teacher-deactivated',
+        kind:
+          'displayName' in change
+            ? 'teacher-renamed'
+            : change.active
+              ? 'teacher-restored'
+              : 'teacher-deactivated',
         subjectId: teacherId,
         name: 'displayName' in change ? change.displayName : data.displayName,
         ...('displayName' in change && { previousName: data.displayName }),

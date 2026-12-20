@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { emptyCalendar } from '../../src/features/admin/schoolCalendar';
 import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
@@ -10,6 +11,7 @@ import {
   getDocFromServer,
   getDocsFromServer,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -37,6 +39,8 @@ import {
   saveOpeningTime,
   watchOpeningTime,
 } from '../../src/features/admin/schoolOpeningTime';
+import { writeManagementActivity } from '../../src/features/admin/managementActivity';
+import { updateTeacher } from '../../src/features/admin/teacherAccess';
 import {
   createStudent,
   renameStudent,
@@ -1353,9 +1357,13 @@ test('only an active school administrator may save the parent-visible pickup add
       .firestore();
   const setting = (role: string) =>
     doc(db(role), 'schools', schoolId, 'settings', 'pickup');
-  await setDoc(setting('ADMIN'), {
-    address: '123 Synthetic Street\nExample City',
-  });
+  await saveSchoolPickupLocation(
+    doc(db('ADMIN'), 'schools', schoolId),
+    'ADMIN',
+    {
+      address: '123 Synthetic Street\nExample City',
+    },
+  );
 
   expect((await getDocFromServer(setting('PARENT'))).data()).toEqual({
     address: '123 Synthetic Street\nExample City',
@@ -1546,7 +1554,7 @@ test('only the school administrator edits the pickup location and the approved p
       postalCode: 'unknown',
     },
   };
-  await setDoc(pickupSetting('ADMIN'), original);
+  await saveSchoolPickupLocation(adminSchool, 'ADMIN', original);
   const updates = vi.fn();
   const errors = vi.fn();
   const stop = watchSchoolPickupLocation(schoolFor('PARENT'), updates, errors);
@@ -1656,7 +1664,18 @@ test('only an active school administrator can add and list teacher roster names 
   const roster = (uid: string) =>
     collection(db(uid), 'schools', schoolId, 'teacherRoster');
   const teacher = doc(roster('ADMIN'), 'sample-teacher');
-  await setDoc(teacher, { displayName: 'Sample Teacher' });
+  const adminSchool = doc(teacher.firestore, 'schools', schoolId);
+  await expect(
+    setDoc(teacher, { displayName: 'Sample Teacher' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await runTransaction(teacher.firestore, async (transaction) => {
+    transaction.set(teacher, { displayName: 'Sample Teacher' });
+    writeManagementActivity(transaction, adminSchool, 'ADMIN', {
+      kind: 'teacher-added',
+      subjectId: teacher.id,
+      name: 'Sample Teacher',
+    });
+  });
   expect((await getDocFromServer(teacher)).data()).toEqual({
     displayName: 'Sample Teacher',
   });
@@ -1717,9 +1736,11 @@ test('only an active school administrator can add and list teacher roster names 
       code: 'permission-denied',
     });
   }
-  await updateDoc(teacher, { displayName: 'Changed' });
+  await updateTeacher(adminSchool, 'ADMIN', teacher.id, {
+    displayName: 'Changed',
+  });
   expect((await getDocFromServer(teacher)).data()?.displayName).toBe('Changed');
-  await deleteDoc(teacher);
+  await updateTeacher(adminSchool, 'ADMIN', teacher.id, 'delete');
   expect((await getDocFromServer(teacher)).exists()).toBe(false);
   await expect(
     setDoc(doc(db('ADMIN'), 'schools', schoolId, 'members', 'sample-teacher'), {
@@ -1898,6 +1919,7 @@ test('school hours are validated and restrict teacher check-ins but not administ
       expect(legacyUpdates).toHaveBeenLastCalledWith({
         openingTime: '23:59',
         closingTime: '',
+        calendar: emptyCalendar,
       }),
     );
     await saveAttendance(
@@ -1930,9 +1952,19 @@ test('school hours are validated and restrict teacher check-ins but not administ
   const errors = vi.fn();
   const stop = watchOpeningTime(adminSchool, updates, errors);
   try {
-    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(allowed));
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith({
+        ...allowed,
+        calendar: emptyCalendar,
+      }),
+    );
     await saveOpeningTime(adminSchool, 'ADMIN', closed);
-    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(closed));
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith({
+        ...closed,
+        calendar: emptyCalendar,
+      }),
+    );
     expect(errors).not.toHaveBeenCalled();
   } finally {
     stop();

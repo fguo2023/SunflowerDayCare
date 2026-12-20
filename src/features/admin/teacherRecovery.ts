@@ -54,7 +54,9 @@ export async function verifyTeacherRecovery(
       verifiedAt: serverTimestamp(),
     });
     writeManagementActivity(transaction, school, reviewerUid, {
-      kind: 'teacher-deactivated', subjectId: teacherUid, name: teacher.data()!.displayName,
+      kind: 'teacher-deactivated',
+      subjectId: teacherUid,
+      name: teacher.data()!.displayName,
     });
   });
 }
@@ -90,7 +92,9 @@ export async function completeTeacherRecovery(
       completedBy: reviewerUid,
     });
     writeManagementActivity(transaction, school, reviewerUid, {
-      kind: 'teacher-restored', subjectId: data.teacherUid, name: teacher.data()!.displayName,
+      kind: 'teacher-restored',
+      subjectId: data.teacherUid,
+      name: teacher.data()!.displayName,
     });
   });
 }
