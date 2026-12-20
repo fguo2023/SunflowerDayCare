@@ -10,15 +10,10 @@ import { useCallback, useState } from 'react';
 import { attendanceArchiveEnabled } from '../../config/firebaseEmulator';
 import { AttendanceHistory } from './AttendanceHistory';
 import { AttendanceArchiveCorrections } from './AttendanceArchiveCorrections';
+import { earliestAttendanceDay } from './attendanceReport';
 import { useSchoolDay } from './useSchoolDay';
 import type { DemoAttendance, DemoAttendanceByDay } from './demoAttendance';
 import type { SchoolStudent } from './useStudentRoster';
-
-function daysBefore(day: string, count: number) {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - count);
-  return date.toISOString().slice(0, 10);
-}
 
 export async function loadAttendanceMonth(
   school: DocumentReference,
@@ -26,7 +21,7 @@ export async function loadAttendanceMonth(
   today: string,
   includeCorrections = true,
 ): Promise<DemoAttendanceByDay> {
-  const minimumDay = daysBefore(today, 364);
+  const minimumDay = earliestAttendanceDay(today);
   const first = new Date(`${month}-01T00:00:00Z`);
   const dates: string[] = [];
   while (first.toISOString().slice(0, 7) === month) {
@@ -119,7 +114,7 @@ export function EmulatorAttendanceReports({
   actorUid: string;
 }) {
   const today = useSchoolDay();
-  const minimumDay = daysBefore(today, 364);
+  const minimumDay = earliestAttendanceDay(today);
   const [revision, setRevision] = useState(0);
   const loadMonth = useCallback(
     (month: string) =>

@@ -15,6 +15,7 @@ import { SchoolSettings } from '../features/admin/SchoolSettings';
 import { OpeningTimeSettings } from '../features/admin/OpeningTimeSettings';
 import { isWithinSchoolHours } from '../features/admin/openingTime';
 import { AttendanceDisplay } from '../features/attendance/AttendanceDisplay';
+import { AttendanceActivity } from '../features/attendance/AttendanceActivity';
 import { AttendanceHistory } from '../features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../features/attendance/TeacherAttendance';
@@ -124,7 +125,13 @@ function DemoApp({
     'pickup',
   );
   const [adminTab, setAdminTab] = useState<
-    'pickup' | 'attendance' | 'directory' | 'access' | 'settings' | 'reports'
+    | 'pickup'
+    | 'attendance'
+    | 'activity'
+    | 'directory'
+    | 'access'
+    | 'settings'
+    | 'reports'
   >('pickup');
   const [attendance, updateAttendance, attendanceByDay, archiveUnavailable] =
     useDemoAttendance(
@@ -719,6 +726,10 @@ function DemoApp({
                           { id: 'pickup', label: t('Pickup', '接领队列') },
                           { id: 'attendance', label: t('Attendance', '考勤') },
                           {
+                            id: 'activity',
+                            label: t('Activity log', '操作记录'),
+                          },
+                          {
                             id: 'directory',
                             label: t('Directory', '人员名册'),
                           },
@@ -755,6 +766,13 @@ function DemoApp({
                           onResetToday={resetToday}
                         />
                       </div>
+                      {adminTab === 'activity' && (
+                        <AttendanceActivity
+                          today={schoolDay}
+                          attendanceByDay={attendanceByDay}
+                          students={students}
+                        />
+                      )}
                       <div hidden={adminTab !== 'directory'}>
                         {directoryView}
                       </div>

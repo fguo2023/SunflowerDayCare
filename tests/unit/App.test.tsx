@@ -16,6 +16,7 @@ import {
   validSchoolHours,
 } from '../../src/features/admin/openingTime';
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
+import { AttendanceActivity } from '../../src/features/attendance/AttendanceActivity';
 import { AttendanceHistory } from '../../src/features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
@@ -546,6 +547,40 @@ test('exposes daily history only on the local admin route', () => {
     expect(renderRoute(route)).not.toContain('attendance-summary');
     expect(renderRoute(route)).not.toContain('attendance-chart');
     expect(renderRoute(route)).not.toContain('Export PDF');
+  }
+});
+
+test('shows the admin activity log with available punch times in newest-first order', () => {
+  const date = '2026-12-17';
+  const first = Date.parse(`${date}T17:00:00Z`);
+  const mid = Date.parse(`${date}T19:00:00Z`);
+  const latest = Date.parse(`${date}T20:00:00Z`);
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendanceActivity
+        today={date}
+        students={[{ id: 'sample', name: 'Sample Student' }]}
+        attendanceByDay={{
+          [date]: {
+            sample: {
+              firstClockInAt: first,
+              clockInAt: latest,
+              lastClockOutAt: mid,
+            },
+          },
+        }}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('操作记录');
+  expect(markup).toContain('搜索学生姓名');
+  expect(
+    [...markup.matchAll(/datetime="([^"]+)"/g)].map((match) => match[1]),
+  ).toEqual([latest, mid, first].map((time) => new Date(time).toISOString()));
+  expect(markup).toContain('Sample Student');
+  expect(renderRoute('/admin')).toContain('Activity log');
+  for (const route of ['/parent', '/teacher', '/display', '/test']) {
+    expect(renderRoute(route)).not.toContain('Activity log');
   }
 });
 

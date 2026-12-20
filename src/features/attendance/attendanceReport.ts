@@ -29,6 +29,12 @@ export function monthStart(month: string) {
   return new Date(`${month}-01T00:00:00Z`);
 }
 
+export function earliestAttendanceDay(today: string) {
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 364);
+  return date.toISOString().slice(0, 10);
+}
+
 export function adjacentMonth(month: string, offset: number) {
   const date = monthStart(month);
   date.setUTCMonth(date.getUTCMonth() + offset);

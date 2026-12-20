@@ -26,6 +26,7 @@ import {
   watchDisplayClockOuts,
 } from '../../src/features/attendance/firebaseAttendance';
 import { loadAttendanceMonth } from '../../src/features/attendance/EmulatorAttendanceReports';
+import { watchAttendanceActivity } from '../../src/features/attendance/firebaseAttendanceActivity';
 import { saveAttendanceCorrection } from '../../src/features/attendance/AttendanceArchiveCorrections';
 import {
   deleteSchoolPickupLocation,
@@ -1330,6 +1331,149 @@ test('only an active school administrator may save the parent-visible pickup add
       doc(db('ADMIN'), 'schools', 'another-school', 'settings', 'pickup'),
     ),
   ).rejects.toMatchObject({ code: 'permission-denied' });
+});
+
+test('the admin activity log combines live punches and saved history within the school', async () => {
+  const activitySchool = 'activity-school';
+  const studentId = 'activity-student';
+  const previous = new Date(`${day}T00:00:00Z`);
+  previous.setUTCDate(previous.getUTCDate() - 1);
+  const yesterday = previous.toISOString().slice(0, 10);
+  const oldCheckIn = Date.parse(`${yesterday}T17:00:00Z`);
+  const oldClockOut = oldCheckIn + 3_600_000;
+  const oldReset = oldCheckIn + 1_800_000;
+  const oldCorrection = oldCheckIn + 7_200_000;
+  const oldArchive = oldCheckIn + 10_800_000;
+  const reference = (uid: string) =>
+    doc(
+      environment
+        .authenticatedContext(uid, { email_verified: true })
+        .firestore(),
+      'schools',
+      activitySchool,
+    );
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const school = doc(db, 'schools', activitySchool);
+    const batch = writeBatch(db);
+    batch.set(school, { active: true });
+    for (const role of ['ADMIN', 'TEACHER', 'PARENT', 'DISPLAY']) {
+      batch.set(doc(school, 'members', role), { role, active: true });
+    }
+    batch.set(doc(school, 'students', studentId), {
+      displayName: 'Sample Activity',
+      active: true,
+    });
+    batch.set(doc(school, 'displayRoster', studentId), {
+      label: 'Sample A.',
+      active: true,
+    });
+    const originalPunch = {
+      firstClockInAt: Timestamp.fromMillis(oldCheckIn),
+      clockInAt: Timestamp.fromMillis(oldCheckIn),
+      clockOutAt: null,
+    };
+    batch.set(doc(school, 'attendanceDays', yesterday, 'records', studentId), {
+      ...originalPunch,
+      clockOutAt: Timestamp.fromMillis(oldClockOut),
+    });
+    const archive = doc(school, 'attendanceArchives', yesterday);
+    batch.set(archive, { scheduledAt: Timestamp.fromMillis(oldArchive) });
+    const recordId = `g0_${studentId}`;
+    batch.set(doc(archive, 'records', recordId), {
+      ...originalPunch,
+      studentId,
+      generation: 0,
+      archiveSource: 'manual-reset',
+      archivedAt: Timestamp.fromMillis(oldReset),
+    });
+    batch.set(doc(archive, 'corrections', recordId), {
+      clockOutAt: Timestamp.fromMillis(oldClockOut),
+      recordedAt: Timestamp.fromMillis(oldCorrection),
+    });
+    await batch.commit();
+  });
+
+  const adminSchool = reference('ADMIN');
+  const history = vi.fn();
+  const live = vi.fn();
+  const errors = vi.fn();
+  const stopHistory = watchAttendanceActivity(
+    adminSchool,
+    yesterday,
+    history,
+    errors,
+  );
+  const stopLive = watchAttendanceActivity(adminSchool, day, live, errors);
+  try {
+    await vi.waitFor(
+      () =>
+        expect(history).toHaveBeenLastCalledWith([
+          { kind: 'archive', at: oldArchive },
+          { kind: 'correction', at: oldCorrection, studentId },
+          { kind: 'clock-out', at: oldClockOut, studentId },
+          { kind: 'reset', at: oldReset },
+          { kind: 'check-in', at: oldCheckIn, studentId },
+        ]),
+      { timeout: 5000 },
+    );
+    await vi.waitFor(() => expect(live).toHaveBeenLastCalledWith([]), {
+      timeout: 5000,
+    });
+    await saveAttendance(adminSchool, day, studentId, 'in', undefined, 'ADMIN');
+    const dailyRecord = doc(
+      adminSchool,
+      'attendanceDays',
+      day,
+      'records',
+      studentId,
+    );
+    const checkIn = (await getDocFromServer(dailyRecord))
+      .data()
+      ?.clockInAt.toMillis();
+    await vi.waitFor(() =>
+      expect(live).toHaveBeenLastCalledWith([
+        { kind: 'check-in', at: checkIn, studentId },
+      ]),
+    );
+    await saveAttendance(
+      adminSchool,
+      day,
+      studentId,
+      'out',
+      { clockInAt: checkIn },
+      'ADMIN',
+    );
+    const clockOut = (await getDocFromServer(dailyRecord))
+      .data()
+      ?.clockOutAt.toMillis();
+    await vi.waitFor(() =>
+      expect(live).toHaveBeenLastCalledWith([
+        { kind: 'clock-out', at: clockOut, studentId },
+        { kind: 'check-in', at: checkIn, studentId },
+      ]),
+    );
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    stopLive();
+    stopHistory();
+  }
+
+  for (const uid of ['TEACHER', 'PARENT', 'DISPLAY', 'OTHER_ADMIN']) {
+    const activity = vi.fn();
+    const denied = vi.fn();
+    const stop = watchAttendanceActivity(reference(uid), day, activity, denied);
+    try {
+      await vi.waitFor(() => expect(denied).toHaveBeenCalled(), {
+        timeout: 5000,
+      });
+      expect(
+        activity.mock.calls.every(([events]) => events === undefined),
+      ).toBe(true);
+    } finally {
+      stop();
+    }
+  }
 });
 
 test('only the school administrator edits the pickup location and the approved parent receives updates', async () => {

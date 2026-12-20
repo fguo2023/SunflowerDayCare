@@ -994,6 +994,33 @@ a.secondary-button:hover {
   justify-self: start;
 }
 
+.attendance-activity-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.65rem;
+}
+
+.attendance-activity-row {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr);
+  gap: 0.6rem;
+  padding-block-start: 0.65rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.attendance-activity-row time {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.attendance-activity-row div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
 .attendance-summary-header {
   display: flex;
   flex-wrap: wrap;

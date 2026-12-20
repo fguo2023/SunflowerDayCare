@@ -6,7 +6,10 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import { EmulatorAttendance } from '../attendance/EmulatorAttendance';
+import { AttendanceActivity } from '../attendance/AttendanceActivity';
 import { EmulatorAttendanceReports } from '../attendance/EmulatorAttendanceReports';
+import { watchAttendanceActivity } from '../attendance/firebaseAttendanceActivity';
+import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
   useStudentRoster,
   type SchoolStudent as Student,
@@ -40,6 +43,7 @@ import { saveOpeningTime, watchOpeningTime } from './schoolOpeningTime';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
+const watchActivityDay = watchAttendanceActivity.bind(null, school);
 type Application = {
   uid: string;
   displayName: string;
@@ -63,9 +67,11 @@ function Approvals({
   email: string;
 }) {
   const { t } = useLocale();
+  const today = useSchoolDay();
   const [view, setView] = useState<
     | 'pickup'
     | 'attendance'
+    | 'activity'
     | 'students'
     | 'teachers'
     | 'pending'
@@ -143,6 +149,7 @@ function Approvals({
         items={[
           { id: 'pickup', label: t('Pickup', '接领队列') },
           { id: 'attendance', label: t('Attendance', '考勤') },
+          { id: 'activity', label: t('Activity log', '操作记录') },
           { id: 'students', label: t('Students', '学生名册') },
           { id: 'teachers', label: t('Teachers', '教师名单') },
           { id: 'pending', label: t('Pending parents', '待关联家长') },
@@ -161,6 +168,13 @@ function Approvals({
           adminView={view === 'attendance' ? 'attendance' : 'pickup'}
         />
       </div>
+      {view === 'activity' && (
+        <AttendanceActivity
+          today={today}
+          students={students}
+          watchDay={watchActivityDay}
+        />
+      )}
       <div hidden={view !== 'students'}>
         <StudentRoster students={students} />
       </div>
