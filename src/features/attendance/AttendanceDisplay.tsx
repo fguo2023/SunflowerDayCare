@@ -1,6 +1,12 @@
 import { DeviceClock } from '../../app/DeviceClock';
 import type { ReactNode } from 'react';
-import { ClockFormatToggle, LanguageToggle, useLocale } from '../../app/locale';
+import {
+  ClockFormatToggle,
+  ClockSecondsToggle,
+  DisplayThemeToggle,
+  LanguageToggle,
+  useLocale,
+} from '../../app/locale';
 import type { ArrivalChimeStatus } from '../pickup/arrivalChime';
 import type { ArrivalSpeechStatus } from '../pickup/arrivalSpeech';
 import { SchoolTime } from '../pickup/SchoolTime';
@@ -11,6 +17,7 @@ import {
 import { usePickupClock } from '../pickup/usePickupClock';
 import { attendanceGroups, buildAttendanceRoster } from './attendanceRoster';
 import type { DemoAttendance } from './demoAttendance';
+import type { DisplayAttendanceTimes } from './firebaseAttendance';
 
 export type DisplayChild = { id: string; displayName: string };
 
@@ -20,7 +27,7 @@ export function AttendanceDisplay({
   arrivals,
   upcoming,
   embedded = false,
-  lastClockOuts,
+  attendanceTimes,
   confirmedAttendance,
   syncStatus,
   staleSince,
@@ -38,7 +45,7 @@ export function AttendanceDisplay({
   }[];
   upcoming: { child: DisplayChild; expectedAt: Date }[];
   embedded?: boolean;
-  lastClockOuts?: ReadonlyMap<string, number>;
+  attendanceTimes?: ReadonlyMap<string, DisplayAttendanceTimes>;
   confirmedAttendance?: ReadonlySet<string>;
   syncStatus?: 'loading' | 'failed';
   /** When set, the connection was lost at about this time and the board may be out of date. */
@@ -48,7 +55,7 @@ export function AttendanceDisplay({
   speech?: { status: ArrivalSpeechStatus; onToggle: () => void };
   renderAbsentName?: (child: DisplayChild) => ReactNode;
 }) {
-  const { t, localize } = useLocale();
+  const { t, localize, displayClockSeconds, displayTheme } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
   const now = usePickupClock();
   const confirmed = (child: DisplayChild) =>
@@ -63,9 +70,13 @@ export function AttendanceDisplay({
       now,
     );
   const lastClockOutFor = (id: string) =>
-    lastClockOuts === undefined
+    attendanceTimes === undefined
       ? (records[id]?.clockOut?.at ?? records[id]?.lastClockOutAt)
-      : lastClockOuts.get(id);
+      : attendanceTimes.get(id)?.clockOutAt;
+  const latestClockInFor = (id: string) =>
+    attendanceTimes === undefined
+      ? records[id]?.clockInAt
+      : attendanceTimes.get(id)?.clockInAt;
   const absentStudents = byStatus.notArrived.filter(
     ({ id }) =>
       !arrivalsByChild.has(id) &&
@@ -79,6 +90,7 @@ export function AttendanceDisplay({
   return (
     <section
       className="tv-attendance"
+      data-theme={embedded ? 'light' : displayTheme}
       aria-labelledby="tv-attendance-heading"
       data-stale={staleSince !== undefined || undefined}
     >
@@ -86,7 +98,7 @@ export function AttendanceDisplay({
         <Heading id="tv-attendance-heading">
           {embedded ? t('TV attendance', '电视考勤') : t('Attendance', '考勤')}
         </Heading>
-        <DeviceClock />
+        <DeviceClock showSeconds={displayClockSeconds} />
         <ul
           className="tv-attendance-counts"
           role="list"
@@ -167,6 +179,8 @@ export function AttendanceDisplay({
               </button>
             )}
             <ClockFormatToggle />
+            <ClockSecondsToggle />
+            <DisplayThemeToggle />
             <LanguageToggle />
           </div>
         )}
@@ -234,19 +248,33 @@ export function AttendanceDisplay({
                 ? pickupSecondsRemaining(expectedAt, now)
                 : 0;
               const lastClockOut = lastClockOutFor(id);
+              const latestClockIn = latestClockInFor(id);
               return (
                 <li className="tv-student" data-status={key} key={id}>
                   <strong className="tv-student-name">{displayName}</strong>
-                  <p className="tv-student-status">
-                    {localize(label)}
-                    {key === 'pickedUp' && ` · ${t('Clocked out', '已签退')}`}
-                  </p>
-                  {lastClockOut !== undefined && (
+                  <div className="tv-attendance-info">
                     <p className="tv-student-status">
-                      {t('Last clock-out', '最后签退')}{' '}
-                      <SchoolTime at={lastClockOut} shortZone />
+                      {localize(label)}
+                      {key === 'pickedUp' && ` · ${t('Clocked out', '已签退')}`}
                     </p>
-                  )}
+                    {(latestClockIn !== undefined ||
+                      lastClockOut !== undefined) && (
+                      <div className="tv-attendance-times">
+                        {latestClockIn !== undefined && (
+                          <span>
+                            {t('Latest check-in', '最新签到')}{' '}
+                            <SchoolTime at={latestClockIn} shortZone />
+                          </span>
+                        )}
+                        {lastClockOut !== undefined && (
+                          <span>
+                            {t('Last clock-out', '最后签退')}{' '}
+                            <SchoolTime at={lastClockOut} shortZone />
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                   {reportedAt !== undefined ? (
                     <div className="tv-pickup-detail tv-pickup-arrival">
                       <SchoolTime at={reportedAt} shortZone />
@@ -296,7 +324,7 @@ export function AttendanceDisplay({
           {waiting.map(({ id, displayName }) => (
             <li className="tv-student" data-status="loading" key={id}>
               <strong className="tv-student-name">{displayName}</strong>
-              <p className="tv-student-status">
+              <p className="tv-student-status tv-attendance-info">
                 {t('Attendance pending', '考勤待同步')}
               </p>
             </li>

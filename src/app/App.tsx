@@ -6,6 +6,7 @@ import {
   authorizedDemoStudentIds,
   createDemoDirectory,
   demoParents,
+  directoryName,
   saveDirectoryEntry,
   updateDirectoryStatus,
   type DirectoryDetails,
@@ -16,6 +17,8 @@ import { OpeningTimeSettings } from '../features/admin/OpeningTimeSettings';
 import { isWithinSchoolHours } from '../features/admin/openingTime';
 import { AttendanceDisplay } from '../features/attendance/AttendanceDisplay';
 import { AttendanceActivity } from '../features/attendance/AttendanceActivity';
+import type { AttendanceActivityEvent } from '../features/attendance/attendanceActivityEvents';
+import type { ManagementActivityDetails } from '../features/admin/managementActivity';
 import { AttendanceHistory } from '../features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../features/attendance/TeacherAttendance';
@@ -99,6 +102,9 @@ function DemoApp({
   const { t } = useLocale();
   const isDisplay = useMatch('/display') !== null;
   const isAdmin = useMatch('/admin') !== null;
+  const isTeacher = useMatch('/teacher') !== null;
+  const page = useMatch('/:page')?.params.page?.toLowerCase();
+  const isParent = page === 'parent' || page === 'login' || page === 'profile';
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
   const { version: resetVersion, resetToday } = useDemoDayReset(
@@ -148,6 +154,9 @@ function DemoApp({
       isTest ? 'test' : 'preview',
     ),
   );
+  const [managementEvents, setManagementEvents] = useState<AttendanceActivityEvent[]>([]);
+  const [graduatedStudentIds, setGraduatedStudentIds] = useState<Set<string>>(() => new Set());
+  const nextManagementEvent = useRef(1);
   const [parentProfiles, setParentProfiles] = useState<
     Record<string, ParentProfileDetails | undefined>
   >({});
@@ -279,15 +288,47 @@ function DemoApp({
     clockOut(childId, makeUpCheckIn);
   }
 
+  function recordDemoManagement(details: ManagementActivityDetails) {
+    const event: AttendanceActivityEvent = {
+      kind: details.kind, at: Date.now(),
+      management: { ...details, id: String(nextManagementEvent.current++), actorUid: 'demo-admin' },
+    };
+    setManagementEvents((current) => [...current, event]);
+  }
+
   function savePerson(
     details: DirectoryDetails,
     id = `demo-entry-${nextDirectoryId.current++}`,
   ) {
+    const before = directory.find((entry) => entry.id === id);
+    if (details.role !== 'parent') {
+      const name = directoryName(details);
+      const previousName = before && directoryName(before);
+      if (!before || previousName !== name) {
+        recordDemoManagement({
+          kind: details.role === 'student' ? (before ? 'student-renamed' : 'student-enrolled') : (before ? 'teacher-renamed' : 'teacher-added'),
+          subjectId: id, name, ...(previousName && { previousName }),
+        });
+      }
+    }
     setDirectory((current) => saveDirectoryEntry(current, id, details));
     return id;
   }
 
-  function changePersonStatus(id: string, active: boolean) {
+  function changePersonStatus(id: string, active: boolean, graduated = false) {
+    const before = directory.find((entry) => entry.id === id);
+    if (before && before.active !== active && before.role !== 'parent') {
+      recordDemoManagement({
+        kind: before.role === 'student' ? (active ? 'student-restored' : graduated ? 'student-graduated' : 'student-deactivated') : (active ? 'teacher-restored' : 'teacher-deactivated'),
+        subjectId: id, name: directoryName(before),
+      });
+    }
+    if (graduated || active) setGraduatedStudentIds((current) => {
+      const updated = new Set(current);
+      if (graduated) updated.add(id);
+      else updated.delete(id);
+      return updated;
+    });
     setDirectory((current) => updateDirectoryStatus(current, id, active));
     if (active || !studentsById.has(id)) return;
 
@@ -613,11 +654,22 @@ function DemoApp({
       directory={directory}
       onSave={savePerson}
       onStatusChange={changePersonStatus}
+      graduatedStudentIds={graduatedStudentIds}
     />
   );
 
   return (
-    <div className={isAdmin ? 'app-shell admin-shell' : 'app-shell'}>
+    <div
+      className={
+        isAdmin
+          ? 'app-shell admin-shell'
+          : isTeacher
+            ? 'app-shell teacher-shell'
+            : isParent
+              ? 'app-shell parent-shell'
+              : 'app-shell'
+      }
+    >
       <a className="skip-link" href="#main-content">
         {t('Skip to content', '跳转到主要内容')}
       </a>
@@ -739,22 +791,22 @@ function DemoApp({
                         active={adminTab}
                         onChange={setAdminTab}
                         items={[
-                          { id: 'pickup', label: t('Pickup', '接领队列') },
                           { id: 'attendance', label: t('Attendance', '考勤') },
-                          {
-                            id: 'activity',
-                            label: t('Activity log', '操作记录'),
-                          },
+                          { id: 'pickup', label: t('Pickup', '接领队列') },
                           {
                             id: 'directory',
                             label: t('Directory', '人员名册'),
                           },
-                          { id: 'access', label: t('Role access', '各端入口') },
                           {
                             id: 'settings',
                             label: t('School settings', '园所设置'),
                           },
                           { id: 'reports', label: t('Reports', '出勤报表') },
+                          {
+                            id: 'activity',
+                            label: t('Activity log', '操作记录'),
+                          },
+                          { id: 'access', label: t('Role access', '各端入口') },
                         ]}
                       />
                       <div hidden={adminTab !== 'pickup'}>
@@ -787,6 +839,8 @@ function DemoApp({
                           today={schoolDay}
                           attendanceByDay={attendanceByDay}
                           students={students}
+                          managementEvents={managementEvents}
+                          viewerUid="demo-admin"
                         />
                       )}
                       <div hidden={adminTab !== 'directory'}>
@@ -798,12 +852,12 @@ function DemoApp({
                       <div hidden={adminTab !== 'settings'}>
                         <SchoolSettings
                           location={pickupLocation}
-                          onSave={setPickupLocation}
-                          onDelete={() => setPickupLocation({ address: '' })}
+                          onSave={(location) => {setPickupLocation(location); recordDemoManagement({kind:'pickup-address-saved', subjectId:'pickup'});}}
+                          onDelete={() => {setPickupLocation({ address: '' }); recordDemoManagement({kind:'pickup-address-deleted', subjectId:'pickup'});}}
                         />
                         <OpeningTimeSettings
                           hours={schoolHours}
-                          onSave={setSchoolHours}
+                          onSave={(hours) => {setSchoolHours(hours); recordDemoManagement({kind:'school-hours-saved', subjectId:'opening'});}}
                         />
                       </div>
                       <div hidden={adminTab !== 'reports'}>

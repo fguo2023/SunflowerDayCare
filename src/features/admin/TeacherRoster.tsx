@@ -106,7 +106,7 @@ export function TeacherRoster({
     setUpdating(true);
     setUpdateStatus(undefined);
     try {
-      await updateTeacher(school, id, change);
+      await updateTeacher(school, reviewerUid, id, change);
       setEditing(undefined);
       setAction(undefined);
       setUpdateStatus('saved');
@@ -172,6 +172,7 @@ export function TeacherRoster({
             try {
               const result = await createTeacherAccount(
                 school,
+                reviewerUid,
                 displayName,
                 username,
               );
@@ -300,7 +301,11 @@ export function TeacherRoster({
               '离开此页面后将无法再次查看此密码。',
             )}
           </p>
-          <button type="button" onClick={() => setIssued(undefined)}>
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => setIssued(undefined)}
+          >
             {t('I have recorded the password', '我已记下密码')}
           </button>
           {issued.signOutFailed && (
@@ -425,16 +430,23 @@ export function TeacherRoster({
                         }
                       />
                     </label>
-                    <button type="submit" disabled={updating}>
-                      {t('Save', '保存')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={updating}
-                      onClick={() => setEditing(undefined)}
-                    >
-                      {t('Cancel', '取消')}
-                    </button>
+                    <div className="confirm-actions">
+                      <button
+                        className="primary-button"
+                        type="submit"
+                        disabled={updating}
+                      >
+                        {t('Save', '保存')}
+                      </button>
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={updating}
+                        onClick={() => setEditing(undefined)}
+                      >
+                        {t('Cancel', '取消')}
+                      </button>
+                    </div>
                   </form>
                 )}
                 {action?.id === teacher.id && (
@@ -460,27 +472,31 @@ export function TeacherRoster({
                               '停用该教师的访问权限？',
                             )}
                     </p>
-                    <button
-                      type="button"
-                      disabled={updating}
-                      onClick={() =>
-                        void saveTeacher(
-                          teacher.id,
-                          action.kind === 'delete'
-                            ? 'delete'
-                            : { active: action.kind === 'enable' },
-                        )
-                      }
-                    >
-                      {t('Confirm', '确认')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={updating}
-                      onClick={() => setAction(undefined)}
-                    >
-                      {t('Cancel', '取消')}
-                    </button>
+                    <div className="confirm-actions">
+                      <button
+                        className="primary-button"
+                        type="button"
+                        disabled={updating}
+                        onClick={() =>
+                          void saveTeacher(
+                            teacher.id,
+                            action.kind === 'delete'
+                              ? 'delete'
+                              : { active: action.kind === 'enable' },
+                          )
+                        }
+                      >
+                        {t('Confirm', '确认')}
+                      </button>
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={updating}
+                        onClick={() => setAction(undefined)}
+                      >
+                        {t('Cancel', '取消')}
+                      </button>
+                    </div>
                   </div>
                 )}
               </li>
@@ -601,13 +617,18 @@ function TeacherApplications({
                       '我已核验教师身份并核对申请编号。',
                     )}
                   </label>
-                  <div className="board-links">
-                    <button type="submit" disabled={busy}>
+                  <div className="confirm-actions">
+                    <button
+                      className="primary-button"
+                      type="submit"
+                      disabled={busy}
+                    >
                       {busy
                         ? t('Approving…', '正在批准…')
                         : t('Confirm approval', '确认批准')}
                     </button>
                     <button
+                      className="secondary-button"
                       type="button"
                       disabled={busy}
                       onClick={() => setSelected(undefined)}
@@ -618,6 +639,7 @@ function TeacherApplications({
                 </form>
               ) : (
                 <button
+                  className="secondary-button"
                   type="button"
                   disabled={busy}
                   onClick={() => {

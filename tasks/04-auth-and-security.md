@@ -26,6 +26,7 @@
 
 ## 验证
 
+- 家长注册在创建账号前逐项提示空值、无效邮箱、不完整电话和短密码；修正后自动更新，明确的账号服务邮箱或密码错误也显示在对应字段。独立模拟器和浏览器使用合成数据验证错误提示、已有账号的中性失败提示及正常注册申请；不改变服务端规则或权限。
 - 本机密码重置入口完成后，`npm run lint`、`npm run typecheck`、`npm test`（73 项）、`npm run format:check` 和 `npm run build` 通过。隔离 Auth 模拟器通过重置密码并用新密码登录的测试；浏览器验证未知邮箱的中性提示和网络错误提示。正式邮件投递与邮箱枚举保护尚未验证。
 - `npm run lint`、`npm run typecheck`、`npm run format:check` 和 `npm run build` 均通过。标准构建生成 `dist/`，使用合成 UI 预览。
 - `npm test` 通过 63 项单元测试。`npm run firebase:verify` 通过 7 项模拟器测试，覆盖登录、资料持久化、关联、新增学生、接领状态以及拒绝未经授权的直接 SDK 请求。

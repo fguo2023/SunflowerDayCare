@@ -277,6 +277,11 @@ service cloud.firestore {
       return display.data.clockOutAt == request.time;
     }
 
+    function displayClockInAfter(schoolId, day, studentId) {
+      let display = getAfter(/databases/$(database)/documents/schools/$(schoolId)/displayClockOutDays/$(day)/records/$(studentId));
+      return display.data.clockInAt == request.resource.data.clockInAt;
+    }
+
     function approvedParent(schoolId) {
       return hasRole(schoolId, 'PARENT') && (
         request.auth.token.get('email_verified', false) == true || manuallyApproved(schoolId)
@@ -363,14 +368,148 @@ service cloud.firestore {
           joinPickupAddress(fields.state, fields.postalCode, ' '), ', ');
     }
 
+    function managementHeadPath(schoolId, actorUid) {
+      return /databases/$(database)/documents/schools/$(schoolId)/managementActivityHeads/$(actorUid);
+    }
+
+    function managementEventPath(schoolId, day, eventId) {
+      return /databases/$(database)/documents/schools/$(schoolId)/managementActivityDays/$(day)/events/$(eventId);
+    }
+
+    function managementEventAfter(schoolId) {
+      let head = getAfter(managementHeadPath(schoolId, request.auth.uid)).data;
+      return getAfter(managementEventPath(schoolId, head.day, head.eventId)).data;
+    }
+
+    function recordsManagementActivity(schoolId, kinds, subjectId) {
+      let event = managementEventAfter(schoolId);
+      return event.actorUid == request.auth.uid && event.at == request.time
+        && event.kind in kinds && event.subjectId == subjectId;
+    }
+
+    function studentManagementEvent(schoolId, event) {
+      let path = /databases/$(database)/documents/schools/$(schoolId)/students/$(event.subjectId);
+      let metadata = /databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(event.subjectId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'preferredName', 'previousName', 'previousPreferredName'])
+        && existsAfter(path)
+        && event.name == after.displayName && event.preferredName == after.get('preferredName', '')
+        && (event.kind == 'student-renamed'
+          ? (exists(path) && event.previousName == before.displayName
+            && event.previousPreferredName == before.get('preferredName', '')
+            && (event.name != event.previousName || event.preferredName != event.previousPreferredName)
+            && before.active == after.active)
+          : (!event.keys().hasAny(['previousName', 'previousPreferredName'])
+            && ((event.kind == 'student-enrolled' && !exists(path) && after.active == true)
+              || (exists(path) && before.displayName == after.displayName
+                && before.get('preferredName', '') == after.get('preferredName', '')
+                && ((before.active == true && after.active == false
+                    && (event.kind == 'student-deactivated'
+                      || (event.kind == 'student-graduated'
+                        && getAfter(metadata).data.graduatedAt == request.time)))
+                  || (before.active == false && after.active == true
+                    && event.kind == 'student-restored'
+                    && (!existsAfter(metadata) || !('graduatedAt' in getAfter(metadata).data))))))));
+    }
+
+    function teacherManagementEvent(schoolId, event) {
+      let path = /databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(event.subjectId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'previousName'])
+        && (event.kind == 'teacher-renamed'
+          ? (exists(path) && existsAfter(path) && event.previousName == before.displayName
+            && event.name == after.displayName && event.name != event.previousName
+            && before.get('active', true) == after.get('active', true))
+          : (!('previousName' in event) && (
+              (event.kind == 'teacher-added' && !exists(path) && existsAfter(path)
+                && event.name == after.displayName)
+              || (event.kind == 'teacher-deleted' && exists(path) && !existsAfter(path)
+                && event.name == before.displayName)
+              || (exists(path) && existsAfter(path) && event.name == before.displayName
+                && event.name == after.displayName
+                && ((event.kind == 'teacher-deactivated' && before.get('active', true) == true && after.active == false)
+                  || (event.kind == 'teacher-restored' && before.get('active', true) == false && after.active == true))))));
+    }
+
+    function parentManagementEvent(schoolId, event) {
+      let parent = getAfter(/databases/$(database)/documents/schools/$(schoolId)/parentApplications/$(event.subjectId)).data;
+      let student = get(/databases/$(database)/documents/schools/$(schoolId)/students/$(event.relatedId)).data;
+      let oldRef = /databases/$(database)/documents/schools/$(schoolId)/members/$(event.subjectId)/studentRefs/$(event.relatedId);
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'relatedId', 'relatedName', 'replacementId', 'replacementName'])
+        && event.name == parent.displayName && event.relatedName == preferredStudentName(student)
+        && (event.kind == 'parent-link-replaced'
+          ? (exists(oldRef) && !existsAfter(oldRef) && event.replacementId != event.relatedId
+            && replacementLinkRecorded(schoolId, event))
+          : (!event.keys().hasAny(['replacementId', 'replacementName'])
+            && ((event.kind == 'parent-linked' && !exists(oldRef) && existsAfter(oldRef))
+              || (event.kind == 'parent-unlinked' && exists(oldRef) && !existsAfter(oldRef)))));
+    }
+
+    function replacementLinkRecorded(schoolId, event) {
+      let nextRef = /databases/$(database)/documents/schools/$(schoolId)/members/$(event.subjectId)/studentRefs/$(event.replacementId);
+      let student = get(/databases/$(database)/documents/schools/$(schoolId)/students/$(event.replacementId)).data;
+      return !exists(nextRef) && existsAfter(nextRef)
+        && event.replacementName == preferredStudentName(student);
+    }
+
+    function recordsParentLinkActivity(schoolId, uid, studentId, adding) {
+      let event = managementEventAfter(schoolId);
+      return event.actorUid == request.auth.uid && event.at == request.time && event.subjectId == uid
+        && (adding
+          ? ((event.kind == 'parent-linked' && event.relatedId == studentId)
+            || (event.kind == 'parent-link-replaced' && event.replacementId == studentId))
+          : (event.kind in ['parent-unlinked', 'parent-link-replaced'] && event.relatedId == studentId));
+    }
+
+    function settingManagementEvent(schoolId, event) {
+      let path = /databases/$(database)/documents/schools/$(schoolId)/settings/$(event.subjectId);
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at'])
+        && ((event.kind == 'pickup-address-deleted' && event.subjectId == 'pickup'
+          && exists(path) && !existsAfter(path))
+          || (((event.kind == 'pickup-address-saved' && event.subjectId == 'pickup')
+            || (event.kind == 'school-hours-saved' && event.subjectId == 'opening'))
+            && existsAfter(path) && (!exists(path) || get(path).data != getAfter(path).data)));
+    }
+
     match /schools/{schoolId} {
       allow get: if schoolAdmin(schoolId) || (request.auth != null
         && resource.data.active == true && approvedParent(schoolId));
 
+      match /managementActivityHeads/{actorUid} {
+        allow create, update: if schoolAdmin(schoolId) && request.auth.uid == actorUid
+          && request.resource.data.keys().hasOnly(['day', 'eventId', 'at'])
+          && request.resource.data.at == request.time && isSchoolToday(request.resource.data.day)
+          && request.resource.data.eventId is string
+          && getAfter(managementEventPath(schoolId, request.resource.data.day, request.resource.data.eventId)).data.actorUid == actorUid
+          && getAfter(managementEventPath(schoolId, request.resource.data.day, request.resource.data.eventId)).data.at == request.time;
+      }
+
+      match /managementActivityDays/{day}/events/{eventId} {
+        allow get, list: if schoolAdmin(schoolId) && isRecentSchoolDay(day);
+        allow create: if schoolAdmin(schoolId) && isSchoolToday(day)
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.subjectId is string
+          && getAfter(managementHeadPath(schoolId, request.auth.uid)).data.day == day
+          && getAfter(managementHeadPath(schoolId, request.auth.uid)).data.eventId == eventId
+          && getAfter(managementHeadPath(schoolId, request.auth.uid)).data.at == request.time
+          && ((request.resource.data.kind in ['student-enrolled', 'student-graduated', 'student-deactivated', 'student-restored', 'student-renamed']
+              && studentManagementEvent(schoolId, request.resource.data))
+            || (request.resource.data.kind in ['teacher-added', 'teacher-deleted', 'teacher-deactivated', 'teacher-restored', 'teacher-renamed']
+              && teacherManagementEvent(schoolId, request.resource.data))
+            || (request.resource.data.kind in ['parent-linked', 'parent-unlinked', 'parent-link-replaced']
+              && parentManagementEvent(schoolId, request.resource.data))
+            || (request.resource.data.kind in ['pickup-address-saved', 'pickup-address-deleted', 'school-hours-saved']
+              && settingManagementEvent(schoolId, request.resource.data)));
+      }
+
       match /settings/pickup {
         allow get: if schoolAdmin(schoolId) || (request.auth != null
           && activeSchool(schoolId) && approvedParent(schoolId));
-        allow delete: if schoolAdmin(schoolId);
+        allow delete: if schoolAdmin(schoolId)
+          && recordsManagementActivity(schoolId, ['pickup-address-deleted'], 'pickup');
         allow create, update: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['address', 'addressFields', 'coordinates', 'mapConfirmed'])
           && request.resource.data.address is string
@@ -378,7 +517,9 @@ service cloud.firestore {
           && request.resource.data.address.matches('(?s).*\\S.*')
           && (!('addressFields' in request.resource.data) || validPickupAddressFields(request.resource.data.addressFields, request.resource.data.address))
           && (!('mapConfirmed' in request.resource.data) || request.resource.data.mapConfirmed is bool)
-          && (!('coordinates' in request.resource.data) || validPickupCoordinates(request.resource.data.coordinates));
+          && (!('coordinates' in request.resource.data) || validPickupCoordinates(request.resource.data.coordinates))
+          && ((request.method == 'update' && request.resource.data == resource.data)
+            || recordsManagementActivity(schoolId, ['pickup-address-saved'], 'pickup'));
       }
 
       match /settings/opening {
@@ -390,7 +531,9 @@ service cloud.firestore {
           && request.resource.data.closingTime is string
           && request.resource.data.openingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && request.resource.data.closingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
-          && request.resource.data.openingTime < request.resource.data.closingTime;
+          && request.resource.data.openingTime < request.resource.data.closingTime
+          && ((request.method == 'update' && request.resource.data == resource.data)
+            || recordsManagementActivity(schoolId, ['school-hours-saved'], 'opening'));
       }
 
       match /parentContacts/{uid} {
@@ -547,14 +690,18 @@ service cloud.firestore {
           && enrolledParentAfter(schoolId, uid)
           && request.resource.data.keys().hasOnly(['studentId'])
           && request.resource.data.studentId == studentId
-          && grantAfter(schoolId, studentId, uid);
+          && grantAfter(schoolId, studentId, uid)
+          && ((request.method == 'update' && request.resource.data == resource.data)
+            || recordsParentLinkActivity(schoolId, uid, studentId, true));
         allow delete: if schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
-          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(uid));
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(uid))
+          && recordsParentLinkActivity(schoolId, uid, studentId, false);
       }
 
       match /teacherRoster/{teacherId} {
         allow get, list: if schoolAdmin(schoolId);
         allow create: if schoolAdmin(schoolId)
+          && recordsManagementActivity(schoolId, ['teacher-added'], teacherId)
           && validName(request.resource.data.displayName)
           && (
             request.resource.data.keys().hasOnly(['displayName'])
@@ -569,6 +716,8 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.displayName == request.resource.data.displayName)
           );
         allow update: if schoolAdmin(schoolId)
+          && (request.resource.data == resource.data
+            || recordsManagementActivity(schoolId, ['teacher-renamed', 'teacher-deactivated', 'teacher-restored'], teacherId))
           && resource.data.get('active', true) is bool
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'active'])
           && validName(request.resource.data.displayName)
@@ -579,6 +728,7 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.displayName == request.resource.data.displayName
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.active == request.resource.data.get('active', true)));
         allow delete: if schoolAdmin(schoolId)
+          && recordsManagementActivity(schoolId, ['teacher-deleted'], teacherId)
           && ((resource.data.get('accessAccount', false) == false
               && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)))
             || (resource.data.get('accessAccount', false) == true
@@ -609,20 +759,76 @@ service cloud.firestore {
         allow list: if schoolAdmin(schoolId) || schoolTeacher(schoolId);
         allow create: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['displayName', 'preferredName', 'active'])
+          && recordsManagementActivity(schoolId, ['student-enrolled'], studentId)
           && validName(request.resource.data.displayName)
           && validPreferredName(request.resource.data)
           && request.resource.data.active == true
+          && !exists(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId))
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId)).data.createdAt == request.time
           && syncedDisplayStudent(schoolId, studentId);
         allow update: if schoolAdmin(schoolId)
+          && (request.resource.data == resource.data
+            || recordsManagementActivity(schoolId, ['student-renamed', 'student-deactivated', 'student-graduated', 'student-restored'], studentId))
           && (
+            // Rename only active students; inactive and graduated names stay as recorded.
             (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'preferredName'])
+              && resource.data.active == true
               && validName(request.resource.data.displayName)
               && validPreferredName(request.resource.data))
-            // Deactivate or restore; guardian links are kept for a later restore.
+            // Deactivate (a temporary absence) or restore; guardian links are
+            // kept for a later restore. A graduated student cannot be restored.
             || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
-              && request.resource.data.active is bool)
+              && request.resource.data.active is bool
+              && (request.resource.data.active == false
+                || !exists(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId))
+                || !('graduatedAt' in get(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId)).data)))
           )
           && syncedDisplayStudent(schoolId, studentId);
+      }
+
+      match /studentRosterMetadata/{studentId} {
+        // Optional calendar days (YYYY-MM-DD, no time) chosen by the admin.
+        function optionalDay(data, key) {
+          return !(key in data)
+            || (data[key] is string
+              && data[key].matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'));
+        }
+
+        allow get, list: if schoolAdmin(schoolId);
+        allow create: if schoolAdmin(schoolId)
+          // An optional enrollment day may be given when the student is added.
+          && ((request.resource.data.keys().hasAll(['createdAt'])
+              && request.resource.data.keys().hasOnly(['createdAt', 'enrolledOn'])
+              && request.resource.data.createdAt == request.time
+              && optionalDay(request.resource.data, 'enrolledOn')
+              && !exists(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId))
+              && existsAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)))
+            // graduatedAt records when the action happened; graduatedOn is the
+            // graduation day the admin picked.
+            || (request.resource.data.keys().hasAll(['graduatedAt'])
+              && request.resource.data.keys().hasOnly(['graduatedAt', 'graduatedOn'])
+              && request.resource.data.graduatedAt == request.time
+              && optionalDay(request.resource.data, 'graduatedOn')
+              && recordsManagementActivity(schoolId, ['student-graduated'], studentId))
+            || (request.resource.data.keys().hasOnly(['deactivatedAt'])
+              && request.resource.data.deactivatedAt == request.time
+              && recordsManagementActivity(schoolId, ['student-deactivated'], studentId)));
+        // Graduation and deactivation times are stamped by the server with the
+        // matching activity event and cleared together on restore.
+        allow update: if schoolAdmin(schoolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['graduatedAt', 'graduatedOn', 'deactivatedAt'])
+          && ((request.resource.data.get('graduatedAt', null) == request.time
+              && !('deactivatedAt' in request.resource.data)
+              && optionalDay(request.resource.data, 'graduatedOn')
+              && recordsManagementActivity(schoolId, ['student-graduated'], studentId))
+            || (request.resource.data.get('deactivatedAt', null) == request.time
+              && !('graduatedAt' in request.resource.data)
+              && !('graduatedOn' in request.resource.data)
+              && recordsManagementActivity(schoolId, ['student-deactivated'], studentId))
+            || (!('deactivatedAt' in request.resource.data)
+              && 'deactivatedAt' in resource.data
+              && !('graduatedAt' in resource.data)
+              && recordsManagementActivity(schoolId, ['student-restored'], studentId)));
       }
 
       match /attendanceDays/{day} {
@@ -676,9 +882,11 @@ service cloud.firestore {
           && request.resource.data.clockInAt == request.time
           && request.resource.data.clockOutAt == null
           && attendanceControlAdvances(schoolId, day)
+          && displayClockInAfter(schoolId, day, studentId)
           && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn');
         allow update: if attendanceStaff() && attendanceFields()
           && attendanceControlAdvances(schoolId, day)
+          && displayClockInAfter(schoolId, day, studentId)
           && request.resource.data.firstClockInAt == resource.data.firstClockInAt
           && (
             (resource.data.clockOutAt == null
@@ -907,6 +1115,20 @@ service cloud.firestore {
       }
 
       match /displayClockOutDays/{day}/records/{studentId} {
+        function matchesAttendanceTimes() {
+          let source = getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data;
+          let lastOut = request.resource.data.get('clockOutAt', null);
+          return request.resource.data.keys().hasOnly(['clockInAt', 'clockOutAt'])
+            && request.resource.data.clockInAt is timestamp
+            && request.resource.data.clockInAt == source.clockInAt
+            && (!request.resource.data.keys().hasAny(['clockOutAt']) || lastOut is timestamp)
+            && (source.clockOutAt is timestamp
+              ? lastOut == source.clockOutAt
+              : (request.method == 'create'
+                ? lastOut == null
+                : lastOut == resource.data.get('clockOutAt', null)));
+        }
+
         allow get: if isSchoolToday(day) && (
           schoolStaff(schoolId)
           || (schoolDisplay(schoolId)
@@ -915,10 +1137,7 @@ service cloud.firestore {
         allow create, update: if isSchoolToday(day)
           && schoolStaff(schoolId)
           && attendanceControlAdvances(schoolId, day)
-          && request.resource.data.keys().hasOnly(['clockOutAt'])
-          && request.resource.data.clockOutAt is timestamp
-          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == request.resource.data.clockOutAt
-          && (request.method == 'create' || request.resource.data.clockOutAt == request.time);
+          && matchesAttendanceTimes();
         allow delete: if isSchoolToday(day)
           && schoolStaff(schoolId)
           && attendanceResetControlAfter(schoolId, day)
@@ -947,9 +1166,12 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['authorized', 'relationship'])
           && request.resource.data.authorized == true
           && request.resource.data.relationship == 'guardian'
-          && studentRefAfter(schoolId, studentId, uid);
+          && studentRefAfter(schoolId, studentId, uid)
+          && ((request.method == 'update' && request.resource.data == resource.data)
+            || recordsParentLinkActivity(schoolId, uid, studentId, true));
         allow delete: if schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
-          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)/studentRefs/$(studentId));
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)/studentRefs/$(studentId))
+          && recordsParentLinkActivity(schoolId, uid, studentId, false);
       }
     }
 

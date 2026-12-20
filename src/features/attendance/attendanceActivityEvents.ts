@@ -1,12 +1,14 @@
 import type { DemoAttendance } from './demoAttendance';
+import type { ManagementActivityDetails, ManagementActivityKind } from '../admin/managementActivity';
 
 export type AttendanceActivityKind =
   'check-in' | 'clock-out' | 'correction' | 'reset' | 'archive' | 'backfill';
 
 export type AttendanceActivityEvent = {
-  kind: AttendanceActivityKind;
+  kind: AttendanceActivityKind | ManagementActivityKind;
   at: number;
   studentId?: string;
+  management?: Omit<ManagementActivityDetails, 'kind'> & { id: string; actorUid: string };
 };
 
 export function attendanceEventsForStudent(
@@ -26,6 +28,7 @@ export function attendanceEventsForStudent(
 }
 
 export function attendanceActivityKey(event: AttendanceActivityEvent) {
+  if (event.management) return `management/${event.management.id}`;
   return `${event.kind}/${event.at}/${event.studentId ?? ''}`;
 }
 

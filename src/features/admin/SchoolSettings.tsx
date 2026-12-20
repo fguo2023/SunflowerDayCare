@@ -185,7 +185,7 @@ export function SchoolSettings({
               '可选：在 Google Maps 核对地址后，将纬度和经度复制到此处。应用不会自动核对。',
             )}
           </p>
-          <div className="school-address-fields">
+          <div className="school-coordinate-fields">
             <label className="family-field">
               {t('Latitude', '纬度')}
               <input
@@ -440,33 +440,37 @@ export function SchoolSettings({
               <p>
                 {t('Delete the address and coordinates?', '删除地址及坐标？')}
               </p>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={async () => {
-                  if (saving) return;
-                  setFeedback('deleting');
-                  try {
-                    await onDelete(location);
-                    setConfirmingDelete(false);
-                    setFeedback('deleted');
-                  } catch {
-                    setConfirmingDelete(false);
-                    setFeedback('deleteUnconfirmed');
-                  }
-                }}
-              >
-                {saving
-                  ? t('Deleting…', '正在删除…')
-                  : t('Confirm deletion', '确认删除')}
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setConfirmingDelete(false)}
-              >
-                {t('Cancel', '取消')}
-              </button>
+              <div className="confirm-actions">
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    if (saving) return;
+                    setFeedback('deleting');
+                    try {
+                      await onDelete(location);
+                      setConfirmingDelete(false);
+                      setFeedback('deleted');
+                    } catch {
+                      setConfirmingDelete(false);
+                      setFeedback('deleteUnconfirmed');
+                    }
+                  }}
+                >
+                  {saving
+                    ? t('Deleting…', '正在删除…')
+                    : t('Confirm deletion', '确认删除')}
+                </button>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  {t('Cancel', '取消')}
+                </button>
+              </div>
             </div>
           )}
         </>

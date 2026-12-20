@@ -15,6 +15,7 @@ import {
 } from './attendanceActivityEvents';
 import type { DemoAttendance } from './demoAttendance';
 import { watchAttendance } from './firebaseAttendance';
+import { managementActivityKinds } from '../admin/managementActivity';
 
 type ArchivedActivity = {
   studentId: string;
@@ -59,6 +60,17 @@ function archivedActivity(record: DocumentData): ArchivedActivity {
   return { studentId, events };
 }
 
+function managementActivity(id: string, record: DocumentData): AttendanceActivityEvent {
+  const kind = managementActivityKinds.find((kind) => kind === record.kind);
+  const at = attendanceTimestamp(record.at);
+  const { actorUid, subjectId, name, preferredName, previousName, previousPreferredName, relatedId, relatedName, replacementId, replacementName } = record;
+  if (!kind || at === undefined || typeof actorUid !== 'string' || typeof subjectId !== 'string' ||
+    [name, preferredName, previousName, previousPreferredName, relatedId, relatedName, replacementId, replacementName].some((value) => value !== undefined && typeof value !== 'string')) {
+    throw new Error('Invalid management activity.');
+  }
+  return { kind, at, management: { id, actorUid, subjectId, name, preferredName, previousName, previousPreferredName, relatedId, relatedName, replacementId, replacementName } };
+}
+
 export function watchAttendanceActivity(
   school: DocumentReference,
   day: string,
@@ -70,6 +82,7 @@ export function watchAttendanceActivity(
   let header: AttendanceActivityEvent[] | undefined;
   let archived: Map<string, ArchivedActivity> | undefined;
   let corrections: Map<string, DocumentData> | undefined;
+  let management: AttendanceActivityEvent[] | undefined;
   let failed = false;
 
   function fail() {
@@ -80,12 +93,13 @@ export function watchAttendanceActivity(
 
   function publish() {
     if (failed) return;
-    if (!current || !header || !archived || !corrections) {
+    if (!current || !header || !archived || !corrections || !management) {
       onEvents(undefined);
       return;
     }
     const events = [
       ...header,
+      ...management,
       ...Object.entries(current).flatMap(([id, record]) =>
         attendanceEventsForStudent(id, record),
       ),
@@ -127,6 +141,12 @@ export function watchAttendanceActivity(
 
   const options = { includeMetadataChanges: true };
   const stops = [
+    onSnapshot(
+      collection(school, 'managementActivityDays', day, 'events'),
+      options,
+      (snapshot) => receive(snapshot.metadata, () => snapshot.docs.map((record) => managementActivity(record.id, record.data())), (events) => { management = events; }),
+      fail,
+    ),
     watchAttendance(
       school,
       day,

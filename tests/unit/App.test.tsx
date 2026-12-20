@@ -8,6 +8,7 @@ import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
 import { createEmulatorClient } from '../../src/config/firebaseEmulator';
 import { OpeningTimeSettings } from '../../src/features/admin/OpeningTimeSettings';
 import { SchoolSettings } from '../../src/features/admin/SchoolSettings';
+import { StudentAddedTime } from '../../src/features/admin/StudentAddedTime';
 import { TeacherRoster } from '../../src/features/admin/TeacherRoster';
 import { RoleAccessGuide } from '../../src/features/admin/RoleAccessGuide';
 import {
@@ -60,6 +61,39 @@ function renderRoute(
     </MemoryRouter>,
   );
 }
+
+test('student added time shows a confirmed Los Angeles timestamp or an honest legacy state', () => {
+  const render = (addedAt: Date | null | undefined, locale: Locale = 'en') =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale={locale}>
+        <StudentAddedTime addedAt={addedAt} />
+      </LocaleProvider>,
+    );
+  expect(render(undefined)).toContain('Loading added time');
+  expect(render(null, 'zh-CN')).toContain('添加时间：未记录');
+  const timestamp = render(new Date('2026-01-02T22:04:00.000Z'));
+  expect(timestamp).toContain('dateTime="2026-01-02T22:04:00.000Z"');
+  expect(timestamp).toContain('Jan 2, 2026');
+  expect(timestamp).toContain('2:04 PM PT');
+  expect(timestamp).not.toContain('PST');
+  expect(
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <StudentAddedTime
+          kind="graduated"
+          addedAt={new Date('2026-06-12T23:30:00.000Z')}
+        />
+      </LocaleProvider>,
+    ),
+  ).toMatch(/毕业日期：<time[^>]*>2026年6月12日<\/time>/);
+  expect(
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <StudentAddedTime kind="inactive" addedAt={null} />
+      </LocaleProvider>,
+    ),
+  ).toContain('停用时间：未记录');
+});
 
 test('administrator recovery is closed and accepts an owner-issued link without requesting email delivery', () => {
   for (const locale of ['en', 'zh-CN'] as const) {
@@ -200,7 +234,10 @@ test('school hours require valid same-day times and apply in Los Angeles', () =>
   ).toBe(true);
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <OpeningTimeSettings hours={hours} onSave={() => undefined} />
+      <OpeningTimeSettings
+        hours={{ openingTime: '08:30', closingTime: '' }}
+        onSave={() => undefined}
+      />
     </LocaleProvider>,
   );
   expect(markup).toContain('开园时间');
@@ -209,9 +246,39 @@ test('school hours require valid same-day times and apply in Los Angeles', () =>
   expect(markup).toContain('value="08" selected');
   expect(markup).toContain('value="30" selected');
   expect(markup).toContain('关园时间');
-  expect(markup).toContain('value="18" selected');
-  expect(markup).toContain('value="00" selected');
+  expect(markup).toContain('保存开关园时间');
   expect(markup).not.toContain('type="time"');
+});
+
+test('configured school hours show a summary and a change action', () => {
+  for (const locale of ['en', 'zh-CN'] as const) {
+    const markup = renderToStaticMarkup(
+      <LocaleProvider initialLocale={locale}>
+        <OpeningTimeSettings
+          hours={{ openingTime: '08:30', closingTime: '18:00' }}
+          onSave={() => undefined}
+        />
+      </LocaleProvider>,
+    );
+    expect(markup).toContain('dateTime="08:30"');
+    expect(markup).toContain('dateTime="18:00"');
+    expect(markup).toContain('8:30 AM');
+    expect(markup).toContain('6:00 PM');
+    expect(markup).toContain(
+      locale === 'en' ? 'Change school hours' : '更改开关园时间',
+    );
+    expect(markup).not.toContain('<select');
+  }
+  const midnightAndNoon = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <OpeningTimeSettings
+        hours={{ openingTime: '00:00', closingTime: '12:00' }}
+        onSave={() => undefined}
+      />
+    </LocaleProvider>,
+  );
+  expect(midnightAndNoon).toContain('12:00 AM');
+  expect(midnightAndNoon).toContain('12:00 PM');
 });
 
 test('closing reminders use the final ten minutes of valid school hours', () => {
@@ -773,16 +840,16 @@ test('puts the family illustration in the pickup heading and omits it from the w
 test('renders three caregivers with five authorized children each alongside teacher and TV', () => {
   const workspace = renderRoute('/test');
   expect(workspace).toContain(
-    'id="test-parent" class="test-pane" aria-label="Parent 1"',
+    'id="test-parent" class="test-pane parent-shell" aria-label="Parent 1"',
   );
   expect(workspace).toContain(
-    'id="test-parent-2" class="test-pane" aria-label="Parent 2"',
+    'id="test-parent-2" class="test-pane parent-shell" aria-label="Parent 2"',
   );
   expect(workspace).toContain(
-    'id="test-parent-3" class="test-pane" aria-label="Parent 3"',
+    'id="test-parent-3" class="test-pane parent-shell" aria-label="Parent 3"',
   );
   expect(workspace).toContain(
-    'id="test-teacher" class="test-pane" aria-label="Teacher"',
+    'id="test-teacher" class="test-pane teacher-shell" aria-label="Teacher"',
   );
   expect(workspace).toContain(
     'id="test-display" class="test-pane" aria-label="TV"',
@@ -953,8 +1020,14 @@ test('a standalone TV preview starts with the complete roster awaiting check-in'
   expect(markup).toContain('>Avery Lane</li>');
   expect(markup).toContain('>Rowan Park</li>');
   expect(markup).not.toContain('Pickup arrived');
-  expect(markup.match(/<button\b/g)).toHaveLength(2);
+  expect(markup.match(/<button\b/g)).toHaveLength(4);
   expect(markup).toContain('Switch to 24-hour time');
+  expect(markup).toContain('Hide seconds');
+  expect(markup).toContain('Dark theme');
+  expect(markup).toMatch(
+    /class="device-clock"[^>]*><span>[^<]+<\/span><strong>\d{1,2}:\d{2}:\d{2} [AP]M<\/strong>/,
+  );
+  expect(renderRoute('/parent')).not.toContain('Hide seconds');
   expect(markup).toContain('language-toggle');
 });
 
@@ -1046,7 +1119,7 @@ test('the TV shows confirmed names and attendance while pickup data is still loa
         arrivals={[]}
         upcoming={[]}
         confirmedAttendance={new Set(['avery'])}
-        lastClockOuts={new Map()}
+        attendanceTimes={new Map()}
         syncStatus="loading"
       />
     </LocaleProvider>,
@@ -1057,6 +1130,7 @@ test('the TV shows confirmed names and attendance while pickup data is still loa
   expect(markup).toMatch(/data-status="loading"><strong[^>]*>Casey R\./);
   expect(markup).not.toMatch(/<li class="tv-student" data-status="notArrived"/);
   expect(markup).not.toContain('class="tv-absent-group"');
+  expect(markup).not.toContain('最新签到');
 });
 
 test('offers the admin directory from the preview and keeps its editing UI on the admin page', () => {
@@ -1094,6 +1168,31 @@ test('does not offer clock-in from parent or TV views', () => {
 
 test('admin preview separates pickup, attendance and management into navigable views', () => {
   const admin = renderRoute('/admin');
+  const navigation = admin.match(
+    /<nav class="admin-views"[\s\S]*?<\/nav>/,
+  )?.[0];
+  expect(navigation?.match(/<option[^>]*>[^<]+<\/option>/g)).toEqual([
+    '<option value="attendance">Attendance</option>',
+    '<option value="pickup" selected="">Pickup</option>',
+    '<option value="directory">Directory</option>',
+    '<option value="settings">School settings</option>',
+    '<option value="reports">Reports</option>',
+    '<option value="activity">Activity log</option>',
+    '<option value="access">Role access</option>',
+  ]);
+  expect(
+    [...(navigation?.matchAll(/<button[^>]*>([^<]+)<\/button>/g) ?? [])].map(
+      (match) => match[1],
+    ),
+  ).toEqual([
+    'Attendance',
+    'Pickup',
+    'Directory',
+    'School settings',
+    'Reports',
+    'Activity log',
+    'Role access',
+  ]);
   expect(admin).toMatch(/aria-pressed="true"[^>]*>Pickup<\/button>/);
   expect(admin).toMatch(/aria-pressed="false"[^>]*>Attendance<\/button>/);
   expect(admin).toContain('>Directory</button>');
@@ -1105,17 +1204,19 @@ test('admin preview separates pickup, attendance and management into navigable v
   );
 });
 
-test('admin attendance offers the same confirmation action only for checked-in students', () => {
+test('admin attendance orders confirmation, first check-in and repeat check-in actions', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <AttendancePanel
         roster={[
-          { id: 'present', name: 'Sample Present', classroom: '' },
-          { id: 'absent', name: 'Sample Absent', classroom: '' },
           { id: 'done', name: 'Sample Done', classroom: '' },
+          { id: 'absent', name: 'Sample Absent', classroom: '' },
+          { id: 'present', name: 'Sample Present', classroom: '' },
+          { id: 'returning', name: 'Sample Returning', classroom: '' },
         ]}
         records={{
           present: { clockInAt: 1000 },
+          returning: { clockInAt: 3000, lastClockOutAt: 2000 },
           done: {
             clockInAt: 1000,
             clockOut: { at: 2000, method: 'manual' },
@@ -1133,6 +1234,14 @@ test('admin attendance offers the same confirmation action only for checked-in s
   expect(markup).toContain(
     'aria-haspopup="dialog" aria-label="Clock in Sample Absent"',
   );
+  expect(
+    Array.from(markup.matchAll(/<h3>([^<]+)<\/h3>/g), (match) => match[1]),
+  ).toEqual([
+    'Sample Present',
+    'Sample Returning',
+    'Sample Absent',
+    'Sample Done',
+  ]);
 });
 
 test('parent pickup actions reopen only after the completed request is verified against a new check-in', () => {
@@ -1386,7 +1495,7 @@ test('pickup board hides signed-out students even if pickup feeds are stale', ()
   expect(markup).toContain('Waiting Child');
 });
 
-test('display shows the last clock-out time for each child, including after check-in', () => {
+test('display shows only the latest check-in and last clock-out, including after check-in', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <AttendanceDisplay
@@ -1394,16 +1503,22 @@ test('display shows the last clock-out time for each child, including after chec
           { id: 'one', displayName: 'Sample One' },
           { id: 'two', displayName: 'Sample Two' },
         ]}
-        records={{ one: { clockInAt: 3000 }, two: { clockInAt: 3000 } }}
+        records={{ one: { clockInAt: 1 }, two: { clockInAt: 1 } }}
         arrivals={[]}
         upcoming={[]}
-        lastClockOuts={new Map([['one', 2000]])}
+        attendanceTimes={
+          new Map([['one', { clockInAt: 3000, clockOutAt: 2000 }]])
+        }
       />
     </LocaleProvider>,
   );
   expect(markup).toContain('Last clock-out');
+  expect(markup).toContain('Latest check-in');
   expect(markup).toContain('dateTime="1970-01-01T00:00:02.000Z"');
+  expect(markup).toContain('dateTime="1970-01-01T00:00:03.000Z"');
+  expect(markup).not.toContain('dateTime="1970-01-01T00:00:00.001Z"');
   expect(markup.match(/Last clock-out/g)).toHaveLength(1);
+  expect(markup.match(/Latest check-in/g)).toHaveLength(1);
 });
 
 test('prioritizes an unrecorded check-in with a pickup over handed-off or absent children', () => {

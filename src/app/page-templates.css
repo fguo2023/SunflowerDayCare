@@ -305,8 +305,180 @@
   gap: 0.3rem 1rem;
 }
 
+.student-roster-group {
+  display: grid;
+  gap: 0.4rem;
+  margin-block-start: 1rem;
+}
+
+.student-roster-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.student-roster-count {
+  min-width: 1.6rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  background: var(--pollen);
+  font-size: var(--text-small);
+  text-align: center;
+}
+
 .profile-children .student-active-confirm {
   flex-basis: 100%;
+}
+
+/* Status change confirmation: a compact card under the row, readable on phones. */
+.student-roster-row .student-active-confirm {
+  display: grid;
+  gap: 0.6rem;
+  margin-block: 0.35rem 0.2rem;
+  border: 1px solid var(--border);
+  border-inline-start: 0.25rem solid #e6c46d;
+  border-radius: 0.6rem;
+  padding: 0.75rem 0.85rem;
+  background: #fffaf0;
+}
+
+.student-roster-row .student-active-confirm[data-kind='graduate'] {
+  border-inline-start-color: #5575ad;
+  background: #f5f7fd;
+}
+
+.student-roster-row .student-active-confirm[data-kind='restore'] {
+  border-inline-start-color: #33804b;
+  background: #f3f8f3;
+}
+
+.student-confirm-title {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.student-confirm-points {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  font-size: var(--text-small);
+  line-height: 1.45;
+}
+
+.profile-children .student-confirm-points li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+}
+
+.student-active-confirm .family-field {
+  margin: 0;
+}
+
+.student-active-confirm .confirm-actions {
+  max-width: none;
+}
+
+@media (min-width: 40rem) {
+  .student-active-confirm .confirm-actions {
+    max-width: 24rem;
+  }
+}
+
+/* Roster filters: one colour per list, reusing the attendance palette. */
+.student-roster-filters [data-roster='current'] {
+  --status-background: #e5f0e6;
+  --status-border: #c7dac9;
+  --status-text: #234830;
+}
+
+.student-roster-filters [data-roster='inactive'] {
+  --status-background: #fff0c8;
+  --status-border: #e6c46d;
+  --status-text: #624410;
+}
+
+.student-roster-filters [data-roster='graduated'] {
+  --status-background: #e9edfa;
+  --status-border: #c9d4ec;
+  --status-text: #243e6d;
+}
+
+/* One compact row per student: name and times, then small actions. */
+.student-roster-list .student-roster-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.4rem;
+}
+
+.student-roster-name {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  min-width: 0;
+}
+
+.student-roster-name .pickup-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.student-roster-year + .student-roster-year {
+  margin-block-start: 0.75rem;
+}
+
+.student-roster-year h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.25rem;
+  font-size: var(--text-small);
+}
+
+.student-roster-year h4 span {
+  border-radius: 999px;
+  padding: 0 0.45rem;
+  background: #e9edfa;
+  color: #243e6d;
+  font-size: 0.75rem;
+}
+
+.student-tenure {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  border: 1px solid #c7dac9;
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  background: #e5f0e6;
+  color: #234830;
+  font-size: 0.75rem;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.profile-children .student-tenure span {
+  color: #4f6b57;
+  font-weight: var(--weight-medium);
+}
+
+.student-roster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.admin-shell .student-roster-actions .secondary-button {
+  min-height: 2rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 0.45rem;
+  font-size: 0.8125rem;
 }
 
 .profile-children span {

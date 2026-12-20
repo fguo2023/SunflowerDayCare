@@ -14,6 +14,7 @@ import {
   doc,
   getDocFromServer,
   getDocsFromServer,
+  Timestamp,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -34,6 +35,32 @@ export const extraStudents = [
   { id: 'student-04', displayName: 'Sample Harper' },
   { id: 'student-05', displayName: 'Sample River' },
 ] as const;
+// Synthetic former students so the inactive and graduated roster lists have
+// something to show. They are kept apart from extraStudents, which tests use
+// as active children.
+export const archivedStudents = [
+  {
+    id: 'student-06',
+    displayName: 'Sample Morgan',
+    deactivatedAt: '2026-11-14T17:20:00Z',
+  },
+  {
+    id: 'student-07',
+    displayName: 'Sample Rowan',
+    graduatedAt: '2026-06-12T23:30:00Z',
+  },
+] as const;
+// Fake added times: 8:30 PT on consecutive school days, oldest first.
+function fakeAddedAt(index: number) {
+  return Timestamp.fromDate(
+    new Date(Date.UTC(2025, 8, 2 + index, 15, 30 + index * 5)),
+  );
+}
+// Fake enrollment days (YYYY-MM-DD), about five weeks apart from Sep 2024, so
+// the roster shows a spread of 学龄 values.
+function fakeEnrolledOn(index: number) {
+  return new Date(Date.UTC(2024, 8, 3 + index * 37)).toISOString().slice(0, 10);
+}
 export { demoEmulatorPassword as emulatorPassword };
 export const schoolRoles = ['PARENT', 'TEACHER', 'DISPLAY', 'ADMIN'] as const;
 
@@ -139,6 +166,56 @@ export async function seedEmulatorFixtures(
           enrolled.set(sample.id, data);
         }
       }
+      const metadata = new Map(
+        (
+          await getDocsFromServer(collection(school, 'studentRosterMetadata'))
+        ).docs.map((record) => [record.id, record.data()]),
+      );
+      if (id === sampleSchools[0].id) {
+        for (const archived of archivedStudents) {
+          if (enrolled.has(archived.id)) continue;
+          const data = { displayName: archived.displayName, active: false };
+          batch.set(doc(students, archived.id), data);
+          enrolled.set(archived.id, data);
+          const stamp = Timestamp.fromDate(
+            new Date(
+              'graduatedAt' in archived
+                ? archived.graduatedAt
+                : archived.deactivatedAt,
+            ),
+          );
+          const times =
+            'graduatedAt' in archived
+              ? { graduatedAt: stamp }
+              : { deactivatedAt: stamp };
+          batch.set(doc(school, 'studentRosterMetadata', archived.id), times, {
+            merge: true,
+          });
+          metadata.set(archived.id, { ...metadata.get(archived.id), ...times });
+        }
+      }
+      // Fill in fake times wherever the roster has none yet; real writes from
+      // the app keep their server timestamps.
+      [...enrolled.keys()].sort().forEach((studentId, index) => {
+        const saved = metadata.get(studentId) ?? {};
+        const student = enrolled.get(studentId);
+        const fake: Record<string, Timestamp | string> = {};
+        if (saved.createdAt === undefined) fake.createdAt = fakeAddedAt(index);
+        if (saved.enrolledOn === undefined)
+          fake.enrolledOn = fakeEnrolledOn(index);
+        if (
+          student?.active === false &&
+          saved.graduatedAt === undefined &&
+          saved.deactivatedAt === undefined
+        )
+          fake.deactivatedAt = Timestamp.fromDate(
+            new Date(Date.UTC(2026, 10, 3 + index, 18, 0)),
+          );
+        if (Object.keys(fake).length > 0)
+          batch.set(doc(school, 'studentRosterMetadata', studentId), fake, {
+            merge: true,
+          });
+      });
       for (const [studentId, student] of enrolled) {
         if (
           typeof student.displayName === 'string' &&

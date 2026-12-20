@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatClockTime, type ClockFormat } from '../../app/clockFormat';
 import { useLocale } from '../../app/locale';
 import { validSchoolHours, type SchoolHours } from './openingTime';
 
@@ -10,26 +11,40 @@ function splitTime(time: string): TimeParts {
   return { hour, minute };
 }
 
+function formatSchoolTime(time: string, format: ClockFormat) {
+  const { hour, minute } = splitTime(time);
+  return formatClockTime(
+    Date.UTC(2000, 0, 1, Number(hour), Number(minute)),
+    format,
+    { timeZone: 'UTC' },
+  );
+}
+
 function SchoolTimeFields({
   label,
   value,
   invalid,
+  disabled,
+  autoFocus = false,
   onChange,
 }: {
   label: string;
   value: TimeParts;
   invalid: boolean;
+  disabled: boolean;
+  autoFocus?: boolean;
   onChange: (value: TimeParts) => void;
 }) {
   const { t, clockFormat } = useLocale();
   return (
-    <fieldset className="school-hours-field">
+    <fieldset className="school-hours-field" disabled={disabled}>
       <legend>{label}</legend>
       <div className="school-hours-parts">
         <label className="family-field">
           {t('Hour', '小时')}
           <select
             required
+            autoFocus={autoFocus}
             aria-label={`${label} - ${t('Hour', '小时')}`}
             aria-describedby="opening-time-help"
             aria-invalid={invalid}
@@ -85,7 +100,8 @@ export function OpeningTimeSettings({
   onSave: (hours: SchoolHours) => void | Promise<void>;
   serverBacked?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, clockFormat } = useLocale();
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<HoursDraft | null>(null);
   const [feedback, setFeedback] = useState<
     'saving' | 'saved' | 'invalid' | 'failed' | null
@@ -94,6 +110,7 @@ export function OpeningTimeSettings({
     openingTime: splitTime(hours.openingTime),
     closingTime: splitTime(hours.closingTime),
   };
+  const hasHours = validSchoolHours(hours);
 
   return (
     <section
@@ -115,76 +132,130 @@ export function OpeningTimeSettings({
           )}
         </p>
       )}
-      <form
-        className="school-settings"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (feedback === 'saving') return;
-          const next = {
-            openingTime: `${value.openingTime.hour}:${value.openingTime.minute}`,
-            closingTime: `${value.closingTime.hour}:${value.closingTime.minute}`,
-          };
-          if (!validSchoolHours(next)) {
-            setFeedback('invalid');
-            return;
-          }
-          setFeedback('saving');
-          try {
-            await onSave(next);
-            setDraft(null);
-            setFeedback('saved');
-          } catch {
-            setFeedback('failed');
-          }
-        }}
-      >
-        <SchoolTimeFields
-          label={t('Daily opening time', '每天开园时间')}
-          value={value.openingTime}
-          invalid={feedback === 'invalid'}
-          onChange={(time) => {
-            setDraft({ ...value, openingTime: time });
-            setFeedback(null);
-          }}
-        />
-        <SchoolTimeFields
-          label={t('Daily closing time', '每天关园时间')}
-          value={value.closingTime}
-          invalid={feedback === 'invalid'}
-          onChange={(time) => {
-            setDraft({ ...value, closingTime: time });
-            setFeedback(null);
-          }}
-        />
-        {feedback === 'invalid' && (
-          <p role="alert">
-            {t(
-              'Closing must be later than opening on the same day.',
-              '关园时间必须晚于同一天的开园时间。',
-            )}
+      {hasHours && (
+        <div className="school-hours-summary">
+          <p>
+            {t('Daily opening time', '每天开园时间')}:{' '}
+            <strong>
+              <time dateTime={hours.openingTime}>
+                {formatSchoolTime(hours.openingTime, clockFormat)}
+              </time>
+            </strong>
           </p>
-        )}
-        {feedback === 'failed' && (
-          <p role="alert">
-            {t(
-              'Could not save school hours. Try again.',
-              '无法保存开关园时间，请重试。',
-            )}
+          <p>
+            {t('Daily closing time', '每天关园时间')}:{' '}
+            <strong>
+              <time dateTime={hours.closingTime}>
+                {formatSchoolTime(hours.closingTime, clockFormat)}
+              </time>
+            </strong>
           </p>
-        )}
-        {feedback === 'saved' && (
-          <p role="status">{t('School hours saved.', '开关园时间已保存。')}</p>
-        )}
-        <button
-          className="primary-button"
-          type="submit"
-          disabled={feedback === 'saving'}
+        </div>
+      )}
+      {(!hasHours || editing) && (
+        <form
+          className="school-settings"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (feedback === 'saving') return;
+            const next = {
+              openingTime: `${value.openingTime.hour}:${value.openingTime.minute}`,
+              closingTime: `${value.closingTime.hour}:${value.closingTime.minute}`,
+            };
+            if (!validSchoolHours(next)) {
+              setFeedback('invalid');
+              return;
+            }
+            setFeedback('saving');
+            try {
+              await onSave(next);
+              setDraft(null);
+              setEditing(false);
+              setFeedback('saved');
+            } catch {
+              setFeedback('failed');
+            }
+          }}
         >
-          {feedback === 'saving'
-            ? t('Saving…', '正在保存…')
-            : t('Save school hours', '保存开关园时间')}
+          <SchoolTimeFields
+            label={t('Daily opening time', '每天开园时间')}
+            value={value.openingTime}
+            invalid={feedback === 'invalid'}
+            disabled={feedback === 'saving'}
+            autoFocus={hasHours && editing}
+            onChange={(time) => {
+              setDraft({ ...value, openingTime: time });
+              setFeedback(null);
+            }}
+          />
+          <SchoolTimeFields
+            label={t('Daily closing time', '每天关园时间')}
+            value={value.closingTime}
+            invalid={feedback === 'invalid'}
+            disabled={feedback === 'saving'}
+            onChange={(time) => {
+              setDraft({ ...value, closingTime: time });
+              setFeedback(null);
+            }}
+          />
+          {feedback === 'invalid' && (
+            <p role="alert">
+              {t(
+                'Closing must be later than opening on the same day.',
+                '关园时间必须晚于同一天的开园时间。',
+              )}
+            </p>
+          )}
+          {feedback === 'failed' && (
+            <p role="alert">
+              {t(
+                'Could not save school hours. Try again.',
+                '无法保存开关园时间，请重试。',
+              )}
+            </p>
+          )}
+          <div className="school-settings-actions">
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={feedback === 'saving'}
+            >
+              {feedback === 'saving'
+                ? t('Saving…', '正在保存…')
+                : t('Save school hours', '保存开关园时间')}
+            </button>
+            {hasHours && (
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={feedback === 'saving'}
+                onClick={() => {
+                  setEditing(false);
+                  setDraft(null);
+                  setFeedback(null);
+                }}
+              >
+                {t('Cancel', '取消')}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+      {hasHours && !editing && (
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => {
+            setEditing(true);
+            setFeedback(null);
+          }}
+        >
+          {t('Change school hours', '更改开关园时间')}
         </button>
-      </form>
+      )}
+      {feedback === 'saved' && (
+        <p role="status">{t('School hours saved.', '开关园时间已保存。')}</p>
+      )}
     </section>
   );
 }

@@ -64,14 +64,42 @@
   --font-display: var(--font-display-chinese);
 }
 
-.admin-shell {
+.parent-shell,
+.admin-shell,
+.teacher-shell {
   --font-display: var(--font-interface);
-  --text-page-title: clamp(1.6rem, 2.6vw, 2.125rem);
-  --text-section-title: 1.2rem;
+  --text-page-title: clamp(1.5rem, 2.6vw, 2rem);
+  --text-section-title: 1.125rem;
   --text-card-title: 1.0625rem;
   --text-caption: 0.8125rem;
-  --weight-display: 700;
-  --weight-bold: 650;
-  --weight-semibold: 600;
+  --weight-display: 650;
+  --weight-bold: 600;
+  --weight-semibold: 550;
   line-height: 1.55;
+}
+
+:is(.parent-shell, .admin-shell, .teacher-shell):lang(zh-CN) {
+  --weight-display: 500;
+  --weight-bold: 500;
+  --weight-semibold: 500;
+}
+
+.tv-attendance {
+  --font-display: var(--font-interface);
+  --weight-display: 600;
+  --weight-bold: 600;
+  --weight-semibold: 550;
+}
+
+.tv-attendance[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f1f5f9;
+  --muted: #c0cbd6;
+  --surface: #202c38;
+  --surface-soft: #243342;
+  --border-warm: #506477;
+  --pollen: #34485c;
+  --green: #a6cfff;
+  --tv-highlight-text: #422b19;
+  color: var(--ink);
 }

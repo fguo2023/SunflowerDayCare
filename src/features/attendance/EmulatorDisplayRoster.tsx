@@ -30,21 +30,25 @@ import {
 } from './displaySync';
 import {
   watchDisplayAttendance,
-  watchDisplayClockOuts,
+  watchDisplayAttendanceTimes,
+  type DisplayAttendanceTimes,
 } from './firebaseAttendance';
+import { studentName } from './studentName';
 import { useSchoolDay } from './useSchoolDay';
 
 const { auth, firestore } = createEmulatorClient('sunflower-local-display');
 const school = doc(firestore, 'schools', localSchoolId);
 const displayEmail = `display.${localSchoolId}@example.test`;
 let signingIn: Promise<unknown> | undefined;
-type FeedName = 'roster' | 'attendance' | 'clockOuts' | 'pickups' | 'estimates';
+type FeedName =
+  'roster' | 'attendance' | 'attendanceTimes' | 'pickups' | 'estimates';
 const noFeeds: ReadonlySet<FeedName> = new Set();
 const noConfirmedAttendance: DisplayAttendanceFeed = {
   records: {},
   confirmed: new Set(),
 };
-const noClockOuts: ReadonlyMap<string, number> = new Map();
+const noAttendanceTimes: ReadonlyMap<string, DisplayAttendanceTimes> =
+  new Map();
 
 function ConfirmedAbsentName({ id, displayName }: DisplayChild) {
   const [name, setName] = useState<string>();
@@ -55,10 +59,13 @@ function ConfirmedAbsentName({ id, displayName }: DisplayChild) {
       doc(school, 'students', id),
       { includeMetadataChanges: true },
       (snapshot) => {
-        const fullName = snapshot.data()?.displayName;
+        const data = snapshot.data();
+        const fullName = data?.displayName;
+        // The screen uses the preferred (display) name; the English name is
+        // the fallback when no preferred name was entered.
         setName(
           !snapshot.metadata.fromCache && typeof fullName === 'string'
-            ? fullName
+            ? studentName(fullName, data?.preferredName)
             : undefined,
         );
       },
@@ -121,13 +128,13 @@ function DayDisplayRoster({
   announceArrivals: (labels: readonly string[]) => void;
   stopSpeech: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, displayTheme } = useLocale();
   const online = useBrowserOnline();
   // Each feed keeps its last server-confirmed value while offline.
   const [students, setStudents] = useState<{ id: string; label: string }[]>();
   const [attendance, setAttendance] = useState(noConfirmedAttendance);
-  const [lastClockOuts, setLastClockOuts] =
-    useState<ReadonlyMap<string, number>>();
+  const [attendanceTimes, setAttendanceTimes] =
+    useState<ReadonlyMap<string, DisplayAttendanceTimes>>();
   const [pickups, setPickups] = useState<ActivePickup[]>();
   const [estimates, setEstimates] = useState<ReadonlyMap<string, Date>>();
   const [offlineFeeds, setOfflineFeeds] = useState(noFeeds);
@@ -255,11 +262,11 @@ function DayDisplayRoster({
     if (studentIdsKey === undefined) return;
     const ids = studentIdsKey ? studentIdsKey.split('/') : [];
     if (ids.length === 0) {
-      setLastClockOuts(noClockOuts);
+      setAttendanceTimes(noAttendanceTimes);
       return;
     }
     let frame: number | undefined;
-    let stopClockOuts: (() => void) | undefined;
+    let stopTimes: (() => void) | undefined;
     const everConfirmed = new Set<string>();
     function publishAttendance(update: DisplayAttendanceFeed) {
       for (const id of update.confirmed) everConfirmed.add(id);
@@ -272,16 +279,16 @@ function DayDisplayRoster({
       // Several confirmed students can arrive together. Render their updates in one frame.
       frame = window.requestAnimationFrame(() => {
         setAttendance((previous) => mergeDisplayAttendance(previous, update));
-        if (update.confirmed.size > 0 && !stopClockOuts) {
-          stopClockOuts = watchDisplayClockOuts(
+        if (update.confirmed.size > 0 && !stopTimes) {
+          stopTimes = watchDisplayAttendanceTimes(
             school,
             day,
             ids,
             (records) => {
-              markOffline('clockOuts', records === undefined);
-              if (records) setLastClockOuts(records);
+              markOffline('attendanceTimes', records === undefined);
+              if (records) setAttendanceTimes(records);
             },
-            () => markFailed('clockOuts'),
+            () => markFailed('attendanceTimes'),
           );
         }
       });
@@ -300,9 +307,9 @@ function DayDisplayRoster({
     return () => {
       if (frame !== undefined) window.cancelAnimationFrame(frame);
       stopAttendance();
-      stopClockOuts?.();
+      stopTimes?.();
       markOffline('attendance', false);
-      markOffline('clockOuts', false);
+      markOffline('attendanceTimes', false);
     };
   }, [studentIdsKey, day, attempt]);
 
@@ -310,6 +317,7 @@ function DayDisplayRoster({
     return (
       <section
         className="tv-attendance tv-roster-only"
+        data-theme={displayTheme}
         aria-labelledby="tv-roster-heading"
       >
         <h1 id="tv-roster-heading">{t('Attendance', '考勤')}</h1>
@@ -377,7 +385,7 @@ function DayDisplayRoster({
   });
   const loading =
     roster.some(({ id }) => !confirmed.has(id)) ||
-    lastClockOuts === undefined ||
+    attendanceTimes === undefined ||
     pickups === undefined ||
     estimates === undefined;
 
@@ -387,7 +395,7 @@ function DayDisplayRoster({
       records={attendanceRecords}
       arrivals={arrivals}
       upcoming={upcoming}
-      lastClockOuts={lastClockOuts ?? noClockOuts}
+      attendanceTimes={attendanceTimes ?? noAttendanceTimes}
       confirmedAttendance={confirmed}
       syncStatus={
         failedFeeds.size > 0 ? 'failed' : loading ? 'loading' : undefined

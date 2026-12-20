@@ -2,7 +2,7 @@ import {
   doc,
   onSnapshot,
   runTransaction,
-  setDoc,
+  type DocumentData,
   type DocumentReference,
 } from 'firebase/firestore';
 import {
@@ -11,6 +11,7 @@ import {
   isPickupCoordinates,
   type PickupLocation,
 } from '../pickup/pickupLocation';
+import { writeManagementActivity } from './managementActivity';
 
 export function watchSchoolPickupLocation(
   school: DocumentReference,
@@ -56,13 +57,34 @@ export function watchSchoolPickupLocation(
 
 export async function saveSchoolPickupLocation(
   school: DocumentReference,
+  actorUid: string,
   location: PickupLocation,
 ) {
-  await setDoc(doc(school, 'settings', 'pickup'), location);
+  const reference = doc(school, 'settings', 'pickup');
+  await runTransaction(school.firestore, async (transaction) => {
+    const current = (await transaction.get(reference)).data();
+    if (current && samePickupLocation(current, location)) return;
+    transaction.set(reference, location);
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'pickup-address-saved', subjectId: 'pickup',
+    });
+  });
+}
+
+function samePickupLocation(current: DocumentData, expected: PickupLocation) {
+  return current.address === expected.address &&
+    current.mapConfirmed === expected.mapConfirmed &&
+    current.coordinates?.latitude === expected.coordinates?.latitude &&
+    current.coordinates?.longitude === expected.coordinates?.longitude &&
+    current.addressFields?.street === expected.addressFields?.street &&
+    current.addressFields?.city === expected.addressFields?.city &&
+    current.addressFields?.state === expected.addressFields?.state &&
+    current.addressFields?.postalCode === expected.addressFields?.postalCode;
 }
 
 export async function deleteSchoolPickupLocation(
   school: DocumentReference,
+  actorUid: string,
   expected: PickupLocation,
 ) {
   const reference = doc(school, 'settings', 'pickup');
@@ -70,17 +92,11 @@ export async function deleteSchoolPickupLocation(
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists()) return;
     const current = snapshot.data();
-    if (
-      current.address !== expected.address ||
-      current.mapConfirmed !== expected.mapConfirmed ||
-      current.coordinates?.latitude !== expected.coordinates?.latitude ||
-      current.coordinates?.longitude !== expected.coordinates?.longitude ||
-      current.addressFields?.street !== expected.addressFields?.street ||
-      current.addressFields?.city !== expected.addressFields?.city ||
-      current.addressFields?.state !== expected.addressFields?.state ||
-      current.addressFields?.postalCode !== expected.addressFields?.postalCode
-    )
+    if (!samePickupLocation(current, expected))
       throw new Error('The pickup address changed.');
     transaction.delete(reference);
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'pickup-address-deleted', subjectId: 'pickup',
+    });
   });
 }

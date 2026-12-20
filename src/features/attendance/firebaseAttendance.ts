@@ -87,14 +87,21 @@ async function runAttendanceTransaction(
   }
 }
 
-export function watchDisplayClockOuts(
+export type DisplayAttendanceTimes = {
+  clockInAt?: number;
+  clockOutAt?: number;
+};
+
+export function watchDisplayAttendanceTimes(
   school: DocumentReference,
   day: string,
   studentIds: readonly string[],
-  onRecords: (records: ReadonlyMap<string, number> | undefined) => void,
+  onRecords: (
+    records: ReadonlyMap<string, DisplayAttendanceTimes> | undefined,
+  ) => void,
   onError: () => void,
 ) {
-  const records = new Map<string, number>();
+  const records = new Map<string, DisplayAttendanceTimes>();
   const serverReady = new Set<string>();
   if (studentIds.length === 0) onRecords(new Map());
   const stops = studentIds.map((studentId) =>
@@ -108,13 +115,24 @@ export function watchDisplayClockOuts(
           onRecords(undefined);
           return;
         }
-        const time: unknown = snapshot.data()?.clockOutAt;
-        if (time !== undefined && !(time instanceof Timestamp)) {
+        const { clockInAt, clockOutAt } = snapshot.data() ?? {};
+        if (
+          (clockInAt !== undefined && !(clockInAt instanceof Timestamp)) ||
+          (clockOutAt !== undefined && !(clockOutAt instanceof Timestamp))
+        ) {
           onError();
           return;
         }
-        if (time instanceof Timestamp) records.set(studentId, time.toMillis());
-        else records.delete(studentId);
+        if (clockInAt instanceof Timestamp || clockOutAt instanceof Timestamp) {
+          records.set(studentId, {
+            ...(clockInAt instanceof Timestamp && {
+              clockInAt: clockInAt.toMillis(),
+            }),
+            ...(clockOutAt instanceof Timestamp && {
+              clockOutAt: clockOutAt.toMillis(),
+            }),
+          });
+        } else records.delete(studentId);
         serverReady.add(studentId);
         if (serverReady.size === studentIds.length) onRecords(new Map(records));
       },
@@ -124,7 +142,7 @@ export function watchDisplayClockOuts(
   return () => stops.forEach((stop) => stop());
 }
 
-export async function backfillDisplayClockOut(
+export async function backfillDisplayAttendanceTimes(
   school: DocumentReference,
   day: string,
   studentId: string,
@@ -132,16 +150,31 @@ export async function backfillDisplayClockOut(
   const attendance = doc(attendanceRecords(school, day), studentId);
   const display = doc(displayClockOutRecords(school, day), studentId);
   const control = attendanceDayControl(school, day);
-  await runTransaction(school.firestore, async (transaction) => {
+  await runAttendanceTransaction(control, async (transaction, controlRead) => {
     const [attendanceSnapshot, displaySnapshot, controlSnapshot] =
       await Promise.all([
         transaction.get(attendance),
         transaction.get(display),
-        transaction.get(control),
+        controlRead,
       ]);
-    const time: unknown = attendanceSnapshot.data()?.clockOutAt;
-    if (!displaySnapshot.exists() && time instanceof Timestamp) {
-      transaction.set(display, { clockOutAt: time });
+    const { clockInAt, clockOutAt } = attendanceSnapshot.data() ?? {};
+    const projected = displaySnapshot.data();
+    if (
+      clockInAt instanceof Timestamp &&
+      (!(projected?.clockInAt instanceof Timestamp) ||
+        !clockInAt.isEqual(projected.clockInAt) ||
+        (clockOutAt instanceof Timestamp &&
+          (!(projected?.clockOutAt instanceof Timestamp) ||
+            !clockOutAt.isEqual(projected.clockOutAt))))
+    ) {
+      transaction.set(
+        display,
+        {
+          clockInAt,
+          ...(clockOutAt instanceof Timestamp && { clockOutAt }),
+        },
+        { merge: true },
+      );
       if (controlSnapshot.exists()) {
         transaction.update(control, {
           revision: (controlSnapshot.data()?.revision ?? 0) + 1,
@@ -298,7 +331,10 @@ export async function saveAttendance(
         throw new Error('The active pickup request is inconsistent.');
       transaction.update(record, { clockOutAt: serverTimestamp() });
       transaction.set(displayRecord, { status: 'pickedUp' });
-      transaction.set(displayClockOut, { clockOutAt: serverTimestamp() });
+      transaction.set(displayClockOut, {
+        clockInAt: current.clockInAt,
+        clockOutAt: serverTimestamp(),
+      });
       transaction.delete(pickupEstimateDocument(school, day, studentId));
       transaction.delete(pickupEstimateOwnerDocument(school, day, studentId));
       if (pickupRequest) {
@@ -317,6 +353,11 @@ export async function saveAttendance(
         clockOutAt: null,
       });
       transaction.set(displayRecord, { status: 'checkedIn' });
+      transaction.set(
+        displayClockOut,
+        { clockInAt: serverTimestamp() },
+        { merge: true },
+      );
     } else {
       throw new Error('The attendance action is not available.');
     }

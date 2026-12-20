@@ -58,7 +58,7 @@ export function AttendanceConfirmationAction({
               {instruction}
             </p>
           )}
-          <div className="board-links">
+          <div className="confirm-actions">
             <button
               className="secondary-button"
               type="button"

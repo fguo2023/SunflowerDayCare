@@ -4,6 +4,7 @@ import {
   serverTimestamp,
   type DocumentReference,
 } from 'firebase/firestore';
+import { writeManagementActivity } from './managementActivity';
 
 export async function submitTeacherRecoveryRequest(
   request: DocumentReference,
@@ -52,6 +53,9 @@ export async function verifyTeacherRecovery(
       verifiedBy: reviewerUid,
       verifiedAt: serverTimestamp(),
     });
+    writeManagementActivity(transaction, school, reviewerUid, {
+      kind: 'teacher-deactivated', subjectId: teacherUid, name: teacher.data()!.displayName,
+    });
   });
 }
 
@@ -84,6 +88,9 @@ export async function completeTeacherRecovery(
       status: 'completed',
       completedAt: serverTimestamp(),
       completedBy: reviewerUid,
+    });
+    writeManagementActivity(transaction, school, reviewerUid, {
+      kind: 'teacher-restored', subjectId: data.teacherUid, name: teacher.data()!.displayName,
     });
   });
 }

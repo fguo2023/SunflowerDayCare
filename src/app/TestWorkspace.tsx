@@ -54,13 +54,24 @@ export function TestWorkspace({
           </a>
         ))}
       </nav>
-      <details className="panel test-directory">
+      <details className="panel test-directory admin-shell">
         <summary>{t('Test admin directory', '测试管理名册')}</summary>
         {directory}
       </details>
       <div className="test-panes">
         {panes.map(({ id, label, view }) => (
-          <section id={id} className="test-pane" aria-label={label} key={id}>
+          <section
+            id={id}
+            className={
+              id === 'test-teacher'
+                ? 'test-pane teacher-shell'
+                : id === 'test-display'
+                  ? 'test-pane'
+                  : 'test-pane parent-shell'
+            }
+            aria-label={label}
+            key={id}
+          >
             {view}
           </section>
         ))}

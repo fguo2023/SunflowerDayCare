@@ -56,12 +56,7 @@ createRoot(root).render(
           firebaseTeacher={
             FirebaseTeacher && (
               <Suspense>
-                <FirebaseTeacher
-                  allowAdminSignIn={access.management}
-                  teacherUsernameAvailable={
-                    !access.lanAccounts || !!window.crypto?.subtle
-                  }
-                />
+                <FirebaseTeacher allowAdminSignIn={access.management} />
               </Suspense>
             )
           }

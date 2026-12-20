@@ -23,7 +23,7 @@ export function TeacherRecoveryRequest({
     'saving' | 'done' | 'failed'
   >();
   return (
-    <section className="panel family-panel">
+    <section className="panel family-panel account-access-panel">
       <h2>{t('Recover teacher account', '找回教师账号')}</h2>
       {!requestId ? (
         <form

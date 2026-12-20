@@ -12,7 +12,11 @@ const formats = {
   'zh-CN': new Intl.DateTimeFormat('zh-CN', dateOptions),
 };
 
-export function DeviceClock() {
+export function DeviceClock({
+  showSeconds = false,
+}: {
+  showSeconds?: boolean;
+}) {
   const { locale, t, clockFormat } = useLocale();
   const now = usePickupClock();
 
@@ -23,7 +27,13 @@ export function DeviceClock() {
       title={t('Device local time', '设备本地时间')}
     >
       <span>{formats[locale].format(now)}</span>
-      <strong>{formatClockTime(now, clockFormat)}</strong>
+      <strong>
+        {formatClockTime(
+          now,
+          clockFormat,
+          showSeconds ? { second: '2-digit' } : {},
+        )}
+      </strong>
     </time>
   );
 }

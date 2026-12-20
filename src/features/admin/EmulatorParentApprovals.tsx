@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import { useEffect, useId, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
@@ -26,6 +26,7 @@ import {
 } from '../pickup/parentContact';
 import { formatUsPhoneForDisplay, PhoneInput } from '../pickup/PhoneInput';
 import type { PickupLocation } from '../pickup/pickupLocation';
+import { schoolDayAt } from '../pickup/schoolPickupTime';
 import {
   createStudent,
   renameStudent,
@@ -33,6 +34,7 @@ import {
 } from './studentRoster';
 import { AdminNavigation } from './AdminNavigation';
 import { AdminPasswordChange } from './AdminPasswordChange';
+import { StudentAddedTime, StudentTenure } from './StudentAddedTime';
 import { RoleAccess } from './RoleAccess';
 import { SchoolSettings } from './SchoolSettings';
 import { TeacherRoster } from './TeacherRoster';
@@ -143,24 +145,26 @@ function Approvals({
 
   return (
     <>
-      <p className="pickup-status">
-        {t('Signed in', '已登录')}：{email}
-      </p>
-      <AdminPasswordChange />
+      <div className="panel admin-account-bar">
+        <p className="pickup-status">
+          {t('Signed in', '已登录')}：{email}
+        </p>
+        <AdminPasswordChange />
+      </div>
       <AdminNavigation
         active={view}
         onChange={setView}
         items={[
-          { id: 'pickup', label: t('Pickup', '接领队列') },
           { id: 'attendance', label: t('Attendance', '考勤') },
-          { id: 'activity', label: t('Activity log', '操作记录') },
-          { id: 'students', label: t('Students', '学生名册') },
+          { id: 'pickup', label: t('Pickup', '接领队列') },
           { id: 'teachers', label: t('Teachers', '教师名单') },
+          { id: 'students', label: t('Students', '学生名册') },
           { id: 'pending', label: t('Pending parents', '待关联家长') },
           { id: 'linked', label: t('Linked parents', '已关联家长') },
-          { id: 'access', label: t('Role access', '各端入口') },
           { id: 'settings', label: t('School settings', '园所设置') },
           { id: 'reports', label: t('Reports', '出勤报表') },
+          { id: 'activity', label: t('Activity log', '操作记录') },
+          { id: 'access', label: t('Role access', '各端入口') },
         ]}
       />
       <div hidden={view !== 'pickup' && view !== 'attendance'}>
@@ -177,10 +181,11 @@ function Approvals({
           today={today}
           students={students}
           watchDay={watchActivityDay}
+          viewerUid={reviewerUid}
         />
       )}
       <div hidden={view !== 'students'}>
-        <StudentRoster students={students} />
+        <StudentRoster students={students} reviewerUid={reviewerUid} />
       </div>
       {view === 'teachers' && (
         <TeacherRoster school={school} reviewerUid={reviewerUid} />
@@ -237,13 +242,13 @@ function Approvals({
           <SchoolSettings
             location={pickupLocation}
             onSave={async (location) => {
-              await saveSchoolPickupLocation(school, location);
+              await saveSchoolPickupLocation(school, reviewerUid, location);
               setPickupLocation((current) =>
                 current === pickupLocation ? location : current,
               );
             }}
             onDelete={async (location) => {
-              await deleteSchoolPickupLocation(school, location);
+              await deleteSchoolPickupLocation(school, reviewerUid, location);
               setPickupLocation((current) =>
                 current === pickupLocation ? { address: '' } : current,
               );
@@ -251,7 +256,7 @@ function Approvals({
             serverBacked
           />
         )}
-        {view === 'settings' && <OpeningTimePanel />}
+        {view === 'settings' && <OpeningTimePanel reviewerUid={reviewerUid} />}
       </div>
       {view === 'reports' && (
         <EmulatorAttendanceReports
@@ -264,7 +269,7 @@ function Approvals({
   );
 }
 
-function OpeningTimePanel() {
+function OpeningTimePanel({ reviewerUid }: { reviewerUid: string }) {
   const { t } = useLocale();
   const [time, setTime] = useState<SchoolHours>();
   const [failed, setFailed] = useState(false);
@@ -286,13 +291,49 @@ function OpeningTimePanel() {
   return (
     <OpeningTimeSettings
       hours={time}
-      onSave={(value) => saveOpeningTime(school, value)}
+      onSave={async (value) => {
+        await saveOpeningTime(school, reviewerUid, value);
+        setTime((current) => (current === time ? value : current));
+      }}
       serverBacked
     />
   );
 }
 
-function StudentRoster({ students }: { students: Student[] }) {
+type StudentView = 'current' | 'inactive' | 'graduated';
+const rosterTimeKeys = ['createdAt', 'deactivatedAt', 'graduatedAt'] as const;
+// Midday Pacific time lands on the chosen calendar day whatever the DST offset.
+function enrollmentDay(day: string | undefined) {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  const at = new Date(`${day}T12:00:00-08:00`);
+  return Number.isNaN(at.getTime()) ? undefined : at;
+}
+type RosterTimes = Partial<Record<(typeof rosterTimeKeys)[number], Date>> & {
+  // Optional days chosen by the admin, YYYY-MM-DD.
+  enrolledOn?: string;
+  graduatedOn?: string;
+};
+// A graduation day must be a calendar day, not after today and not before
+// the enrollment day when one is recorded.
+function validGraduationDay(day: string, enrolledOn: string | undefined) {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    day <= schoolDayAt(Date.now()) &&
+    (!enrolledOn || day >= enrolledOn)
+  );
+}
+// The graduation day the admin picked, or else when graduation was recorded.
+function graduationDate(times: RosterTimes | undefined) {
+  return enrollmentDay(times?.graduatedOn) ?? times?.graduatedAt;
+}
+
+function StudentRoster({
+  students,
+  reviewerUid,
+}: {
+  students: Student[];
+  reviewerUid: string;
+}) {
   const { t } = useLocale();
   const headingId = useId();
   const formId = useId();
@@ -302,13 +343,63 @@ function StudentRoster({ students }: { students: Student[] }) {
   const [status, setStatus] = useState<
     'saving' | 'empty-name' | 'failed' | 'saved' | 'renamed'
   >();
-  const [confirming, setConfirming] = useState<Student>();
+  const [studentView, setStudentView] = useState<StudentView>('current');
+  const [confirming, setConfirming] = useState<{
+    student: Student;
+    graduated: boolean;
+  }>();
+  const [graduationDay, setGraduationDay] = useState('');
+  const [addedTimes, setAddedTimes] = useState<
+    Map<string, RosterTimes> | 'denied'
+  >();
   const [activeStatus, setActiveStatus] = useState<
     | { kind: 'saving' | 'failed'; student: Student }
-    | { kind: 'deactivated' | 'restored'; student: Student }
+    | { kind: 'deactivated' | 'restored' | 'graduated'; student: Student }
   >();
   const saving = status === 'saving' || activeStatus?.kind === 'saving';
   const editing = editor && editor !== 'add' ? editor.student : undefined;
+  // Inactive and graduated students keep their recorded names: close the
+  // editor if the student stops being active while it is open.
+  const editingLocked =
+    editing !== undefined &&
+    students.find(({ id }) => id === editing.id)?.active !== true;
+
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(school, 'studentRosterMetadata'),
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          if (snapshot.metadata.hasPendingWrites) return;
+          if (snapshot.metadata.fromCache) {
+            setAddedTimes(undefined);
+            return;
+          }
+          const times = new Map<string, RosterTimes>();
+          for (const record of snapshot.docs) {
+            const data = record.data();
+            const entry: RosterTimes = {};
+            for (const key of rosterTimeKeys) {
+              const value: unknown = data[key];
+              if (value === undefined) continue;
+              if (!(value instanceof Timestamp)) {
+                setAddedTimes('denied');
+                return;
+              }
+              entry[key] = value.toDate();
+            }
+            if (typeof data.enrolledOn === 'string')
+              entry.enrolledOn = data.enrolledOn;
+            if (typeof data.graduatedOn === 'string')
+              entry.graduatedOn = data.graduatedOn;
+            times.set(record.id, entry);
+          }
+          setAddedTimes(times);
+        },
+        () => setAddedTimes('denied'),
+      ),
+    [],
+  );
 
   function openEditor(next: typeof editor) {
     setEditor(next);
@@ -317,14 +408,87 @@ function StudentRoster({ students }: { students: Student[] }) {
     setActiveStatus(undefined);
   }
 
-  async function changeActive(student: Student) {
+  function confirmActive(student: Student, graduated: boolean) {
+    setEditor(null);
+    setStatus(undefined);
+    setActiveStatus(undefined);
+    setGraduationDay(schoolDayAt(Date.now()));
+    setConfirming(
+      confirming?.student.id === student.id &&
+        confirming.graduated === graduated
+        ? undefined
+        : { student, graduated },
+    );
+  }
+
+  // Inactive students count as graduated only when their roster metadata says
+  // so; until that loads they stay in the inactive group.
+  const isGraduated = (student: Student) =>
+    !student.active &&
+    addedTimes instanceof Map &&
+    addedTimes.get(student.id)?.graduatedAt !== undefined;
+  const studentGroups: {
+    key: StudentView;
+    title: string;
+    students: Student[];
+  }[] = [
+    {
+      key: 'current',
+      title: t('Current students', '当前学员'),
+      students: students.filter(({ active }) => active),
+    },
+    {
+      key: 'inactive',
+      title: t('Inactive students', '停用学员'),
+      students: students.filter(
+        (student) => !student.active && !isGraduated(student),
+      ),
+    },
+    {
+      key: 'graduated',
+      title: t('Graduated students', '毕业学员'),
+      students: students.filter(isGraduated),
+    },
+  ];
+
+  // Graduates are grouped by their Pacific graduation year, newest first;
+  // other lists stay as one section.
+  function rosterSections(group: (typeof studentGroups)[number]) {
+    if (group.key !== 'graduated' || !(addedTimes instanceof Map))
+      return [{ key: 'all', title: '', students: group.students }];
+    const yearOf = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+    });
+    const at = (student: Student) =>
+      graduationDate(addedTimes.get(student.id))?.getTime() ?? 0;
+    const byYear = new Map<string, Student[]>();
+    for (const student of [...group.students].sort((a, b) => at(b) - at(a))) {
+      const year = yearOf.format(at(student));
+      byYear.set(year, [...(byYear.get(year) ?? []), student]);
+    }
+    return [...byYear].map(([year, list]) => ({
+      key: year,
+      title: t(`Class of ${year}`, `${year}年毕业`),
+      students: list,
+    }));
+  }
+
+  async function changeActive(student: Student, graduated: boolean) {
     const active = !student.active;
     setActiveStatus({ kind: 'saving', student });
     try {
-      await setStudentActive(school, student.id, active);
+      await setStudentActive(
+        school,
+        reviewerUid,
+        student.id,
+        active,
+        graduated,
+        graduated ? graduationDay : '',
+      );
       setConfirming(undefined);
       setActiveStatus({
-        kind: active ? 'restored' : 'deactivated',
+        kind: active ? 'restored' : graduated ? 'graduated' : 'deactivated',
         student,
       });
     } catch {
@@ -336,20 +500,23 @@ function StudentRoster({ students }: { students: Student[] }) {
     <section className="panel family-panel" aria-labelledby={headingId}>
       <div className="parent-child-heading">
         <h2 id={headingId}>{t('Student roster', '学生名册')}</h2>
-        <button
-          className="primary-button"
-          type="button"
-          aria-expanded={editor === 'add'}
-          aria-controls={editor === 'add' ? formId : undefined}
-          disabled={saving}
-          onClick={() => openEditor(editor === 'add' ? null : 'add')}
-        >
-          {editor === 'add'
-            ? t('Close form', '关闭表单')
-            : t('Add student', '新增学生')}
-        </button>
+        {/* New students join the current list only. */}
+        {studentView === 'current' && (
+          <button
+            className="primary-button"
+            type="button"
+            aria-expanded={editor === 'add'}
+            aria-controls={editor === 'add' ? formId : undefined}
+            disabled={saving}
+            onClick={() => openEditor(editor === 'add' ? null : 'add')}
+          >
+            {editor === 'add'
+              ? t('Close form', '关闭表单')
+              : t('Add student', '新增学生')}
+          </button>
+        )}
       </div>
-      {editor && (
+      {editor && !editingLocked && (
         <form
           id={formId}
           key={editing?.id ?? 'add'}
@@ -372,6 +539,7 @@ function StudentRoster({ students }: { students: Student[] }) {
               if (editing) {
                 await renameStudent(
                   school,
+                  reviewerUid,
                   editing.id,
                   displayName,
                   preferredName,
@@ -379,7 +547,13 @@ function StudentRoster({ students }: { students: Student[] }) {
                 setEditor(null);
                 setStatus('renamed');
               } else {
-                await createStudent(school, displayName, preferredName);
+                await createStudent(
+                  school,
+                  reviewerUid,
+                  displayName,
+                  preferredName,
+                  String(fields.get('enrolledOn') ?? ''),
+                );
                 form.reset();
                 setStatus('saved');
               }
@@ -388,8 +562,14 @@ function StudentRoster({ students }: { students: Student[] }) {
             }
           }}
         >
+          <p className="pickup-status" id={`${formId}-names`}>
+            {t(
+              'The English name is the official name. The preferred name is the display name shown on the TV and pages; leave it blank to show the English name.',
+              '英文名为正式姓名；Preferred Name 为显示名，会显示在电视屏幕和各页面上。不填写时显示英文名。',
+            )}
+          </p>
           <label className="family-field">
-            {t('English name', '英文名')}
+            {t('English name (official name)', '英文名（正式姓名）')}
             <input
               name="displayName"
               defaultValue={editing?.englishName ?? editing?.name}
@@ -397,17 +577,36 @@ function StudentRoster({ students }: { students: Student[] }) {
               maxLength={100}
               required
               disabled={saving}
+              aria-describedby={`${formId}-names`}
             />
           </label>
           <label className="family-field">
-            {t('Preferred name (optional)', 'Preferred Name（选填）')}
+            {t(
+              'Preferred name (display name, optional)',
+              'Preferred Name（显示名，选填）',
+            )}
             <input
               name="preferredName"
               defaultValue={editing?.preferredName ?? ''}
               maxLength={100}
               disabled={saving}
+              aria-describedby={`${formId}-names`}
             />
           </label>
+          {!editing && (
+            <label className="family-field">
+              {t(
+                'Enrollment date (optional, day only)',
+                '入园日期（选填，只记录日期）',
+              )}
+              <input
+                name="enrolledOn"
+                type="date"
+                max={schoolDayAt(Date.now())}
+                disabled={saving}
+              />
+            </label>
+          )}
           <div className="board-links">
             <button className="primary-button" type="submit" disabled={saving}>
               {saving
@@ -453,8 +652,16 @@ function StudentRoster({ students }: { students: Student[] }) {
       {activeStatus?.kind === 'deactivated' && (
         <p role="status">
           {t(
-            `${activeStatus.student.name} is inactive. Guardian links are kept.`,
-            `${activeStatus.student.name} 已停用，家长关联保留。`,
+            `${activeStatus.student.name} is inactive for now. Guardian links are kept; restore the child when they return.`,
+            `${activeStatus.student.name} 已停用（暂时不来园），家长关联保留，回来后可恢复。`,
+          )}
+        </p>
+      )}
+      {activeStatus?.kind === 'graduated' && (
+        <p role="status">
+          {t(
+            `${activeStatus.student.name} graduated. Attendance and guardian links are kept.`,
+            `${activeStatus.student.name} 已毕业，考勤及家长关联保留。`,
           )}
         </p>
       )}
@@ -466,105 +673,364 @@ function StudentRoster({ students }: { students: Student[] }) {
           )}
         </p>
       )}
+      {addedTimes === 'denied' && (
+        <p role="alert">
+          {t(
+            'Could not read student dates.',
+            '无法读取学员的入园、停用或毕业日期。',
+          )}
+        </p>
+      )}
       {students.length === 0 ? (
         <p className="pickup-status">
           {t('No students yet.', '学生名册为空。')}
         </p>
       ) : (
-        <ul className="profile-children">
-          {students.map((student) => (
-            <li key={student.id}>
-              <div>
-                <strong>{student.name}</strong>
-                {!student.active && <span> · {t('Inactive', '已停用')}</span>}
-              </div>
-              <div className="board-links">
-                <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={saving}
-                  aria-expanded={editing?.id === student.id}
-                  aria-controls={
-                    editing?.id === student.id ? formId : undefined
-                  }
-                  aria-label={t(
-                    `Edit name for ${student.name}`,
-                    `编辑 ${student.name} 的姓名`,
-                  )}
-                  onClick={() => openEditor({ student })}
-                >
-                  {t('Edit name', '编辑姓名')}
-                </button>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={saving}
-                  aria-expanded={confirming?.id === student.id}
-                  aria-label={
-                    student.active
-                      ? t(`Deactivate ${student.name}`, `停用 ${student.name}`)
-                      : t(`Restore ${student.name}`, `恢复 ${student.name}`)
-                  }
-                  onClick={() => {
-                    setEditor(null);
-                    setStatus(undefined);
-                    setActiveStatus(undefined);
-                    setConfirming(
-                      confirming?.id === student.id ? undefined : student,
-                    );
-                  }}
-                >
-                  {student.active
-                    ? t('Deactivate', '停用')
-                    : t('Restore', '恢复')}
-                </button>
-              </div>
-              {confirming?.id === student.id && (
-                <div className="student-active-confirm">
-                  <p>
-                    {student.active
-                      ? t(
-                          `Deactivate ${student.name}? New check-ins and parent arrivals stop, and the TV hides the child. A child already checked in today can still be handed off and clocked out. Guardian links and attendance history are kept.`,
-                          `停用 ${student.name}？停用后不能再签到，家长也不能登记到达，显示屏不再显示。今天已在园的孩子仍可交接和签退。家长关联和考勤记录都会保留。`,
-                        )
-                      : t(
-                          `Restore ${student.name}? Linked parents can use pickup again.`,
-                          `恢复 ${student.name}？已关联的家长可重新使用接领功能。`,
-                        )}
+        <>
+          <div
+            className="attendance-filters student-roster-filters"
+            role="group"
+            aria-label={t('Filter students', '筛选学生')}
+          >
+            {studentGroups.map((group) => (
+              <button
+                key={group.key}
+                type="button"
+                data-roster={group.key}
+                aria-pressed={studentView === group.key}
+                aria-controls={`${headingId}-list`}
+                onClick={() => {
+                  setStudentView(group.key);
+                  setConfirming(undefined);
+                  // Close any open add or rename form when changing lists.
+                  if (group.key !== 'current') setEditor(null);
+                }}
+              >
+                {group.title} <strong>{group.students.length}</strong>
+              </button>
+            ))}
+          </div>
+          {studentGroups
+            .filter((group) => group.key === studentView)
+            .map((group) => (
+              <section
+                key={group.key}
+                id={`${headingId}-list`}
+                className="student-roster-group"
+                aria-labelledby={`${headingId}-${group.key}`}
+              >
+                <h3 id={`${headingId}-${group.key}`}>{group.title}</h3>
+                {group.key === 'inactive' && (
+                  <p className="pickup-status">
+                    {t(
+                      'Children away for a while, such as a summer break or a trip back home. Restore them when they return.',
+                      '暂时不来园的学员，例如暑期休假、回国等，回来后可恢复。',
+                    )}
                   </p>
-                  <div className="board-links">
-                    <button
-                      className="primary-button"
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void changeActive(student)}
-                    >
-                      {activeStatus?.kind === 'saving'
-                        ? t('Saving…', '正在保存…')
-                        : t('Confirm', '确认')}
-                    </button>
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={saving}
-                      onClick={() => setConfirming(undefined)}
-                    >
-                      {t('Cancel', '取消')}
-                    </button>
-                  </div>
-                  {activeStatus?.kind === 'failed' && (
-                    <p role="alert">
-                      {t(
-                        'Could not update the student. Please try again.',
-                        '无法更新学生状态，请重试。',
-                      )}
-                    </p>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                )}
+                {group.key === 'graduated' && (
+                  <p className="pickup-status">
+                    {t(
+                      'Graduated children are kept for records and cannot be restored.',
+                      '毕业学员仅保留记录，不能恢复。',
+                    )}
+                  </p>
+                )}
+                {group.students.length === 0 ? (
+                  <p className="pickup-status">{t('None', '暂无')}</p>
+                ) : (
+                  <>
+                    {rosterSections(group).map((section) => (
+                      <div key={section.key} className="student-roster-year">
+                        {section.title && (
+                          <h4>
+                            {section.title}{' '}
+                            <span>{section.students.length}</span>
+                          </h4>
+                        )}
+                        <ul className="profile-children student-roster-list">
+                          {section.students.map((student) => (
+                            <li key={student.id} className="student-roster-row">
+                              <div className="student-roster-name">
+                                <strong>{student.name}</strong>
+                                {(() => {
+                                  const times =
+                                    addedTimes instanceof Map
+                                      ? addedTimes.get(student.id)
+                                      : undefined;
+                                  const until =
+                                    group.key === 'current'
+                                      ? new Date()
+                                      : group.key === 'graduated'
+                                        ? graduationDate(times)
+                                        : undefined;
+                                  const enrolled = enrollmentDay(
+                                    times?.enrolledOn,
+                                  );
+                                  // 学龄 counts from the enrollment day only; the
+                                  // roster's added time is when the record was made.
+                                  return (
+                                    <>
+                                      {enrolled && until && (
+                                        <StudentTenure
+                                          from={enrolled}
+                                          until={until}
+                                          badge={group.key === 'current'}
+                                        />
+                                      )}
+                                      {enrolled && (
+                                        <StudentAddedTime
+                                          kind="enrolled"
+                                          addedAt={enrolled}
+                                        />
+                                      )}
+                                    </>
+                                  );
+                                })()}
+                                {/* The added time stays on record (createdAt) but
+                                    is not shown; rows show enrollment, deactivation
+                                    and graduation instead. */}
+                                {addedTimes instanceof Map &&
+                                  group.key !== 'current' && (
+                                    <StudentAddedTime
+                                      kind={group.key}
+                                      addedAt={
+                                        (group.key === 'graduated'
+                                          ? graduationDate(
+                                              addedTimes.get(student.id),
+                                            )
+                                          : addedTimes.get(student.id)
+                                              ?.deactivatedAt) ?? null
+                                      }
+                                    />
+                                  )}
+                              </div>
+                              <div className="student-roster-actions">
+                                {student.active && (
+                                  <button
+                                    className="secondary-button"
+                                    type="button"
+                                    disabled={saving}
+                                    aria-expanded={editing?.id === student.id}
+                                    aria-controls={
+                                      editing?.id === student.id
+                                        ? formId
+                                        : undefined
+                                    }
+                                    aria-label={t(
+                                      `Edit name for ${student.name}`,
+                                      `编辑 ${student.name} 的姓名`,
+                                    )}
+                                    onClick={() => openEditor({ student })}
+                                  >
+                                    {t('Edit name', '编辑姓名')}
+                                  </button>
+                                )}
+                                {/* Graduation is final: no restore. */}
+                                {group.key !== 'graduated' && (
+                                  <button
+                                    className="secondary-button"
+                                    type="button"
+                                    disabled={saving}
+                                    aria-expanded={
+                                      confirming?.student.id === student.id &&
+                                      !confirming.graduated
+                                    }
+                                    aria-label={
+                                      student.active
+                                        ? t(
+                                            `Deactivate ${student.name}`,
+                                            `停用 ${student.name}`,
+                                          )
+                                        : t(
+                                            `Restore ${student.name}`,
+                                            `恢复 ${student.name}`,
+                                          )
+                                    }
+                                    onClick={() =>
+                                      confirmActive(student, false)
+                                    }
+                                  >
+                                    {student.active
+                                      ? t('Deactivate', '停用')
+                                      : t('Restore', '恢复')}
+                                  </button>
+                                )}
+                                {student.active && (
+                                  <button
+                                    className="secondary-button"
+                                    type="button"
+                                    disabled={saving}
+                                    aria-expanded={
+                                      confirming?.student.id === student.id &&
+                                      confirming.graduated
+                                    }
+                                    aria-label={t(
+                                      `Graduate ${student.name}`,
+                                      `为 ${student.name} 办理毕业`,
+                                    )}
+                                    onClick={() => confirmActive(student, true)}
+                                  >
+                                    {t('Graduate', '毕业')}
+                                  </button>
+                                )}
+                              </div>
+                              {confirming?.student.id === student.id && (
+                                <div
+                                  className="student-active-confirm"
+                                  data-kind={
+                                    confirming.graduated
+                                      ? 'graduate'
+                                      : confirming.student.active
+                                        ? 'deactivate'
+                                        : 'restore'
+                                  }
+                                  role="group"
+                                  aria-labelledby={`${headingId}-${student.id}-confirm`}
+                                >
+                                  <p
+                                    className="student-confirm-title"
+                                    id={`${headingId}-${student.id}-confirm`}
+                                  >
+                                    {confirming.graduated
+                                      ? t(
+                                          `Graduate ${student.name}?`,
+                                          `确认 ${student.name} 毕业？`,
+                                        )
+                                      : confirming.student.active
+                                        ? t(
+                                            `Deactivate ${student.name}?`,
+                                            `停用 ${student.name}？`,
+                                          )
+                                        : t(
+                                            `Restore ${student.name}?`,
+                                            `恢复 ${student.name}？`,
+                                          )}
+                                  </p>
+                                  <ul className="student-confirm-points">
+                                    {(confirming.graduated
+                                      ? [
+                                          t(
+                                            'Graduation cannot be undone. For a temporary absence, use Deactivate.',
+                                            '毕业后不能恢复；暂时不来园请改用“停用”。',
+                                          ),
+                                          t(
+                                            'Check-ins and parent arrivals stop; the TV hides the child.',
+                                            '不再签到或登记到达，显示屏不再显示。',
+                                          ),
+                                          t(
+                                            'Attendance and guardian links are kept. A child here today can still be clocked out.',
+                                            '保留考勤和家长关联；今天在园的仍可签退。',
+                                          ),
+                                        ]
+                                      : confirming.student.active
+                                        ? [
+                                            t(
+                                              'For a temporary absence, such as a summer break or a trip back home.',
+                                              '适用于暂时不来园，如暑期休假、回国等。',
+                                            ),
+                                            t(
+                                              'Check-ins and parent arrivals stop; the TV hides the child.',
+                                              '停用期间不能签到或登记到达，显示屏不显示。',
+                                            ),
+                                            t(
+                                              'Guardian links and attendance are kept. Restore any time.',
+                                              '保留家长关联和考勤，回来后可随时恢复。',
+                                            ),
+                                          ]
+                                        : [
+                                            t(
+                                              'Linked parents can use pickup again.',
+                                              '已关联的家长可重新使用接领功能。',
+                                            ),
+                                          ]
+                                    ).map((point) => (
+                                      <li key={point}>{point}</li>
+                                    ))}
+                                  </ul>
+                                  {confirming.graduated && (
+                                    <label className="family-field">
+                                      {t('Graduation date', '毕业日期')}
+                                      <input
+                                        type="date"
+                                        required
+                                        autoFocus
+                                        value={graduationDay}
+                                        min={
+                                          addedTimes instanceof Map
+                                            ? addedTimes.get(student.id)
+                                                ?.enrolledOn
+                                            : undefined
+                                        }
+                                        max={schoolDayAt(Date.now())}
+                                        disabled={saving}
+                                        onChange={(event) =>
+                                          setGraduationDay(
+                                            event.currentTarget.value,
+                                          )
+                                        }
+                                      />
+                                    </label>
+                                  )}
+                                  <div className="confirm-actions">
+                                    <button
+                                      className="primary-button"
+                                      type="button"
+                                      disabled={
+                                        saving ||
+                                        (confirming.graduated &&
+                                          !validGraduationDay(
+                                            graduationDay,
+                                            addedTimes instanceof Map
+                                              ? addedTimes.get(student.id)
+                                                  ?.enrolledOn
+                                              : undefined,
+                                          ))
+                                      }
+                                      onClick={() =>
+                                        void changeActive(
+                                          confirming.student,
+                                          confirming.graduated,
+                                        )
+                                      }
+                                    >
+                                      {activeStatus?.kind === 'saving'
+                                        ? t('Saving…', '正在保存…')
+                                        : confirming.graduated
+                                          ? t('Graduate', '确认毕业')
+                                          : confirming.student.active
+                                            ? t('Deactivate', '确认停用')
+                                            : t('Restore', '确认恢复')}
+                                    </button>
+                                    <button
+                                      className="secondary-button"
+                                      type="button"
+                                      disabled={saving}
+                                      onClick={() => setConfirming(undefined)}
+                                    >
+                                      {t('Cancel', '取消')}
+                                    </button>
+                                  </div>
+                                  {activeStatus?.kind === 'failed' && (
+                                    <p role="alert">
+                                      {t(
+                                        'Could not update the student. Please try again.',
+                                        '无法更新学生状态，请重试。',
+                                      )}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </section>
+            ))}
+        </>
       )}
     </section>
   );
@@ -861,21 +1327,37 @@ function ApplicationCard({
                   `确定解除 ${displayName} 与 ${edit.student.name} 的关联吗？`,
                 )}
               </p>
-              <button
-                className="primary-button"
-                type="button"
-                disabled={saving}
-                onClick={() =>
-                  void updateLinks(
-                    () => changeParentStudent(school, uid, edit.student.id),
-                    'removed',
-                  )
-                }
-              >
-                {saving
-                  ? t('Saving…', '正在保存…')
-                  : t('Confirm unlink', '确认解除')}
-              </button>
+              <div className="confirm-actions">
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    void updateLinks(
+                      () =>
+                        changeParentStudent(
+                          school,
+                          reviewerUid,
+                          uid,
+                          edit.student.id,
+                        ),
+                      'removed',
+                    )
+                  }
+                >
+                  {saving
+                    ? t('Saving…', '正在保存…')
+                    : t('Confirm unlink', '确认解除')}
+                </button>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => openEdit()}
+                >
+                  {t('Cancel', '取消')}
+                </button>
+              </div>
             </div>
           )}
           {!loadFailed &&
@@ -896,6 +1378,7 @@ function ApplicationCard({
                       () =>
                         changeParentStudent(
                           school,
+                          reviewerUid,
                           uid,
                           edit.student.id,
                           studentId,
@@ -975,7 +1458,7 @@ function ApplicationCard({
                 </button>
               </form>
             )}
-          {edit && (
+          {edit && edit.kind !== 'remove' && (
             <div className="board-links">
               <button
                 className="secondary-button"

@@ -12,10 +12,11 @@ export function AdminPasswordChange() {
   >();
   const busy = status === 'saving';
   return (
-    <section className="panel family-panel">
+    <section className="admin-password-panel" data-open={open}>
       <button
         type="button"
         className="secondary-button"
+        aria-expanded={open}
         disabled={busy}
         onClick={() => {
           setOpen(!open);

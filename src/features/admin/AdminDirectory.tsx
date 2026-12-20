@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
+import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmationAction';
 import {
   directoryName,
   type DirectoryDetails,
@@ -128,7 +129,10 @@ function DirectoryEditor({
               />
             </label>
             <label className="family-field">
-              {t('Preferred name (optional)', 'Preferred Name（选填）')}
+              {t(
+                'Preferred name (display name, optional)',
+                'Preferred Name（显示名，选填）',
+              )}
               <input
                 name="preferredName"
                 maxLength={100}
@@ -211,10 +215,12 @@ export function AdminDirectory({
   directory,
   onSave,
   onStatusChange,
+  graduatedStudentIds,
 }: {
   directory: DirectoryEntry[];
   onSave: (details: DirectoryDetails, id?: string) => void;
-  onStatusChange: (id: string, active: boolean) => void;
+  onStatusChange: (id: string, active: boolean, graduated?: boolean) => void;
+  graduatedStudentIds: ReadonlySet<string>;
 }) {
   const { t, localize } = useLocale();
   const [role, setRole] = useState<DirectoryRole>('teacher');
@@ -333,7 +339,7 @@ export function AdminDirectory({
                 <span className="directory-status" data-active={entry.active}>
                   {entry.active
                     ? t('Active', '已启用')
-                    : t('Inactive', '已停用')}
+                    : graduatedStudentIds.has(entry.id) ? t('Graduated', '已毕业') : t('Inactive', '已停用')}
                 </span>
                 <div className="board-links">
                   <button
@@ -347,6 +353,16 @@ export function AdminDirectory({
                   >
                     {t('Edit', '编辑')}
                   </button>
+                  {entry.role === 'student' && entry.active && (
+                    <AttendanceConfirmationAction className="secondary-button"
+                      label={t(`Graduate ${name}`, `为 ${name} 办理毕业`)}
+                      question={t(`Graduate ${name}?`, `确认 ${name} 毕业？`)}
+                      instruction={t('Attendance and guardian links are kept.', '保留考勤及家长关联。')}
+                      confirmLabel={t('Confirm graduation', '确认毕业')}
+                      onConfirm={() => onStatusChange(entry.id, false, true)}>
+                      {t('Graduate', '毕业')}
+                    </AttendanceConfirmationAction>
+                  )}
                   <button
                     className="secondary-button"
                     type="button"

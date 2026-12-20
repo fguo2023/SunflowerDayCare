@@ -6,15 +6,25 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
+  deleteField,
   doc,
   getDoc,
+  runTransaction,
+  serverTimestamp,
   updateDoc,
   writeBatch,
   type DocumentData,
   type Timestamp,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { setStudentActive } from '../../src/features/admin/studentRoster';
+import { writeManagementActivity } from '../../src/features/admin/managementActivity';
+import {
+  createStudent,
+  renameStudent,
+  setStudentActive,
+} from '../../src/features/admin/studentRoster';
+import { studentDisplayLabel } from '../../src/features/attendance/studentDisplayLabel';
 import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
 import { submitPickupArrival } from '../../src/features/pickup/firebasePickupRequests';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
@@ -58,7 +68,7 @@ beforeAll(async () => {
         active: true,
         displayName: `Sample ${role}`,
       });
-    for (const id of ['leaving', 'staying']) {
+    for (const id of ['leaving', 'staying', 'renaming', 'graduating']) {
       batch.set(doc(school, 'students', id), {
         displayName: `Sample ${id}`,
         active: true,
@@ -98,7 +108,7 @@ test('only an admin can deactivate a student, and only with the display roster i
   await assertFails(
     updateDoc(doc(teacher, 'students', 'staying'), { active: false }),
   );
-  await assertFails(setStudentActive(teacher, 'staying', false));
+  await assertFails(setStudentActive(teacher, 'TEACHER', 'staying', false));
 
   const admin = schoolFor('ADMIN');
   // The display roster must change in the same write.
@@ -117,6 +127,171 @@ test('only an admin can deactivate a student, and only with the display roster i
   );
 });
 
+test('a new student may carry an optional enrollment day, and only a plain date', async () => {
+  const admin = schoolFor('ADMIN');
+  const student = await createStudent(
+    admin,
+    'ADMIN',
+    'Sample Enrolled',
+    '',
+    '2025-09-02',
+  );
+  expect(await readAsOwner('studentRosterMetadata', student.id)).toMatchObject({
+    enrolledOn: '2025-09-02',
+  });
+
+  const addDirect = (enrolledOn: unknown) =>
+    runTransaction(admin.firestore, async (transaction) => {
+      const next = doc(collection(admin, 'students'));
+      transaction.set(next, { displayName: 'Sample Direct', active: true });
+      transaction.set(doc(admin, 'displayRoster', next.id), {
+        label: studentDisplayLabel('Sample Direct'),
+        active: true,
+      });
+      transaction.set(doc(admin, 'studentRosterMetadata', next.id), {
+        createdAt: serverTimestamp(),
+        enrolledOn,
+      });
+      writeManagementActivity(transaction, admin, 'ADMIN', {
+        kind: 'student-enrolled',
+        subjectId: next.id,
+        name: 'Sample Direct',
+        preferredName: '',
+      });
+    });
+  await assertSucceeds(addDirect('2026-01-05'));
+  await assertFails(addDirect('2026-01-05T08:00'));
+  await assertFails(addDirect('next week'));
+  await assertFails(addDirect(serverTimestamp()));
+});
+
+test('graduation stores the chosen day, accepts only a plain date and cannot be undone', async () => {
+  const admin = schoolFor('ADMIN');
+  // A malformed day never reaches the server through the app.
+  await expect(
+    setStudentActive(admin, 'ADMIN', 'graduating', false, true, 'June 12'),
+  ).rejects.toThrow();
+
+  const directGraduate = (graduatedOn: unknown) =>
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.update(doc(admin, 'students', 'graduating'), {
+        active: false,
+      });
+      transaction.set(doc(admin, 'displayRoster', 'graduating'), {
+        label: studentDisplayLabel('Sample graduating'),
+        active: false,
+      });
+      transaction.set(
+        doc(admin, 'studentRosterMetadata', 'graduating'),
+        { graduatedAt: serverTimestamp(), graduatedOn },
+        { merge: true },
+      );
+      writeManagementActivity(transaction, admin, 'ADMIN', {
+        kind: 'student-graduated',
+        subjectId: 'graduating',
+        name: 'Sample graduating',
+        preferredName: '',
+      });
+    });
+  await assertFails(directGraduate('2026-06-12T10:00'));
+  await assertFails(directGraduate(12));
+
+  await assertSucceeds(
+    setStudentActive(admin, 'ADMIN', 'graduating', false, true, '2026-06-12'),
+  );
+  expect(
+    await readAsOwner('studentRosterMetadata', 'graduating'),
+  ).toMatchObject({ graduatedOn: '2026-06-12' });
+  // The day cannot be changed afterwards on its own.
+  await assertFails(
+    updateDoc(doc(admin, 'studentRosterMetadata', 'graduating'), {
+      graduatedOn: '2020-01-01',
+    }),
+  );
+
+  // Graduation is final: neither the app nor a direct write can restore.
+  await expect(
+    setStudentActive(admin, 'ADMIN', 'graduating', true),
+  ).rejects.toThrow();
+  await assertFails(
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.update(doc(admin, 'students', 'graduating'), {
+        active: true,
+      });
+      transaction.set(doc(admin, 'displayRoster', 'graduating'), {
+        label: studentDisplayLabel('Sample graduating'),
+        active: true,
+      });
+      transaction.update(doc(admin, 'studentRosterMetadata', 'graduating'), {
+        graduatedAt: deleteField(),
+        graduatedOn: deleteField(),
+      });
+      writeManagementActivity(transaction, admin, 'ADMIN', {
+        kind: 'student-restored',
+        subjectId: 'graduating',
+        name: 'Sample graduating',
+        preferredName: '',
+      });
+    }),
+  );
+  // Even leaving the graduation record in place, the student stays inactive.
+  await assertFails(
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.update(doc(admin, 'students', 'graduating'), {
+        active: true,
+      });
+      transaction.set(doc(admin, 'displayRoster', 'graduating'), {
+        label: studentDisplayLabel('Sample graduating'),
+        active: true,
+      });
+      writeManagementActivity(transaction, admin, 'ADMIN', {
+        kind: 'student-restored',
+        subjectId: 'graduating',
+        name: 'Sample graduating',
+        preferredName: '',
+      });
+    }),
+  );
+  expect((await readAsOwner('students', 'graduating'))?.active).toBe(false);
+  expect(
+    await readAsOwner('studentRosterMetadata', 'graduating'),
+  ).toMatchObject({ graduatedOn: '2026-06-12' });
+});
+
+test('an inactive student cannot be renamed, even by an admin writing directly', async () => {
+  const admin = schoolFor('ADMIN');
+  // Skip the client check and send the rename transaction straight to the rules.
+  const directRename = (name: string, previousName: string, active: boolean) =>
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.update(doc(admin, 'students', 'renaming'), {
+        displayName: name,
+      });
+      transaction.set(doc(admin, 'displayRoster', 'renaming'), {
+        label: studentDisplayLabel(name),
+        active,
+      });
+      writeManagementActivity(transaction, admin, 'ADMIN', {
+        kind: 'student-renamed',
+        subjectId: 'renaming',
+        name,
+        preferredName: '',
+        previousName,
+        previousPreferredName: '',
+      });
+    });
+  // The same write succeeds while the student is active.
+  await assertSucceeds(directRename('Sample renamed', 'Sample renaming', true));
+  await assertSucceeds(setStudentActive(admin, 'ADMIN', 'renaming', false));
+
+  await expect(
+    renameStudent(admin, 'ADMIN', 'renaming', 'Sample again'),
+  ).rejects.toThrow();
+  await assertFails(directRename('Sample again', 'Sample renamed', false));
+  expect((await readAsOwner('students', 'renaming'))?.displayName).toBe(
+    'Sample renamed',
+  );
+});
+
 test('a checked-in child can still be handed off after being deactivated, then restored', async () => {
   const teacher = schoolFor('TEACHER');
   const parent = schoolFor('PARENT');
@@ -125,7 +300,7 @@ test('a checked-in child can still be handed off after being deactivated, then r
   await saveAttendance(teacher, day, 'leaving', 'in', undefined, 'TEACHER');
   await submitPickupArrival(parent, day, 'leaving', 'PARENT');
 
-  await assertSucceeds(setStudentActive(admin, 'leaving', false));
+  await assertSucceeds(setStudentActive(admin, 'ADMIN', 'leaving', false));
   const after = await getDoc(doc(admin, 'students', 'leaving'));
   expect(after.data()?.active).toBe(false);
   expect(await readAsOwner('displayRoster', 'leaving')).toEqual({
@@ -186,6 +361,18 @@ test('a checked-in child can still be handed off after being deactivated, then r
       'TEACHER',
     ),
   ).rejects.toThrow();
-  await assertSucceeds(setStudentActive(admin, 'leaving', true));
+  // The deactivation time is server-stamped and cannot be forged on its own.
+  expect(
+    (await readAsOwner('studentRosterMetadata', 'leaving'))?.deactivatedAt,
+  ).toBeDefined();
+  await assertFails(
+    updateDoc(doc(admin, 'studentRosterMetadata', 'leaving'), {
+      deactivatedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(setStudentActive(admin, 'ADMIN', 'leaving', true));
   await assertSucceeds(getDoc(doc(parent, 'students', 'leaving')));
+  expect(
+    (await readAsOwner('studentRosterMetadata', 'leaving'))?.deactivatedAt,
+  ).toBeUndefined();
 });

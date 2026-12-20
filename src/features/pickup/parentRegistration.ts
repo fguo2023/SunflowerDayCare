@@ -1,9 +1,5 @@
 export type ParentRegistrationField =
-  | 'displayName'
-  | 'email'
-  | 'contactEmail'
-  | 'phone'
-  | 'password';
+  'displayName' | 'email' | 'contactEmail' | 'phone' | 'password';
 
 export type ParentRegistrationErrors = Partial<
   Record<ParentRegistrationField, 'required' | 'invalid' | 'server'>

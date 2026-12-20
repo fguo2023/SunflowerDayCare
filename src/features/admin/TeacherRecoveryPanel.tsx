@@ -188,7 +188,11 @@ export function TeacherRecoveryPanel({
                         '我已按园方资料核验本人、申请编号、登录名和账号编号。',
                       )}
                     </label>
-                    <button type="submit" disabled={busy || !eligible?.length}>
+                    <button
+                      className="primary-button"
+                      type="submit"
+                      disabled={busy || !eligible?.length}
+                    >
                       {t('Verify and disable access', '核验并停用账号')}
                     </button>
                     {teachers && !eligible?.length && (
@@ -217,6 +221,7 @@ export function TeacherRecoveryPanel({
                       )}
                     </p>
                     <button
+                      className="secondary-button"
                       type="button"
                       disabled={busy || teacher.active}
                       onClick={() =>
@@ -258,7 +263,11 @@ export function TeacherRecoveryPanel({
                           '教师已重置密码并登录，我已核对其页面显示的账号编号。',
                         )}
                       </label>
-                      <button type="submit" disabled={busy || teacher.active}>
+                      <button
+                        className="primary-button"
+                        type="submit"
+                        disabled={busy || teacher.active}
+                      >
                         {t('Approve and enable', '同意并启用')}
                       </button>
                     </form>

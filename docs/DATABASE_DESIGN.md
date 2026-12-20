@@ -15,11 +15,12 @@
 | `schools/{sid}/members/{uid}` | `role`（`PARENT`、`TEACHER`、`DISPLAY` 或 `ADMIN`）、`displayName`、`active`；本机访问码教师另有 `accessAccount: true`。 |
 | `schools/{sid}/teacherRoster/{teacherId}` | `displayName`；登录账号另有 `accessAccount: true`，ID 为 Auth UID。新登录名账号含不可更改的 `username`（本园唯一、小写）；旧访问码账号无该字段。可选 `active: false` 表示停用；不存在时视为启用。仅本园有效管理员可读取和管理。账号名册与成员资格由规则要求原子创建、更新和删除；旧版仅姓名记录不授予权限。删除保留历史考勤及无权限 Auth 账号。 |
 | `schools/{sid}/students/{studentId}` | `displayName`（英文名）、`preferredName`（可选）、`active` |
+| `schools/{sid}/studentRosterMetadata/{studentId}` | `createdAt`（服务端添加时间）；选填 `enrolledOn`（入园日期，`YYYY-MM-DD`，只在新增学生时写入，学龄据此计算）；`deactivatedAt`（停用时由服务器写入，恢复时清除）；`graduatedAt`（毕业时由服务器写入）和选填 `graduatedOn`（管理员选择的毕业日期，`YYYY-MM-DD`）。毕业不可恢复，毕业字段不可删除或修改。以上写入须与对应管理记录同时进行。仅本园有效管理员可读取；新学生与记录及显示屏名册原子创建。应用不会为已有学生补造时间；只有本地模拟器种子数据会补充合成的假时间。 |
 | `schools/{sid}/attendanceDays/{day}/records/{studentId}` | `firstClockInAt`、`clockInAt`、`clockOutAt`。`day` 使用洛杉矶园所日期。 |
 | `schools/{sid}/attendanceArchives/{day}` | 可信归档任务维护的归档状态与 `archivedAt`、触发类型和归档版本；管理员重置前保存状态，常规归档在洛杉矶时间 20:50 运行。待实现。 |
 | `schools/{sid}/attendanceArchives/{day}/records/{studentId}` | 当天考勤归档快照，保留原始签到、签退时间及必要的更正审计信息。报表仅读取此归档；20:50 后的记录次日按原日期补归档。具体字段和原子性尚待模拟器验证。 |
 | `schools/{sid}/displayAttendanceDays/{day}/records/{studentId}` | 仅含 `status`（`checkedIn` 或 `pickedUp`）的展示投影，与考勤变更原子写入。本园工作人员及显示屏可读取当天投影；家长仅可直接读取自己获授权孩子的当天状态。 |
-| `schools/{sid}/displayClockOutDays/{day}/records/{studentId}` | 仅含当天最近一次 `clockOutAt`；签退时与考勤原子写入，重新签到后保留。仅本园工作人员及显示屏可读取，家长不可读取。 |
+| `schools/{sid}/displayClockOutDays/{day}/records/{studentId}` | 含当天最新 `clockInAt` 与可选的最后一次 `clockOutAt`，与签到及签退原子写入，重新签到后保留上次签退。旧记录由已授权工作人员打开考勤时补齐。仅本园工作人员及显示屏可读取，家长不可读取。 |
 | `schools/{sid}/pickupEstimateDays/{day}/records/{studentId}` | `minutes`（1 至 1,440 的整数）、`submittedAt`（服务端时间）。每个孩子每天使用一条预计到园记录。 |
 | `schools/{sid}/displayRoster/{studentId}` | `label`（姓名简写）、`active`。管理员新增或更名时与学生记录一并写入。 |
 | `schools/{sid}/guardians/{studentId}/grants/{uid}` | `authorized`、`relationship` |

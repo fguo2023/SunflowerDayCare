@@ -218,14 +218,12 @@ export default function EmulatorAccountAccess({
   auth = emulatorBrowser.auth,
   teacherSchool,
   allowAdminSignIn = true,
-  teacherUsernameAvailable = true,
   children,
 }: {
   role: 'parent' | 'admin' | 'teacher';
   auth?: Auth;
   teacherSchool?: DocumentReference;
   allowAdminSignIn?: boolean;
-  teacherUsernameAvailable?: boolean;
   children: (
     uid: string,
     email: string,
@@ -241,9 +239,7 @@ export default function EmulatorAccountAccess({
     verified: boolean;
   } | null>();
   const [registering, setRegistering] = useState(false);
-  const [legacyTeacherLogin, setLegacyTeacherLogin] = useState(
-    role === 'teacher' && !teacherUsernameAvailable,
-  );
+  const [legacyTeacherLogin, setLegacyTeacherLogin] = useState(false);
   const [adminTeacherLogin, setAdminTeacherLogin] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
@@ -408,7 +404,9 @@ export default function EmulatorAccountAccess({
     <>
       {(role !== 'parent' || !account) &&
         !(role === 'teacher' && account && !awaitingStaffVerification) && (
-          <section className={`pickup-hero ${role}-access-hero`}>
+          <section
+            className={`pickup-hero ${role}-access-hero${role === 'admin' && account ? ' admin-signed-in-hero' : ''}`}
+          >
             {role === 'parent' ? (
               <h1 className="visually-hidden">{heading}</h1>
             ) : (
@@ -441,7 +439,9 @@ export default function EmulatorAccountAccess({
         <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
       )}
       {account === null && !resettingPassword && (
-        <section className="panel family-panel">
+        <section
+          className={`panel family-panel account-access-panel${role === 'admin' ? ' admin-login-panel' : ''}`}
+        >
           <h2>
             {registering
               ? role === 'teacher'
@@ -449,22 +449,28 @@ export default function EmulatorAccountAccess({
                 : t('Create a parent account', '创建家长账号')
               : t('Sign in', '登录')}
           </h2>
-          {role === 'teacher' && !teacherUsernameAvailable && (
-            <p className="pickup-status" role="status">
-              {t(
-                'Username sign-in and applications require a secure browser context. Use an existing teacher access code for this LAN test.',
-                '教师登录名和申请需要安全的浏览器环境。本次局域网测试请使用已有教师访问码。',
-              )}
-            </p>
-          )}
           <form
             className="family-form"
             noValidate={parentRegistration}
             onChange={(event) => {
-              if (parentRegistration && registrationAttempted)
-                setRegistrationFieldErrors(
-                  registrationErrors(event.currentTarget),
-                );
+              if (parentRegistration && registrationAttempted) {
+                const errors = registrationErrors(event.currentTarget);
+                const changed =
+                  event.target instanceof HTMLInputElement
+                    ? event.target.name
+                    : undefined;
+                setRegistrationFieldErrors((previous) => {
+                  for (const field of ['email', 'password'] as const) {
+                    if (
+                      previous[field] === 'server' &&
+                      changed !== field &&
+                      !errors[field]
+                    )
+                      errors[field] = 'server';
+                  }
+                  return errors;
+                });
+              }
             }}
             onSubmit={(event) => {
               event.preventDefault();
@@ -691,17 +697,17 @@ export default function EmulatorAccountAccess({
                       'The school will review your name and login email before linking any children.',
                       '注册后，园方会核验您的身份及登录账号，再为您关联孩子。',
                     )}
-                    {parentRegistration &&
-                      Object.keys(registrationFieldErrors).length > 0 && (
-                        <p role="alert">
-                          {t(
-                            'Please correct the highlighted fields.',
-                            '请修改下方标出的输入内容。',
-                          )}
-                        </p>
-                      )}
               </p>
             )}
+            {parentRegistration &&
+              Object.keys(registrationFieldErrors).length > 0 && (
+                <p role="alert">
+                  {t(
+                    'Please correct the highlighted fields.',
+                    '请修改标出的输入内容。',
+                  )}
+                </p>
+              )}
             <div className="board-links">
               <button className="primary-button" disabled={busy} type="submit">
                 {registering
@@ -730,24 +736,21 @@ export default function EmulatorAccountAccess({
                       : t('Register', '注册家长账号')}
                 </button>
               )}
-              {role === 'teacher' &&
-                teacherUsernameAvailable &&
-                !adminTeacherLogin &&
-                !registering && (
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setLegacyTeacherLogin(!legacyTeacherLogin);
-                      setFeedback(undefined);
-                    }}
-                  >
-                    {legacyTeacherLogin
-                      ? t('Use username and password', '使用登录名和密码')
-                      : t('Use existing access code', '使用已有访问码')}
-                  </button>
-                )}
+              {role === 'teacher' && !adminTeacherLogin && !registering && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setLegacyTeacherLogin(!legacyTeacherLogin);
+                    setFeedback(undefined);
+                  }}
+                >
+                  {legacyTeacherLogin
+                    ? t('Use username and password', '使用登录名和密码')
+                    : t('Use existing access code', '使用已有访问码')}
+                </button>
+              )}
               {role === 'teacher' && allowAdminSignIn && !registering && (
                 <button
                   className="secondary-button"
@@ -806,7 +809,7 @@ export default function EmulatorAccountAccess({
           </p>
         ))}
       {account === null && role === 'parent' && resettingPassword && (
-        <section className="panel family-panel">
+        <section className="panel family-panel account-access-panel">
           <h2>{t('Reset password', '重置密码')}</h2>
           <p>
             {t(
@@ -858,7 +861,7 @@ export default function EmulatorAccountAccess({
         </section>
       )}
       {awaitingStaffVerification && (
-        <section className="panel family-panel">
+        <section className="panel family-panel account-access-panel">
           <h2>{t('Verify your email', '验证邮箱')}</h2>
           <p>
             {t(
@@ -895,8 +898,8 @@ export default function EmulatorAccountAccess({
         <p role="alert">
           {registering
             ? t(
-                'Could not create the account. Check your details and try again.',
-                '无法创建账号，请检查输入后重试。',
+                'Could not create the account. Check your details and connection, or try signing in if you already registered.',
+                '无法创建账号，请检查输入和网络连接；如已注册，请尝试登录。',
               )
             : t(
                 'Could not sign in. Check your credentials and emulator connection.',

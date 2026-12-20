@@ -5,7 +5,7 @@ import { AttendanceResetAction } from './AttendanceResetAction';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
-import type { DemoAttendance } from './demoAttendance';
+import { canConfirmPickup, type DemoAttendance } from './demoAttendance';
 
 type AttendanceChild = { id: string; name: string; classroom: string };
 
@@ -61,6 +61,14 @@ export function AttendancePanel({
   onArchiveAndResetToday?: () => Promise<void>;
 }) {
   const { t } = useLocale();
+  function actionPriority(child: AttendanceChild) {
+    const entry = records[child.id];
+    if (entry?.clockOut) return 2;
+    return canConfirmPickup(entry) ? 0 : 1;
+  }
+  const orderedRoster = [...roster].sort(
+    (a, b) => actionPriority(a) - actionPriority(b),
+  );
   return (
     <section
       className="panel attendance-panel"
@@ -78,9 +86,9 @@ export function AttendancePanel({
         className="attendance-roster"
         aria-label={t('Attendance roster', '考勤名单')}
       >
-        {roster.map((child) => {
+        {orderedRoster.map((child) => {
           const entry = records[child.id];
-          const clockedIn = entry?.clockInAt !== undefined && !entry.clockOut;
+          const clockedIn = canConfirmPickup(entry);
           return (
             <li className="attendance-row" key={child.id}>
               <div className="attendance-child">

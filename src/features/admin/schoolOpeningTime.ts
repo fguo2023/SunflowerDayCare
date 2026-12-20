@@ -1,7 +1,7 @@
 import {
   doc,
   onSnapshot,
-  setDoc,
+  runTransaction,
   type DocumentReference,
 } from 'firebase/firestore';
 import {
@@ -9,6 +9,7 @@ import {
   validSchoolHours,
   type SchoolHours,
 } from './openingTime';
+import { writeManagementActivity } from './managementActivity';
 
 export function watchOpeningTime(
   school: DocumentReference,
@@ -48,8 +49,17 @@ export function watchOpeningTime(
 
 export async function saveOpeningTime(
   school: DocumentReference,
+  actorUid: string,
   hours: SchoolHours,
 ) {
   if (!validSchoolHours(hours)) throw new Error('Invalid school hours.');
-  await setDoc(doc(school, 'settings', 'opening'), hours);
+  const reference = doc(school, 'settings', 'opening');
+  await runTransaction(school.firestore, async (transaction) => {
+    const current = (await transaction.get(reference)).data();
+    if (current?.openingTime === hours.openingTime && current?.closingTime === hours.closingTime) return;
+    transaction.set(reference, hours);
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'school-hours-saved', subjectId: 'opening',
+    });
+  });
 }

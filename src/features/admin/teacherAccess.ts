@@ -14,6 +14,7 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { createEmulatorClient } from '../../config/firebaseEmulator';
+import { writeManagementActivity } from './managementActivity';
 
 const domain = 'teacher.sunflower.invalid';
 const codePattern = /^([a-f0-9]{16})-([a-f0-9]{32})$/;
@@ -31,7 +32,20 @@ export function normalizeTeacherUsername(username: string) {
 export async function teacherLoginEmail(schoolId: string, username: string) {
   const normalized = normalizeTeacherUsername(username);
   const bytes = new TextEncoder().encode(`${schoolId}\0${normalized}`);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  let digest: Uint8Array;
+  if (globalThis.crypto?.subtle) {
+    digest = new Uint8Array(
+      await globalThis.crypto.subtle.digest('SHA-256', bytes),
+    );
+  } else if (
+    import.meta.env.DEV &&
+    import.meta.env.MODE === 'firebase-emulator-lan-accounts'
+  ) {
+    const { sha256 } = await import('@noble/hashes/sha256');
+    digest = sha256(bytes);
+  } else {
+    throw new Error('Teacher username sign-in requires Web Crypto.');
+  }
   const identifier = Array.from(digest, (value) =>
     value.toString(16).padStart(2, '0'),
   ).join('');
@@ -117,6 +131,11 @@ export async function approveTeacherApplication(
       reviewedAt: serverTimestamp(),
       reviewedBy: reviewerUid,
     });
+    writeManagementActivity(transaction, school, reviewerUid, {
+      kind: 'teacher-added',
+      subjectId: uid,
+      name: data.displayName,
+    });
   });
 }
 
@@ -170,6 +189,7 @@ function randomPassword() {
 
 export async function createTeacherAccess(
   school: DocumentReference,
+  actorUid: string,
   displayName: string,
 ) {
   const name = displayName.trim();
@@ -177,12 +197,13 @@ export async function createTeacherAccess(
   const code = `${randomHex(8)}-${randomHex(16)}`;
   const credentials = teacherCredentials(code);
   if (!credentials) throw new Error('Could not generate teacher credentials.');
-  const result = await provisionTeacher(school, name, credentials);
+  const result = await provisionTeacher(school, actorUid, name, credentials);
   return { code, ...result };
 }
 
 export async function createTeacherAccount(
   school: DocumentReference,
+  actorUid: string,
   displayName: string,
   username: string,
 ) {
@@ -193,6 +214,7 @@ export async function createTeacherAccount(
   const email = await teacherLoginEmail(school.id, normalized);
   const result = await provisionTeacher(
     school,
+    actorUid,
     name,
     { email, password },
     normalized,
@@ -202,6 +224,7 @@ export async function createTeacherAccount(
 
 async function provisionTeacher(
   school: DocumentReference,
+  actorUid: string,
   name: string,
   credentials: { email: string; password: string },
   username?: string,
@@ -253,6 +276,11 @@ async function provisionTeacher(
         active: true,
         accessAccount: true,
       });
+      writeManagementActivity(transaction, school, actorUid, {
+        kind: 'teacher-added',
+        subjectId: user.uid,
+        name,
+      });
     });
     authorizationConfirmed = true;
   } catch {
@@ -277,6 +305,7 @@ async function provisionTeacher(
 
 export async function updateTeacher(
   school: DocumentReference,
+  actorUid: string,
   teacherId: string,
   change: { displayName: string } | { active: boolean } | 'delete',
 ) {
@@ -289,14 +318,25 @@ export async function updateTeacher(
   await runTransaction(school.firestore, async (transaction) => {
     const snapshot = await transaction.get(roster);
     if (!snapshot.exists()) throw new Error('Teacher is missing.');
+    const data = snapshot.data();
     const member = doc(school, 'members', teacherId);
     if (change === 'delete') {
       transaction.delete(roster);
-      if (snapshot.data().accessAccount === true) transaction.delete(member);
+      if (data.accessAccount === true) transaction.delete(member);
+      writeManagementActivity(transaction, school, actorUid, {
+        kind: 'teacher-deleted', subjectId: teacherId, name: data.displayName,
+      });
     } else {
+      if ('displayName' in change && change.displayName === data.displayName) return;
+      if ('active' in change && change.active === (data.active !== false)) return;
       transaction.update(roster, change);
-      if (snapshot.data().accessAccount === true)
-        transaction.update(member, change);
+      if (data.accessAccount === true) transaction.update(member, change);
+      writeManagementActivity(transaction, school, actorUid, {
+        kind: 'displayName' in change ? 'teacher-renamed' : change.active ? 'teacher-restored' : 'teacher-deactivated',
+        subjectId: teacherId,
+        name: 'displayName' in change ? change.displayName : data.displayName,
+        ...('displayName' in change && { previousName: data.displayName }),
+      });
     }
   });
 }

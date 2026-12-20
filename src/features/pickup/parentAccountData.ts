@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import type { ParentProfileDetails } from './ParentProfile';
 import { studentName } from '../attendance/studentName';
+import { writeManagementActivity } from '../admin/managementActivity';
 import { parentContactDocument, type ParentContact } from './parentContact';
 
 export type FamilyChild = { id: string; name: string };
@@ -206,8 +207,15 @@ export async function linkParentStudent(
   const { grant, reference } = studentLink(school, uid, studentId);
 
   await runTransaction(db, async (transaction) => {
-    const applicant = (await transaction.get(application)).data();
-    if (!applicant) throw new Error('Parent application is missing.');
+    const [applicationSnapshot, studentSnapshot, existingLink] = await Promise.all([
+      transaction.get(application),
+      transaction.get(doc(school, 'students', studentId)),
+      transaction.get(reference),
+    ]);
+    const applicant = applicationSnapshot.data();
+    const student = studentSnapshot.data();
+    if (!applicant || !student) throw new Error('Parent or student is missing.');
+    if (existingLink.exists()) return;
     if (applicant.status === 'pending') {
       transaction.set(member, {
         role: 'PARENT',
@@ -223,11 +231,16 @@ export async function linkParentStudent(
     }
     transaction.set(grant, guardianGrant);
     transaction.set(reference, { studentId });
+    writeManagementActivity(transaction, school, reviewerUid, {
+      kind: 'parent-linked', subjectId: uid, name: applicant.displayName,
+      relatedId: studentId, relatedName: studentName(student.displayName, student.preferredName),
+    });
   });
 }
 
 export async function changeParentStudent(
   school: DocumentReference,
+  actorUid: string,
   uid: string,
   studentId: string,
   replacementId?: string,
@@ -239,19 +252,35 @@ export async function changeParentStudent(
     : undefined;
 
   await runTransaction(school.firestore, async (transaction) => {
+    const [oldLink, application, studentSnapshot, newLink, replacementSnapshot] = await Promise.all([
+      transaction.get(current.reference),
+      transaction.get(doc(school, 'parentApplications', uid)),
+      transaction.get(doc(school, 'students', studentId)),
+      replacement ? transaction.get(replacement.reference) : Promise.resolve(undefined),
+      replacementId ? transaction.get(doc(school, 'students', replacementId)) : Promise.resolve(undefined),
+    ]);
+    const applicant = application.data();
+    const student = studentSnapshot.data();
+    const nextStudent = replacementSnapshot?.data();
+    if (!applicant || !student) throw new Error('Parent or student is missing.');
     if (replacement && replacementId) {
-      const [oldLink, newLink] = await Promise.all([
-        transaction.get(current.reference),
-        transaction.get(replacement.reference),
-      ]);
-      if (!oldLink.exists() && newLink.exists()) return;
-      if (!oldLink.exists() || newLink.exists()) {
+      if (!oldLink.exists() && newLink?.exists()) return;
+      if (!oldLink.exists() || newLink?.exists() || !nextStudent) {
         throw new Error('The student links changed before the replacement.');
       }
       transaction.set(replacement.grant, guardianGrant);
       transaction.set(replacement.reference, { studentId: replacementId });
     }
+    if (!oldLink.exists()) return;
     transaction.delete(current.grant);
     transaction.delete(current.reference);
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: replacementId ? 'parent-link-replaced' : 'parent-unlinked',
+      subjectId: uid, name: applicant.displayName,
+      relatedId: studentId, relatedName: studentName(student.displayName, student.preferredName),
+      ...(replacementId && nextStudent && {
+        replacementId, replacementName: studentName(nextStudent.displayName, nextStudent.preferredName),
+      }),
+    });
   });
 }

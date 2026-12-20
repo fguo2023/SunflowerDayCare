@@ -20,7 +20,7 @@ import { TeacherAttendance } from './TeacherAttendance';
 import type { DemoAttendance } from './demoAttendance';
 import {
   archiveAndResetAttendance,
-  backfillDisplayClockOut,
+  backfillDisplayAttendanceTimes,
   saveAttendance,
   watchAttendance,
 } from './firebaseAttendance';
@@ -110,16 +110,22 @@ function DayAttendance({
     }
     if (!needsBackfill.current) return;
     needsBackfill.current = false;
-    for (const [id, record] of Object.entries(records)) {
-      if (!record?.clockOut) continue;
-      const key = `${id}:${record.clockOut.at}`;
-      if (backfilled.current.has(key)) continue;
-      backfilled.current.add(key);
-      void backfillDisplayClockOut(school, day, id).catch(() => {
-        backfilled.current.delete(key);
-        if (mounted.current) setBackfillFailed(true);
-      });
-    }
+    void (async () => {
+      // All legacy time repairs share the same attendance revision.
+      for (const [id, record] of Object.entries(records)) {
+        if (!mounted.current) return;
+        if (record?.clockInAt === undefined) continue;
+        const key = `${id}:${record.clockInAt}:${record.clockOut?.at ?? ''}`;
+        if (backfilled.current.has(key)) continue;
+        backfilled.current.add(key);
+        try {
+          await backfillDisplayAttendanceTimes(school, day, id);
+        } catch {
+          backfilled.current.delete(key);
+          if (mounted.current) setBackfillFailed(true);
+        }
+      }
+    })();
   }, [records, school, day]);
 
   async function update(studentId: string, action: 'in' | 'out') {
@@ -294,8 +300,8 @@ function DayAttendance({
       {backfillFailed && (
         <p role="alert">
           {t(
-            'Could not synchronize earlier clock-out times to the display. Refresh to retry.',
-            '无法同步已有签退时间到显示屏，请刷新后重试。',
+            'Could not synchronize earlier attendance times to the display. Refresh to retry.',
+            '无法同步已有签到和签退时间到显示屏，请刷新后重试。',
           )}
         </p>
       )}

@@ -20,10 +20,10 @@ import {
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import {
   archiveAndResetAttendance,
-  backfillDisplayClockOut,
+  backfillDisplayAttendanceTimes,
   saveAttendance,
   watchDisplayAttendance,
-  watchDisplayClockOuts,
+  watchDisplayAttendanceTimes,
 } from '../../src/features/attendance/firebaseAttendance';
 import { loadAttendanceMonth } from '../../src/features/attendance/EmulatorAttendanceReports';
 import { watchAttendanceActivity } from '../../src/features/attendance/firebaseAttendanceActivity';
@@ -842,8 +842,7 @@ test('preferred student names are synchronized and only administrators can chang
     .firestore();
   const adminSchool = doc(adminDb, 'schools', schoolId);
   const parentSchool = doc(parentDb, 'schools', schoolId);
-  const student = await createStudent(
-    adminSchool,
+  const student = await createStudent(adminSchool, 'ADMIN',
     'Sample English',
     'Sunny Lane',
   );
@@ -894,7 +893,7 @@ test('preferred student names are synchronized and only administrators can chang
     updateDoc(student, { preferredName: 'No matching projection' }),
   ).rejects.toMatchObject({ code: 'permission-denied' });
 
-  await renameStudent(adminSchool, student.id, 'Sample English', '');
+  await renameStudent(adminSchool, 'ADMIN', student.id, 'Sample English', '');
   expect(await readParentChildren(parentSchool, [student.id])).toEqual([
     { id: student.id, name: 'Sample English' },
   ]);
@@ -921,13 +920,13 @@ test('a parent can plan another pickup only after staff check the child in again
     'records',
     'cycle',
   );
-  await backfillDisplayClockOut(adminSchool, day, 'cycle');
+  await backfillDisplayAttendanceTimes(adminSchool, day, 'cycle');
   expect((await getDocFromServer(clockOut)).data()?.clockOutAt.toMillis()).toBe(
     2000,
   );
   const updates = vi.fn();
   const errors = vi.fn();
-  const stopClockOuts = watchDisplayClockOuts(
+  const stopClockOuts = watchDisplayAttendanceTimes(
     displaySchool,
     day,
     ['cycle'],
@@ -935,7 +934,9 @@ test('a parent can plan another pickup only after staff check the child in again
     errors,
   );
   await vi.waitFor(() =>
-    expect(updates).toHaveBeenLastCalledWith(new Map([['cycle', 2000]])),
+    expect(updates).toHaveBeenLastCalledWith(
+      new Map([['cycle', { clockInAt: 1000, clockOutAt: 2000 }]]),
+    ),
   );
   await expect(
     getDocFromServer(
@@ -1017,6 +1018,37 @@ test('a parent can plan another pickup only after staff check the child in again
       doc(adminSchool, 'attendanceDays', day, 'records', 'cycle'),
     )
   ).data()!;
+  expect((await getDocFromServer(clockOut)).data()?.clockInAt).toEqual(
+    attendance.clockInAt,
+  );
+  const control = doc(adminSchool, 'attendanceDays', day);
+  const revision = (await getDocFromServer(control)).data()!.revision;
+  const adminTimes = doc(
+    adminSchool,
+    'displayClockOutDays',
+    day,
+    'records',
+    'cycle',
+  );
+  for (const invalid of [
+    {
+      clockInAt: Timestamp.fromMillis(1000),
+      clockOutAt: Timestamp.fromMillis(2000),
+    },
+    { clockInAt: attendance.clockInAt, clockOutAt: Timestamp.fromMillis(3000) },
+    {
+      clockInAt: attendance.clockInAt,
+      clockOutAt: Timestamp.fromMillis(2000),
+      firstClockInAt: Timestamp.fromMillis(1000),
+    },
+  ]) {
+    const batch = writeBatch(adminDb);
+    batch.update(control, { revision: revision + 1 });
+    batch.set(adminTimes, invalid);
+    await expect(batch.commit()).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+  }
   await saveAttendance(
     adminSchool,
     day,
@@ -1031,7 +1063,15 @@ test('a parent can plan another pickup only after staff check the child in again
   expect(lastClockOut).toBeGreaterThan(2000);
   await vi.waitFor(() =>
     expect(updates).toHaveBeenLastCalledWith(
-      new Map([['cycle', lastClockOut]]),
+      new Map([
+        [
+          'cycle',
+          {
+            clockInAt: attendance.clockInAt.toMillis(),
+            clockOutAt: lastClockOut,
+          },
+        ],
+      ]),
     ),
   );
   expect(errors).not.toHaveBeenCalled();
@@ -1509,7 +1549,7 @@ test('only the school administrator edits the pickup location and the approved p
   const stop = watchSchoolPickupLocation(schoolFor('PARENT'), updates, errors);
   try {
     await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(original));
-    await saveSchoolPickupLocation(adminSchool, changed);
+    await saveSchoolPickupLocation(adminSchool, 'ADMIN', changed);
     await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(changed));
     for (const role of ['PARENT', 'TEACHER', 'DISPLAY', 'OTHER_ADMIN']) {
       await expect(setDoc(pickupSetting(role), changed)).rejects.toMatchObject({
@@ -1549,7 +1589,7 @@ test('only the school administrator edits the pickup location and the approved p
         setDoc(pickupSetting('ADMIN'), invalid),
       ).rejects.toMatchObject({ code: 'permission-denied' });
     }
-    await saveSchoolPickupLocation(adminSchool, unverified);
+    await saveSchoolPickupLocation(adminSchool, 'ADMIN', unverified);
     await vi.waitFor(() =>
       expect(updates).toHaveBeenLastCalledWith(unverified),
     );
@@ -1559,9 +1599,9 @@ test('only the school administrator edits the pickup location and the approved p
       });
     }
     await expect(
-      deleteSchoolPickupLocation(adminSchool, changed),
+      deleteSchoolPickupLocation(adminSchool, 'ADMIN', changed),
     ).rejects.toThrow();
-    await deleteSchoolPickupLocation(adminSchool, unverified);
+    await deleteSchoolPickupLocation(adminSchool, 'ADMIN', unverified);
     await vi.waitFor(() =>
       expect(updates).toHaveBeenLastCalledWith({ address: '' }),
     );
@@ -1879,7 +1919,7 @@ test('school hours are validated and restrict teacher check-ins but not administ
     currentTime < '12:00'
       ? { openingTime: '23:58', closingTime: '23:59' }
       : { openingTime: '00:00', closingTime: '00:01' };
-  await saveOpeningTime(adminSchool, allowed);
+  await saveOpeningTime(adminSchool, 'ADMIN', allowed);
   expect((await getDocFromServer(setting('ADMIN'))).data()).toEqual({
     ...allowed,
   });
@@ -1888,7 +1928,7 @@ test('school hours are validated and restrict teacher check-ins but not administ
   const stop = watchOpeningTime(adminSchool, updates, errors);
   try {
     await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(allowed));
-    await saveOpeningTime(adminSchool, closed);
+    await saveOpeningTime(adminSchool, 'ADMIN', closed);
     await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(closed));
     expect(errors).not.toHaveBeenCalled();
   } finally {
@@ -1976,7 +2016,7 @@ test('school hours are validated and restrict teacher check-ins but not administ
   ]) {
     if (currentTime >= window.openingTime && currentTime < window.closingTime)
       continue;
-    await saveOpeningTime(adminSchool, window);
+    await saveOpeningTime(adminSchool, 'ADMIN', window);
     await expect(
       saveAttendance(
         teacherSchool,
@@ -1988,7 +2028,7 @@ test('school hours are validated and restrict teacher check-ins but not administ
       ),
     ).rejects.toMatchObject({ code: 'permission-denied' });
   }
-  await saveOpeningTime(adminSchool, closed);
+  await saveOpeningTime(adminSchool, 'ADMIN', closed);
   expect((await getDocFromServer(record)).exists()).toBe(false);
   await saveAttendance(
     adminSchool,
@@ -2030,7 +2070,7 @@ test('school hours are validated and restrict teacher check-ins but not administ
     ),
   ).rejects.toMatchObject({ code: 'permission-denied' });
   if (currentTime < '23:59') {
-    await saveOpeningTime(adminSchool, allowed);
+    await saveOpeningTime(adminSchool, 'ADMIN', allowed);
     await saveAttendance(
       teacherSchool,
       day,
