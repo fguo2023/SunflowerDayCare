@@ -26,7 +26,11 @@ import {
 } from '../pickup/parentContact';
 import { formatUsPhoneForDisplay, PhoneInput } from '../pickup/PhoneInput';
 import type { PickupLocation } from '../pickup/pickupLocation';
-import { createStudent, renameStudent } from './studentRoster';
+import {
+  createStudent,
+  renameStudent,
+  setStudentActive,
+} from './studentRoster';
 import { AdminNavigation } from './AdminNavigation';
 import { AdminPasswordChange } from './AdminPasswordChange';
 import { RoleAccess } from './RoleAccess';
@@ -298,12 +302,34 @@ function StudentRoster({ students }: { students: Student[] }) {
   const [status, setStatus] = useState<
     'saving' | 'empty-name' | 'failed' | 'saved' | 'renamed'
   >();
-  const saving = status === 'saving';
+  const [confirming, setConfirming] = useState<Student>();
+  const [activeStatus, setActiveStatus] = useState<
+    | { kind: 'saving' | 'failed'; student: Student }
+    | { kind: 'deactivated' | 'restored'; student: Student }
+  >();
+  const saving = status === 'saving' || activeStatus?.kind === 'saving';
   const editing = editor && editor !== 'add' ? editor.student : undefined;
 
   function openEditor(next: typeof editor) {
     setEditor(next);
     setStatus(undefined);
+    setConfirming(undefined);
+    setActiveStatus(undefined);
+  }
+
+  async function changeActive(student: Student) {
+    const active = !student.active;
+    setActiveStatus({ kind: 'saving', student });
+    try {
+      await setStudentActive(school, student.id, active);
+      setConfirming(undefined);
+      setActiveStatus({
+        kind: active ? 'restored' : 'deactivated',
+        student,
+      });
+    } catch {
+      setActiveStatus({ kind: 'failed', student });
+    }
   }
 
   return (
@@ -424,6 +450,22 @@ function StudentRoster({ students }: { students: Student[] }) {
       {status === 'renamed' && (
         <p role="status">{t('Student name updated.', '学生姓名已更新。')}</p>
       )}
+      {activeStatus?.kind === 'deactivated' && (
+        <p role="status">
+          {t(
+            `${activeStatus.student.name} is inactive. Guardian links are kept.`,
+            `${activeStatus.student.name} 已停用，家长关联保留。`,
+          )}
+        </p>
+      )}
+      {activeStatus?.kind === 'restored' && (
+        <p role="status">
+          {t(
+            `${activeStatus.student.name} is active again.`,
+            `${activeStatus.student.name} 已恢复。`,
+          )}
+        </p>
+      )}
       {students.length === 0 ? (
         <p className="pickup-status">
           {t('No students yet.', '学生名册为空。')}
@@ -436,20 +478,90 @@ function StudentRoster({ students }: { students: Student[] }) {
                 <strong>{student.name}</strong>
                 {!student.active && <span> · {t('Inactive', '已停用')}</span>}
               </div>
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={saving}
-                aria-expanded={editing?.id === student.id}
-                aria-controls={editing?.id === student.id ? formId : undefined}
-                aria-label={t(
-                  `Edit name for ${student.name}`,
-                  `编辑 ${student.name} 的姓名`,
-                )}
-                onClick={() => openEditor({ student })}
-              >
-                {t('Edit name', '编辑姓名')}
-              </button>
+              <div className="board-links">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={saving}
+                  aria-expanded={editing?.id === student.id}
+                  aria-controls={
+                    editing?.id === student.id ? formId : undefined
+                  }
+                  aria-label={t(
+                    `Edit name for ${student.name}`,
+                    `编辑 ${student.name} 的姓名`,
+                  )}
+                  onClick={() => openEditor({ student })}
+                >
+                  {t('Edit name', '编辑姓名')}
+                </button>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={saving}
+                  aria-expanded={confirming?.id === student.id}
+                  aria-label={
+                    student.active
+                      ? t(`Deactivate ${student.name}`, `停用 ${student.name}`)
+                      : t(`Restore ${student.name}`, `恢复 ${student.name}`)
+                  }
+                  onClick={() => {
+                    setEditor(null);
+                    setStatus(undefined);
+                    setActiveStatus(undefined);
+                    setConfirming(
+                      confirming?.id === student.id ? undefined : student,
+                    );
+                  }}
+                >
+                  {student.active
+                    ? t('Deactivate', '停用')
+                    : t('Restore', '恢复')}
+                </button>
+              </div>
+              {confirming?.id === student.id && (
+                <div className="student-active-confirm">
+                  <p>
+                    {student.active
+                      ? t(
+                          `Deactivate ${student.name}? New check-ins and parent arrivals stop, and the TV hides the child. A child already checked in today can still be handed off and clocked out. Guardian links and attendance history are kept.`,
+                          `停用 ${student.name}？停用后不能再签到，家长也不能登记到达，显示屏不再显示。今天已在园的孩子仍可交接和签退。家长关联和考勤记录都会保留。`,
+                        )
+                      : t(
+                          `Restore ${student.name}? Linked parents can use pickup again.`,
+                          `恢复 ${student.name}？已关联的家长可重新使用接领功能。`,
+                        )}
+                  </p>
+                  <div className="board-links">
+                    <button
+                      className="primary-button"
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void changeActive(student)}
+                    >
+                      {activeStatus?.kind === 'saving'
+                        ? t('Saving…', '正在保存…')
+                        : t('Confirm', '确认')}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setConfirming(undefined)}
+                    >
+                      {t('Cancel', '取消')}
+                    </button>
+                  </div>
+                  {activeStatus?.kind === 'failed' && (
+                    <p role="alert">
+                      {t(
+                        'Could not update the student. Please try again.',
+                        '无法更新学生状态，请重试。',
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>

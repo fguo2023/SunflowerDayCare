@@ -1,0 +1,172 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f5f2e9;
+  color: #422b19;
+  font:
+    12pt/1.55 Arial,
+    'Microsoft YaHei',
+    'PingFang SC',
+    sans-serif;
+}
+
+.role-guide {
+  max-width: 8.5in;
+  margin: 0 auto;
+}
+
+.guide-print-toolbar {
+  padding: 1rem;
+  text-align: right;
+}
+
+.guide-print-toolbar button {
+  padding: 0.6rem 1rem;
+  border: 1px solid #9d7b21;
+  border-radius: 0.4rem;
+  background: #f7ca4d;
+  color: #422b19;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.guide-sheet {
+  min-height: 11in;
+  margin-bottom: 1rem;
+  padding: 0.55in;
+  background: white;
+}
+
+.guide-header {
+  padding-top: 0.06in;
+  border-top: 5px solid #f7ca4d;
+}
+
+.guide-brand {
+  margin: 0 0 0.12in;
+  color: #315b37;
+  font-size: 13pt;
+  font-weight: bold;
+}
+
+.guide-sheet h1 {
+  margin: 0 0 0.18in;
+  font-size: 24pt;
+  line-height: 1.2;
+}
+
+.guide-sheet h2 {
+  margin: 0 0 0.07in;
+  font-size: 14pt;
+  line-height: 1.3;
+  color: #315b37;
+}
+
+.guide-access {
+  display: grid;
+  grid-template-columns: 1.7in minmax(0, 1fr);
+  align-items: center;
+  gap: 0.18in;
+  margin-bottom: 0.22in;
+  padding: 0.12in;
+  border: 1px solid #d9cda9;
+  border-radius: 8px;
+}
+
+.guide-access img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guide-access p {
+  margin: 0 0 0.05in;
+}
+
+.guide-access a {
+  color: #315b37;
+  font-size: 11pt;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.guide-access .guide-address-warning {
+  margin-top: 0.08in;
+  font-size: 10pt;
+  color: #6b461b;
+}
+
+.guide-steps {
+  display: grid;
+  gap: 0.1in;
+  margin: 0 0 0.2in;
+  padding-inline-start: 0.26in;
+}
+
+.guide-steps li {
+  padding-inline-start: 0.05in;
+}
+
+.guide-steps li::marker {
+  color: #315b37;
+  font-weight: bold;
+}
+
+.guide-reminder {
+  padding: 0.12in 0.16in;
+  border: 1px solid #a9bea7;
+  border-inline-start: 4px solid #315b37;
+  border-radius: 5px;
+  background: #f4f8f1;
+}
+
+.guide-reminder p {
+  margin: 0;
+}
+
+.guide-demo-note {
+  margin: 0.18in 0 0;
+  font-size: 10pt;
+  color: #63594c;
+}
+
+@page {
+  size: letter;
+  margin: 0.55in;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+
+  .guide-print-toolbar {
+    display: none;
+  }
+
+  .role-guide {
+    max-width: none;
+    margin: 0;
+  }
+
+  .guide-sheet {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    print-color-adjust: exact;
+  }
+
+  .guide-sheet + .guide-sheet {
+    break-before: page;
+  }
+
+  .guide-access,
+  .guide-steps li,
+  .guide-reminder {
+    break-inside: avoid;
+  }
+}

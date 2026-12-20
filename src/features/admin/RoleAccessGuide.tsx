@@ -1,0 +1,187 @@
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { renderSVG } from 'uqr';
+import type { Locale, LocalizedText } from '../../app/locale';
+import { isLoopbackHost } from '../../app/previewAccess';
+import printStyles from './roleAccessGuide.css?inline';
+
+const guides = [
+  {
+    path: '/parent',
+    title: ['Parent pickup guide', '家长接领使用说明'],
+    steps: [
+      [
+        'Scan the QR code with your phone camera and open the link in Safari or Chrome.',
+        '用手机相机扫描二维码，在 Safari 或 Chrome 中打开链接。',
+      ],
+      [
+        'Register a parent account with your login email, name and phone number. Wait for the school to verify your identity and link your children.',
+        '使用登录邮箱、姓名和联系电话注册家长账号，等待园方核验身份并关联孩子。',
+      ],
+      [
+        'Sign in and select the number of minutes until you arrive. Confirm the time to start the countdown. You can update your estimate as needed.',
+        '登录后为孩子选择预计几分钟到园，确认后开始倒计时。途中可重新选择并确认时间。',
+      ],
+      [
+        'Tap “I’m here” when you reach the school. Wait for staff to verify your identity in person and complete the handoff.',
+        '实际到园时点击「我到了」，等待工作人员当面核验身份并完成交接。',
+      ],
+      [
+        'Use your own account. If you cannot sign in or a child is missing from your account, contact the school.',
+        '请使用自己的账号。如果无法登录或找不到已关联的孩子，请联系园方。',
+      ],
+    ],
+    reminder: [
+      'An arrival notification does not authorize a child’s release. Follow the school’s in-person pickup procedure.',
+      '到园通知不能作为接走孩子的依据。请遵守园方的当面身份核验及交接流程。',
+    ],
+  },
+  {
+    path: '/teacher',
+    title: ['Teacher pickup and attendance guide', '教师接领与考勤使用说明'],
+    steps: [
+      [
+        'Scan the QR code with your phone or tablet camera and open the link in Safari or Chrome.',
+        '用手机或平板相机扫描二维码，在 Safari 或 Chrome 中打开链接。',
+      ],
+      [
+        'Sign in with the username and password assigned by the school. If you need an account, apply for teacher access and ask the administrator to approve it.',
+        '使用园方分配的教师登录名和密码登录。如需账号，可申请教师账号并联系管理员审批。',
+      ],
+      [
+        'Open Attendance to check children in when they arrive. Confirm the correct child before saving.',
+        '打开「考勤」，为实际到园的孩子签到，保存前确认学生姓名。',
+      ],
+      [
+        'Open Pickup to view estimated arrival times and arrivals. Prepare the child for pickup when appropriate.',
+        '打开「接领」，查看家长预计到园时间和已到园通知，按实际情况做好接领准备。',
+      ],
+      [
+        'Verify the authorized pickup person in person. After the handoff, confirm the pickup and clock the child out. Report any account or attendance problems to the administrator.',
+        '当面核验接领人的身份与授权，实际交接后确认接领并为孩子签退。如遇账号或考勤问题，请联系管理员。',
+      ],
+    ],
+    reminder: [
+      'Always verify the pickup person in person before releasing a child. A countdown or arrival notification is not sufficient authorization.',
+      '交接孩子前必须当面核验接领人的身份。倒计时或到园通知不能作为放行依据。',
+    ],
+  },
+] as const;
+
+export function roleQrSource(url: string) {
+  return `data:image/svg+xml,${encodeURIComponent(renderSVG(url, { border: 4, ecc: 'M' }))}`;
+}
+
+export function RoleAccessGuide({
+  origin,
+  locale,
+  onPrint,
+}: {
+  origin: URL;
+  locale: Locale;
+  onPrint: () => void;
+}) {
+  const localize = (value: LocalizedText) => value[locale === 'en' ? 0 : 1];
+  const loopback = isLoopbackHost(origin.hostname);
+  return (
+    <main className="role-guide" lang={locale}>
+      <div className="guide-print-toolbar">
+        <button type="button" onClick={onPrint}>
+          {localize(['Print / Save as PDF', '打印 / 保存为 PDF'])}
+        </button>
+      </div>
+      {guides.map(({ path, title, steps, reminder }) => {
+        const url = new URL(path, origin).href;
+        return (
+          <article className="guide-sheet" key={path}>
+            <header className="guide-header">
+              <p className="guide-brand">Sunflower Connect</p>
+              <h1>{localize(title)}</h1>
+            </header>
+            <div className="guide-access">
+              <img
+                src={roleQrSource(url)}
+                width={160}
+                height={160}
+                alt={localize(['Scan to open the page', '扫码打开对应页面'])}
+              />
+              <div>
+                <h2>{localize(['Scan to get started', '扫码进入'])}</h2>
+                <p>
+                  {localize([
+                    'Or open this address in your browser:',
+                    '或在浏览器中打开此地址：',
+                  ])}
+                </p>
+                <a href={url}>{url}</a>
+                {loopback && (
+                  <p className="guide-address-warning">
+                    {localize([
+                      'This is a local computer address. Ask the school for an address your device can reach.',
+                      '此地址仅供本机使用，请向园方索取您的设备能够访问的地址。',
+                    ])}
+                  </p>
+                )}
+              </div>
+            </div>
+            <h2>{localize(['How to use', '使用步骤'])}</h2>
+            <ol className="guide-steps">
+              {steps.map((step) => (
+                <li key={step[0]}>{localize(step)}</li>
+              ))}
+            </ol>
+            <aside className="guide-reminder">
+              <h2>{localize(['Pickup safety', '接领安全'])}</h2>
+              <p>{localize(reminder)}</p>
+            </aside>
+            <p className="guide-demo-note">
+              {localize([
+                'Use fictional data in preview mode. Enter real information only after the school confirms the service is ready for use.',
+                '演示模式请使用虚构数据。园方正式通知启用后，再填写真实资料。',
+              ])}
+            </p>
+          </article>
+        );
+      })}
+    </main>
+  );
+}
+
+export async function printRoleAccessGuide(origin: URL, locale: Locale) {
+  const preview = window.open('', '_blank');
+  if (!preview) throw new Error('The print preview window was blocked.');
+
+  try {
+    preview.opener = null;
+    const doc = preview.document;
+    doc.title =
+      locale === 'en'
+        ? 'Sunflower Connect - User guides'
+        : 'Sunflower Connect - 使用说明';
+    doc.documentElement.lang = locale;
+    const styles = doc.createElement('style');
+    styles.textContent = printStyles;
+    doc.head.append(styles);
+    const mount = doc.createElement('div');
+    doc.body.append(mount);
+    const root = createRoot(mount);
+    flushSync(() =>
+      root.render(
+        <RoleAccessGuide
+          origin={origin}
+          locale={locale}
+          onPrint={() => preview.print()}
+        />,
+      ),
+    );
+    await Promise.all(Array.from(doc.images, (img) => img.decode()));
+    await doc.fonts.ready;
+    if (!preview.closed) {
+      preview.focus();
+      preview.print();
+    }
+  } catch (error) {
+    preview.close();
+    throw error;
+  }
+}

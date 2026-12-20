@@ -407,6 +407,14 @@ export function ParentView({
   const closingSoon = schoolHours
     ? isSchoolClosingSoon(schoolHours, now)
     : false;
+  const allChildrenPickedUp =
+    familyChildren.length > 0 &&
+    familyChildren.every((child) =>
+      pickupChildren.some(
+        (pickup) =>
+          pickup.child.id === child.id && pickup.status === 'completed',
+      ),
+    );
 
   return (
     <>
@@ -504,34 +512,36 @@ export function ParentView({
           })}
         </div>
       )}
-      <section className="panel family-panel pickup-map-panel">
-        {pickupLocation.address ? (
-          <a
-            className="secondary-button pickup-map-button"
-            href={pickupMapUrl(
-              pickupLocation.mapConfirmed
-                ? pickupLocation
-                : { address: pickupLocation.address },
-              'directions',
-            )}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t(
-              'Check travel time in Google Maps',
-              '打开 Google Maps 查看路程时间',
-            )}
-          </a>
-        ) : (
-          <p>
-            {t(
-              'The school has not set a pickup address. You can still enter the countdown manually.',
-              '园所尚未设置接领地址，您仍可手动选择倒计时。',
-            )}
-          </p>
-        )}
-      </section>
-      {pickupLocation.address && (
+      {(!pickupLocation.address || !allChildrenPickedUp) && (
+        <section className="panel family-panel pickup-map-panel">
+          {pickupLocation.address ? (
+            <a
+              className="secondary-button pickup-map-button"
+              href={pickupMapUrl(
+                pickupLocation.mapConfirmed
+                  ? pickupLocation
+                  : { address: pickupLocation.address },
+                'directions',
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t(
+                'Check travel time in Google Maps',
+                '打开 Google Maps 查看路程时间',
+              )}
+            </a>
+          ) : (
+            <p>
+              {t(
+                'The school has not set a pickup address. You can still enter the countdown manually.',
+                '园所尚未设置接领地址，您仍可手动选择倒计时。',
+              )}
+            </p>
+          )}
+        </section>
+      )}
+      {pickupLocation.address && !allChildrenPickedUp && (
         <details className="pickup-note pickup-map-details">
           <summary>
             <h2>{t('Route and location information', '路线与定位说明')}</h2>

@@ -1,5 +1,6 @@
 import { DeviceClock } from '../../app/DeviceClock';
 import { ClockFormatToggle, LanguageToggle, useLocale } from '../../app/locale';
+import type { ArrivalChimeStatus } from '../pickup/arrivalChime';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   formatPickupCountdown,
@@ -20,7 +21,9 @@ export function AttendanceDisplay({
   lastClockOuts,
   confirmedAttendance,
   syncStatus,
+  staleSince,
   onReconnect,
+  chime,
 }: {
   roster: DisplayChild[];
   records: DemoAttendance;
@@ -34,7 +37,10 @@ export function AttendanceDisplay({
   lastClockOuts?: ReadonlyMap<string, number>;
   confirmedAttendance?: ReadonlySet<string>;
   syncStatus?: 'loading' | 'failed';
+  /** When set, the connection was lost at about this time and the board may be out of date. */
+  staleSince?: number;
   onReconnect?: () => void;
+  chime?: { status: ArrivalChimeStatus; onToggle: () => void };
 }) {
   const { t, localize } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
@@ -52,7 +58,11 @@ export function AttendanceDisplay({
     );
 
   return (
-    <section className="tv-attendance" aria-labelledby="tv-attendance-heading">
+    <section
+      className="tv-attendance"
+      aria-labelledby="tv-attendance-heading"
+      data-stale={staleSince !== undefined || undefined}
+    >
       <header className="tv-attendance-heading">
         <Heading id="tv-attendance-heading">
           {embedded ? t('TV attendance', '电视考勤') : t('Attendance', '考勤')}
@@ -78,7 +88,7 @@ export function AttendanceDisplay({
                   {localize(label)} <strong>{byStatus[key].length}</strong>
                 </li>
               ))}
-          {syncStatus === 'loading' && (
+          {syncStatus === 'loading' && staleSince === undefined && (
             <li>
               <span role="status">
                 {t(
@@ -108,10 +118,50 @@ export function AttendanceDisplay({
         </ul>
         <div className="tv-header-tools">
           <DeviceClock />
+          {!embedded && chime && (
+            <button
+              type="button"
+              className="secondary-button language-toggle tv-sound-toggle"
+              aria-pressed={chime.status === 'on'}
+              disabled={chime.status === 'unsupported'}
+              onClick={chime.onToggle}
+            >
+              {chime.status === 'on'
+                ? t('Sound on', '提示音已开')
+                : chime.status === 'unsupported'
+                  ? t('Sound unavailable', '不支持提示音')
+                  : t('Turn on sound', '开启提示音')}
+            </button>
+          )}
           {!embedded && <ClockFormatToggle />}
           {!embedded && <LanguageToggle />}
         </div>
       </header>
+      {chime?.status === 'blocked' && (
+        <p className="tv-sync-notice" role="alert">
+          {t(
+            'The browser did not allow sound. Press “Turn on sound” again.',
+            '浏览器未允许播放提示音，请再次点击「开启提示音」。',
+          )}
+        </p>
+      )}
+      {staleSince !== undefined && (
+        <p className="tv-sync-notice tv-stale-notice" role="alert">
+          <strong>
+            {t(
+              'Connection lost — may be out of date.',
+              '连接中断，信息可能已过时。',
+            )}
+          </strong>
+          {t(' Last synced before about ', '最后同步约在 ')}
+          <SchoolTime at={staleSince} shortZone />
+          {t('. ', ' 之前。')}
+          {t(
+            'It refreshes automatically when the connection returns; arrival sounds pause until then.',
+            '连接恢复后会自动更新，期间暂停到园提示音。',
+          )}
+        </p>
+      )}
       {rows.length === 0 && waiting.length === 0 ? (
         <p className="pickup-status">
           {t('No students on the attendance roster.', '考勤名单暂无学生。')}

@@ -650,13 +650,8 @@ a.secondary-button:hover {
 }
 
 .pickup-time-editor .pickup-time-buttons {
-  flex: 1 1 5.7rem;
-  flex-wrap: nowrap;
+  flex: 1 1 7.5rem;
   gap: 0.2rem;
-}
-
-.pickup-time-editor .pickup-time-buttons button {
-  flex: 1;
 }
 
 .pickup-time-editor button {
@@ -666,9 +661,8 @@ a.secondary-button:hover {
 }
 
 .pickup-time-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
 }
 
@@ -819,11 +813,6 @@ a.secondary-button:hover {
     gap: 0.4rem;
     margin-block-start: 0.4rem;
     padding: 0.6rem;
-  }
-
-  .parent-panel .pickup-time-confirmation .pickup-time-buttons {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .parent-panel .pickup-time-confirmation button {
@@ -1400,7 +1389,7 @@ button.teacher-student-action:hover {
 
 .tv-attendance-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem 0.9rem;
   padding: 0.25rem 0.45rem;
@@ -1500,6 +1489,7 @@ button.teacher-student-action:hover {
 
 .tv-header-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: end;
   gap: 0.5rem;
@@ -1519,6 +1509,33 @@ button.teacher-student-action:hover {
 .tv-header-tools .language-toggle {
   min-height: 2.75rem;
   padding-inline: 0.7rem;
+}
+
+.tv-header-tools .tv-sound-toggle[aria-pressed='true'] {
+  border-color: #33804b;
+  background: #e5f0e6;
+  color: #234830;
+}
+
+.tv-sync-notice {
+  margin: 0;
+  border: 2px solid #c7a14a;
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.8rem;
+  background: #fff4d6;
+  color: #4d3a0c;
+  font-size: clamp(0.85rem, 2.2vh, 1.35rem);
+}
+
+.tv-stale-notice {
+  border-color: #b3412e;
+  background: #fde7e2;
+  color: #5c1d12;
+}
+
+.tv-attendance[data-stale='true'] .tv-roster {
+  opacity: 0.6;
+  filter: grayscale(0.5);
 }
 
 .tv-roster {

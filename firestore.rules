@@ -599,9 +599,14 @@ service cloud.firestore {
           && request.resource.data.active == true
           && syncedDisplayStudent(schoolId, studentId);
         allow update: if schoolAdmin(schoolId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'preferredName'])
-          && validName(request.resource.data.displayName)
-          && validPreferredName(request.resource.data)
+          && (
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'preferredName'])
+              && validName(request.resource.data.displayName)
+              && validPreferredName(request.resource.data))
+            // Deactivate or restore; guardian links are kept for a later restore.
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+              && request.resource.data.active is bool)
+          )
           && syncedDisplayStudent(schoolId, studentId);
       }
 
@@ -855,8 +860,10 @@ service cloud.firestore {
           return isSchoolToday(day) && schoolStaff(schoolId);
         }
 
+        // Staff also read deactivated children so a child already in school can be clocked out.
         allow get: if isSchoolToday(day) && (
-          ((schoolDisplay(schoolId) || schoolTeacher(schoolId) || schoolAdmin(schoolId))
+          schoolStaff(schoolId)
+          || (schoolDisplay(schoolId)
             && get(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId)).data.active == true)
           || canPlanPickup(schoolId, studentId)
         );

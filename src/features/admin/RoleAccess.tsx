@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { renderSVG } from 'uqr';
 import { useLocale } from '../../app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../app/previewAccess';
+import { printRoleAccessGuide, roleQrSource } from './RoleAccessGuide';
 
 const qrEntries = [
   {
@@ -18,8 +18,10 @@ const qrEntries = [
 ] as const;
 
 export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
-  const { t, localize } = useLocale();
+  const { t, locale, localize } = useLocale();
   const [address, setAddress] = useState(initialOrigin);
+  const [printing, setPrinting] = useState(false);
+  const [printFailed, setPrintFailed] = useState(false);
   const origin = readPreviewOrigin(address);
   const hint = !origin
     ? t(
@@ -57,6 +59,39 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
       <p className="pickup-status" id="role-access-hint">
         {hint}
       </p>
+      <div className="role-access-print-actions">
+        <button
+          className="primary-button"
+          type="button"
+          disabled={!origin || printing}
+          onClick={() => {
+            if (!origin || printing) return;
+            setPrinting(true);
+            setPrintFailed(false);
+            void printRoleAccessGuide(origin, locale)
+              .catch(() => setPrintFailed(true))
+              .finally(() => setPrinting(false));
+          }}
+        >
+          {printing
+            ? t('Preparing guide…', '正在准备说明…')
+            : t('Print PDF user guides', '打印 PDF 使用说明')}
+        </button>
+        <p className="pickup-status">
+          {t(
+            'Print separate parent and teacher guides with the QR codes and instructions in the current language. Choose your printer or Save as PDF in the print dialog.',
+            '打印当前语言的家长、教师使用说明（各一页，含二维码）。在打印窗口选择打印机或保存为 PDF。',
+          )}
+        </p>
+        {printFailed && (
+          <p role="alert">
+            {t(
+              'Could not open the print guide. Allow pop-ups for this site and try again.',
+              '无法打开打印说明，请允许本站弹出窗口后重试。',
+            )}
+          </p>
+        )}
+      </div>
       <div className="role-access-grid">
         {qrEntries.map(({ path, title, open }) => {
           const url = origin ? new URL(path, origin).href : null;
@@ -70,7 +105,7 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
                     alt={localize(title)}
                     width={176}
                     height={176}
-                    src={`data:image/svg+xml,${encodeURIComponent(renderSVG(url, { border: 4, ecc: 'M' }))}`}
+                    src={roleQrSource(url)}
                   />
                   <a href={url} className="role-access-url">
                     {url}

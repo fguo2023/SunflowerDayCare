@@ -51,6 +51,18 @@ export function formatPickupAddress({
   return [street, city, region].filter(Boolean).join(', ');
 }
 
+export function checkPickupAddress(fields: PickupAddressFields) {
+  const missing = (['street', 'city', 'state', 'postalCode'] as const).filter(
+    (field) => !fields[field].trim(),
+  );
+  const postalCode = fields.postalCode.trim();
+  return {
+    missing,
+    invalidPostalCode:
+      postalCode !== '' && !/^\d{5}(?:-\d{4})?$/.test(postalCode),
+  };
+}
+
 export function pickupAddressFields(
   location: PickupLocation,
 ): PickupAddressFields {

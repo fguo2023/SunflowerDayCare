@@ -12,6 +12,7 @@ import {
   memoryLocalCache,
   type Firestore,
 } from 'firebase/firestore';
+import { isPrivateLanIPv4 } from '../app/previewAccess';
 
 function emulatorPort(endpoint: string | undefined, defaultPort: number) {
   if (!endpoint) return defaultPort;
@@ -21,20 +22,34 @@ function emulatorPort(endpoint: string | undefined, defaultPort: number) {
   return Number(match[1]);
 }
 
+// Opt-in mode for testing the display on a tablet over the local network.
+// It uses its own emulator ports so the shared loopback emulator is untouched.
+export const lanDisplayMode =
+  import.meta.env.DEV && import.meta.env.MODE === 'firebase-emulator-lan';
+
+// In LAN mode a page opened from a private network address reaches the
+// emulator on the same computer through that address; every other page,
+// including all loopback pages, keeps using 127.0.0.1.
+function emulatorHost() {
+  if (!lanDisplayMode || typeof window === 'undefined') return '127.0.0.1';
+  const { hostname } = window.location;
+  return isPrivateLanIPv4(hostname) ? hostname : '127.0.0.1';
+}
+
 export const firebaseEmulator = {
   projectId: 'demo-sunflower-connect',
-  host: '127.0.0.1',
+  host: emulatorHost(),
   authPort: emulatorPort(
     import.meta.env.MODE === 'test'
       ? process.env.FIREBASE_AUTH_EMULATOR_HOST
       : import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST,
-    9099,
+    lanDisplayMode ? 9199 : 9099,
   ),
   firestorePort: emulatorPort(
     import.meta.env.MODE === 'test'
       ? process.env.FIRESTORE_EMULATOR_HOST
       : import.meta.env.VITE_FIRESTORE_EMULATOR_HOST,
-    8080,
+    lanDisplayMode ? 8181 : 8080,
   ),
 } as const;
 

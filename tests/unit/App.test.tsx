@@ -9,6 +9,7 @@ import { createEmulatorClient } from '../../src/config/firebaseEmulator';
 import { OpeningTimeSettings } from '../../src/features/admin/OpeningTimeSettings';
 import { SchoolSettings } from '../../src/features/admin/SchoolSettings';
 import { TeacherRoster } from '../../src/features/admin/TeacherRoster';
+import { RoleAccessGuide } from '../../src/features/admin/RoleAccessGuide';
 import {
   isValidOpeningTime,
   isSchoolClosingSoon,
@@ -26,6 +27,7 @@ import { ProductStatement } from '../../src/features/pickup/ProductStatement';
 import { AdminRecoveryGuidance } from '../../src/features/pickup/EmulatorAccountAccess';
 import { PickupTimePicker } from '../../src/features/pickup/PickupTimePicker';
 import {
+  checkPickupAddress,
   formatPickupAddress,
   pickupAddressFields,
 } from '../../src/features/pickup/pickupLocation';
@@ -39,6 +41,7 @@ import {
   rescheduleDemoPickup,
   resolveDemoPickup,
   type DemoPickupState,
+  type ParentPickupChild,
 } from '../../src/features/pickup/PickupDemo';
 
 function renderRoute(
@@ -58,7 +61,7 @@ function renderRoute(
   );
 }
 
-test('administrator recovery guidance is closed and does not request or send credentials', () => {
+test('administrator recovery is closed and accepts an owner-issued link without requesting email delivery', () => {
   for (const locale of ['en', 'zh-CN'] as const) {
     const markup = renderToStaticMarkup(
       <LocaleProvider initialLocale={locale}>
@@ -66,8 +69,11 @@ test('administrator recovery guidance is closed and does not request or send cre
       </LocaleProvider>,
     );
     expect(markup).toContain('<details class="admin-recovery-guidance">');
-    expect(markup).not.toContain('<input');
-    expect(markup).not.toContain('<button');
+    expect(markup).toContain('name="originalEmail"');
+    expect(markup).toContain('name="resetLink"');
+    expect(markup).toContain('name="newPassword"');
+    expect(markup).toContain('name="confirmPassword"');
+    expect(markup).not.toContain('Request reset link');
     expect(markup).toContain(
       locale === 'en'
         ? 'If they differ, the record is unavailable, or identity cannot be verified'
@@ -362,6 +368,32 @@ test('pickup address editing has four optional fields and a skip action', () => 
   expect(markup).not.toContain('required');
 });
 
+test('pickup address checks identify missing fields and invalid ZIP without rejecting input', () => {
+  const complete = {
+    street: '1 Sample Lane',
+    city: 'Example City',
+    state: 'CA',
+    postalCode: '90000',
+  };
+  expect(checkPickupAddress(complete)).toEqual({
+    missing: [],
+    invalidPostalCode: false,
+  });
+  expect(checkPickupAddress({ ...complete, postalCode: '90000-1234' })).toEqual(
+    {
+      missing: [],
+      invalidPostalCode: false,
+    },
+  );
+  expect(
+    checkPickupAddress({ ...complete, city: ' ', postalCode: '1234' }),
+  ).toEqual({ missing: ['city'], invalidPostalCode: true });
+  expect(checkPickupAddress({ ...complete, postalCode: '' })).toEqual({
+    missing: ['postalCode'],
+    invalidPostalCode: false,
+  });
+});
+
 test('does not present unconfirmed coordinates as map verified', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
@@ -442,6 +474,43 @@ test('parent directions prefer the map-checked pin and fall back to the saved ad
         : 'destination=1+Sample+Lane%2C+Example+City%2C+CA+90000',
     );
   }
+});
+
+test('hides travel directions only after all linked children are picked up', () => {
+  const sibling = createFamilyChild('sibling', {
+    firstName: 'Taylor',
+    lastName: 'Sample',
+    classroom: '',
+  });
+  const completed = {
+    child: familyChild,
+    status: 'completed' as const,
+    pickupTime: null,
+  };
+  const render = (pickupChildren: ParentPickupChild[]) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="en">
+        <ParentView
+          familyChildren={[familyChild, sibling]}
+          pickupChildren={pickupChildren}
+          pickupLocation={{ address: '1 Sample Lane' }}
+          onSaveProfile={() => undefined}
+          onArrive={() => undefined}
+          onCancel={() => undefined}
+          onSavePickupTime={() => undefined}
+        />
+      </LocaleProvider>,
+    );
+  const bothDone = render([completed, { ...completed, child: sibling }]);
+  expect(bothDone).not.toContain('Check travel time in Google Maps');
+  expect(bothDone).not.toContain('Route and location information');
+  expect(bothDone).toContain('Staff verify the pickup person');
+  for (const status of [undefined, 'arrived', 'collected'] as const) {
+    expect(
+      render([completed, { ...completed, child: sibling, status }]),
+    ).toContain('Check travel time in Google Maps');
+  }
+  expect(render([completed])).toContain('Check travel time in Google Maps');
 });
 
 test('travel time guidance keeps manual countdown available without a school address', () => {
@@ -759,8 +828,40 @@ test('the admin panel provides separate role codes and an address for the TV', (
   expect(admin.match(/data:image\/svg\+xml/g)).toHaveLength(2);
   expect(admin).toContain('alt="Teacher QR code"');
   expect(admin).toContain('alt="Parent QR code"');
+  expect(admin).toContain('Print PDF user guides');
   for (const path of ['/teacher', '/parent', '/display']) {
     expect(admin).toContain(`href="http://192.0.2.10:4173${path}"`);
+  }
+});
+
+test('the printed role guides contain separate parent and teacher instructions and current addresses', () => {
+  const origin = new URL('https://daycare.example.test:8443');
+  for (const locale of ['en', 'zh-CN'] as const) {
+    const markup = renderToStaticMarkup(
+      <RoleAccessGuide origin={origin} locale={locale} onPrint={() => {}} />,
+    );
+    expect(markup.match(/class="guide-sheet"/g)).toHaveLength(2);
+    expect(markup.match(/data:image\/svg\+xml/g)).toHaveLength(2);
+    expect(markup).toContain('href="https://daycare.example.test:8443/parent"');
+    expect(markup).toContain(
+      'href="https://daycare.example.test:8443/teacher"',
+    );
+    expect(markup).not.toContain(
+      'href="https://daycare.example.test:8443/display"',
+    );
+    expect(markup).toContain(
+      locale === 'en' ? 'Parent pickup guide' : '家长接领使用说明',
+    );
+    expect(markup).toContain(
+      locale === 'en'
+        ? 'Teacher pickup and attendance guide'
+        : '教师接领与考勤使用说明',
+    );
+    expect(markup).toContain(
+      locale === 'en'
+        ? 'verify the pickup person in person'
+        : '当面核验接领人的身份',
+    );
   }
 });
 

@@ -2,18 +2,28 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useLocale } from '../../app/locale';
+import { useBrowserOnline } from '../../app/useBrowserOnline';
 import {
   createEmulatorClient,
   demoEmulatorPassword,
   localSchoolId,
 } from '../../config/firebaseEmulator';
+import {
+  createArrivalChimeTracker,
+  useArrivalChime,
+  type ArrivalChimeStatus,
+} from '../pickup/arrivalChime';
 import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
 import {
   watchActivePickups,
   type ActivePickup,
 } from '../pickup/firebasePickupRequests';
-import type { DemoAttendance } from './demoAttendance';
 import { AttendanceDisplay, type DisplayChild } from './AttendanceDisplay';
+import {
+  mergeDisplayAttendance,
+  toggleInSet,
+  type DisplayAttendanceFeed,
+} from './displaySync';
 import {
   watchDisplayAttendance,
   watchDisplayClockOuts,
@@ -24,12 +34,9 @@ const { auth, firestore } = createEmulatorClient('sunflower-local-display');
 const school = doc(firestore, 'schools', localSchoolId);
 const displayEmail = `display.${localSchoolId}@example.test`;
 let signingIn: Promise<unknown> | undefined;
-type Feed<T> = T | 'offline' | 'failed';
-type AttendanceFeed = {
-  records: DemoAttendance;
-  confirmed: ReadonlySet<string>;
-};
-const noConfirmedAttendance: AttendanceFeed = {
+type FeedName = 'roster' | 'attendance' | 'clockOuts' | 'pickups' | 'estimates';
+const noFeeds: ReadonlySet<FeedName> = new Set();
+const noConfirmedAttendance: DisplayAttendanceFeed = {
   records: {},
   confirmed: new Set(),
 };
@@ -49,36 +56,64 @@ function connectDisplayAccount() {
 
 export default function EmulatorDisplayRoster() {
   const day = useSchoolDay();
-  return <DayDisplayRoster key={day} day={day} />;
+  // Sound stays enabled across the midnight day change.
+  const chime = useArrivalChime();
+  return (
+    <DayDisplayRoster
+      key={day}
+      day={day}
+      chimeStatus={chime.status}
+      onToggleChime={chime.toggle}
+      playChime={chime.play}
+    />
+  );
 }
 
-function DayDisplayRoster({ day }: { day: string }) {
+function DayDisplayRoster({
+  day,
+  chimeStatus,
+  onToggleChime,
+  playChime,
+}: {
+  day: string;
+  chimeStatus: ArrivalChimeStatus;
+  onToggleChime: () => void;
+  playChime: () => void;
+}) {
   const { t } = useLocale();
-  const [students, setStudents] = useState<
-    { id: string; label: string }[] | 'offline' | 'failed'
-  >('offline');
+  const online = useBrowserOnline();
+  // Each feed keeps its last server-confirmed value while offline.
+  const [students, setStudents] = useState<{ id: string; label: string }[]>();
   const [attendance, setAttendance] = useState(noConfirmedAttendance);
-  const [attendanceFailed, setAttendanceFailed] = useState(false);
   const [lastClockOuts, setLastClockOuts] =
-    useState<Feed<ReadonlyMap<string, number>>>('offline');
-  const [pickups, setPickups] = useState<Feed<ActivePickup[]>>('offline');
-  const [estimates, setEstimates] =
-    useState<Feed<ReadonlyMap<string, Date>>>('offline');
+    useState<ReadonlyMap<string, number>>();
+  const [pickups, setPickups] = useState<ActivePickup[]>();
+  const [estimates, setEstimates] = useState<ReadonlyMap<string, Date>>();
+  const [offlineFeeds, setOfflineFeeds] = useState(noFeeds);
+  const [failedFeeds, setFailedFeeds] = useState(noFeeds);
   const [attempt, setAttempt] = useState(0);
-  const studentIdsKey = Array.isArray(students)
-    ? students
-        .map(({ id }) => id)
-        .sort()
-        .join('/')
-    : undefined;
+  const [tracker] = useState(createArrivalChimeTracker);
+  const stale = !online || offlineFeeds.size > 0;
+  const [staleSince, setStaleSince] = useState<number>();
+  const studentIdsKey = students
+    ?.map(({ id }) => id)
+    .sort()
+    .join('/');
+
+  useEffect(() => {
+    setStaleSince(stale ? Date.now() : undefined);
+  }, [stale]);
+
+  function markOffline(name: FeedName, offline: boolean) {
+    setOfflineFeeds((current) => toggleInSet(current, name, offline));
+  }
+
+  function markFailed(name: FeedName) {
+    setFailedFeeds((current) => toggleInSet(current, name, true));
+  }
 
   function reconnect() {
-    setStudents('offline');
-    setAttendance(noConfirmedAttendance);
-    setAttendanceFailed(false);
-    setLastClockOuts('offline');
-    setPickups('offline');
-    setEstimates('offline');
+    setFailedFeeds(noFeeds);
     setAttempt((current) => current + 1);
   }
 
@@ -87,9 +122,8 @@ function DayDisplayRoster({ day }: { day: string }) {
     let stopRoster: (() => void) | undefined;
     let stopPickups: (() => void) | undefined;
     let stopEstimates: (() => void) | undefined;
-    const fail = () => {
-      if (mounted) setStudents('failed');
-    };
+    // A new subscription's first snapshot is a baseline, never a new arrival.
+    tracker.pause();
 
     void connectDisplayAccount()
       .then(() => {
@@ -102,55 +136,70 @@ function DayDisplayRoster({ day }: { day: string }) {
           { includeMetadataChanges: true },
           (snapshot) => {
             if (!mounted) return;
+            markOffline('roster', snapshot.metadata.fromCache);
+            if (snapshot.metadata.fromCache) return;
             setStudents(
-              snapshot.metadata.fromCache
-                ? 'offline'
-                : snapshot.docs
-                    .flatMap((record) => {
-                      const { label } = record.data();
-                      return typeof label === 'string'
-                        ? [{ id: record.id, label }]
-                        : [];
-                    })
-                    .sort((a, b) => a.label.localeCompare(b.label)),
+              snapshot.docs
+                .flatMap((record) => {
+                  const { label } = record.data();
+                  return typeof label === 'string'
+                    ? [{ id: record.id, label }]
+                    : [];
+                })
+                .sort((a, b) => a.label.localeCompare(b.label)),
             );
           },
-          fail,
+          () => {
+            if (mounted) markFailed('roster');
+          },
         );
         stopPickups = watchActivePickups(
           school,
           day,
           (active) => {
-            if (mounted) setPickups(active ?? 'offline');
+            if (!mounted) return;
+            markOffline('pickups', active === undefined);
+            if (active === undefined) {
+              tracker.pause();
+              return;
+            }
+            setPickups(active);
+            if (tracker.update(active).length > 0) playChime();
           },
           () => {
-            if (mounted) setPickups('failed');
+            if (!mounted) return;
+            tracker.pause();
+            markFailed('pickups');
           },
         );
         stopEstimates = watchDisplayPickupEstimates(
           school,
           day,
           (values) => {
-            if (mounted) setEstimates(values ?? 'offline');
+            if (!mounted) return;
+            markOffline('estimates', values === undefined);
+            if (values) setEstimates(values);
           },
           () => {
-            if (mounted) setEstimates('failed');
+            if (mounted) markFailed('estimates');
           },
         );
       })
-      .catch(fail);
+      .catch(() => {
+        if (mounted) markFailed('roster');
+      });
     return () => {
       mounted = false;
       stopRoster?.();
       stopPickups?.();
       stopEstimates?.();
+      tracker.pause();
+      for (const name of ['roster', 'pickups', 'estimates'] as const)
+        markOffline(name, false);
     };
-  }, [attempt, day]);
+  }, [attempt, day, playChime, tracker]);
 
   useEffect(() => {
-    setAttendance(noConfirmedAttendance);
-    setAttendanceFailed(false);
-    setLastClockOuts('offline');
     if (studentIdsKey === undefined) return;
     const ids = studentIdsKey ? studentIdsKey.split('/') : [];
     if (ids.length === 0) {
@@ -159,18 +208,28 @@ function DayDisplayRoster({ day }: { day: string }) {
     }
     let frame: number | undefined;
     let stopClockOuts: (() => void) | undefined;
-    function publishAttendance(update: AttendanceFeed) {
+    const everConfirmed = new Set<string>();
+    function publishAttendance(update: DisplayAttendanceFeed) {
+      for (const id of update.confirmed) everConfirmed.add(id);
+      // In progressive mode a student only loses confirmation when its listener goes offline.
+      markOffline(
+        'attendance',
+        [...everConfirmed].some((id) => !update.confirmed.has(id)),
+      );
       if (frame !== undefined) window.cancelAnimationFrame(frame);
       // Several confirmed students can arrive together. Render their updates in one frame.
       frame = window.requestAnimationFrame(() => {
-        setAttendance(update);
+        setAttendance((previous) => mergeDisplayAttendance(previous, update));
         if (update.confirmed.size > 0 && !stopClockOuts) {
           stopClockOuts = watchDisplayClockOuts(
             school,
             day,
             ids,
-            (records) => setLastClockOuts(records ?? 'offline'),
-            () => setLastClockOuts('failed'),
+            (records) => {
+              markOffline('clockOuts', records === undefined);
+              if (records) setLastClockOuts(records);
+            },
+            () => markFailed('clockOuts'),
           );
         }
       });
@@ -183,24 +242,26 @@ function DayDisplayRoster({ day }: { day: string }) {
         publishAttendance(
           records && confirmed ? { records, confirmed } : noConfirmedAttendance,
         ),
-      () => setAttendanceFailed(true),
+      () => markFailed('attendance'),
       { progressive: true },
     );
     return () => {
       if (frame !== undefined) window.cancelAnimationFrame(frame);
       stopAttendance();
       stopClockOuts?.();
+      markOffline('attendance', false);
+      markOffline('clockOuts', false);
     };
   }, [studentIdsKey, day, attempt]);
 
-  if (!Array.isArray(students)) {
+  if (students === undefined) {
     return (
       <section
         className="tv-attendance tv-roster-only"
         aria-labelledby="tv-roster-heading"
       >
         <h1 id="tv-roster-heading">{t('Attendance', '考勤')}</h1>
-        {students === 'failed' ? (
+        {failedFeeds.has('roster') ? (
           <div className="family-panel">
             <p role="alert">
               {t(
@@ -218,10 +279,15 @@ function DayDisplayRoster({ day }: { day: string }) {
           </div>
         ) : (
           <p role="status">
-            {t(
-              'Connecting to the read-only attendance board…',
-              '正在连接只读考勤看板…',
-            )}
+            {online
+              ? t(
+                  'Connecting to the read-only attendance board…',
+                  '正在连接只读考勤看板…',
+                )
+              : t(
+                  'This device is offline. The attendance board will connect when the network returns.',
+                  '此设备目前离线，网络恢复后会自动连接考勤看板。',
+                )}
           </p>
         )}
       </section>
@@ -233,7 +299,7 @@ function DayDisplayRoster({ day }: { day: string }) {
     displayName: label,
   }));
   const childById = new Map(roster.map((child) => [child.id, child]));
-  const active = Array.isArray(pickups) ? pickups : [];
+  const active = pickups ?? [];
   const { records, confirmed } = attendance;
   const attendanceRecords = { ...records };
   for (const pickup of active) {
@@ -250,24 +316,18 @@ function DayDisplayRoster({ day }: { day: string }) {
       : [];
   });
   const activeIds = new Set(active.map(({ studentId }) => studentId));
-  const availableEstimates =
-    typeof estimates !== 'string' && Array.isArray(pickups) ? estimates : [];
+  const availableEstimates = estimates && pickups ? estimates : [];
   const upcoming = [...availableEstimates].flatMap(([id, expectedAt]) => {
     const child = childById.get(id);
     return child && !activeIds.has(id) && !attendanceRecords[id]?.clockOut
       ? [{ child, expectedAt }]
       : [];
   });
-  const failed =
-    attendanceFailed ||
-    lastClockOuts === 'failed' ||
-    pickups === 'failed' ||
-    estimates === 'failed';
   const loading =
     roster.some(({ id }) => !confirmed.has(id)) ||
-    typeof lastClockOuts === 'string' ||
-    typeof pickups === 'string' ||
-    typeof estimates === 'string';
+    lastClockOuts === undefined ||
+    pickups === undefined ||
+    estimates === undefined;
 
   return (
     <AttendanceDisplay
@@ -275,12 +335,14 @@ function DayDisplayRoster({ day }: { day: string }) {
       records={attendanceRecords}
       arrivals={arrivals}
       upcoming={upcoming}
-      lastClockOuts={
-        typeof lastClockOuts === 'string' ? noClockOuts : lastClockOuts
-      }
+      lastClockOuts={lastClockOuts ?? noClockOuts}
       confirmedAttendance={confirmed}
-      syncStatus={failed ? 'failed' : loading ? 'loading' : undefined}
+      syncStatus={
+        failedFeeds.size > 0 ? 'failed' : loading ? 'loading' : undefined
+      }
+      staleSince={stale ? (staleSince ?? Date.now()) : undefined}
       onReconnect={reconnect}
+      chime={{ status: chimeStatus, onToggle: onToggleChime }}
     />
   );
 }

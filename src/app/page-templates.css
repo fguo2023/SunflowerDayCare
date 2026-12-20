@@ -9,6 +9,12 @@
   max-width: 32rem;
 }
 
+.role-access-print-actions {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+
 .role-access-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -297,6 +303,10 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.3rem 1rem;
+}
+
+.profile-children .student-active-confirm {
+  flex-basis: 100%;
 }
 
 .profile-children span {

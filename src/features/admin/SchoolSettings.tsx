@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
+  checkPickupAddress,
   formatPickupAddress,
   isPickupCoordinates,
   pickupAddressFields,
@@ -23,6 +24,7 @@ export function SchoolSettings({
   const { t } = useLocale();
   const [editing, setEditing] = useState(!location.address);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingSave, setConfirmingSave] = useState(false);
   const [draft, setDraft] = useState(() => pickupAddressFields(location));
   const [latitude, setLatitude] = useState(
     () => location.coordinates?.latitude.toString() ?? '',
@@ -52,6 +54,7 @@ export function SchoolSettings({
     postalCode: draft.postalCode.trim(),
   };
   const address = formatPickupAddress(addressFields);
+  const addressCheck = checkPickupAddress(addressFields);
   const saving = feedback === 'saving' || feedback === 'deleting';
   const fields = [
     {
@@ -109,6 +112,11 @@ export function SchoolSettings({
               setFeedback('unconfirmed');
               return;
             }
+            if (!confirmingSave) {
+              setFeedback(null);
+              setConfirmingSave(true);
+              return;
+            }
             setFeedback('saving');
             try {
               await onSave({
@@ -117,6 +125,7 @@ export function SchoolSettings({
                 ...(hasCoordinates && { coordinates, mapConfirmed: true }),
               });
               setEditing(false);
+              setConfirmingSave(false);
               setFeedback('saved');
             } catch {
               setFeedback('failed');
@@ -146,6 +155,7 @@ export function SchoolSettings({
                     setLatitude('');
                     setLongitude('');
                     setMapConfirmed(false);
+                    setConfirmingSave(false);
                     setFeedback(null);
                   }}
                 />
@@ -153,13 +163,21 @@ export function SchoolSettings({
             ))}
           </div>
           {address && (
-            <a
-              href={pickupMapUrl({ address }, 'search')}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('Look up address in Google Maps', '在 Google Maps 查看地址')}
-            </a>
+            <div>
+              <p className="pickup-status">
+                {t(
+                  'Opening Google Maps sends this address to Google.',
+                  '打开 Google Maps 会将此地址发送给 Google。',
+                )}
+              </p>
+              <a
+                href={pickupMapUrl({ address }, 'search')}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('Look up address in Google Maps', '在 Google Maps 查看地址')}
+              </a>
+            </div>
           )}
           <p className="pickup-status">
             {t(
@@ -180,6 +198,7 @@ export function SchoolSettings({
                 onChange={(event) => {
                   setLatitude(event.currentTarget.value);
                   setMapConfirmed(false);
+                  setConfirmingSave(false);
                   setFeedback(null);
                 }}
               />
@@ -196,6 +215,7 @@ export function SchoolSettings({
                 onChange={(event) => {
                   setLongitude(event.currentTarget.value);
                   setMapConfirmed(false);
+                  setConfirmingSave(false);
                   setFeedback(null);
                 }}
               />
@@ -209,6 +229,7 @@ export function SchoolSettings({
                 disabled={saving}
                 onChange={(event) => {
                   setMapConfirmed(event.currentTarget.checked);
+                  setConfirmingSave(false);
                   setFeedback(null);
                 }}
               />{' '}
@@ -250,6 +271,37 @@ export function SchoolSettings({
               )}
             </p>
           )}
+          {confirmingSave && (
+            <div role="status">
+              <p>
+                {t('Review address before saving:', '保存前请确认地址：')}{' '}
+                <strong>{address}</strong>
+              </p>
+              {addressCheck.missing.length > 0 && (
+                <p>
+                  {t('Missing:', '尚未填写：')}{' '}
+                  {fields
+                    .filter(({ field }) => addressCheck.missing.includes(field))
+                    .map(({ label }) => label)
+                    .join('、')}
+                </p>
+              )}
+              {addressCheck.invalidPostalCode && (
+                <p>
+                  {t(
+                    'ZIP code normally has 5 digits or 5+4 digits (12345-6789).',
+                    'ZIP 邮编通常为 5 位数字或 5+4 位数字（12345-6789）。',
+                  )}
+                </p>
+              )}
+              <p>
+                {t(
+                  'These checks do not verify that the address exists. You may still save it as entered.',
+                  '这些检查不能确认地址真实存在，您仍可按原样保存。',
+                )}
+              </p>
+            </div>
+          )}
           <div className="school-settings-actions">
             <button
               className="primary-button"
@@ -258,14 +310,27 @@ export function SchoolSettings({
             >
               {saving
                 ? t('Saving…', '正在保存…')
-                : t('Save address', '保存地址')}
+                : confirmingSave
+                  ? t('Confirm save', '确认保存')
+                  : t('Save address', '保存地址')}
             </button>
+            {confirmingSave && (
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={saving}
+                onClick={() => setConfirmingSave(false)}
+              >
+                {t('Back to editing', '返回修改')}
+              </button>
+            )}
             <button
               className="secondary-button"
               type="button"
               disabled={saving}
               onClick={() => {
                 setEditing(false);
+                setConfirmingSave(false);
                 setFeedback(null);
               }}
             >
@@ -292,6 +357,12 @@ export function SchoolSettings({
                   {t('Longitude', '经度')}: {location.coordinates.longitude}
                 </p>
               )}
+              <p className="pickup-status">
+                {t(
+                  'Opening Google Maps sends this address or its coordinates to Google.',
+                  '打开 Google Maps 会将此地址或坐标发送给 Google。',
+                )}
+              </p>
               <a
                 href={pickupMapUrl(
                   location.mapConfirmed
@@ -343,6 +414,7 @@ export function SchoolSettings({
               setLongitude(location.coordinates?.longitude.toString() ?? '');
               setMapConfirmed(location.mapConfirmed === true);
               setEditing(true);
+              setConfirmingSave(false);
               setFeedback(null);
             }}
           >

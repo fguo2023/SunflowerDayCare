@@ -20,6 +20,7 @@ import { requestPasswordReset } from './passwordReset';
 import { submitParentApplication } from './parentAccountData';
 import { PhoneInput } from './PhoneInput';
 import { TeacherRecoveryRequest } from './TeacherRecoveryRequest';
+import { resetAdminPassword } from '../admin/adminRecovery';
 import {
   isTeacherAccessEmail,
   submitTeacherApplication,
@@ -41,8 +42,14 @@ async function checkEmailVerification(auth: Auth) {
   return true;
 }
 
-export function AdminRecoveryGuidance() {
+export function AdminRecoveryGuidance({
+  auth = emulatorBrowser.auth,
+}: { auth?: Auth } = {}) {
   const { t } = useLocale();
+  const [status, setStatus] = useState<
+    'saving' | 'mismatch' | 'failed' | 'done'
+  >();
+  const busy = status === 'saving';
   return (
     <details className="admin-recovery-guidance">
       <summary>{t('Forgot password?', '忘记密码？')}</summary>
@@ -67,8 +74,8 @@ export function AdminRecoveryGuidance() {
         </li>
         <li>
           {t(
-            'If they match, the owner can consider a password reset through Firebase after the recovery procedure is approved and verified.',
-            '邮箱一致时，待恢复流程获批并验证后，项目所有者可考虑通过 Firebase 发起密码重置。',
+            'If they match, the owner generates a local reset link and delivers it privately to the verified original mailbox holder.',
+            '邮箱一致时，项目所有者生成本机重置链接，并将链接安全交给已核验的最初邮箱持有人。',
           )}
         </li>
       </ol>
@@ -78,6 +85,103 @@ export function AdminRecoveryGuidance() {
           '本应用不会发送管理员重置邮件，本地模拟器也不会发送真实邮件。人工核对无法阻止其他认证请求或邮箱变更。',
         )}
       </p>
+      {status === 'done' ? (
+        <p role="status">
+          {t(
+            'Password reset. Sign in with your new password.',
+            '密码已重置，请使用新密码登录。',
+          )}
+        </p>
+      ) : (
+        <form
+          className="family-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy) return;
+            const form = event.currentTarget;
+            const fields = new FormData(form);
+            const password = String(fields.get('newPassword') ?? '');
+            if (password !== fields.get('confirmPassword')) {
+              setStatus('mismatch');
+              return;
+            }
+            setStatus('saving');
+            void resetAdminPassword(
+              auth,
+              String(fields.get('resetLink') ?? '').trim(),
+              String(fields.get('originalEmail') ?? ''),
+              password,
+            )
+              .then(() => {
+                form.reset();
+                setStatus('done');
+              })
+              .catch(() => setStatus('failed'));
+          }}
+        >
+          <h3>
+            {t(
+              'Reset with a link from the project owner',
+              '使用项目所有者提供的链接重置',
+            )}
+          </h3>
+          <label className="family-field">
+            {t('Original login email', '最初登记的登录邮箱')}
+            <input
+              name="originalEmail"
+              type="email"
+              maxLength={254}
+              autoComplete="email"
+              required
+            />
+          </label>
+          <label className="family-field">
+            {t('Reset link from project owner', '项目所有者提供的重置链接')}
+            <input name="resetLink" type="url" autoComplete="off" required />
+          </label>
+          <label className="family-field">
+            {t(
+              'New password (at least 6 characters)',
+              '新密码（至少 6 个字符）',
+            )}
+            <input
+              name="newPassword"
+              type="password"
+              minLength={6}
+              autoComplete="new-password"
+              required
+            />
+          </label>
+          <label className="family-field">
+            {t('Confirm new password', '确认新密码')}
+            <input
+              name="confirmPassword"
+              type="password"
+              minLength={6}
+              autoComplete="new-password"
+              required
+            />
+          </label>
+          <button type="submit" className="primary-button" disabled={busy}>
+            {busy
+              ? t('Resetting…', '正在重置…')
+              : t('Reset password', '重置密码')}
+          </button>
+          {status === 'mismatch' && (
+            <p role="alert">
+              {t('The new passwords do not match.', '两次输入的新密码不一致。')}
+            </p>
+          )}
+          {status === 'failed' && (
+            <p role="alert">
+              {t(
+                'Could not reset the password. Check the original email and link, or contact the project owner for a new link.',
+                '密码重置失败。请核对最初邮箱和链接，或联系项目所有者获取新链接。',
+              )}
+            </p>
+          )}
+        </form>
+      )}
     </details>
   );
 }
@@ -503,7 +607,7 @@ export default function EmulatorAccountAccess({
                 )}
             </div>
           </form>
-          {role === 'admin' && <AdminRecoveryGuidance />}
+          {role === 'admin' && <AdminRecoveryGuidance auth={auth} />}
         </section>
       )}
       {account === null &&

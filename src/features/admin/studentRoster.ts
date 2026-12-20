@@ -29,6 +29,28 @@ export async function createStudent(
   return student;
 }
 
+// Children already checked in can still be handed off and clocked out.
+export async function setStudentActive(
+  school: DocumentReference,
+  studentId: string,
+  active: boolean,
+) {
+  const student = doc(school, 'students', studentId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const before = await transaction.get(student);
+    const data = before.data();
+    if (!data || typeof data.displayName !== 'string')
+      throw new Error('Student is missing.');
+    transaction.update(student, { active });
+    transaction.set(doc(school, 'displayRoster', studentId), {
+      label: studentDisplayLabel(
+        studentName(data.displayName, data.preferredName),
+      ),
+      active,
+    });
+  });
+}
+
 export async function renameStudent(
   school: DocumentReference,
   studentId: string,
