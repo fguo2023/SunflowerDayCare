@@ -202,6 +202,14 @@ service cloud.firestore {
       return ['scheduledAt', 'frozen', 'savedBy'];
     }
 
+    // Today's attendance may be saved only once the school has closed.
+    function afterSchoolClosing(schoolId) {
+      let hours = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
+      let local = schoolLocalTimeAt(request.time);
+      // One lookup only: a missing document or closing time fails the get.
+      return twoDigits(local.hours()) + ':' + twoDigits(local.minutes()) >= get(hours).data.closingTime;
+    }
+
     // An admin saved today's attendance in this request, like the 20:50 save.
     function attendanceSavedAfter(schoolId, day) {
       let header = getAfter(attendanceArchiveHeaderPath(schoolId, day)).data;
@@ -1038,6 +1046,7 @@ service cloud.firestore {
               : !request.resource.data.diff(resource.data).affectedKeys().hasAny(attendanceSaveFields()))
             // An admin's manual save freezes today's report like the 20:50 save.
             || (schoolAdmin(schoolId)
+              && afterSchoolClosing(schoolId)
               && (resource == null || !resource.data.keys().hasAny(['scheduledAt']))
               && request.resource.data.scheduledAt == request.time
               && request.resource.data.frozen == true

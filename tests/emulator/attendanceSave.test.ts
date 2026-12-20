@@ -20,10 +20,12 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
+  BeforeClosingError,
+  isAfterClosing,
   readAttendanceSaveState,
-  saveAttendance,
+  saveAttendance as saveAttendanceDuringHours,
   StudentsNotClockedOutError,
-  saveTodayAttendance,
+  saveTodayAttendance as saveTodayAttendanceNow,
   undoTodayAttendanceSave,
 } from '../../src/features/attendance/firebaseAttendance';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
@@ -103,6 +105,31 @@ beforeEach(async () => {
 afterAll(async () => {
   await environment?.cleanup();
 });
+
+// Teachers check in during school hours and the day is saved after closing
+// time, so the tests move the closing time around the current minute.
+async function setClosing(closingTime: string | undefined) {
+  await asOwner((school) =>
+    setDoc(doc(school, 'settings', 'opening'), {
+      openingTime: '00:00',
+      ...(closingTime !== undefined && { closingTime }),
+    }),
+  );
+}
+
+async function saveAttendance(
+  ...args: Parameters<typeof saveAttendanceDuringHours>
+) {
+  await setClosing('23:59');
+  return saveAttendanceDuringHours(...args);
+}
+
+async function saveTodayAttendance(
+  ...args: Parameters<typeof saveTodayAttendanceNow>
+) {
+  await setClosing('00:00');
+  return saveTodayAttendanceNow(...args);
+}
 
 async function clockOut(kid: string) {
   const live = await asOwner(async (school) =>
@@ -196,8 +223,51 @@ test('the day cannot be saved while a child is still checked in', async () => {
   await assertSucceeds(bypassSave());
 });
 
+test('the day cannot be saved before closing time or without one', async () => {
+  const admin = schoolFor('ADMIN');
+  await saveAttendance(
+    schoolFor('TEACHER'),
+    day,
+    'kid-c',
+    'in',
+    undefined,
+    'TEACHER',
+  );
+  await clockOut('kid-c');
+  const before = await liveRecords();
+  // Skip the one minute of the day when 23:59 has already been reached.
+  if (!isAfterClosing('23:59')) {
+    await setClosing('23:59');
+    await expect(
+      saveTodayAttendanceNow(admin, day, 'ADMIN'),
+    ).rejects.toBeInstanceOf(BeforeClosingError);
+    // Bypassing the app: the rules refuse the save before closing time.
+    await assertFails(bypassSave('23:59'));
+  }
+  await setClosing(undefined);
+  await expect(
+    saveTodayAttendanceNow(admin, day, 'ADMIN'),
+  ).rejects.toBeInstanceOf(BeforeClosingError);
+  expect(await liveRecords()).toEqual(before);
+  expect(await readAttendanceSaveState(admin, day)).toEqual({ saved: false });
+  await assertFails(bypassSaveWithoutClosing());
+
+  // The same direct save succeeds after closing time.
+  await assertSucceeds(bypassSave('00:00'));
+});
+
+async function bypassSaveWithoutClosing() {
+  await setClosing(undefined);
+  return bypassBatch();
+}
+
 // Saves only kid-c with direct writes, as a modified client could.
-async function bypassSave() {
+async function bypassSave(closingTime = '00:00') {
+  await setClosing(closingTime);
+  return bypassBatch();
+}
+
+async function bypassBatch() {
   const admin = schoolFor('ADMIN');
   const control = await asOwner(async (school) =>
     (await getDoc(doc(school, 'attendanceDays', day))).data(),
@@ -334,9 +404,9 @@ test('undo restores the saved check-ins and clock-outs to the board', async () =
 });
 
 // Firestore rules allow a limited number of document lookups per request:
-// 16 children on the board is the largest save and undo verified here.
-test('a class of 16 can be saved and restored in one step', async () => {
-  const extra = Array.from({ length: 14 }, (_, index) => `kid-x${index}`);
+// 15 children on the board is the largest save and undo verified here.
+test('a class of 15 can be saved and restored in one step', async () => {
+  const extra = Array.from({ length: 13 }, (_, index) => `kid-x${index}`);
   await environment!.withSecurityRulesDisabled(async (context) => {
     const school = doc(context.firestore(), 'schools', schoolId);
     const batch = writeBatch(context.firestore());
@@ -364,7 +434,7 @@ test('a class of 16 can be saved and restored in one step', async () => {
     await clockOut(kid);
   }
   const before = await liveRecords();
-  expect(Object.keys(before)).toHaveLength(16);
+  expect(Object.keys(before)).toHaveLength(15);
   const admin = schoolFor('ADMIN');
   await assertSucceeds(saveTodayAttendance(admin, day, 'ADMIN'));
   expect(await liveRecords()).toEqual({});

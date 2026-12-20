@@ -112,7 +112,7 @@ test('the display warns that data may be out of date and when it last synced', (
   expect(english).toContain('data-stale="true"');
   expect(english).toContain('Connection lost — may be out of date.');
   expect(english).toContain(
-    `dateTime="${new Date(lostAt).toISOString()}">12:05 PM PT`,
+    `dateTime="${new Date(lostAt).toISOString()}">12:05 PM PST`,
   );
   expect(english).toContain('arrival sounds pause');
   expect(english).not.toContain('Syncing attendance and pickup updates');

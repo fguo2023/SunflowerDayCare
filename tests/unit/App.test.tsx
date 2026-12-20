@@ -695,7 +695,7 @@ test('exposes daily history only on the local admin route', () => {
   expect(renderRoute('/admin', 'zh-CN')).toContain('每日签到记录');
   expect(renderRoute('/admin', 'zh-CN')).toContain('月度出勤总结');
   expect(renderRoute('/admin', 'zh-CN')).toContain('导出 PDF');
-  expect(renderRoute('/admin')).toContain('School date (Los Angeles)');
+  expect(renderRoute('/admin')).toContain('Attendance by student');
   expect(renderRoute('/admin', 'en', false)).not.toContain(
     'attendance-history',
   );
@@ -782,11 +782,12 @@ test('summarizes a leap month in the calendar and chart, counting each student o
   );
 });
 
-test('lists only actual check-ins for the selected day and preserves the first check-in', () => {
+test('lists every student status for the selected day and preserves the first check-in', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <AttendanceHistory
         today="2026-12-12"
+        minimumDay="2026-11-01"
         students={[
           { id: 'avery', name: 'Avery Lane', classroom: '' },
           { id: 'rowan', name: 'Rowan Park', classroom: '' },
@@ -808,13 +809,36 @@ test('lists only actual check-ins for the selected day and preserves the first c
       markup.indexOf('id="attendance-history"'),
       markup.indexOf('id="attendance-chart"'),
     )
-    .replace(/<select>.*?<\/select>/, '');
-  expect(details).toContain('1 student checked in');
-  expect(details).toContain('Avery Lane');
-  expect(details).toContain('First check-in');
-  expect(details).toContain('Latest check-in');
-  expect(details).not.toContain('Rowan Park');
-  expect(details).not.toContain('Casey Rivers');
+    .replace(/<select>.*?<\/select>/g, '');
+  // The student filter sits above the bar chart, not in the day details.
+  const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
+  expect(chart.indexOf('history-student')).toBeGreaterThan(-1);
+  expect(chart.indexOf('history-student')).toBeLessThan(
+    chart.indexOf('attendance-bars'),
+  );
+  expect(chart.indexOf('history-month')).toBeLessThan(
+    chart.indexOf('attendance-bars'),
+  );
+  expect(chart).toContain(
+    '<option value="2026-12" selected="">December 2026</option>',
+  );
+  // The PDF export offers each month and every month to date.
+  const exportScope = markup.slice(
+    markup.indexOf('attendance-export-scope'),
+    markup.indexOf('Export PDF'),
+  );
+  expect(exportScope).toContain('<option value="2026-12">');
+  expect(exportScope).toContain(
+    '<option value="all" selected="">All months to date</option>',
+  );
+  // The day lists every student: a parent note alone is not a check-in.
+  expect(details).toContain('1 attended');
+  expect(details).toContain('2 absent');
+  expect(details).toMatch(
+    /data-status="in">.*?Avery Lane.*?Checked in.*?dateTime="1970-01-01T00:00:01.000Z"/,
+  );
+  expect(details).toMatch(/data-status="absent">.*?Casey Rivers.*?Absent/);
+  expect(details).toMatch(/data-status="absent">.*?Rowan Park.*?Absent/);
 });
 
 test('the standalone parent preview displays only the student linked to its sample account', () => {

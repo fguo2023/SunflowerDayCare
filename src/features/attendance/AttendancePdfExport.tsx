@@ -14,37 +14,69 @@ function PdfDownload({ file, label }: { file: File; label: string }) {
   }, [file]);
 
   return (
-    <a
-      ref={link}
-      download={file.name}
-      className="secondary-button settings-link"
-    >
+    <a ref={link} download={file.name} className="primary-button settings-link">
       {label}
     </a>
   );
 }
 
+const allMonths = 'all';
+
+// Exports the month on screen, another month, or every month up to now.
 export function AttendancePdfExport({
   report,
+  months = [],
+  loadReport,
 }: {
   report: MonthlyAttendanceReport;
+  // Months that can be exported, newest first.
+  months?: string[];
+  loadReport?: (month: string) => Promise<MonthlyAttendanceReport>;
 }) {
   const { locale, t } = useLocale();
+  const [scope, setScope] = useState(allMonths);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [download, setDownload] = useState<{ reportKey: string; file: File }>();
-  const reportKey = JSON.stringify([locale, report]);
+  const choices = loadReport ? months : [];
+  const selected =
+    choices.includes(scope) || scope === allMonths ? scope : report.month;
+  const reportKey = JSON.stringify([locale, selected, report]);
+  const monthFormat = new Intl.DateTimeFormat(
+    locale === 'en' ? 'en-US' : locale,
+    { month: 'long', year: 'numeric', timeZone: 'UTC' },
+  );
+  const monthLabel = (month: string) =>
+    monthFormat.format(new Date(`${month}-01T00:00:00Z`));
+
+  async function reportsFor(choice: string) {
+    if (choice === report.month || !loadReport) return [report];
+    if (choice !== allMonths) return [await loadReport(choice)];
+    // Oldest first; months before the first attendance are left out.
+    const loaded: MonthlyAttendanceReport[] = [];
+    for (const month of [...choices].reverse()) {
+      const next = month === report.month ? report : await loadReport(month);
+      const attended = next.dates.some(({ count }) => (count ?? 0) > 0);
+      if (attended || loaded.length > 0) loaded.push(next);
+    }
+    return loaded.length > 0 ? loaded : [report];
+  }
 
   async function generate() {
     setBusy(true);
     setFailed(false);
     setDownload(undefined);
     try {
+      const reports = await reportsFor(selected);
       const { buildAttendancePdf } = await import('./attendancePdf');
-      const pdf = await buildAttendancePdf(report, locale);
-      const file = new File([pdf], `sunflower-attendance-${report.month}.pdf`, {
-        type: pdf.type,
-      });
+      const pdf = await buildAttendancePdf(reports, locale);
+      const first = reports[0].month;
+      const last = reports[reports.length - 1].month;
+      const name =
+        first === last
+          ? `sunflower-attendance-${first}.pdf`
+          : `sunflower-attendance-${first}_to_${last}.pdf`;
+      const file = new File([pdf], name, { type: pdf.type });
       setDownload({ reportKey, file });
     } catch {
       setFailed(true);
@@ -53,26 +85,42 @@ export function AttendancePdfExport({
     }
   }
 
+  const ready = download?.reportKey === reportKey ? download.file : undefined;
+  // One row: the scope, then Export PDF, which becomes Download PDF when ready.
   return (
-    <div className="board-links attendance-export-actions">
-      <button
-        className="primary-button"
-        type="button"
-        disabled={busy}
-        onClick={() => void generate()}
-      >
-        {busy
-          ? t('Generating PDF…', '正在生成 PDF…')
-          : t('Export PDF', '导出 PDF')}
-      </button>
-      {download?.reportKey === reportKey && (
-        <PdfDownload
-          file={download.file}
-          label={t('Download PDF', '下载 PDF')}
-        />
+    <div className="attendance-export-actions">
+      {choices.length > 1 && (
+        <select
+          className="attendance-export-scope"
+          aria-label={t('Months to export', '导出范围')}
+          value={selected}
+          disabled={busy}
+          onChange={(event) => setScope(event.currentTarget.value)}
+        >
+          <option value={allMonths}>
+            {t('All months to date', '至今全部月份')}
+          </option>
+          {choices.map((month) => (
+            <option key={month} value={month}>
+              {monthLabel(month)}
+            </option>
+          ))}
+        </select>
+      )}
+      {ready ? (
+        <PdfDownload file={ready} label={t('Download PDF', '下载 PDF')} />
+      ) : (
+        <button
+          className="primary-button"
+          type="button"
+          disabled={busy}
+          onClick={() => void generate()}
+        >
+          {busy ? t('Generating…', '生成中…') : t('Export PDF', '导出 PDF')}
+        </button>
       )}
       {failed && (
-        <p className="pickup-status" role="alert">
+        <p className="pickup-status attendance-export-error" role="alert">
           {t(
             'Could not generate the PDF. Try again.',
             '无法生成 PDF，请重试。',

@@ -6,6 +6,7 @@ import {
   monthStart,
   summarizeAttendanceMonth,
   type AttendanceReportStudent,
+  type MonthlyAttendanceReport,
 } from './attendanceReport';
 import type { DemoAttendanceByDay } from './demoAttendance';
 
@@ -42,6 +43,9 @@ export function AttendanceMonthSummary({
   minimumDay,
   selectedStudentId,
   onSelectStudent,
+  studentFilter,
+  exportMonths,
+  loadReport,
 }: {
   today: string;
   day: string;
@@ -54,6 +58,11 @@ export function AttendanceMonthSummary({
   minimumDay?: string;
   selectedStudentId?: string;
   onSelectStudent?: (studentId: string) => void;
+  // Rendered above the bars, e.g. the student filter.
+  studentFilter?: ReactNode;
+  // Months the PDF export can include, newest first.
+  exportMonths?: string[];
+  loadReport?: (month: string) => Promise<MonthlyAttendanceReport>;
 }) {
   const { locale, t } = useLocale();
   const firstWeekday = monthStart(month).getUTCDay();
@@ -72,6 +81,9 @@ export function AttendanceMonthSummary({
   );
   const shownBars = selectedBars.length > 0 ? selectedBars : chartStudents;
   const weekdays = weekdayNames[locale];
+  const currentStudents = students.filter(
+    ({ active }) => active !== false,
+  ).length;
   const weeks = Array.from({
     length: Math.ceil((dates.length + firstWeekday) / weekdays.length),
   });
@@ -86,7 +98,11 @@ export function AttendanceMonthSummary({
         <h2 id="attendance-summary-heading">
           {t('Monthly attendance', '月度出勤总结')}
         </h2>
-        <AttendancePdfExport report={report} />
+        <AttendancePdfExport
+          report={report}
+          months={exportMonths}
+          loadReport={loadReport}
+        />
       </header>
       <div
         className="attendance-month-controls"
@@ -214,15 +230,24 @@ export function AttendanceMonthSummary({
           id="attendance-chart"
           aria-labelledby="attendance-chart-heading"
         >
-          <h3 id="attendance-chart-heading">
-            {t('Attendance by student', '学生出勤柱状图')}
-          </h3>
+          <div className="attendance-chart-heading">
+            <h3 id="attendance-chart-heading">
+              {t('Attendance by student', '学生出勤柱状图')}
+            </h3>
+            <span className="attendance-student-total">
+              {t(
+                `${currentStudents} current ${currentStudents === 1 ? 'student' : 'students'}`,
+                `当前学员 ${currentStudents} 人`,
+              )}
+            </span>
+          </div>
           <p className="pickup-status">
             {t(
               `${recordedDays} ${recordedDays === 1 ? 'day' : 'days'} tracked this month`,
               `本月已统计 ${recordedDays} 天`,
             )}
           </p>
+          {studentFilter}
           {students.length > 0 ? (
             <ul
               className="attendance-bars"

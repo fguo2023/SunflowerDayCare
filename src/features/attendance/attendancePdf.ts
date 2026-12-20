@@ -38,10 +38,13 @@ const copy = {
   },
 };
 
+// One table page and chart pages per month, in the order given.
 export async function buildAttendancePdf(
-  report: MonthlyAttendanceReport,
+  input: MonthlyAttendanceReport | MonthlyAttendanceReport[],
   locale: Locale,
 ) {
+  const reports = Array.isArray(input) ? input : [input];
+  if (reports.length === 0) throw new Error('No month to export.');
   const labels = copy[locale];
   const language = locale === 'en' ? 'en-US' : locale;
   const styles = getComputedStyle(document.documentElement);
@@ -65,13 +68,21 @@ export async function buildAttendancePdf(
     day: 'numeric',
     timeZone: 'UTC',
   });
-  const monthLabel = new Intl.DateTimeFormat(language, {
+  const monthFormat = new Intl.DateTimeFormat(language, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
-  }).format(monthStart(report.month));
+  });
+  const formatMonth = (month: string) => monthFormat.format(monthStart(month));
+  const firstLabel = formatMonth(reports[0].month);
+  const lastLabel = formatMonth(reports[reports.length - 1].month);
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${labels.title} ${monthLabel}`);
+  pdf.setTitle(
+    reports.length === 1
+      ? `${labels.title} ${firstLabel}`
+      : `${labels.title} ${firstLabel} – ${lastLabel}`,
+  );
+  let monthLabel = firstLabel;
   pdf.setAuthor('Sunflower Connect');
   pdf.setLanguage(language);
 
@@ -152,74 +163,79 @@ export async function buildAttendancePdf(
       .drawImage(image, { x: 0, y: 0, width: pageWidth, height: pageHeight });
   }
 
-  startPage(labels.tableTitle);
-  fill(palette.pollen, margin, 184, contentWidth, 25);
-  text(labels.date, margin + 11, 197, 12, { bold: true });
-  text(labels.checkedIn, right - 11, 197, 12, { bold: true, align: 'right' });
-  const dates = report.dates.filter(({ date }) => date <= report.today);
-  let tableY = 209;
-  dates.forEach(({ date, count }, index) => {
-    if (index % 2 === 1) fill(palette.stripe, margin, tableY, contentWidth, 17);
-    text(
-      dateFormat.format(new Date(`${date}T00:00:00Z`)),
-      margin + 11,
-      tableY + 9,
-      11.5,
-    );
-    text(
-      count === undefined ? '-' : String(count),
-      right - 11,
-      tableY + 9,
-      11.5,
-      { align: 'right' },
-    );
-    tableY += 17;
-  });
-  if (dates.some(({ count }) => count === undefined)) {
-    text(labels.missing, margin, tableY + 15, 10.5, { color: palette.muted });
-  }
-  await savePage();
-
-  function startChartPage() {
-    startPage(labels.chartTitle);
-    text(labels.tracked(report.recordedDays), margin, 188, 12, {
-      color: palette.muted,
+  for (const report of reports) {
+    monthLabel = formatMonth(report.month);
+    startPage(labels.tableTitle);
+    fill(palette.pollen, margin, 184, contentWidth, 25);
+    text(labels.date, margin + 11, 197, 12, { bold: true });
+    text(labels.checkedIn, right - 11, 197, 12, { bold: true, align: 'right' });
+    const dates = report.dates.filter(({ date }) => date <= report.today);
+    let tableY = 209;
+    dates.forEach(({ date, count }, index) => {
+      if (index % 2 === 1)
+        fill(palette.stripe, margin, tableY, contentWidth, 17);
+      text(
+        dateFormat.format(new Date(`${date}T00:00:00Z`)),
+        margin + 11,
+        tableY + 9,
+        11.5,
+      );
+      text(
+        count === undefined ? '-' : String(count),
+        right - 11,
+        tableY + 9,
+        11.5,
+        { align: 'right' },
+      );
+      tableY += 17;
     });
-    return 221;
-  }
+    if (dates.some(({ count }) => count === undefined)) {
+      text(labels.missing, margin, tableY + 15, 10.5, { color: palette.muted });
+    }
+    await savePage();
 
-  let chartY = startChartPage();
-  if (report.chartStudents.length === 0) text(labels.empty, margin, chartY, 12);
-
-  for (const { name, count } of report.chartStudents) {
-    ctx.font = `800 13px ${fontFamily}`;
-    const lines = wrapName(ctx, name, contentWidth - 82);
-    const rowHeight = lines.length * 17 + 23;
-    if (chartY + rowHeight > pageHeight - 53) {
-      await savePage();
-      chartY = startChartPage();
+    function startChartPage() {
+      startPage(labels.chartTitle);
+      text(labels.tracked(report.recordedDays), margin, 188, 12, {
+        color: palette.muted,
+      });
+      return 221;
     }
 
-    lines.forEach((line, index) =>
-      text(line, margin, chartY + index * 17, 13, { bold: true }),
-    );
-    text(labels.days(count), right, chartY, 12, {
-      bold: true,
-      color: palette.green,
-      align: 'right',
-    });
-    const trackY = chartY + lines.length * 17 - 2;
-    fill(palette.dayTrack, margin, trackY, contentWidth, 7);
-    fill(
-      palette.green,
-      margin,
-      trackY,
-      (count / Math.max(1, report.recordedDays)) * contentWidth,
-      7,
-    );
-    chartY += rowHeight;
+    let chartY = startChartPage();
+    if (report.chartStudents.length === 0)
+      text(labels.empty, margin, chartY, 12);
+
+    for (const { name, count } of report.chartStudents) {
+      ctx.font = `800 13px ${fontFamily}`;
+      const lines = wrapName(ctx, name, contentWidth - 82);
+      const rowHeight = lines.length * 17 + 23;
+      if (chartY + rowHeight > pageHeight - 53) {
+        await savePage();
+        chartY = startChartPage();
+      }
+
+      lines.forEach((line, index) =>
+        text(line, margin, chartY + index * 17, 13, { bold: true }),
+      );
+      text(labels.days(count), right, chartY, 12, {
+        bold: true,
+        color: palette.green,
+        align: 'right',
+      });
+      const trackY = chartY + lines.length * 17 - 2;
+      fill(palette.dayTrack, margin, trackY, contentWidth, 7);
+      fill(
+        palette.green,
+        margin,
+        trackY,
+        (count / Math.max(1, report.recordedDays)) * contentWidth,
+        7,
+      );
+      chartY += rowHeight;
+    }
+    await savePage();
   }
-  await savePage();
   return new Blob([new Uint8Array(await pdf.save())], {
     type: 'application/pdf',
   });

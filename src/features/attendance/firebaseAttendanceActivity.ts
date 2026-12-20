@@ -60,15 +60,59 @@ function archivedActivity(record: DocumentData): ArchivedActivity {
   return { studentId, events };
 }
 
-function managementActivity(id: string, record: DocumentData): AttendanceActivityEvent {
+function managementActivity(
+  id: string,
+  record: DocumentData,
+): AttendanceActivityEvent {
   const kind = managementActivityKinds.find((kind) => kind === record.kind);
   const at = attendanceTimestamp(record.at);
-  const { actorUid, subjectId, name, preferredName, previousName, previousPreferredName, relatedId, relatedName, replacementId, replacementName } = record;
-  if (!kind || at === undefined || typeof actorUid !== 'string' || typeof subjectId !== 'string' ||
-    [name, preferredName, previousName, previousPreferredName, relatedId, relatedName, replacementId, replacementName].some((value) => value !== undefined && typeof value !== 'string')) {
+  const {
+    actorUid,
+    subjectId,
+    name,
+    preferredName,
+    previousName,
+    previousPreferredName,
+    relatedId,
+    relatedName,
+    replacementId,
+    replacementName,
+  } = record;
+  if (
+    !kind ||
+    at === undefined ||
+    typeof actorUid !== 'string' ||
+    typeof subjectId !== 'string' ||
+    [
+      name,
+      preferredName,
+      previousName,
+      previousPreferredName,
+      relatedId,
+      relatedName,
+      replacementId,
+      replacementName,
+    ].some((value) => value !== undefined && typeof value !== 'string')
+  ) {
     throw new Error('Invalid management activity.');
   }
-  return { kind, at, management: { id, actorUid, subjectId, name, preferredName, previousName, previousPreferredName, relatedId, relatedName, replacementId, replacementName } };
+  return {
+    kind,
+    at,
+    management: {
+      id,
+      actorUid,
+      subjectId,
+      name,
+      preferredName,
+      previousName,
+      previousPreferredName,
+      relatedId,
+      relatedName,
+      replacementId,
+      replacementName,
+    },
+  };
 }
 
 export function watchAttendanceActivity(
@@ -144,7 +188,17 @@ export function watchAttendanceActivity(
     onSnapshot(
       collection(school, 'managementActivityDays', day, 'events'),
       options,
-      (snapshot) => receive(snapshot.metadata, () => snapshot.docs.map((record) => managementActivity(record.id, record.data())), (events) => { management = events; }),
+      (snapshot) =>
+        receive(
+          snapshot.metadata,
+          () =>
+            snapshot.docs.map((record) =>
+              managementActivity(record.id, record.data()),
+            ),
+          (events) => {
+            management = events;
+          },
+        ),
       fail,
     ),
     watchAttendance(

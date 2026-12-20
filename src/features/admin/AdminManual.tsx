@@ -30,8 +30,8 @@ const sections: readonly Section[] = [
         '接领时当面核验接领人身份，交接孩子后再为孩子签退。',
       ],
       [
-        'When every child is clocked out or absent, open Reports and select Save today’s attendance.',
-        '所有孩子都已签退或缺席后，打开「出勤报表」，点击「保存今日出勤」。',
+        'After closing time, when every child is clocked out or absent, open Reports and select Save today’s attendance.',
+        '到关园时间后，且所有孩子都已签退或缺席，打开「出勤报表」，点击「保存今日出勤」。',
       ],
       [
         'Review the month in Reports and export a PDF when needed.',
@@ -118,6 +118,10 @@ const sections: readonly Section[] = [
     ],
     steps: [
       [
+        'Wait until closing time (set in School settings). Before then the save button stays off.',
+        '等到关园时间（在「园所设置」中设定）。关园前保存按钮无法使用。',
+      ],
+      [
         'Make sure every student is clocked out or absent. If anyone is still checked in, the page names them and the save button stays off: clock them out first.',
         '确认所有学员都已签退或缺席。若还有学员未签退，页面会列出姓名，保存按钮无法使用，请先为他们签退。',
       ],
@@ -130,8 +134,8 @@ const sections: readonly Section[] = [
         '卡片随后显示「今日出勤状态已保存」及保存时间。已手动保存的当天，20:50 不再自动保存。',
       ],
       [
-        'To change something, select Reset. Today’s saved check-ins and clock-outs return to the attendance screens; correct them and save again.',
-        '如需修改，点击「重置」。今日保存的签到、签退记录会恢复到出勤页面，修改后可再次保存。',
+        'Reset appears only after today is saved. To change something, select Reset: each student’s saved check-in and clock-out return to the attendance screens and TV; correct them and save again.',
+        '保存今日出勤后才会出现「重置」。如需修改，点击「重置」：每位学员保存时的签到、签退状态恢复到出勤页面和显示屏，修改后可再次保存。',
       ],
     ],
     warning: [
@@ -144,20 +148,20 @@ const sections: readonly Section[] = [
     title: ['Reports: reading the month', '出勤报表：查看月度出勤'],
     points: [
       [
-        'The calendar shows how many students checked in each day. Select a day to see its check-ins below.',
-        '月历显示每天签到人数，点击某天可在下方查看当天的签到记录。',
+        'Choose a month in Attendance month above the bar chart, or use the arrows above the calendar. The calendar shows how many students checked in each day; select a day to see every student’s status that day below: clocked out, checked in or absent, with check-in and clock-out times in PST.',
+        '在柱状图上方的「出勤月份」选择月份，或用月历上方的箭头切换。月历显示每天签到人数；点击某天，下方列出当天全部学员的状态（已签退、已签到或缺席）及签到、签退时间（PST）。',
       ],
       [
-        'Choose a student in the Student filter to see that student’s check-in and clock-out times for the month. The bar chart then shows only that student; select a name in the chart to choose that student, and Show all students to go back.',
-        '在「学员」筛选中选择学员，可查看该学员本月每天的签到、签退时间，柱状图也只显示该学员。点击柱状图上的姓名同样可以选择学员，点「显示全部学员」恢复。',
+        'Choose a student in the Student filter above the bar chart to see that student’s check-in and clock-out times for the month. The bar chart then shows only that student; select a name in the chart to choose that student, and Show all students to go back.',
+        '在柱状图上方的「学员」下拉框中选择学员，可看到醒目的「本月出勤 N 天」及该学员本月每天的签到、签退时间，柱状图也只显示该学员。选中学员后点击日期，只显示该学员当天的状态。点击柱状图或当天名单中的姓名同样可以选择学员，点「显示全部学员」恢复。',
       ],
       [
         'Today appears in the report only after it is saved.',
         '今日出勤在保存后才会出现在报表中。',
       ],
       [
-        'Export PDF downloads the month’s table and chart.',
-        '「导出 PDF」下载本月的签到表和柱状图。',
+        'Export PDF downloads the month’s table and chart. Use Export to pick another month, or All months to date for every month with attendance in one file.',
+        '「导出 PDF」下载本月的签到表和柱状图。可在「导出范围」选择其他月份，或选「至今全部月份」把有出勤记录的所有月份导出为一个文件。',
       ],
       [
         'Archived clock-out corrections: for a past day with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept.',

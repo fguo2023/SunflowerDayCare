@@ -380,6 +380,24 @@ export class StudentsNotClockedOutError extends Error {
   }
 }
 
+export class BeforeClosingError extends Error {
+  constructor() {
+    super('Today’s attendance can be saved only after closing time.');
+    this.name = 'BeforeClosingError';
+  }
+}
+
+// True once the Pacific wall-clock time has reached closing time (HH:MM).
+export function isAfterClosing(closingTime: string, now = Date.now()) {
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Los_Angeles',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+  return time >= closingTime;
+}
+
 export function archiveAndResetAttendance(
   school: DocumentReference,
   day: string,
@@ -407,12 +425,18 @@ async function archiveAndReset(
   const control = attendanceDayControl(school, day);
   const archive = attendanceArchive(school, day);
   await runAttendanceTransaction(control, async (transaction, controlRead) => {
-    const [controlSnapshot, headerSnapshot] = await Promise.all([
+    const [controlSnapshot, headerSnapshot, hoursSnapshot] = await Promise.all([
       controlRead,
       save ? transaction.get(archive) : undefined,
+      save ? transaction.get(doc(school, 'settings', 'opening')) : undefined,
     ]);
     if (save && headerSnapshot?.data()?.scheduledAt) {
       throw new Error('Today’s attendance is already saved.');
+    }
+    if (save) {
+      const closingTime: unknown = hoursSnapshot?.data()?.closingTime;
+      if (typeof closingTime !== 'string' || !isAfterClosing(closingTime))
+        throw new BeforeClosingError();
     }
     const generation = controlSnapshot.data()?.generation ?? 0;
     const revision = controlSnapshot.data()?.revision ?? 0;

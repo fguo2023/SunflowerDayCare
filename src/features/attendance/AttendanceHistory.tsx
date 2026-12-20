@@ -4,6 +4,7 @@ import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceMonthSummary } from './AttendanceMonthSummary';
 import {
   dailyCheckIns,
+  summarizeAttendanceMonth,
   type AttendanceReportStudent,
 } from './attendanceReport';
 import type { DemoAttendanceByDay } from './demoAttendance';
@@ -27,7 +28,7 @@ export function AttendanceHistory({
   reportRevision?: number;
   renderDayDetails?: (day: string) => ReactNode;
 }) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [selectedDay, setSelectedDay] = useState('');
   const [browsedMonth, setBrowsedMonth] = useState('');
   const [loaded, setLoaded] = useState<{
@@ -106,9 +107,47 @@ export function AttendanceHistory({
           })),
         )
     : [];
+  // Days in this month on which any student was checked in.
+  const schoolDays = Object.entries(records).filter(
+    ([date, entries]) =>
+      date.startsWith(month) && Object.keys(entries ?? {}).length > 0,
+  ).length;
+  const currentMonth = today.slice(0, 7);
+  // Months that can be reported, newest first.
+  const firstMonth =
+    minimumDay?.slice(0, 7) ??
+    Object.keys(records).sort()[0]?.slice(0, 7) ??
+    currentMonth;
+  const months: string[] = [];
+  for (
+    let cursor = new Date(`${currentMonth}-01T00:00:00Z`);
+    cursor.toISOString().slice(0, 7) >= firstMonth && months.length < 120;
+    cursor.setUTCMonth(cursor.getUTCMonth() - 1)
+  )
+    months.push(cursor.toISOString().slice(0, 7));
+  function monthLabel(value: string) {
+    const [year, number] = value.split('-');
+    return t(
+      new Date(`${value}-01T00:00:00Z`).toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+      `${year}年${Number(number)}月`,
+    );
+  }
   function selectDay(date: string) {
     setSelectedDay(date === today ? '' : date);
     setBrowsedMonth('');
+  }
+  function browseMonth(value: string) {
+    setBrowsedMonth(value === dateMonth ? '' : value);
+    if (loadMonth) {
+      const firstDay = `${value}-01`;
+      const nextDay =
+        minimumDay && minimumDay > firstDay ? minimumDay : firstDay;
+      setSelectedDay(value === currentMonth ? '' : nextDay);
+    }
   }
 
   return (
@@ -126,15 +165,59 @@ export function AttendanceHistory({
           selectDay(date);
           historyHeading.current?.scrollIntoView({ block: 'nearest' });
         }}
-        onBrowseMonth={(value) => {
-          setBrowsedMonth(value === dateMonth ? '' : value);
-          if (loadMonth) {
-            const firstDay = `${value}-01`;
-            const nextDay =
-              minimumDay && minimumDay > firstDay ? minimumDay : firstDay;
-            setSelectedDay(value === today.slice(0, 7) ? '' : nextDay);
-          }
-        }}
+        onBrowseMonth={browseMonth}
+        exportMonths={months}
+        loadReport={async (value) =>
+          summarizeAttendanceMonth(
+            value,
+            today,
+            loadMonth ? await loadMonth(value) : attendanceByDay,
+            students,
+            locale,
+          )
+        }
+        studentFilter={
+          <div className="attendance-chart-filters">
+            <label className="family-field history-month">
+              {t('Attendance month', '出勤月份')}
+              <select
+                value={month}
+                aria-controls="attendance-history"
+                onChange={(event) => browseMonth(event.currentTarget.value)}
+              >
+                {months.map((value) => (
+                  <option key={value} value={value}>
+                    {monthLabel(value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="family-field history-student">
+              {t('Student', '学员')}
+              <select
+                value={filteredStudent ? studentFilter : ''}
+                aria-controls="attendance-history"
+                onChange={(event) =>
+                  setStudentFilter(event.currentTarget.value)
+                }
+              >
+                <option value="">{t('All students', '全部学员')}</option>
+                {students
+                  // A chart bar can select an inactive student too.
+                  .filter(
+                    ({ id, active }) =>
+                      active !== false || id === studentFilter,
+                  )
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((student) => (
+                    <option key={student.id} value={student.id}>
+                      {student.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+        }
       >
         <section
           className="attendance-history attendance-day-detail"
@@ -152,61 +235,56 @@ export function AttendanceHistory({
               )}
             </p>
           )}
-          <label className="family-field history-date">
-            {t('School date (Los Angeles)', '出勤日期（洛杉矶）')}
-            <input
-              type="date"
-              min={minimumDay}
-              max={today}
-              value={day}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                if (
-                  value &&
-                  value <= today &&
-                  (!minimumDay || value >= minimumDay)
-                )
-                  selectDay(value);
-              }}
+          {filteredStudent && (
+            <StudentDayStatus
+              name={filteredStudent.name}
+              day={day}
+              today={today}
+              entry={checkIns[0]}
+              recorded={Object.keys(records[day] ?? {}).length > 0}
             />
-          </label>
-          <label className="family-field history-student">
-            {t('Student', '学员')}
-            <select
-              value={filteredStudent ? studentFilter : ''}
-              onChange={(event) => setStudentFilter(event.currentTarget.value)}
-            >
-              <option value="">{t('All students', '全部学员')}</option>
-              {students
-                // A chart bar can select an inactive student too.
-                .filter(
-                  ({ id, active }) => active !== false || id === studentFilter,
-                )
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((student) => (
-                  <option key={student.id} value={student.id}>
-                    {student.name}
-                  </option>
-                ))}
-            </select>
-          </label>
+          )}
           {filteredStudent && (
             <section
               className="history-student-month"
               aria-labelledby="history-student-month-heading"
             >
               <h3 id="history-student-month-heading">
-                {t(
-                  `${filteredStudent.name} · ${month}`,
-                  `${filteredStudent.name} · ${month}`,
-                )}
+                {`${filteredStudent.name} · ${monthLabel(month)}`}
               </h3>
-              <p className="pickup-status" role="status">
-                {t(
+              <div
+                className="attendance-days-highlight"
+                role="status"
+                aria-label={t(
                   `${studentMonth.length} ${studentMonth.length === 1 ? 'day' : 'days'} attended this month`,
                   `本月出勤 ${studentMonth.length} 天`,
                 )}
-              </p>
+              >
+                <span className="attendance-days-label" aria-hidden="true">
+                  {t('Days attended this month', '本月出勤')}
+                </span>
+                <span className="attendance-days-count" aria-hidden="true">
+                  <strong>{studentMonth.length}</strong>
+                  {t(studentMonth.length === 1 ? ' day' : ' days', ' 天')}
+                </span>
+                {schoolDays > 0 && (
+                  <span className="attendance-days-meta" aria-hidden="true">
+                    {t(
+                      `of ${schoolDays} recorded school ${schoolDays === 1 ? 'day' : 'days'}`,
+                      `共 ${schoolDays} 个出勤日`,
+                    )}
+                  </span>
+                )}
+                {schoolDays > 0 && (
+                  <span className="attendance-days-meter" aria-hidden="true">
+                    <span
+                      style={{
+                        width: `${Math.min(100, (studentMonth.length / schoolDays) * 100)}%`,
+                      }}
+                    />
+                  </span>
+                )}
+              </div>
               {studentMonth.length > 0 && (
                 <table className="history-student-table">
                   <thead>
@@ -257,65 +335,244 @@ export function AttendanceHistory({
               )}
             </section>
           )}
-          {checkIns.length === 0 ? (
-            <p className="pickup-status" role="status">
-              {t(
-                'No check-ins recorded for this date.',
-                '该日期暂无签到记录。',
-              )}
-            </p>
-          ) : (
-            <>
-              <p className="pickup-status" role="status">
-                {t(
-                  `${checkIns.length} ${checkIns.length === 1 ? 'student' : 'students'} checked in`,
-                  `${checkIns.length} 名学生已签到`,
-                )}
-              </p>
-              <ul
-                className="attendance-roster"
-                aria-label={t('Students who checked in', '已签到学生名单')}
-              >
-                {checkIns.map(
-                  ({ student, firstClockInAt, clockInAt, clockOutAt }) => (
-                    <li className="history-row" key={student.id}>
-                      <div className="attendance-child">
-                        <h3>{student.name}</h3>
-                        {student.classroom && (
-                          <p className="pickup-status">{student.classroom}</p>
-                        )}
-                      </div>
-                      <div className="attendance-status">
-                        <p>
-                          {t('First check-in', '首次签到')}{' '}
-                          <SchoolTime at={firstClockInAt} />
-                        </p>
-                        {firstClockInAt !== clockInAt && (
-                          <p>
-                            {t('Latest check-in', '最近签到')}{' '}
-                            <SchoolTime at={clockInAt} />
-                          </p>
-                        )}
-                        {clockOutAt !== undefined ? (
-                          <p>
-                            {t('Clock-out', '签退')}{' '}
-                            <SchoolTime at={clockOutAt} />
-                          </p>
-                        ) : (
-                          day < today && (
-                            <p>{t('No clock-out recorded', '未记录签退')}</p>
-                          )
-                        )}
-                      </div>
-                    </li>
-                  ),
-                )}
-              </ul>
-            </>
+          {!filteredStudent && (
+            <AllStudentsDay
+              day={day}
+              today={today}
+              students={students}
+              checkIns={checkIns}
+              recorded={Object.keys(records[day] ?? {}).length > 0}
+              onSelectStudent={setStudentFilter}
+            />
           )}
         </section>
         {renderDayDetails?.(day)}
       </AttendanceMonthSummary>
     </>
+  );
+}
+
+const dayFormats = {
+  en: new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: 'UTC',
+  }),
+  'zh-CN': new Intl.DateTimeFormat('zh-CN', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: 'UTC',
+  }),
+};
+
+// The selected student's attendance on the day chosen in the calendar.
+function StudentDayStatus({
+  name,
+  day,
+  today,
+  entry,
+  recorded,
+}: {
+  name: string;
+  day: string;
+  today: string;
+  entry: ReturnType<typeof dailyCheckIns>[number] | undefined;
+  recorded: boolean;
+}) {
+  const { locale, t } = useLocale();
+  const status = entry
+    ? entry.clockOutAt !== undefined
+      ? 'out'
+      : 'in'
+    : recorded
+      ? 'absent'
+      : 'none';
+  return (
+    <div
+      className="history-student-day"
+      data-status={status}
+      role="status"
+      aria-live="polite"
+    >
+      <p className="history-student-day-heading">
+        <strong>
+          {dayFormats[locale].format(new Date(`${day}T00:00:00Z`))}
+        </strong>
+        {' · '}
+        {name}
+        <span className="history-student-day-badge">
+          {status === 'out'
+            ? t('Clocked out', '已签退')
+            : status === 'in'
+              ? day < today
+                ? t('No clock-out recorded', '未记录签退')
+                : t('Checked in', '已签到')
+              : status === 'absent'
+                ? t('Absent', '缺席')
+                : day === today
+                  ? t('Not saved yet', '尚未保存')
+                  : t('No record', '无出勤记录')}
+        </span>
+      </p>
+      {entry ? (
+        <dl className="history-student-day-times">
+          <div>
+            <dt>{t('Check-in', '签到')}</dt>
+            <dd>
+              <SchoolTime at={entry.firstClockInAt} />
+              {entry.firstClockInAt !== entry.clockInAt && (
+                <>
+                  {' · '}
+                  {t('latest', '最近')} <SchoolTime at={entry.clockInAt} />
+                </>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>{t('Clock-out', '签退')}</dt>
+            <dd>
+              {entry.clockOutAt !== undefined ? (
+                <SchoolTime at={entry.clockOutAt} />
+              ) : (
+                '—'
+              )}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="pickup-status">
+          {status === 'absent'
+            ? t(
+                `${name} did not check in on this day.`,
+                `${name}当天没有签到。`,
+              )
+            : day === today
+              ? t(
+                  'Today appears in the report after it is saved.',
+                  '今日出勤保存后才会显示在报表中。',
+                )
+              : t(
+                  'No attendance was recorded on this day.',
+                  '这一天没有出勤记录。',
+                )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Every student's status on the day picked in the calendar: who came, when
+// they checked in and out, and who was absent. A name filters to that student.
+function AllStudentsDay({
+  day,
+  today,
+  students,
+  checkIns,
+  recorded,
+  onSelectStudent,
+}: {
+  day: string;
+  today: string;
+  students: AttendanceReportStudent[];
+  checkIns: ReturnType<typeof dailyCheckIns>;
+  recorded: boolean;
+  onSelectStudent: (studentId: string) => void;
+}) {
+  const { locale, t } = useLocale();
+  const dayLabel = dayFormats[locale].format(new Date(`${day}T00:00:00Z`));
+  if (!recorded) {
+    return (
+      <p className="pickup-status" role="status">
+        {day === today
+          ? t(
+              `${dayLabel}: today appears in the report after it is saved.`,
+              `${dayLabel}：今日出勤保存后才会显示在报表中。`,
+            )
+          : t(
+              `${dayLabel}: no attendance was recorded on this day.`,
+              `${dayLabel}：这一天没有出勤记录。`,
+            )}
+      </p>
+    );
+  }
+  const attended = new Set(checkIns.map(({ student }) => student.id));
+  const absent = students
+    .filter(({ id, active }) => active !== false && !attended.has(id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const rows = [
+    ...checkIns.map((entry) => ({ student: entry.student, entry })),
+    ...absent.map((student) => ({ student, entry: undefined })),
+  ];
+  return (
+    <div className="history-day-all">
+      <p className="history-day-summary" role="status">
+        <strong>{dayLabel}</strong>
+        <span className="history-day-chip" data-status="present">
+          {t(`${checkIns.length} attended`, `到园 ${checkIns.length} 人`)}
+        </span>
+        <span className="history-day-chip" data-status="absent">
+          {t(`${absent.length} absent`, `缺席 ${absent.length} 人`)}
+        </span>
+      </p>
+      <table className="history-student-table history-day-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('Student', '学员')}</th>
+            <th scope="col">{t('Status', '状态')}</th>
+            <th scope="col">{t('Check-in', '签到')}</th>
+            <th scope="col">{t('Clock-out', '签退')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ student, entry }) => {
+            const status = !entry
+              ? 'absent'
+              : entry.clockOutAt !== undefined
+                ? 'out'
+                : 'in';
+            return (
+              <tr key={student.id} data-status={status}>
+                <th scope="row">
+                  <button
+                    className="history-day-link"
+                    type="button"
+                    aria-label={t(
+                      `Show ${student.name} only`,
+                      `只看${student.name}`,
+                    )}
+                    onClick={() => onSelectStudent(student.id)}
+                  >
+                    {student.name}
+                  </button>
+                </th>
+                <td>
+                  <span className="history-day-status">
+                    {status === 'out'
+                      ? t('Clocked out', '已签退')
+                      : status === 'in'
+                        ? day < today
+                          ? t('No clock-out', '未记录签退')
+                          : t('Checked in', '已签到')
+                        : t('Absent', '缺席')}
+                  </span>
+                </td>
+                <td>
+                  {entry ? <SchoolTime at={entry.firstClockInAt} /> : '—'}
+                </td>
+                <td>
+                  {entry?.clockOutAt !== undefined ? (
+                    <SchoolTime at={entry.clockOutAt} />
+                  ) : (
+                    '—'
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

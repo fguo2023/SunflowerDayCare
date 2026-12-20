@@ -14,7 +14,11 @@ import {
 } from '../../config/firebaseEmulator';
 import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
+import { watchOpeningTime } from '../admin/schoolOpeningTime';
+import type { SchoolHours } from '../admin/openingTime';
 import {
+  BeforeClosingError,
+  isAfterClosing,
   readAttendanceSaveState,
   saveTodayAttendance,
   StudentsNotClockedOutError,
@@ -196,8 +200,28 @@ function AttendanceDaySave({
   const { t } = useLocale();
   const [state, setState] = useState<AttendanceSaveState | 'error'>();
   const [outcome, setOutcome] = useState<
-    'saving' | 'saved' | 'undoing' | 'undone' | 'stillIn' | 'failure'
+    | 'saving'
+    | 'saved'
+    | 'undoing'
+    | 'undone'
+    | 'stillIn'
+    | 'beforeClosing'
+    | 'failure'
   >();
+  // School hours; undefined while loading or unreadable.
+  const [hours, setHours] = useState<SchoolHours>();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(
+    () => watchOpeningTime(school, setHours, () => setHours(undefined)),
+    [school],
+  );
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const closingTime = hours?.closingTime || undefined;
+  const afterClosing =
+    closingTime !== undefined && isAfterClosing(closingTime, now);
   // Students checked in today without a clock-out; undefined while loading.
   const [stillIn, setStillIn] = useState<{ day: string; ids: string[] }>();
   const busy = outcome === 'saving' || outcome === 'undoing';
@@ -253,7 +277,11 @@ function AttendanceDaySave({
       },
       (error: unknown) => {
         setOutcome(
-          error instanceof StudentsNotClockedOutError ? 'stillIn' : 'failure',
+          error instanceof StudentsNotClockedOutError
+            ? 'stillIn'
+            : error instanceof BeforeClosingError
+              ? 'beforeClosing'
+              : 'failure',
         );
         onChanged();
       },
@@ -278,13 +306,29 @@ function AttendanceDaySave({
         <>
           <p className="pickup-status">
             {t(
-              'Today’s attendance is not saved yet. When every student is clocked out or absent, saving records each student’s check-in and clock-out times in today’s report, then shows everyone as not checked in on the attendance screens and TV. Attendance is also saved automatically at 20:50 PT; a day saved here is skipped.',
-              '今日出勤尚未保存。所有学员都已签退或缺席后，保存会把每位学员今日的签到、签退时间记入报表，出勤页面和显示屏上的学员恢复为“未签到”。每天 20:50 PT 也会自动保存；已在此保存的当天将跳过自动保存。',
+              'Today’s attendance is not saved yet. After closing time, when every student is clocked out or absent, saving records each student’s check-in and clock-out times in today’s report, then shows everyone as not checked in on the attendance screens and TV. Attendance is also saved automatically at 20:50 PT; a day saved here is skipped.',
+              '今日出勤尚未保存。到关园时间后，且所有学员都已签退或缺席，保存会把每位学员今日的签到、签退时间记入报表，出勤页面和显示屏上的学员恢复为“未签到”。每天 20:50 PT 也会自动保存；已在此保存的当天将跳过自动保存。',
             )}
           </p>
           {stillInIds === undefined && (
             <p className="pickup-status" role="status">
               {t('Checking clock-outs…', '正在读取学员签退状态…')}
+            </p>
+          )}
+          {hours !== undefined && !closingTime && (
+            <p className="pickup-status" role="alert">
+              {t(
+                'Set the closing time in School settings before saving today’s attendance.',
+                '请先在学校设置中设定关园时间，才能保存今日出勤。',
+              )}
+            </p>
+          )}
+          {closingTime !== undefined && !afterClosing && (
+            <p className="pickup-status" role="alert">
+              {t(
+                `Today’s attendance can be saved after closing time (${closingTime} PT).`,
+                `关园时间（${closingTime} PT）后才能保存今日出勤。`,
+              )}
             </p>
           )}
           {stillInIds !== undefined && stillInIds.length > 0 && stillInMessage}
@@ -297,7 +341,12 @@ function AttendanceDaySave({
               '所有学员都已签退或缺席。每位学员今日的签到、签退时间会保存到报表，随后所有学员显示为“未签到”，接领请求及历史会保留。仅当天可以重置这次保存。',
             )}
             confirmLabel={t('Save', '保存')}
-            disabled={busy || stillInIds === undefined || stillInIds.length > 0}
+            disabled={
+              busy ||
+              !afterClosing ||
+              stillInIds === undefined ||
+              stillInIds.length > 0
+            }
             onConfirm={() =>
               run(() => saveTodayAttendance(school, day, actorUid), 'saved')
             }
@@ -388,6 +437,14 @@ function AttendanceDaySave({
           {t(
             'Some students are not clocked out yet. Clock out every student before saving.',
             '还有学员未签退，请签退所有学员后再保存今日出勤。',
+          )}
+        </p>
+      )}
+      {outcome === 'beforeClosing' && (
+        <p className="pickup-status" role="alert">
+          {t(
+            'Today’s attendance can be saved only after closing time.',
+            '未到关园时间，不能保存今日出勤。',
           )}
         </p>
       )}
