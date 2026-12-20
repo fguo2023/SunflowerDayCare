@@ -23,6 +23,7 @@ import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendan
 import { clockInChild } from '../../src/features/attendance/demoAttendance';
 import { parentPickupStatus } from '../../src/features/pickup/firebasePickupRequests';
 import { ProductStatement } from '../../src/features/pickup/ProductStatement';
+import { AdminRecoveryGuidance } from '../../src/features/pickup/EmulatorAccountAccess';
 import { PickupTimePicker } from '../../src/features/pickup/PickupTimePicker';
 import {
   formatPickupAddress,
@@ -56,6 +57,29 @@ function renderRoute(
     </MemoryRouter>,
   );
 }
+
+test('administrator recovery guidance is closed and does not request or send credentials', () => {
+  for (const locale of ['en', 'zh-CN'] as const) {
+    const markup = renderToStaticMarkup(
+      <LocaleProvider initialLocale={locale}>
+        <AdminRecoveryGuidance />
+      </LocaleProvider>,
+    );
+    expect(markup).toContain('<details class="admin-recovery-guidance">');
+    expect(markup).not.toContain('<input');
+    expect(markup).not.toContain('<button');
+    expect(markup).toContain(
+      locale === 'en'
+        ? 'If they differ, the record is unavailable, or identity cannot be verified'
+        : '如不一致、找不到记录或无法核验身份',
+    );
+    expect(markup).toContain(
+      locale === 'en'
+        ? 'This app does not send an administrator reset email.'
+        : '本应用不会发送管理员重置邮件',
+    );
+  }
+});
 
 test('product statement is collapsed and available in both languages', () => {
   const render = (locale: Locale) =>
@@ -575,7 +599,7 @@ test('shows the admin activity log with available punch times in newest-first or
   expect(markup).toContain('操作记录');
   expect(markup).toContain('搜索学生姓名');
   expect(
-    [...markup.matchAll(/datetime="([^"]+)"/g)].map((match) => match[1]),
+    [...markup.matchAll(/datetime="([^"]+)"/gi)].map((match) => match[1]),
   ).toEqual([latest, mid, first].map((time) => new Date(time).toISOString()));
   expect(markup).toContain('Sample Student');
   expect(renderRoute('/admin')).toContain('Activity log');

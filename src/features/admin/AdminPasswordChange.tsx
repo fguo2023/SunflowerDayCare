@@ -6,6 +6,7 @@ import { changeAccountPassword } from './teacherAccess';
 export function AdminPasswordChange() {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
   const [status, setStatus] = useState<
     'saving' | 'mismatch' | 'failed' | 'saved'
   >();
@@ -18,6 +19,7 @@ export function AdminPasswordChange() {
         disabled={busy}
         onClick={() => {
           setOpen(!open);
+          setShowPasswords(false);
           setStatus(undefined);
         }}
       >
@@ -42,6 +44,7 @@ export function AdminPasswordChange() {
               .then(() => {
                 form.reset();
                 setOpen(false);
+                setShowPasswords(false);
                 setStatus('saved');
               })
               .catch(() => setStatus('failed'));
@@ -51,7 +54,7 @@ export function AdminPasswordChange() {
             {t('Current password', '当前密码')}
             <input
               name="current"
-              type="password"
+              type={showPasswords ? 'text' : 'password'}
               autoComplete="current-password"
               required
             />
@@ -63,7 +66,7 @@ export function AdminPasswordChange() {
             )}
             <input
               name="password"
-              type="password"
+              type={showPasswords ? 'text' : 'password'}
               autoComplete="new-password"
               minLength={6}
               required
@@ -73,11 +76,19 @@ export function AdminPasswordChange() {
             {t('Confirm new password', '确认新密码')}
             <input
               name="confirm"
-              type="password"
+              type={showPasswords ? 'text' : 'password'}
               autoComplete="new-password"
               minLength={6}
               required
             />
+          </label>
+          <label className="password-visibility">
+            <input
+              type="checkbox"
+              checked={showPasswords}
+              onChange={(event) => setShowPasswords(event.target.checked)}
+            />
+            {t('Show passwords', '显示密码')}
           </label>
           <button className="primary-button" type="submit" disabled={busy}>
             {t('Save password', '保存密码')}

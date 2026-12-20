@@ -41,6 +41,47 @@ async function checkEmailVerification(auth: Auth) {
   return true;
 }
 
+export function AdminRecoveryGuidance() {
+  const { t } = useLocale();
+  return (
+    <details className="admin-recovery-guidance">
+      <summary>{t('Forgot password?', '忘记密码？')}</summary>
+      <p>
+        {t(
+          'Contact the school’s Firebase project owner for identity verification. Do not send your password.',
+          '请联系园所 Firebase 项目所有者核验身份，请勿发送密码。',
+        )}
+      </p>
+      <ol>
+        <li>
+          {t(
+            'The owner verifies your identity and checks the original email against their protected records outside the app.',
+            '项目所有者核验您的身份，并查看应用外受保护记录中的最初邮箱。',
+          )}
+        </li>
+        <li>
+          {t(
+            'The owner compares it with the current Firebase Authentication email. If they differ, the record is unavailable, or identity cannot be verified, stop and do not change the email.',
+            '项目所有者核对 Firebase Authentication 中的当前邮箱。如不一致、找不到记录或无法核验身份，应停止处理，不要更改邮箱。',
+          )}
+        </li>
+        <li>
+          {t(
+            'If they match, the owner can consider a password reset through Firebase after the recovery procedure is approved and verified.',
+            '邮箱一致时，待恢复流程获批并验证后，项目所有者可考虑通过 Firebase 发起密码重置。',
+          )}
+        </li>
+      </ol>
+      <p>
+        {t(
+          'This app does not send an administrator reset email. The local emulator cannot send real email. Manual checks do not prevent other authentication requests or email changes.',
+          '本应用不会发送管理员重置邮件，本地模拟器也不会发送真实邮件。人工核对无法阻止其他认证请求或邮箱变更。',
+        )}
+      </p>
+    </details>
+  );
+}
+
 export default function EmulatorAccountAccess({
   role,
   auth = emulatorBrowser.auth,
@@ -68,6 +109,7 @@ export default function EmulatorAccountAccess({
   const [legacyTeacherLogin, setLegacyTeacherLogin] = useState(false);
   const [adminTeacherLogin, setAdminTeacherLogin] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const registeringAccount = useRef(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<
@@ -153,6 +195,7 @@ export default function EmulatorAccountAccess({
         void run(async () => {
           await signOut(auth);
           setRegistering(false);
+          setShowAdminPassword(false);
         }, 'action-error')
       }
     >
@@ -282,6 +325,7 @@ export default function EmulatorAccountAccess({
                   }
                 } else {
                   await signInWithEmailAndPassword(auth, email, password);
+                  setShowAdminPassword(false);
                 }
               }, 'auth-error');
             }}
@@ -348,12 +392,26 @@ export default function EmulatorAccountAccess({
                 : t('Password', '密码')}
               <input
                 name="password"
-                type="password"
+                type={
+                  role === 'admin' && showAdminPassword ? 'text' : 'password'
+                }
                 autoComplete={registering ? 'new-password' : 'current-password'}
                 minLength={registering ? 6 : undefined}
                 required
               />
             </label>
+            {role === 'admin' && (
+              <label className="password-visibility">
+                <input
+                  type="checkbox"
+                  checked={showAdminPassword}
+                  onChange={(event) =>
+                    setShowAdminPassword(event.target.checked)
+                  }
+                />
+                {t('Show password', '显示密码')}
+              </label>
+            )}
             {registering && (
               <p className="pickup-status">
                 {role === 'teacher'
@@ -445,6 +503,7 @@ export default function EmulatorAccountAccess({
                 )}
             </div>
           </form>
+          {role === 'admin' && <AdminRecoveryGuidance />}
         </section>
       )}
       {account === null &&

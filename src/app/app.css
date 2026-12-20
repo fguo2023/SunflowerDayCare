@@ -477,6 +477,26 @@ h4 {
   justify-self: start;
 }
 
+.password-visibility {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.admin-recovery-guidance summary {
+  min-height: 2.75rem;
+  padding-block: 0.6rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-recovery-guidance p,
+.admin-recovery-guidance ol {
+  margin-block: 0.4rem;
+}
+
 .family-field {
   gap: 0.3rem;
   font-size: var(--text-small);
