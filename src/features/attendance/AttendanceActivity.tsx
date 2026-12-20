@@ -15,7 +15,7 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
   'check-in': ['Checked in', '签到'],
   'clock-out': ['Clocked out', '签退'],
   correction: ['Clock-out correction saved', '已保存签退补记'],
-  reset: ['Attendance reset', '考勤重置'],
+  reset: ['Attendance reset', '出勤重置'],
   archive: ['Scheduled archive saved', '定时归档完成'],
   backfill: ['Archive backfill saved', '补档完成'],
   'student-enrolled': ['Student enrolled', '学生入园'],
@@ -23,6 +23,10 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
   'student-deactivated': ['Student deactivated', '学生停用'],
   'student-restored': ['Student restored', '学生恢复'],
   'student-renamed': ['Student renamed', '学生改名'],
+  'student-deleted': [
+    'Graduate deleted after 10 years',
+    '删除毕业满 10 年的学员',
+  ],
   'teacher-added': ['Teacher added', '添加教师'],
   'teacher-deleted': ['Teacher removed', '删除教师'],
   'teacher-deactivated': ['Teacher deactivated', '教师停用'],
@@ -275,7 +279,7 @@ export function AttendanceActivity({
       <p className="pickup-status">
         {t(
           'Management changes are recorded from the introduction of this activity log. Attendance uses saved attendance and archive records; intermediate check-ins and clock-outs may be missing after re-entry.',
-          '管理操作从启用本功能后开始记录。考勤使用已保存的考勤和归档记录；同一天多次进出时，部分中间签到或签退可能未保存。',
+          '管理操作从启用本功能后开始记录。出勤使用已保存的出勤和归档记录；同一天多次进出时，部分中间签到或签退可能未保存。',
         )}
       </p>
     </section>

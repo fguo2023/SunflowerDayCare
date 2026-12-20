@@ -15,6 +15,12 @@ import {
   pickupSecondsRemaining,
 } from '../pickup/schoolPickupTime';
 import { usePickupClock } from '../pickup/usePickupClock';
+import {
+  absentLabel,
+  isAbsenceTime,
+  notCheckedInLabel,
+  type AbsenceWindow,
+} from './absenceWindow';
 import { attendanceGroups, buildAttendanceRoster } from './attendanceRoster';
 import type { DemoAttendance } from './demoAttendance';
 import type { DisplayAttendanceTimes } from './firebaseAttendance';
@@ -35,6 +41,7 @@ export function AttendanceDisplay({
   chime,
   speech,
   renderAbsentName,
+  absenceWindow,
 }: {
   roster: DisplayChild[];
   records: DemoAttendance;
@@ -54,10 +61,17 @@ export function AttendanceDisplay({
   chime?: { status: ArrivalChimeStatus; onToggle: () => void };
   speech?: { status: ArrivalSpeechStatus; onToggle: () => void };
   renderAbsentName?: (child: DisplayChild) => ReactNode;
+  /** School hours and reset time that decide absent versus not checked in. */
+  absenceWindow?: AbsenceWindow;
 }) {
   const { t, localize, displayClockSeconds, displayTheme } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
   const now = usePickupClock();
+  const notArrivedLabel = isAbsenceTime(absenceWindow, now)
+    ? absentLabel
+    : notCheckedInLabel;
+  const groupLabel = (key: string, label: readonly [string, string]) =>
+    localize(key === 'notArrived' ? notArrivedLabel : label);
   const confirmed = (child: DisplayChild) =>
     confirmedAttendance === undefined || confirmedAttendance.has(child.id);
   const waiting = roster.filter((child) => !confirmed(child));
@@ -96,7 +110,7 @@ export function AttendanceDisplay({
     >
       <header className="tv-attendance-heading">
         <Heading id="tv-attendance-heading">
-          {embedded ? t('TV attendance', '电视考勤') : t('Attendance', '考勤')}
+          {embedded ? t('TV attendance', '电视出勤') : t('Attendance', '出勤')}
         </Heading>
         <DeviceClock showSeconds={displayClockSeconds} />
         <ul
@@ -104,10 +118,15 @@ export function AttendanceDisplay({
           role="list"
           aria-label={
             waiting.length
-              ? t('Confirmed attendance totals', '已确认的考勤统计')
-              : t('Attendance totals', '考勤统计')
+              ? t('Confirmed attendance totals', '已确认的出勤统计')
+              : t('Attendance totals', '出勤统计')
           }
         >
+          {/* Headcount of every active student on the board, including any
+              whose attendance is still loading. */}
+          <li data-status="all">
+            {t('All students', '全部学员')} <strong>{roster.length}</strong>
+          </li>
           {(waiting.length === 0 || rows.length > 0) &&
             attendanceGroups
               .filter(
@@ -117,7 +136,8 @@ export function AttendanceDisplay({
               )
               .map(({ key, label }) => (
                 <li data-status={key} key={key}>
-                  {localize(label)} <strong>{byStatus[key].length}</strong>
+                  {groupLabel(key, label)}{' '}
+                  <strong>{byStatus[key].length}</strong>
                 </li>
               ))}
           {syncStatus === 'loading' && staleSince === undefined && (
@@ -125,7 +145,7 @@ export function AttendanceDisplay({
               <span role="status">
                 {t(
                   'Syncing attendance and pickup updates…',
-                  '正在同步考勤和接领信息…',
+                  '正在同步出勤和接领信息…',
                 )}
               </span>
             </li>
@@ -135,7 +155,7 @@ export function AttendanceDisplay({
               <span role="alert">
                 {t(
                   'Some attendance updates could not load.',
-                  '部分考勤或接领信息暂时无法读取。',
+                  '部分出勤或接领信息暂时无法读取。',
                 )}
               </span>
               <button
@@ -228,13 +248,13 @@ export function AttendanceDisplay({
       )}
       {rows.length === 0 && waiting.length === 0 ? (
         <p className="pickup-status">
-          {t('No students on the attendance roster.', '考勤名单暂无学生。')}
+          {t('No students on the attendance roster.', '出勤名单暂无学生。')}
         </p>
       ) : (
         <ul
           className="tv-roster"
           role="list"
-          aria-label={t('Attendance roster', '考勤名单')}
+          aria-label={t('Attendance roster', '出勤名单')}
         >
           {detailedRows.map(
             ({ group: { key, label }, child: { id, displayName } }) => {
@@ -254,7 +274,7 @@ export function AttendanceDisplay({
                   <strong className="tv-student-name">{displayName}</strong>
                   <div className="tv-attendance-info">
                     <p className="tv-student-status">
-                      {localize(label)}
+                      {groupLabel(key, label)}
                       {key === 'pickedUp' && ` · ${t('Clocked out', '已签退')}`}
                     </p>
                     {(latestClockIn !== undefined ||
@@ -325,19 +345,24 @@ export function AttendanceDisplay({
             <li className="tv-student" data-status="loading" key={id}>
               <strong className="tv-student-name">{displayName}</strong>
               <p className="tv-student-status tv-attendance-info">
-                {t('Attendance pending', '考勤待同步')}
+                {t('Attendance pending', '出勤待同步')}
               </p>
             </li>
           ))}
           {absentStudents.length > 0 && (
             <li className="tv-absent-group">
               <p className="tv-absent-heading">
-                {t('Absent', '缺席')} <strong>{absentStudents.length}</strong>
+                {localize(notArrivedLabel)}{' '}
+                <strong>{absentStudents.length}</strong>
               </p>
               <ul
                 className="tv-absent-list"
                 role="list"
-                aria-label={t('Absent students', '缺席学生')}
+                aria-label={
+                  notArrivedLabel === absentLabel
+                    ? t('Absent students', '缺席学生')
+                    : t('Students not checked in', '未签到学生')
+                }
               >
                 {absentStudents.map((child) => (
                   <li

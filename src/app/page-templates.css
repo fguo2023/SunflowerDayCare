@@ -429,6 +429,101 @@
   font-size: 0.75rem;
 }
 
+/* Teacher roster: guidance and request queues fold away until needed. */
+.teacher-fold {
+  margin-block: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface, transparent);
+}
+
+.teacher-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  font-size: 1rem;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.teacher-fold[open] > summary {
+  border-block-end: 1px solid var(--border);
+}
+
+.teacher-fold > :not(summary) {
+  margin-inline: 0.85rem;
+}
+
+.teacher-fold > p {
+  margin-block: 0.6rem;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.teacher-fold > :last-child {
+  margin-block-end: 0.75rem;
+}
+
+.teacher-fold-count {
+  min-width: 1.6rem;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  background: #eeefed;
+  color: #4d5550;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.teacher-fold-count[data-pending='true'] {
+  background: #fff0c8;
+  color: #624410;
+}
+
+/* Attendance report: one student's month of check-in and clock-out times. */
+.history-student-month {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.5rem 1rem;
+}
+
+.history-student-month h3 {
+  margin: 0;
+}
+
+.history-student-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small);
+}
+
+.history-student-table :is(th, td) {
+  padding: 0.35rem 0.5rem;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+}
+
+.history-student-table thead th {
+  color: var(--muted);
+  font-weight: var(--weight-semibold);
+}
+
+.history-day-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.history-day-link[aria-current='date'] {
+  font-weight: var(--weight-bold);
+}
+
 .student-roster-year + .student-roster-year {
   margin-block-start: 0.75rem;
 }
@@ -713,5 +808,94 @@
 
   .test-pane:nth-last-child(-n + 2) {
     grid-column: span 3;
+  }
+}
+
+/* Administrator guide: readable on a phone, and prints on its own. */
+.admin-manual {
+  max-width: 48rem;
+  line-height: 1.6;
+}
+
+.admin-manual-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-manual-contents {
+  display: grid;
+  gap: 0.35rem;
+  padding-inline-start: 1.4rem;
+}
+
+.admin-manual-contents a {
+  color: var(--ink);
+}
+
+.admin-manual-section {
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--border);
+  scroll-margin-block-start: 1rem;
+  break-inside: avoid-page;
+}
+
+.admin-manual-section :is(ol, ul) {
+  display: grid;
+  gap: 0.45rem;
+  padding-inline-start: 1.4rem;
+}
+
+.admin-manual-warning {
+  padding: 0.6rem 0.8rem;
+  border-inline-start: 4px solid var(--yellow-edge);
+  border-radius: 0.45rem;
+  background: var(--pollen);
+}
+
+@media print {
+  html:has(.admin-manual),
+  body:has(.admin-manual) {
+    background: #fff;
+  }
+
+  body:has(.admin-manual) * {
+    visibility: hidden;
+  }
+
+  body:has(.admin-manual) .admin-manual,
+  body:has(.admin-manual) .admin-manual * {
+    visibility: visible;
+  }
+
+  body:has(.admin-manual) .admin-manual {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  .admin-manual-print,
+  .admin-manual-print-hint {
+    display: none;
+  }
+
+  .admin-manual a {
+    color: #000;
+    text-decoration: none;
+  }
+
+  .admin-manual-warning {
+    background: none;
+    border-color: #000;
   }
 }

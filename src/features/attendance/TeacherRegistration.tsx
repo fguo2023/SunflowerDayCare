@@ -46,7 +46,7 @@ export function TeacherRegistration({
         <p role="alert">{t('Enter your name.', '请输入姓名。')}</p>
       )}
       <button className="primary-button" type="submit">
-        {t('Continue to attendance', '进入考勤')}
+        {t('Continue to attendance', '进入出勤')}
       </button>
     </form>
   );

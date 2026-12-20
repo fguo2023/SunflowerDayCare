@@ -16,7 +16,6 @@ const copy = {
     siteTime: 'Los Angeles school dates',
     date: 'School date',
     checkedIn: 'Students checked in',
-    total: 'Monthly attendance total',
     missing: '- means no record is available in this preview session.',
     tracked: (count: number) =>
       `${count} ${count === 1 ? 'day' : 'days'} tracked this month`,
@@ -31,7 +30,6 @@ const copy = {
     siteTime: '洛杉矶园所日期',
     date: '园所日期',
     checkedIn: '签到人数',
-    total: '本月累计出勤人次',
     missing: '- 表示本次演示没有该日记录。',
     tracked: (count: number) => `本月已统计 ${count} 天`,
     days: (count: number) => `${count} 天`,
@@ -177,14 +175,8 @@ export async function buildAttendancePdf(
     );
     tableY += 17;
   });
-  fill(palette.pollen, margin, tableY, contentWidth, 28);
-  text(labels.total, margin + 11, tableY + 14, 12.5, { bold: true });
-  text(String(report.total), right - 11, tableY + 14, 12.5, {
-    bold: true,
-    align: 'right',
-  });
   if (dates.some(({ count }) => count === undefined)) {
-    text(labels.missing, margin, tableY + 43, 10.5, { color: palette.muted });
+    text(labels.missing, margin, tableY + 15, 10.5, { color: palette.muted });
   }
   await savePage();
 

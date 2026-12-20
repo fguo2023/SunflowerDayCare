@@ -38,7 +38,7 @@ const guides = [
   },
   {
     path: '/teacher',
-    title: ['Teacher pickup and attendance guide', '教师接领与考勤使用说明'],
+    title: ['Teacher pickup and attendance guide', '教师接领与出勤使用说明'],
     steps: [
       [
         'Scan the QR code with your phone or tablet camera and open the link in Safari or Chrome.',
@@ -50,7 +50,7 @@ const guides = [
       ],
       [
         'Open Attendance to check children in when they arrive. Confirm the correct child before saving.',
-        '打开「考勤」，为实际到园的孩子签到，保存前确认学生姓名。',
+        '打开「出勤」，为实际到园的孩子签到，保存前确认学生姓名。',
       ],
       [
         'Open Pickup to view estimated arrival times and arrivals. Prepare the child for pickup when appropriate.',
@@ -58,7 +58,7 @@ const guides = [
       ],
       [
         'Verify the authorized pickup person in person. After the handoff, confirm the pickup and clock the child out. Report any account or attendance problems to the administrator.',
-        '当面核验接领人的身份与授权，实际交接后确认接领并为孩子签退。如遇账号或考勤问题，请联系管理员。',
+        '当面核验接领人的身份与授权，实际交接后确认接领并为孩子签退。如遇账号或出勤问题，请联系管理员。',
       ],
     ],
     reminder: [

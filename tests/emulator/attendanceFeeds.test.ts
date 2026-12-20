@@ -297,6 +297,7 @@ test('staff reset archives attendance atomically, advances its generation, and r
     ).data()?.status,
   ).toBe('arrived');
 
+  // A reset alone does not save the day: today's report waits for a save.
   const report = await loadAttendanceMonth(adminSchool, day.slice(0, 7), day);
   expect(report[day]?.['reset-student']).toBeUndefined();
   await saveAttendance(
@@ -842,7 +843,9 @@ test('preferred student names are synchronized and only administrators can chang
     .firestore();
   const adminSchool = doc(adminDb, 'schools', schoolId);
   const parentSchool = doc(parentDb, 'schools', schoolId);
-  const student = await createStudent(adminSchool, 'ADMIN',
+  const student = await createStudent(
+    adminSchool,
+    'ADMIN',
     'Sample English',
     'Sunny Lane',
   );
@@ -1935,7 +1938,10 @@ test('school hours are validated and restrict teacher check-ins but not administ
     stop();
   }
   expect((await getDocFromServer(setting('PARENT'))).data()).toEqual(closed);
-  for (const role of ['TEACHER', 'DISPLAY', 'INACTIVE', 'INACTIVE_PARENT']) {
+  // Staff and the display read the hours to tell absent from not checked in.
+  for (const role of ['TEACHER', 'DISPLAY'])
+    expect((await getDocFromServer(setting(role))).data()).toEqual(closed);
+  for (const role of ['INACTIVE', 'INACTIVE_PARENT']) {
     await expect(getDocFromServer(setting(role))).rejects.toMatchObject({
       code: 'permission-denied',
     });

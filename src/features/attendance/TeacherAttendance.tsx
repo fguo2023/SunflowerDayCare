@@ -7,6 +7,12 @@ import {
   buildAttendanceRoster,
   type AttendanceStatus,
 } from './attendanceRoster';
+import {
+  absentLabel,
+  isAbsenceTime,
+  notCheckedInLabel,
+  type AbsenceWindow,
+} from './absenceWindow';
 import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
@@ -18,6 +24,7 @@ export function TeacherAttendance({
   upcoming,
   onClockIn,
   onClockOut,
+  absenceWindow,
 }: {
   roster: { id: string; name: string }[];
   records: DemoAttendance;
@@ -25,10 +32,18 @@ export function TeacherAttendance({
   upcoming: DemoPickupPlan[];
   onClockIn: (childId: string) => void;
   onClockOut: (childId: string) => void;
+  absenceWindow?: AbsenceWindow;
 }) {
-  const { t, localize } = useLocale();
+  const { t, localize: localizeText } = useLocale();
   const [filter, setFilter] = useState<AttendanceStatus | 'all'>('all');
   const now = usePickupClock();
+  const notArrivedLabel = isAbsenceTime(absenceWindow, now)
+    ? absentLabel
+    : notCheckedInLabel;
+  // Group labels pass through here so "not arrived" reads as absent only
+  // during school hours.
+  const localize = (label: readonly [string, string]) =>
+    localizeText(label[0] === 'Absent' ? notArrivedLabel : label);
   const { rows, byStatus } = buildAttendanceRoster(
     roster,
     records,
@@ -46,11 +61,11 @@ export function TeacherAttendance({
       className="panel attendance-panel"
       aria-labelledby="teacher-attendance-heading"
     >
-      <h2 id="teacher-attendance-heading">{t('Attendance', '考勤')}</h2>
+      <h2 id="teacher-attendance-heading">{t('Attendance', '出勤')}</h2>
       <div
         className="attendance-filters"
         role="group"
-        aria-label={t('Filter attendance', '筛选考勤')}
+        aria-label={t('Filter attendance', '筛选出勤')}
       >
         <button
           type="button"
@@ -80,13 +95,13 @@ export function TeacherAttendance({
       </div>
       {visibleRows.length === 0 ? (
         <p className="pickup-status" role="status">
-          {t('No students in this view.', '此考勤分类暂无学生。')}
+          {t('No students in this view.', '此出勤分类暂无学生。')}
         </p>
       ) : (
         <ul
           className="teacher-grid"
           role="list"
-          aria-label={t('Attendance roster', '考勤名单')}
+          aria-label={t('Attendance roster', '出勤名单')}
         >
           {visibleRows.map(({ group, child }) => {
             return (

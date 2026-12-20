@@ -168,7 +168,7 @@ export function AttendanceArchiveCorrections({
       <summary>{t('Archived clock-out corrections', '归档签退补记')}</summary>
       {status === 'loading' && (
         <p role="status">
-          {t('Loading archived attendance…', '正在读取归档考勤…')}
+          {t('Loading archived attendance…', '正在读取归档出勤…')}
         </p>
       )}
       {status === 'load-failed' && (

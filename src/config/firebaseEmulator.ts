@@ -60,6 +60,14 @@ export const attendanceArchiveEnabled =
   firebaseEmulator.firestorePort !== 8080 &&
   firebaseEmulator.authPort !== 9099;
 
+// The admin report's manual "save and reset" also runs on the owner's own LAN
+// emulator set, never on the shared loopback emulator.
+export const manualAttendanceResetEnabled =
+  attendanceArchiveEnabled ||
+  (lanDisplayMode &&
+    firebaseEmulator.firestorePort !== 8080 &&
+    firebaseEmulator.authPort !== 9099);
+
 export const demoEmulatorPassword = 'sunflower-emulator-fixture';
 export const localSchoolId = 'school-01';
 

@@ -1333,14 +1333,29 @@ a.secondary-button:hover {
   cursor: default;
 }
 
-.attendance-month-total {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.45rem 0.65rem;
+/* A bar's name selects that student in the report's student filter. */
+.attendance-bar-name {
+  justify-self: start;
+  min-height: 2rem;
+  padding: 0.1rem 0.4rem;
+  margin-inline-start: -0.4rem;
+  border: 1px solid transparent;
   border-radius: 0.45rem;
-  background: var(--leaf-light);
-  color: var(--green);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.attendance-bar-name:hover {
+  border-color: var(--border-warm);
+}
+
+.attendance-bar-name[aria-pressed='true'] {
+  border-color: var(--yellow-edge);
+  background: var(--pollen);
 }
 
 .attendance-day-detail,
@@ -1673,6 +1688,12 @@ button.teacher-student-action:hover {
 .tv-attendance-counts li {
   border-radius: 2rem;
   padding: 0.2rem 0.55rem;
+}
+
+/* Headcount: neutral colours, set apart by weight and a stronger outline. */
+.tv-attendance-counts li[data-status='all'] {
+  border-color: var(--status-accent);
+  font-weight: var(--weight-semibold);
 }
 
 :is(

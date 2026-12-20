@@ -194,6 +194,46 @@ service cloud.firestore {
         && request.resource.data.capturedRevision == control.revision;
     }
 
+    function attendanceArchiveHeaderPath(schoolId, day) {
+      return /databases/$(database)/documents/schools/$(schoolId)/attendanceArchives/$(day);
+    }
+
+    function attendanceSaveFields() {
+      return ['scheduledAt', 'frozen', 'savedBy'];
+    }
+
+    // An admin saved today's attendance in this request, like the 20:50 save.
+    function attendanceSavedAfter(schoolId, day) {
+      let header = getAfter(attendanceArchiveHeaderPath(schoolId, day)).data;
+      return header.get('scheduledAt', null) == request.time
+        && header.get('frozen', false) == true
+        && header.get('savedBy', null) == request.auth.uid;
+    }
+
+    // An admin undoes today's manual save in this request. The header's own
+    // rule checks it was a manual save; the 20:50 save has no savedBy. Other
+    // rules read only the header after this request, which costs no lookup.
+    function attendanceSaveUndoneAfter(schoolId, day) {
+      let header = getAfter(attendanceArchiveHeaderPath(schoolId, day)).data;
+      return isSchoolToday(day) && schoolAdmin(schoolId)
+        && header.get('undoneAt', null) == request.time
+        && !header.keys().hasAny(attendanceSaveFields());
+    }
+
+    // The live record after this request equals the record the undone save
+    // archived. The save set the control's reset time to the save time.
+    function restoredFromSave(schoolId, day, studentId, source) {
+      let control = get(attendanceControlPath(schoolId, day)).data;
+      let archive = attendanceArchiveRecordPath(schoolId, day, control.generation - 1, studentId);
+      let saved = get(archive).data;
+      return attendanceSaveUndoneAfter(schoolId, day)
+        && !existsAfter(archive)
+        && saved.archivedAt == control.resetAt
+        && saved.firstClockInAt == source.firstClockInAt
+        && saved.clockInAt == source.clockInAt
+        && saved.clockOutAt == source.clockOutAt;
+    }
+
     function studentLabel(name) {
       let parts = name.trim().split(' +');
       return parts.size() == 1
@@ -387,13 +427,36 @@ service cloud.firestore {
         && event.kind in kinds && event.subjectId == subjectId;
     }
 
+    // Retention policy set by the owner: a graduate's record is kept for 10
+    // years after the graduation day (the chosen graduatedOn, or else the
+    // Pacific day graduation was recorded), then deleted. Never earlier.
+    function graduateRetentionCutoff() {
+      let today = schoolDate(schoolLocalTimeAt(request.time));
+      return string(int(today[0:4]) - 10) + today[4:10];
+    }
+
+    function graduateRetentionExpired(metadata) {
+      return 'graduatedAt' in metadata
+        && metadata.get('graduatedOn', schoolDate(schoolLocalTimeAt(metadata.graduatedAt)))
+          <= graduateRetentionCutoff();
+    }
+
     function studentManagementEvent(schoolId, event) {
       let path = /databases/$(database)/documents/schools/$(schoolId)/students/$(event.subjectId);
       let metadata = /databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(event.subjectId);
       let before = get(path).data;
       let after = getAfter(path).data;
       return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'preferredName', 'previousName', 'previousPreferredName'])
-        && existsAfter(path)
+        && (event.kind == 'student-deleted'
+          ? (exists(path) && !existsAfter(path)
+            && !event.keys().hasAny(['previousName', 'previousPreferredName'])
+            && event.name == before.displayName
+            && event.preferredName == before.get('preferredName', ''))
+          : studentChangeEvent(event, path, metadata, before, after));
+    }
+
+    function studentChangeEvent(event, path, metadata, before, after) {
+      return existsAfter(path)
         && event.name == after.displayName && event.preferredName == after.get('preferredName', '')
         && (event.kind == 'student-renamed'
           ? (exists(path) && event.previousName == before.displayName
@@ -495,7 +558,7 @@ service cloud.firestore {
           && getAfter(managementHeadPath(schoolId, request.auth.uid)).data.day == day
           && getAfter(managementHeadPath(schoolId, request.auth.uid)).data.eventId == eventId
           && getAfter(managementHeadPath(schoolId, request.auth.uid)).data.at == request.time
-          && ((request.resource.data.kind in ['student-enrolled', 'student-graduated', 'student-deactivated', 'student-restored', 'student-renamed']
+          && ((request.resource.data.kind in ['student-enrolled', 'student-graduated', 'student-deactivated', 'student-restored', 'student-renamed', 'student-deleted']
               && studentManagementEvent(schoolId, request.resource.data))
             || (request.resource.data.kind in ['teacher-added', 'teacher-deleted', 'teacher-deactivated', 'teacher-restored', 'teacher-renamed']
               && teacherManagementEvent(schoolId, request.resource.data))
@@ -523,8 +586,10 @@ service cloud.firestore {
       }
 
       match /settings/opening {
-        allow get: if schoolAdmin(schoolId) || (request.auth != null
-          && activeSchool(schoolId) && approvedParent(schoolId));
+        // Staff and the display read the hours to tell "absent" (during
+        // school hours) from "not checked in" (before opening or after closing).
+        allow get: if schoolStaff(schoolId) || schoolDisplay(schoolId)
+          || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId));
         allow create, update: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['openingTime', 'closingTime'])
           && request.resource.data.openingTime is string
@@ -784,6 +849,14 @@ service cloud.firestore {
                 || !('graduatedAt' in get(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId)).data)))
           )
           && syncedDisplayStudent(schoolId, studentId);
+        // A graduate is deleted only after the 10-year retention period, with
+        // the roster metadata and display entry in the same write.
+        allow delete: if schoolAdmin(schoolId)
+          && resource.data.active == false
+          && graduateRetentionExpired(get(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId)).data)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId))
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/displayRoster/$(studentId))
+          && recordsManagementActivity(schoolId, ['student-deleted'], studentId);
       }
 
       match /studentRosterMetadata/{studentId} {
@@ -829,6 +902,11 @@ service cloud.firestore {
               && 'deactivatedAt' in resource.data
               && !('graduatedAt' in resource.data)
               && recordsManagementActivity(schoolId, ['student-restored'], studentId)));
+        // Goes only with the expired graduate's student record (see students).
+        allow delete: if schoolAdmin(schoolId)
+          && graduateRetentionExpired(resource.data)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId))
+          && recordsManagementActivity(schoolId, ['student-deleted'], studentId);
       }
 
       match /attendanceDays/{day} {
@@ -836,7 +914,8 @@ service cloud.firestore {
           return isSchoolToday(day) && schoolStaff(schoolId);
         }
 
-        allow get: if attendanceStaff();
+        // The display reads today's reset time to show everyone as not checked in.
+        allow get: if attendanceStaff() || (isSchoolToday(day) && schoolDisplay(schoolId));
         allow list: if false;
         allow create: if attendanceStaff()
           && (
@@ -864,6 +943,13 @@ service cloud.firestore {
               && request.resource.data.resetAt == request.time
               && request.resource.data.resetBy == request.auth.uid
               && attendanceResetHasArchive(schoolId, day, resource.data.generation, resource.data.revision))
+            // Undoing a manual save shows absences again, so the reset time goes.
+            || (request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['revision', 'resetAt', 'resetBy'])
+              && !request.resource.data.keys().hasAny(['resetAt', 'resetBy'])
+              && request.resource.data.generation == resource.data.generation
+              && request.resource.data.revision == resource.data.revision + 1
+              && attendanceSaveUndoneAfter(schoolId, day))
           );
         allow delete: if false;
       }
@@ -876,14 +962,21 @@ service cloud.firestore {
         allow get, list: if attendanceStaff()
           || (schoolAdmin(schoolId) && isRecentSchoolDay(day));
         allow create: if attendanceStaff() && attendanceFields()
-          && activeStudent(schoolId, studentId)
-          && teacherCheckInAllowed(schoolId)
-          && request.resource.data.firstClockInAt == request.time
-          && request.resource.data.clockInAt == request.time
-          && request.resource.data.clockOutAt == null
           && attendanceControlAdvances(schoolId, day)
           && displayClockInAfter(schoolId, day, studentId)
-          && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn');
+          && (
+            // Cheap checks first: a restore must not spend document lookups here.
+            (request.resource.data.firstClockInAt == request.time
+              && request.resource.data.clockInAt == request.time
+              && request.resource.data.clockOutAt == null
+              && activeStudent(schoolId, studentId)
+              && teacherCheckInAllowed(schoolId)
+              && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn'))
+            // Undoing a manual save puts the saved times back on the board.
+            || (restoredFromSave(schoolId, day, studentId, request.resource.data)
+              && displayAttendanceAfter(schoolId, day, studentId,
+                request.resource.data.clockOutAt == null ? 'checkedIn' : 'pickedUp'))
+          );
         allow update: if attendanceStaff() && attendanceFields()
           && attendanceControlAdvances(schoolId, day)
           && displayClockInAfter(schoolId, day, studentId)
@@ -922,10 +1015,12 @@ service cloud.firestore {
           && attendanceResetControlAfter(schoolId, day)
           && (resource == null
             ? request.resource.data.keys().hasOnly([
-              'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy'
+              'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy',
+              'scheduledAt', 'frozen', 'savedBy'
             ])
             : request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy'
+              'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy',
+              'scheduledAt', 'frozen', 'savedBy'
             ]))
           && request.resource.data.day == day
           && request.resource.data.archivedAt == request.time
@@ -936,7 +1031,30 @@ service cloud.firestore {
           && request.resource.data.capturedRevision
             == (exists(attendanceControlPath(schoolId, day))
               ? get(attendanceControlPath(schoolId, day)).data.revision : 0)
-          && request.resource.data.archivedBy == request.auth.uid;
+          && request.resource.data.archivedBy == request.auth.uid
+          && (
+            (resource == null
+              ? !request.resource.data.keys().hasAny(attendanceSaveFields())
+              : !request.resource.data.diff(resource.data).affectedKeys().hasAny(attendanceSaveFields()))
+            // An admin's manual save freezes today's report like the 20:50 save.
+            || (schoolAdmin(schoolId)
+              && (resource == null || !resource.data.keys().hasAny(['scheduledAt']))
+              && request.resource.data.scheduledAt == request.time
+              && request.resource.data.frozen == true
+              && request.resource.data.savedBy == request.auth.uid)
+          );
+        // Undo a manual save, never the 20:50 save. No reset may have happened since.
+        allow update: if isSchoolToday(day) && schoolAdmin(schoolId)
+          && resource.data.get('savedBy', null) is string
+          && resource.data.get('frozen', false) == true
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['scheduledAt', 'frozen', 'savedBy', 'undoneAt'])
+          && !request.resource.data.keys().hasAny(attendanceSaveFields())
+          && request.resource.data.undoneAt == request.time
+          && get(attendanceControlPath(schoolId, day)).data.generation == resource.data.generation + 1
+          && get(attendanceControlPath(schoolId, day)).data.resetAt == resource.data.scheduledAt
+          && getAfter(attendanceControlPath(schoolId, day)).data.revision
+            == get(attendanceControlPath(schoolId, day)).data.revision + 1;
         allow delete: if false;
 
         match /records/{archiveRecordId} {
@@ -952,8 +1070,25 @@ service cloud.firestore {
               schoolId,
               day,
               request.resource.data.studentId
-            );
-          allow delete: if false;
+            )
+            // A day can be saved only once every child on the board is clocked out.
+            && (request.resource.data.clockOutAt is timestamp
+              || !attendanceSavedAfter(schoolId, day));
+          // Undoing a manual save moves the saved record back to the board.
+          allow delete: if isSchoolToday(day) && schoolAdmin(schoolId)
+            && resource.data.studentId is string
+            && archiveRecordId == 'g'
+              + string(get(attendanceControlPath(schoolId, day)).data.generation - 1)
+              + '_' + resource.data.studentId
+            && attendanceSaveUndoneAfter(schoolId, day)
+            && resource.data.archivedAt == get(attendanceControlPath(schoolId, day)).data.resetAt
+            && existsAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId))
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data
+              == {
+                'firstClockInAt': resource.data.firstClockInAt,
+                'clockInAt': resource.data.clockInAt,
+                'clockOutAt': resource.data.clockOutAt
+              };
         }
 
         match /corrections/{archiveRecordId} {
@@ -980,7 +1115,12 @@ service cloud.firestore {
 
         match /scheduledRecords/{archiveRecordId} {
           allow get, list: if schoolAdmin(schoolId) && isRecentSchoolDay(day);
-          allow write: if false;
+          // A manual save copies each archived record exactly, like the 20:50 save.
+          allow create, update: if isSchoolToday(day) && schoolAdmin(schoolId)
+            && attendanceSavedAfter(schoolId, day)
+            && request.resource.data
+              == getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceArchives/$(day)/records/$(archiveRecordId)).data;
+          allow delete: if attendanceSaveUndoneAfter(schoolId, day);
         }
       }
 
@@ -1102,6 +1242,12 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == null)
             || (request.resource.data.status == 'pickedUp'
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == request.time)
+            // Undoing a manual save restores a saved clock-out.
+            || (request.method == 'create'
+              && request.resource.data.status == 'pickedUp'
+              && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt is timestamp
+              && restoredFromSave(schoolId, day, studentId,
+                getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data))
           );
         allow delete: if attendanceStaff()
           && attendanceResetControlAfter(schoolId, day)
@@ -1157,6 +1303,10 @@ service cloud.firestore {
             getAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data,
             request.resource.data
           );
+        // Goes only with the expired graduate's student record (see students).
+        allow delete: if schoolAdmin(schoolId)
+          && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId))
+          && recordsManagementActivity(schoolId, ['student-deleted'], studentId);
       }
 
       match /guardians/{studentId}/grants/{uid} {

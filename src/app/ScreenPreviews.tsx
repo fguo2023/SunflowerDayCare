@@ -35,7 +35,7 @@ const screens = [
     name: ['TV display', '电视显示屏'],
     detail: [
       'Read-only attendance and pickup countdowns',
-      '只读考勤和接领倒计时',
+      '只读出勤和接领倒计时',
     ],
     layout: 'display',
   },

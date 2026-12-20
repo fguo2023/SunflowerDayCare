@@ -12,6 +12,7 @@ import {
   type DirectoryDetails,
 } from '../features/admin/demoDirectory';
 import { RoleAccess } from '../features/admin/RoleAccess';
+import { AdminManual } from '../features/admin/AdminManual';
 import { SchoolSettings } from '../features/admin/SchoolSettings';
 import { OpeningTimeSettings } from '../features/admin/OpeningTimeSettings';
 import { isWithinSchoolHours } from '../features/admin/openingTime';
@@ -140,6 +141,7 @@ function DemoApp({
     | 'access'
     | 'settings'
     | 'reports'
+    | 'manual'
   >('pickup');
   const [attendance, updateAttendance, attendanceByDay, archiveUnavailable] =
     useDemoAttendance(
@@ -586,7 +588,7 @@ function DemoApp({
               aria-pressed={teacherTab === 'attendance'}
               onClick={() => setTeacherTab('attendance')}
             >
-              {t('Attendance', '考勤')}
+              {t('Attendance', '出勤')}
             </button>
           </nav>
           {outsideSchoolHours && (
@@ -791,7 +793,7 @@ function DemoApp({
                         active={adminTab}
                         onChange={setAdminTab}
                         items={[
-                          { id: 'attendance', label: t('Attendance', '考勤') },
+                          { id: 'attendance', label: t('Attendance', '出勤') },
                           { id: 'pickup', label: t('Pickup', '接领队列') },
                           {
                             id: 'directory',
@@ -807,6 +809,7 @@ function DemoApp({
                             label: t('Activity log', '操作记录'),
                           },
                           { id: 'access', label: t('Role access', '各端入口') },
+                          { id: 'manual', label: t('Guide', '使用手册') },
                         ]}
                       />
                       <div hidden={adminTab !== 'pickup'}>
@@ -849,6 +852,7 @@ function DemoApp({
                       <div hidden={adminTab !== 'access'}>
                         <RoleAccess initialOrigin={previewOrigin} />
                       </div>
+                      {adminTab === 'manual' && <AdminManual />}
                       <div hidden={adminTab !== 'settings'}>
                         <SchoolSettings
                           location={pickupLocation}

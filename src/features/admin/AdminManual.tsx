@@ -1,0 +1,345 @@
+import { useLocale } from '../../app/locale';
+
+type Text = readonly [en: string, zh: string];
+type Section = {
+  id: string;
+  title: Text;
+  intro?: Text;
+  steps?: readonly Text[];
+  points?: readonly Text[];
+  warning?: Text;
+};
+
+// The administrator's guide. It reads on a phone and prints to PDF from the
+// browser's print dialog; print styles show only this guide.
+const sections: readonly Section[] = [
+  {
+    id: 'daily',
+    title: ['A school day at a glance', '每日工作流程'],
+    steps: [
+      [
+        'Before opening, check that the school hours under School settings are correct.',
+        '开园前，在「园所设置」确认开关园时间正确。',
+      ],
+      [
+        'As children arrive, check each one in under Attendance.',
+        '孩子到园时，在「出勤」为每个孩子签到。',
+      ],
+      [
+        'At pickup, verify the caregiver in person, hand the child over, then clock the child out.',
+        '接领时当面核验接领人身份，交接孩子后再为孩子签退。',
+      ],
+      [
+        'When every child is clocked out or absent, open Reports and select Save today’s attendance.',
+        '所有孩子都已签退或缺席后，打开「出勤报表」，点击「保存今日出勤」。',
+      ],
+      [
+        'Review the month in Reports and export a PDF when needed.',
+        '在「出勤报表」查看本月出勤，需要时导出 PDF。',
+      ],
+    ],
+  },
+  {
+    id: 'sign-in',
+    title: ['Sign in and password', '登录与密码'],
+    points: [
+      [
+        'Sign in with the school administrator account. Your email appears at the top after signing in.',
+        '使用本园管理员账号登录，登录后页面顶部显示当前账号。',
+      ],
+      [
+        'Use Change password at the top to set a new password. Do not share the administrator account.',
+        '在页面顶部点击「更改密码」设置新密码。请勿与他人共用管理员账号。',
+      ],
+      [
+        'On a phone, choose a page from the menu at the top; on a wide screen, use the tabs.',
+        '手机上从顶部下拉菜单选择页面；宽屏使用标签切换。',
+      ],
+    ],
+  },
+  {
+    id: 'attendance',
+    title: ['Attendance', '出勤'],
+    intro: [
+      'Attendance shows every current student and today’s status.',
+      '「出勤」页面列出所有当前学员及其今日状态。',
+    ],
+    points: [
+      [
+        'Not checked in: the child has not arrived yet. Before opening time, everyone who has not arrived shows this way.',
+        '未签到：孩子尚未到园。开园前，未到园的学员都显示为「未签到」。',
+      ],
+      [
+        'Absent: during school hours, a child who has not checked in shows as absent.',
+        '缺席：开园至闭园期间仍未签到的学员显示为「缺席」。',
+      ],
+      [
+        'Check in when the child arrives. Clock out only after the child is handed to an authorized caregiver.',
+        '孩子到园时点击签到；只有在孩子交给授权接领人之后才点击签退。',
+      ],
+      [
+        'Clock out all remaining students: use it when every remaining family has picked up together. Check each child in person first; the dialog lists their names.',
+        '「签退剩余所有学员」：所有剩余家长同时来接时使用。请先逐一当面确认，确认框会列出这些孩子的姓名。',
+      ],
+      [
+        'On the teacher’s attendance page, filters show students who are checked in, picked up or not yet arrived.',
+        '教师端的出勤页面可用筛选按钮查看在园、已签退或未到园的学员。',
+      ],
+    ],
+    warning: [
+      'An arrival notice from a parent is never enough to release a child. Staff must verify the caregiver in person.',
+      '家长的到园通知不能作为交接依据，工作人员必须当面核验接领人身份。',
+    ],
+  },
+  {
+    id: 'pickup',
+    title: ['Pickup queue', '接领队列'],
+    points: [
+      [
+        'Parents can report their estimated arrival; the queue shows who is on the way and who has arrived.',
+        '家长可以提交预计到园时间，队列显示谁在路上、谁已到园。',
+      ],
+      [
+        'Confirm a pickup only after verifying the caregiver in person and handing over the child.',
+        '当面核验接领人并完成交接后，才能确认接领。',
+      ],
+      [
+        'Pickup requests are not queued while offline. If the connection drops, wait for it to return and check the current status.',
+        '离线时不会排队提交接领请求。网络中断时，请等待恢复后查看当前状态。',
+      ],
+    ],
+  },
+  {
+    id: 'reports',
+    title: ['Reports: saving the day', '出勤报表：保存今日出勤'],
+    intro: [
+      'Saving takes a snapshot of today: when each student checked in and clocked out. It works like the automatic save at 20:50 PT.',
+      '保存会为今天拍下快照，记录每位学员何时签到、何时签退，效果与每天 20:50 PT 的自动保存相同。',
+    ],
+    steps: [
+      [
+        'Make sure every student is clocked out or absent. If anyone is still checked in, the page names them and the save button stays off: clock them out first.',
+        '确认所有学员都已签退或缺席。若还有学员未签退，页面会列出姓名，保存按钮无法使用，请先为他们签退。',
+      ],
+      [
+        'Select Save today’s attendance and confirm. The report shows today’s check-in and clock-out times, and the attendance screens and TV return every student to not checked in.',
+        '点击「保存今日出勤」并确认。报表显示今日的签到、签退时间，出勤页面和显示屏上的学员恢复为「未签到」。',
+      ],
+      [
+        'The card then shows that today’s attendance is saved, with the time. The 20:50 automatic save skips a day saved here.',
+        '卡片随后显示「今日出勤状态已保存」及保存时间。已手动保存的当天，20:50 不再自动保存。',
+      ],
+      [
+        'To change something, select Reset. Today’s saved check-ins and clock-outs return to the attendance screens; correct them and save again.',
+        '如需修改，点击「重置」。今日保存的签到、签退记录会恢复到出勤页面，修改后可再次保存。',
+      ],
+    ],
+    warning: [
+      'Reset works on the same day only. Once the school day is over, a saved day cannot be restored. The 20:50 automatic save cannot be reset.',
+      '「重置」只能在当天使用，过了当天就无法恢复。20:50 自动保存不能重置。',
+    ],
+  },
+  {
+    id: 'report-view',
+    title: ['Reports: reading the month', '出勤报表：查看月度出勤'],
+    points: [
+      [
+        'The calendar shows how many students checked in each day. Select a day to see its check-ins below.',
+        '月历显示每天签到人数，点击某天可在下方查看当天的签到记录。',
+      ],
+      [
+        'Choose a student in the Student filter to see that student’s check-in and clock-out times for the month. The bar chart then shows only that student; select a name in the chart to choose that student, and Show all students to go back.',
+        '在「学员」筛选中选择学员，可查看该学员本月每天的签到、签退时间，柱状图也只显示该学员。点击柱状图上的姓名同样可以选择学员，点「显示全部学员」恢复。',
+      ],
+      [
+        'Today appears in the report only after it is saved.',
+        '今日出勤在保存后才会出现在报表中。',
+      ],
+      [
+        'Export PDF downloads the month’s table and chart.',
+        '「导出 PDF」下载本月的签到表和柱状图。',
+      ],
+      [
+        'Archived clock-out corrections: for a past day with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept.',
+        '归档签退补记：以往日期遗漏签退时，核实实际交接后可补记一次时间和原因，原始记录会保留。',
+      ],
+    ],
+  },
+  {
+    id: 'students',
+    title: ['Students', '学生名册'],
+    points: [
+      [
+        'Current students is the default list. Add a student there; the enrollment date is optional and sets the tenure shown.',
+        '默认显示「当前学员」，在此新增学生；入园日期可选填，学龄按入园日期计算。',
+      ],
+      [
+        'Deactivate a student who is away for a while, such as a summer trip abroad. Restore them when they return.',
+        '学员暂时不来（如暑期回国）时选择「停用」，回来后可恢复。',
+      ],
+      [
+        'Graduate asks for the graduation date. Graduation is final and cannot be undone. Graduates are grouped by year.',
+        '点击「毕业」需选择毕业日期。毕业后不能恢复，毕业学员按年份分组。',
+      ],
+      [
+        'Inactive and graduated students cannot be renamed. Their attendance and guardian links are kept.',
+        '停用和毕业学员不能改名，其出勤记录和家长关联会保留。',
+      ],
+      [
+        'A graduate’s record is kept for 10 years after the graduation day. After that, the Graduated students list names the expired records; select Delete expired graduate records to delete them with their guardian links. Deletion cannot be undone and is recorded in the activity log.',
+        '毕业学员记录自毕业日起保留 10 年。到期后，「毕业学员」列表会列出到期学员，点击「删除到期毕业学员」即可连同家长关联一起删除。删除后无法恢复，操作记录会记下每次删除。',
+      ],
+    ],
+  },
+  {
+    id: 'teachers',
+    title: ['Teachers', '教师名单'],
+    points: [
+      [
+        'When you add a teacher, the password is shown only once. Give it to the teacher in person.',
+        '添加教师时，系统生成的密码只显示一次，请当面交给教师。',
+      ],
+      [
+        'Pending teacher applications: approve only people you know work at the school.',
+        '待审核教师申请：只批准确认在本园工作的人员。',
+      ],
+      [
+        'Teacher account recovery: confirm the teacher’s identity before resetting access.',
+        '教师账号找回：先确认教师身份，再重设访问。',
+      ],
+      [
+        'Each section is folded; select its title to read the details.',
+        '各说明默认折叠，点击标题即可展开阅读。',
+      ],
+    ],
+  },
+  {
+    id: 'parents',
+    title: ['Parents', '家长关联'],
+    points: [
+      [
+        'Pending parents: check the caregiver against school records and match the application number shown on their page before linking a child.',
+        '待关联家长：按园方登记资料核验身份，核对家长页面显示的申请编号后，再关联孩子。',
+      ],
+      [
+        'Linked parents: review which children each parent can see and update phone numbers.',
+        '已关联家长：查看每位家长可见的孩子，更新联系电话。',
+      ],
+    ],
+  },
+  {
+    id: 'settings',
+    title: ['School settings and the TV display', '园所设置与显示屏'],
+    points: [
+      [
+        'School hours decide when a child who has not arrived shows as absent.',
+        '开关园时间决定未到园的学员何时显示为「缺席」。',
+      ],
+      [
+        'The pickup address and map link help parents find the entrance.',
+        '接领地址和地图链接帮助家长找到入口。',
+      ],
+      [
+        'The TV display is read-only. It shows the total number of students and how many are checked in, picked up, not checked in or absent.',
+        '显示屏为只读，显示全部学员人数，以及在园、已签退、未签到或缺席人数。',
+      ],
+      [
+        'Role access lists the sign-in links for each role. Activity log records administrator actions.',
+        '「各端入口」列出各角色的登录入口；「操作记录」记录管理员的操作。',
+      ],
+    ],
+  },
+  {
+    id: 'faq',
+    title: ['Common questions', '常见问题'],
+    points: [
+      [
+        'The save button is off: some students are still checked in. Clock them out after the handoff.',
+        '保存按钮无法使用：还有学员未签退，请在交接后为他们签退。',
+      ],
+      [
+        'I saved too early: select Reset the same day, correct the attendance and save again.',
+        '保存早了：当天点击「重置」，修改出勤后再次保存。',
+      ],
+      [
+        'Yesterday is wrong: it can no longer be reset. Use archived clock-out corrections for a missing clock-out.',
+        '昨天的出勤有误：已无法重置。遗漏签退可使用「归档签退补记」。',
+      ],
+      [
+        'A message says the action did not complete: nothing was saved. Check the connection, refresh and try again.',
+        '提示操作未完成：说明没有保存成功。请检查网络，刷新后重试。',
+      ],
+    ],
+  },
+];
+
+export function AdminManual() {
+  const { t } = useLocale();
+  const pick = ([en, zh]: Text) => t(en, zh);
+
+  return (
+    <article
+      className="panel admin-manual"
+      aria-labelledby="admin-manual-title"
+    >
+      <header className="admin-manual-header">
+        <h2 id="admin-manual-title">
+          {t('Administrator guide', '管理员使用手册')}
+        </h2>
+        <button
+          className="secondary-button admin-manual-print"
+          type="button"
+          onClick={() => window.print()}
+        >
+          {t('Print / save as PDF', '打印 / 保存为 PDF')}
+        </button>
+      </header>
+      <p className="pickup-status admin-manual-print-hint">
+        {t(
+          'To keep a PDF, select Print and choose Save as PDF as the printer.',
+          '如需 PDF，点击「打印」后在打印机中选择「另存为 PDF」。',
+        )}
+      </p>
+      <nav aria-label={t('Contents', '目录')}>
+        <ol className="admin-manual-contents">
+          {sections.map(({ id, title }) => (
+            <li key={id}>
+              <a href={`#manual-${id}`}>{pick(title)}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {sections.map(({ id, title, intro, steps, points, warning }) => (
+        <section
+          className="admin-manual-section"
+          key={id}
+          id={`manual-${id}`}
+          aria-labelledby={`manual-${id}-title`}
+        >
+          <h3 id={`manual-${id}-title`}>{pick(title)}</h3>
+          {intro && <p>{pick(intro)}</p>}
+          {steps && (
+            <ol>
+              {steps.map((step) => (
+                <li key={step[0]}>{pick(step)}</li>
+              ))}
+            </ol>
+          )}
+          {points && (
+            <ul>
+              {points.map((point) => (
+                <li key={point[0]}>{pick(point)}</li>
+              ))}
+            </ul>
+          )}
+          {warning && (
+            <p className="admin-manual-warning">
+              <strong>{t('Important: ', '注意：')}</strong>
+              {pick(warning)}
+            </p>
+          )}
+        </section>
+      ))}
+    </article>
+  );
+}

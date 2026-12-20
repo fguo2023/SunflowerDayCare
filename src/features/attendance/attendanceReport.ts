@@ -4,6 +4,8 @@ export type AttendanceReportStudent = {
   id: string;
   name: string;
   classroom: string;
+  /** Inactive and graduated students stay in history but not in the filter. */
+  active?: boolean;
 };
 
 export function dailyCheckIns(

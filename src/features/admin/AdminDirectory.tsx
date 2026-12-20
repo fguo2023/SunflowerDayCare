@@ -357,7 +357,7 @@ export function AdminDirectory({
                     <AttendanceConfirmationAction className="secondary-button"
                       label={t(`Graduate ${name}`, `为 ${name} 办理毕业`)}
                       question={t(`Graduate ${name}?`, `确认 ${name} 毕业？`)}
-                      instruction={t('Attendance and guardian links are kept.', '保留考勤及家长关联。')}
+                      instruction={t('Attendance and guardian links are kept.', '保留出勤及家长关联。')}
                       confirmLabel={t('Confirm graduation', '确认毕业')}
                       onConfirm={() => onStatusChange(entry.id, false, true)}>
                       {t('Graduate', '毕业')}

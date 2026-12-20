@@ -624,7 +624,7 @@ test.each([
   ['/login', 'Sign in', '登录'],
   ['/parent', 'School pickup', '接孩子'],
   ['/teacher', 'Teacher', '教师端'],
-  ['/display', 'Attendance', '考勤'],
+  ['/display', 'Attendance', '出勤'],
   ['/messages', 'Messaging is unavailable', '消息功能暂未开放'],
   ['/profile', 'Profile', '个人资料'],
   ['/admin', 'Admin', '管理端'],
@@ -643,7 +643,7 @@ test('localizes the parent profile, TV roster and school settings', () => {
   expect(renderRoute('/parent', 'zh-CN')).toContain('个人资料');
   expect(renderRoute('/profile', 'zh-CN')).toContain('保存资料');
   expect(renderRoute('/display', 'zh-CN')).toContain('缺席');
-  expect(renderRoute('/teacher', 'zh-CN')).toContain('进入考勤');
+  expect(renderRoute('/teacher', 'zh-CN')).toContain('进入出勤');
   expect(renderRoute('/admin', 'zh-CN')).toContain('保存地址');
 });
 
@@ -769,15 +769,16 @@ test('summarizes a leap month in the calendar and chart, counting each student o
   expect(markup).toMatch(/datetime="2028-02-27">27<\/time><span>0<\/span>/i);
   expect(markup).toMatch(/datetime="2028-02-28">28<\/time><span>1<\/span>/i);
   expect(markup).toMatch(/datetime="2028-02-29">29<\/time><span>2<\/span>/i);
-  expect(markup).toContain('Monthly attendance total <strong>3</strong>');
+  expect(markup).not.toContain('Monthly attendance total');
   expect(markup).toContain('<span>—</span>');
   expect(markup).not.toContain('2028-03-01');
   const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
-  expect(chart).toContain(
-    'Avery Lane</strong><span class="attendance-bar-count">2 days',
+  // Each bar's name selects that student in the report filter.
+  expect(chart).toMatch(
+    /aria-pressed="false">Avery Lane<\/button><span class="attendance-bar-count">2 days/,
   );
-  expect(chart).toContain(
-    'Casey Rivers</strong><span class="attendance-bar-count">1 day',
+  expect(chart).toMatch(
+    /aria-pressed="false">Casey Rivers<\/button><span class="attendance-bar-count">1 day/,
   );
 });
 
@@ -801,10 +802,13 @@ test('lists only actual check-ins for the selected day and preserves the first c
       />
     </LocaleProvider>,
   );
-  const details = markup.slice(
-    markup.indexOf('id="attendance-history"'),
-    markup.indexOf('id="attendance-chart"'),
-  );
+  // The student filter lists everyone; the check-in list must not.
+  const details = markup
+    .slice(
+      markup.indexOf('id="attendance-history"'),
+      markup.indexOf('id="attendance-chart"'),
+    )
+    .replace(/<select>.*?<\/select>/, '');
   expect(details).toContain('1 student checked in');
   expect(details).toContain('Avery Lane');
   expect(details).toContain('First check-in');
@@ -922,7 +926,7 @@ test('the printed role guides contain separate parent and teacher instructions a
     expect(markup).toContain(
       locale === 'en'
         ? 'Teacher pickup and attendance guide'
-        : '教师接领与考勤使用说明',
+        : '教师接领与出勤使用说明',
     );
     expect(markup).toContain(
       locale === 'en'
@@ -1124,8 +1128,12 @@ test('the TV shows confirmed names and attendance while pickup data is still loa
       />
     </LocaleProvider>,
   );
-  expect(markup).toContain('正在同步考勤和接领信息');
-  expect(markup).toContain('已确认的考勤统计');
+  expect(markup).toContain('正在同步出勤和接领信息');
+  expect(markup).toContain('已确认的出勤统计');
+  // The headcount covers every active student, even while some are loading.
+  expect(markup).toMatch(
+    /<li data-status="all">全部学员(?:<!-- -->)? (?:<!-- -->)?<strong>2<\/strong><\/li>/,
+  );
   expect(markup).toMatch(/data-status="checkedIn"><strong[^>]*>Avery L\./);
   expect(markup).toMatch(/data-status="loading"><strong[^>]*>Casey R\./);
   expect(markup).not.toMatch(/<li class="tv-student" data-status="notArrived"/);
@@ -1179,6 +1187,7 @@ test('admin preview separates pickup, attendance and management into navigable v
     '<option value="reports">Reports</option>',
     '<option value="activity">Activity log</option>',
     '<option value="access">Role access</option>',
+    '<option value="manual">Guide</option>',
   ]);
   expect(
     [...(navigation?.matchAll(/<button[^>]*>([^<]+)<\/button>/g) ?? [])].map(
@@ -1192,6 +1201,7 @@ test('admin preview separates pickup, attendance and management into navigable v
     'Reports',
     'Activity log',
     'Role access',
+    'Guide',
   ]);
   expect(admin).toMatch(/aria-pressed="true"[^>]*>Pickup<\/button>/);
   expect(admin).toMatch(/aria-pressed="false"[^>]*>Attendance<\/button>/);

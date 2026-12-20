@@ -27,11 +27,17 @@ import {
 import { formatUsPhoneForDisplay, PhoneInput } from '../pickup/PhoneInput';
 import type { PickupLocation } from '../pickup/pickupLocation';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
+import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmationAction';
+import {
+  deleteExpiredGraduate,
+  graduateRetentionExpired,
+} from './graduateRetention';
 import {
   createStudent,
   renameStudent,
   setStudentActive,
 } from './studentRoster';
+import { AdminManual } from './AdminManual';
 import { AdminNavigation } from './AdminNavigation';
 import { AdminPasswordChange } from './AdminPasswordChange';
 import { StudentAddedTime, StudentTenure } from './StudentAddedTime';
@@ -85,6 +91,7 @@ function Approvals({
     | 'access'
     | 'settings'
     | 'reports'
+    | 'manual'
   >('pickup');
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [applications, setApplications] = useState<Application[]>();
@@ -155,7 +162,7 @@ function Approvals({
         active={view}
         onChange={setView}
         items={[
-          { id: 'attendance', label: t('Attendance', '考勤') },
+          { id: 'attendance', label: t('Attendance', '出勤') },
           { id: 'pickup', label: t('Pickup', '接领队列') },
           { id: 'teachers', label: t('Teachers', '教师名单') },
           { id: 'students', label: t('Students', '学生名册') },
@@ -165,6 +172,7 @@ function Approvals({
           { id: 'reports', label: t('Reports', '出勤报表') },
           { id: 'activity', label: t('Activity log', '操作记录') },
           { id: 'access', label: t('Role access', '各端入口') },
+          { id: 'manual', label: t('Guide', '使用手册') },
         ]}
       />
       <div hidden={view !== 'pickup' && view !== 'attendance'}>
@@ -258,6 +266,7 @@ function Approvals({
         )}
         {view === 'settings' && <OpeningTimePanel reviewerUid={reviewerUid} />}
       </div>
+      {view === 'manual' && <AdminManual />}
       {view === 'reports' && (
         <EmulatorAttendanceReports
           school={school}
@@ -427,6 +436,34 @@ function StudentRoster({
     !student.active &&
     addedTimes instanceof Map &&
     addedTimes.get(student.id)?.graduatedAt !== undefined;
+  // Graduates past the 10-year retention period wait for deletion and are
+  // no longer listed by year.
+  const isExpiredGraduate = (student: Student) => {
+    const times =
+      addedTimes instanceof Map ? addedTimes.get(student.id) : undefined;
+    return (
+      isGraduated(student) &&
+      graduateRetentionExpired(
+        times?.graduatedOn ??
+          (times?.graduatedAt && schoolDayAt(times.graduatedAt.getTime())),
+      )
+    );
+  };
+  const expiredGraduates = students.filter(isExpiredGraduate);
+  const [retentionStatus, setRetentionStatus] = useState<
+    'deleting' | 'deleted' | 'failed'
+  >();
+
+  async function deleteExpired() {
+    setRetentionStatus('deleting');
+    try {
+      for (const student of expiredGraduates)
+        await deleteExpiredGraduate(school, reviewerUid, student.id);
+      setRetentionStatus('deleted');
+    } catch {
+      setRetentionStatus('failed');
+    }
+  }
   const studentGroups: {
     key: StudentView;
     title: string;
@@ -447,7 +484,9 @@ function StudentRoster({
     {
       key: 'graduated',
       title: t('Graduated students', '毕业学员'),
-      students: students.filter(isGraduated),
+      students: students.filter(
+        (student) => isGraduated(student) && !isExpiredGraduate(student),
+      ),
     },
   ];
 
@@ -661,7 +700,7 @@ function StudentRoster({
         <p role="status">
           {t(
             `${activeStatus.student.name} graduated. Attendance and guardian links are kept.`,
-            `${activeStatus.student.name} 已毕业，考勤及家长关联保留。`,
+            `${activeStatus.student.name} 已毕业，出勤及家长关联保留。`,
           )}
         </p>
       )}
@@ -731,9 +770,57 @@ function StudentRoster({
                 {group.key === 'graduated' && (
                   <p className="pickup-status">
                     {t(
-                      'Graduated children are kept for records and cannot be restored.',
-                      '毕业学员仅保留记录，不能恢复。',
+                      'Graduated children are kept for records and cannot be restored. A record is kept for 10 years after the graduation day, then deleted.',
+                      '毕业学员仅保留记录，不能恢复。毕业日起保留 10 年，到期后删除。',
                     )}
+                  </p>
+                )}
+                {group.key === 'graduated' && expiredGraduates.length > 0 && (
+                  <div className="student-retention-expired" role="alert">
+                    <p>
+                      {t(
+                        `${expiredGraduates.length} graduate record(s) passed the 10-year retention period: ${expiredGraduates.map(({ name }) => name).join(', ')}.`,
+                        `${expiredGraduates.length} 名毕业学员已满 10 年保留期：${expiredGraduates.map(({ name }) => name).join('、')}。`,
+                      )}
+                    </p>
+                    <AttendanceConfirmationAction
+                      className="secondary-button"
+                      label={t(
+                        'Delete expired graduate records',
+                        '删除到期毕业学员',
+                      )}
+                      question={t(
+                        'Delete these graduate records?',
+                        '删除这些毕业学员记录？',
+                      )}
+                      instruction={t(
+                        `Deleting removes the student, roster dates and guardian links for: ${expiredGraduates.map(({ name }) => name).join(', ')}. This cannot be undone. The activity log records each deletion.`,
+                        `将删除以下学员的学生记录、名册日期和家长关联：${expiredGraduates.map(({ name }) => name).join('、')}。删除后无法恢复，操作记录会记下每次删除。`,
+                      )}
+                      confirmLabel={t('Delete', '删除')}
+                      disabled={retentionStatus === 'deleting'}
+                      onConfirm={() => void deleteExpired()}
+                    >
+                      {t('Delete expired graduate records', '删除到期毕业学员')}
+                    </AttendanceConfirmationAction>
+                  </div>
+                )}
+                {group.key === 'graduated' && retentionStatus && (
+                  <p
+                    className="pickup-status"
+                    role={retentionStatus === 'failed' ? 'alert' : 'status'}
+                  >
+                    {retentionStatus === 'deleting'
+                      ? t('Deleting…', '正在删除…')
+                      : retentionStatus === 'deleted'
+                        ? t(
+                            'Expired graduate records deleted.',
+                            '已删除到期的毕业学员记录。',
+                          )
+                        : t(
+                            'Deletion did not complete. Refresh and try again.',
+                            '删除未完成，请刷新后重试。',
+                          )}
                   </p>
                 )}
                 {group.students.length === 0 ? (
@@ -920,7 +1007,7 @@ function StudentRoster({
                                           ),
                                           t(
                                             'Attendance and guardian links are kept. A child here today can still be clocked out.',
-                                            '保留考勤和家长关联；今天在园的仍可签退。',
+                                            '保留出勤和家长关联；今天在园的仍可签退。',
                                           ),
                                         ]
                                       : confirming.student.active
@@ -935,7 +1022,7 @@ function StudentRoster({
                                             ),
                                             t(
                                               'Guardian links and attendance are kept. Restore any time.',
-                                              '保留家长关联和考勤，回来后可随时恢复。',
+                                              '保留家长关联和出勤，回来后可随时恢复。',
                                             ),
                                           ]
                                         : [

@@ -12,17 +12,17 @@ type AttendanceChild = { id: string; name: string; classroom: string };
 function ResetAttendanceAction({ onReset }: { onReset: () => boolean }) {
   const { t } = useLocale();
   const [outcome, setOutcome] = useState<'success' | 'failure'>();
-  const label = t('Reset today’s attendance', '重置今日考勤');
+  const label = t('Reset today’s attendance', '重置今日出勤');
 
   return (
     <div className="board-links">
       <AttendanceConfirmationAction
         className="secondary-button"
         label={label}
-        question={t('Reset today’s attendance?', '确定重置今日考勤吗？')}
+        question={t('Reset today’s attendance?', '确定重置今日出勤吗？')}
         instruction={t(
           'This clears today’s attendance and pickups and marks every student as awaiting check-in. The roster and earlier dates will be preserved.',
-          '这会清除今天的签到、签退和接领状态，所有学生回到待签到。学生名册和以往日期的考勤会保留。',
+          '这会清除今天的签到、签退和接领状态，所有学生回到待签到。学生名册和以往日期的出勤会保留。',
         )}
         confirmLabel={t('Confirm reset', '确认重置')}
         onConfirm={() => setOutcome(onReset() ? 'success' : 'failure')}
@@ -32,7 +32,7 @@ function ResetAttendanceAction({ onReset }: { onReset: () => boolean }) {
       {outcome && (
         <p className="pickup-status" role="status">
           {outcome === 'success'
-            ? t('Today’s attendance was reset.', '今日考勤已重置。')
+            ? t('Today’s attendance was reset.', '今日出勤已重置。')
             : t(
                 'Could not save the reset. Try again.',
                 '无法保存本次重置，请重试。',
@@ -75,7 +75,7 @@ export function AttendancePanel({
       id="attendance"
       aria-labelledby="attendance-heading"
     >
-      <h2 id="attendance-heading">{t('Attendance', '考勤')}</h2>
+      <h2 id="attendance-heading">{t('Attendance', '出勤')}</h2>
       {onArchiveAndResetToday && (
         <AttendanceResetAction onReset={onArchiveAndResetToday} />
       )}
@@ -84,7 +84,7 @@ export function AttendancePanel({
       )}
       <ul
         className="attendance-roster"
-        aria-label={t('Attendance roster', '考勤名单')}
+        aria-label={t('Attendance roster', '出勤名单')}
       >
         {orderedRoster.map((child) => {
           const entry = records[child.id];

@@ -138,12 +138,15 @@ export function TeacherRoster({
           {adding ? t('Close form', '关闭表单') : t('Add teacher', '添加教师')}
         </button>
       </div>
-      <p className="pickup-status">
-        {t(
-          'When an administrator adds a teacher, the generated password is shown only once; share it securely.',
-          '管理员添加教师时，系统生成的密码仅显示一次，请安全交给教师。',
-        )}
-      </p>
+      <details className="teacher-fold">
+        <summary>{t('About adding teachers', '添加教师须知')}</summary>
+        <p>
+          {t(
+            'When an administrator adds a teacher, the generated password is shown only once; share it securely.',
+            '管理员添加教师时，系统生成的密码仅显示一次，请安全交给教师。',
+          )}
+        </p>
+      </details>
       <TeacherApplications school={school} reviewerUid={reviewerUid} />
       <TeacherRecoveryPanel
         school={school}
@@ -455,7 +458,7 @@ export function TeacherRoster({
                       {action.kind === 'delete'
                         ? t(
                             'Delete this teacher and revoke access? The account cannot be restored; attendance history remains.',
-                            '删除该教师并撤销权限？教师记录无法恢复，历史考勤将保留。',
+                            '删除该教师并撤销权限？教师记录无法恢复，历史出勤将保留。',
                           )
                         : action.kind === 'enable'
                           ? teacher.accessAccount
@@ -562,9 +565,22 @@ function TeacherApplications({
     [school],
   );
   return (
-    <section aria-label={t('Teacher applications', '教师申请')}>
-      <h3>{t('Pending teacher applications', '待审核教师申请')}</h3>
-      <p className="pickup-status">
+    <details
+      className="teacher-fold"
+      aria-label={t('Teacher applications', '教师申请')}
+    >
+      <summary>
+        {t('Pending teacher applications', '待审核教师申请')}
+        {applications && (
+          <span
+            className="teacher-fold-count"
+            data-pending={applications.length > 0}
+          >
+            {applications.length}
+          </span>
+        )}
+      </summary>
+      <p>
         {t(
           'Verify the teacher’s identity independently and match the application number on their signed-in page. The displayed username is not independently verified.',
           '请独立核验教师身份，并核对其登录页面显示的申请编号；显示的登录名未经独立验证。',
@@ -665,6 +681,6 @@ function TeacherApplications({
           )}
         </p>
       )}
-    </section>
+    </details>
   );
 }

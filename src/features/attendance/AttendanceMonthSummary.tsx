@@ -40,6 +40,8 @@ export function AttendanceMonthSummary({
   onBrowseMonth,
   children,
   minimumDay,
+  selectedStudentId,
+  onSelectStudent,
 }: {
   today: string;
   day: string;
@@ -50,6 +52,8 @@ export function AttendanceMonthSummary({
   onBrowseMonth: (month: string) => void;
   children: ReactNode;
   minimumDay?: string;
+  selectedStudentId?: string;
+  onSelectStudent?: (studentId: string) => void;
 }) {
   const { locale, t } = useLocale();
   const firstWeekday = monthStart(month).getUTCDay();
@@ -61,7 +65,12 @@ export function AttendanceMonthSummary({
     students,
     locale,
   );
-  const { dates, recordedDays, total, chartStudents } = report;
+  const { dates, recordedDays, chartStudents } = report;
+  // The student filter narrows the chart to one bar; a bar selects its student.
+  const selectedBars = chartStudents.filter(
+    ({ id }) => !selectedStudentId || id === selectedStudentId,
+  );
+  const shownBars = selectedBars.length > 0 ? selectedBars : chartStudents;
   const weekdays = weekdayNames[locale];
   const weeks = Array.from({
     length: Math.ceil((dates.length + firstWeekday) / weekdays.length),
@@ -183,10 +192,6 @@ export function AttendanceMonthSummary({
               ))}
             </tbody>
           </table>
-          <p className="attendance-month-total">
-            {t('Monthly attendance total', '本月累计出勤人次')}{' '}
-            <strong>{total}</strong>
-          </p>
           {dates.some(
             ({ date, count }) => date <= today && count === undefined,
           ) && (
@@ -227,9 +232,23 @@ export function AttendanceMonthSummary({
                 '每位学生的出勤天数',
               )}
             >
-              {chartStudents.map(({ id, name, count }) => (
+              {shownBars.map(({ id, name, count }) => (
                 <li className="attendance-bar" key={id}>
-                  <strong>{name}</strong>
+                  {onSelectStudent ? (
+                    <button
+                      className="attendance-bar-name"
+                      type="button"
+                      aria-controls="attendance-history"
+                      aria-pressed={id === selectedStudentId}
+                      onClick={() =>
+                        onSelectStudent(id === selectedStudentId ? '' : id)
+                      }
+                    >
+                      {name}
+                    </button>
+                  ) : (
+                    <strong>{name}</strong>
+                  )}
                   <span className="attendance-bar-count">
                     {t(
                       `${count} ${count === 1 ? 'day' : 'days'}`,
@@ -246,7 +265,19 @@ export function AttendanceMonthSummary({
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : null}
+          {selectedStudentId &&
+            selectedBars.length === 1 &&
+            onSelectStudent && (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => onSelectStudent('')}
+              >
+                {t('Show all students', '显示全部学员')}
+              </button>
+            )}
+          {students.length > 0 ? null : (
             <p className="pickup-status">
               {t('No students in the roster.', '学生名册暂无记录。')}
             </p>

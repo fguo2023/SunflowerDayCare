@@ -2,6 +2,8 @@ import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { attendanceArchiveEnabled } from '../../config/firebaseEmulator';
+import { useAbsenceWindow } from './absenceWindow';
+import { ClockOutAllAction } from './ClockOutAllAction';
 import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
 import {
   watchActivePickups,
@@ -74,6 +76,7 @@ function DayAttendance({
   );
   const saving = useRef(new Set<string>());
   const resetting = useRef(false);
+  const absenceWindow = useAbsenceWindow(school, day);
   const needsBackfill = useRef(true);
   const backfilled = useRef(new Set<string>());
   const mounted = useRef(false);
@@ -183,7 +186,7 @@ function DayAttendance({
       <p role="alert">
         {t(
           'Could not load school attendance or pickups. Refresh to try again.',
-          '无法读取本园考勤或接领信息，请刷新页面重试。',
+          '无法读取本园出勤或接领信息，请刷新页面重试。',
         )}
       </p>
     );
@@ -193,7 +196,7 @@ function DayAttendance({
       <p role="status">
         {t(
           'Connecting to attendance and pickup updates…',
-          '正在连接考勤和接领更新…',
+          '正在连接出勤和接领更新…',
         )}
       </p>
     );
@@ -250,6 +253,23 @@ function DayAttendance({
           studentsById.get(id)?.active && records[id]?.clockInAt === undefined,
       ),
   );
+  // Students still checked in and not yet clocked out, for "clock out all".
+  const remaining = roster.filter(({ id }) => {
+    const entry = records[id];
+    return (
+      entry?.clockInAt !== undefined &&
+      !entry.clockOut &&
+      confirmedClockOuts.get(id) !== entry.clockInAt &&
+      !pendingActions.has(id)
+    );
+  });
+  async function clockOutAll(ids: string[]) {
+    // One at a time: each clock-out is its own checked transaction.
+    for (const id of ids) await update(id, 'out');
+  }
+  const clockOutAllAction = (
+    <ClockOutAllAction students={remaining} onConfirm={clockOutAll} />
+  );
   const pickupClockOut = {
     records: withReports,
     onClockOut: (id: string) => void update(id, 'out'),
@@ -278,13 +298,13 @@ function DayAttendance({
       </p>
       {pendingActions.size > 0 &&
         (role === 'teacher' ? teacherTab : adminView) === 'attendance' && (
-          <p role="status">{t('Saving attendance…', '正在保存考勤…')}</p>
+          <p role="status">{t('Saving attendance…', '正在保存出勤…')}</p>
         )}
       {updateFailed && (
         <p role="alert">
           {t(
             'Attendance could not be updated. Check the current status and try again.',
-            '考勤更新未完成，请查看当前状态后重试。',
+            '出勤更新未完成，请查看当前状态后重试。',
           )}
           {role === 'teacher' && updateFailed === 'in' && (
             <>
@@ -325,7 +345,7 @@ function DayAttendance({
               aria-pressed={teacherTab === 'attendance'}
               onClick={() => setTeacherTab('attendance')}
             >
-              {t('Attendance', '考勤')}
+              {t('Attendance', '出勤')}
             </button>
           </nav>
           {teacherTab === 'pickup' ? (
@@ -335,6 +355,7 @@ function DayAttendance({
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
+              {clockOutAllAction}
               <TeacherAttendance
                 roster={roster}
                 records={withReports}
@@ -342,6 +363,7 @@ function DayAttendance({
                 upcoming={upcoming}
                 onClockIn={(id) => void update(id, 'in')}
                 onClockOut={(id) => void update(id, 'out')}
+                absenceWindow={absenceWindow}
               />
             </>
           )}
@@ -349,16 +371,19 @@ function DayAttendance({
       ) : adminView === 'pickup' ? (
         pickupBoard
       ) : (
-        <AttendancePanel
-          roster={roster.map((student) => ({ ...student, classroom: '' }))}
-          records={withReports}
-          today={day}
-          onClockIn={(id) => void update(id, 'in')}
-          onClockOut={(id) => void update(id, 'out')}
-          onArchiveAndResetToday={
-            attendanceArchiveEnabled ? resetToday : undefined
-          }
-        />
+        <>
+          {clockOutAllAction}
+          <AttendancePanel
+            roster={roster.map((student) => ({ ...student, classroom: '' }))}
+            records={withReports}
+            today={day}
+            onClockIn={(id) => void update(id, 'in')}
+            onClockOut={(id) => void update(id, 'out')}
+            onArchiveAndResetToday={
+              attendanceArchiveEnabled ? resetToday : undefined
+            }
+          />
+        </>
       )}
     </div>
   );

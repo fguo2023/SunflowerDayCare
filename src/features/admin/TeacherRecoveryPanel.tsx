@@ -103,9 +103,22 @@ export function TeacherRecoveryPanel({
     (teacher) => teacher.active && teacher.accessAccount && teacher.username,
   );
   return (
-    <section aria-label={t('Teacher account recovery', '教师账号找回')}>
-      <h3>{t('Teacher account recovery', '教师账号找回')}</h3>
-      <p className="pickup-status">
+    <details
+      className="teacher-fold"
+      aria-label={t('Teacher account recovery', '教师账号找回')}
+    >
+      <summary>
+        {t('Teacher account recovery', '教师账号找回')}
+        {requests && (
+          <span
+            className="teacher-fold-count"
+            data-pending={requests.length > 0}
+          >
+            {requests.length}
+          </span>
+        )}
+      </summary>
+      <p>
         {t(
           'Verify the person, request number, username and account number independently. Names alone do not prove identity.',
           '请独立核验本人、申请编号、登录名和账号编号；不能仅凭姓名确认身份。',
@@ -315,6 +328,6 @@ export function TeacherRecoveryPanel({
           )}
         </p>
       )}
-    </section>
+    </details>
   );
 }

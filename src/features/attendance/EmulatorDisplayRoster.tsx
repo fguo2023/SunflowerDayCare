@@ -22,6 +22,7 @@ import {
   watchActivePickups,
   type ActivePickup,
 } from '../pickup/firebasePickupRequests';
+import { useAbsenceWindow } from './absenceWindow';
 import { AttendanceDisplay, type DisplayChild } from './AttendanceDisplay';
 import {
   mergeDisplayAttendance,
@@ -143,6 +144,12 @@ function DayDisplayRoster({
   const [tracker] = useState(createArrivalChimeTracker);
   const stale = !online || offlineFeeds.size > 0;
   const [staleSince, setStaleSince] = useState<number>();
+  const absenceWindow = useAbsenceWindow(
+    school,
+    day,
+    connectDisplayAccount,
+    attempt,
+  );
   const studentIdsKey = students
     ?.map(({ id }) => id)
     .sort()
@@ -320,13 +327,13 @@ function DayDisplayRoster({
         data-theme={displayTheme}
         aria-labelledby="tv-roster-heading"
       >
-        <h1 id="tv-roster-heading">{t('Attendance', '考勤')}</h1>
+        <h1 id="tv-roster-heading">{t('Attendance', '出勤')}</h1>
         {failedFeeds.has('roster') ? (
           <div className="family-panel">
             <p role="alert">
               {t(
                 'The read-only attendance board could not connect. Check the emulator and try again.',
-                '无法连接只读考勤看板，请检查模拟器后重试。',
+                '无法连接只读出勤看板，请检查模拟器后重试。',
               )}
             </p>
             <button
@@ -342,11 +349,11 @@ function DayDisplayRoster({
             {online
               ? t(
                   'Connecting to the read-only attendance board…',
-                  '正在连接只读考勤看板…',
+                  '正在连接只读出勤看板…',
                 )
               : t(
                   'This device is offline. The attendance board will connect when the network returns.',
-                  '此设备目前离线，网络恢复后会自动连接考勤看板。',
+                  '此设备目前离线，网络恢复后会自动连接出勤看板。',
                 )}
           </p>
         )}
@@ -402,6 +409,7 @@ function DayDisplayRoster({
       }
       staleSince={stale ? (staleSince ?? Date.now()) : undefined}
       onReconnect={reconnect}
+      absenceWindow={absenceWindow}
       chime={{ status: chimeStatus, onToggle: onToggleChime }}
       speech={{ status: speechStatus, onToggle: onToggleSpeech }}
       renderAbsentName={
