@@ -76,10 +76,12 @@ export function RoleAccessGuide({
   origin,
   locale,
   onPrint,
+  schoolId,
 }: {
   origin: URL;
   locale: Locale;
   onPrint: () => void;
+  schoolId?: string;
 }) {
   const localize = (value: LocalizedText) => value[locale === 'en' ? 0 : 1];
   const loopback = isLoopbackHost(origin.hostname);
@@ -91,7 +93,7 @@ export function RoleAccessGuide({
         </button>
       </div>
       {guides.map(({ path, title, steps, reminder }) => {
-        const url = new URL(path, origin).href;
+        const url = roleUrl(path, origin, schoolId);
         return (
           <article className="guide-sheet" key={path}>
             <header className="guide-header">
@@ -161,7 +163,18 @@ export function RoleAccessGuide({
   );
 }
 
-export async function printRoleAccessGuide(origin: URL, locale: Locale) {
+/** A role page address for one school: printed links open that school. */
+export function roleUrl(path: string, origin: URL, schoolId?: string) {
+  const url = new URL(path, origin);
+  if (schoolId) url.searchParams.set('school', schoolId);
+  return url.href;
+}
+
+export async function printRoleAccessGuide(
+  origin: URL,
+  locale: Locale,
+  schoolId?: string,
+) {
   const preview = window.open('', '_blank');
   if (!preview) throw new Error('The print preview window was blocked.');
 
@@ -184,6 +197,7 @@ export async function printRoleAccessGuide(origin: URL, locale: Locale) {
         <RoleAccessGuide
           origin={origin}
           locale={locale}
+          schoolId={schoolId}
           onPrint={() => preview.print()}
         />,
       ),

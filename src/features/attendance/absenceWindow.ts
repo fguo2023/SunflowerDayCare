@@ -7,13 +7,14 @@ import {
 import { useEffect, useState } from 'react';
 import { validSchoolHours, type SchoolHours } from '../admin/openingTime';
 import { watchOpeningTime } from '../admin/schoolOpeningTime';
-import { hoursOnDay } from '../admin/schoolCalendar';
+import { hoursOnDay, type ProgramKind } from '../admin/schoolCalendar';
 import { studentsOnLeave, watchDisplayLeaves } from './studentLeaves';
 import {
   enrollmentOf,
   watchProgramEnrollments,
   watchStudentEnrollments,
   type EnrollmentMap,
+  type StudentEnrollment,
 } from './studentPrograms';
 
 /** What decides whether a student who has not checked in counts as absent. */
@@ -30,17 +31,44 @@ export type AbsenceWindow = {
 };
 
 /**
+ * Who is expected on a program day. Once a day has a list, the list decides.
+ * A weekend program day without any list yet expects its weekend students,
+ * so nothing needs doing for an ordinary weekend; saving a list (where a
+ * weekend student may be left out) takes over from then on. A holiday
+ * program day always needs its list.
+ */
+export function expectedOnProgramDay(
+  kind: ProgramKind,
+  enrollment: StudentEnrollment,
+  listed: boolean,
+  dayHasList: boolean,
+) {
+  if (dayHasList) return listed;
+  return kind === 'weekend' && enrollment.weekend;
+}
+
+/**
  * Whether a student belongs on today's board. On a weekend or holiday
- * program day only the students on that day's list do; on regular days the
- * students enrolled in the regular program. Until the lists load, everyone
- * is shown.
+ * program day see expectedOnProgramDay; on regular days the students
+ * enrolled in the regular program. Until the lists load, everyone is shown.
  */
 export function isExpectedToday(
   window: AbsenceWindow | undefined,
   studentId: string,
 ) {
-  if (window?.hours?.programName !== undefined)
-    return window.enrolled?.has(studentId) ?? true;
+  const hours = window?.hours;
+  // A closure day (holiday): only the students listed for that day come.
+  if (hours?.closed !== undefined)
+    return window?.enrolled?.has(studentId) ?? true;
+  if (hours?.programName !== undefined) {
+    if (!window?.enrolled || !window.programs) return true;
+    return expectedOnProgramDay(
+      hours.programKind ?? 'holiday',
+      enrollmentOf(window.programs, studentId),
+      window.enrolled.has(studentId),
+      window.enrolled.size > 0,
+    );
+  }
   return enrollmentOf(window?.programs, studentId).regular;
 }
 
@@ -59,8 +87,9 @@ const schoolClock = new Intl.DateTimeFormat('en-GB', {
  */
 export function isAbsenceTime(window: AbsenceWindow | undefined, now: number) {
   const hours = window?.hours;
-  // Nobody is absent on a closure day.
-  if (hours?.closed) return false;
+  // Nobody is absent on a closure day, except students listed to come that
+  // day, who are absent during the regular hours like on any other day.
+  if (hours?.closed && !window?.enrolled?.size) return false;
   if (!hours || !validSchoolHours(hours)) return true;
   const time = schoolClock.format(now);
   if (time < hours.openingTime || time >= hours.closingTime) return false;

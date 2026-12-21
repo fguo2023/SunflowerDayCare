@@ -22,7 +22,10 @@ import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
   cancelStudentLeave,
   createStudentLeave,
+  deleteExpiredLeave,
+  leaveRetentionCutoff,
   leaveWindow,
+  loadExpiredLeaves,
 } from '../../src/features/attendance/studentLeaves';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
@@ -257,4 +260,105 @@ test('leave is never edited; it is cancelled together with its mirror', async ()
   expect((await getDoc(doc(teacher, 'displayLeaves', leaveId))).exists()).toBe(
     false,
   );
+});
+
+test('ended leave is kept a year, then only an administrator deletes it with an activity entry', async () => {
+  const cutoff = leaveRetentionCutoff(today);
+  const dayAfter = (day: string) =>
+    new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  const leaves = {
+    expired: { studentId: 'kid-a', startDate: '2020-01-02', endDate: cutoff },
+    kept: {
+      studentId: 'kid-a',
+      startDate: '2020-01-02',
+      endDate: dayAfter(cutoff),
+    },
+    ended: { studentId: 'kid-off', startDate: earliest, endDate: earliest },
+  };
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const batch = writeBatch(context.firestore());
+    for (const [id, leave] of Object.entries(leaves)) {
+      batch.set(doc(school, 'studentLeaves', id), {
+        ...leave,
+        reason: '',
+        createdBy: 'TEACHER',
+        createdAt: serverTimestamp(),
+      });
+      batch.set(doc(school, 'displayLeaves', id), leave);
+    }
+    await batch.commit();
+  });
+  const admin = schoolFor('ADMIN');
+  const teacher = schoolFor('TEACHER');
+
+  // Ended leave can no longer be cancelled, by anyone.
+  for (const id of ['expired', 'kept', 'ended']) {
+    await assertFails(cancelStudentLeave(teacher, id));
+    await assertFails(cancelStudentLeave(admin, id));
+  }
+  // Only expired leave is listed and deletable, by an administrator.
+  expect((await loadExpiredLeaves(admin, today)).map(({ id }) => id)).toEqual([
+    'expired',
+  ]);
+  await assertFails(deleteExpiredLeave(teacher, 'TEACHER', 'expired'));
+  await expect(deleteExpiredLeave(admin, 'ADMIN', 'kept')).rejects.toThrow();
+  // Without an activity entry, or with a false one, the rules refuse.
+  const forged = (fields: Record<string, unknown>) =>
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.delete(doc(admin, 'studentLeaves', 'expired'));
+      transaction.delete(doc(admin, 'displayLeaves', 'expired'));
+      const event = doc(
+        collection(admin, 'managementActivityDays', today, 'events'),
+      );
+      transaction.set(event, {
+        kind: 'student-leave-deleted',
+        subjectId: 'expired',
+        actorUid: 'ADMIN',
+        at: serverTimestamp(),
+        name: `2020-01-02 – ${cutoff}`,
+        relatedId: 'kid-a',
+        ...fields,
+      });
+      transaction.set(doc(admin, 'managementActivityHeads', 'ADMIN'), {
+        day: today,
+        eventId: event.id,
+        at: serverTimestamp(),
+      });
+    });
+  await assertFails(
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.delete(doc(admin, 'studentLeaves', 'expired'));
+      transaction.delete(doc(admin, 'displayLeaves', 'expired'));
+    }),
+  );
+  await assertFails(forged({ name: 'other dates' }));
+  await assertFails(forged({ relatedId: 'kid-off' }));
+  await assertFails(forged({ relatedName: 'Someone else' }));
+  await assertFails(forged({ extra: true }));
+  await assertSucceeds(
+    deleteExpiredLeave(admin, 'ADMIN', 'expired', 'Sample kid-a'),
+  );
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    for (const path of ['studentLeaves', 'displayLeaves'])
+      expect((await getDoc(doc(school, path, 'expired'))).exists()).toBe(false);
+    const events = await getDocs(
+      collection(school, 'managementActivityDays', today, 'events'),
+    );
+    expect(events.docs.map((event) => event.data())).toEqual([
+      expect.objectContaining({
+        kind: 'student-leave-deleted',
+        subjectId: 'expired',
+        name: `2020-01-02 – ${cutoff}`,
+        relatedId: 'kid-a',
+        relatedName: 'Sample kid-a',
+      }),
+    ]);
+    expect((await getDoc(doc(school, 'studentLeaves', 'kept'))).exists()).toBe(
+      true,
+    );
+  });
 });

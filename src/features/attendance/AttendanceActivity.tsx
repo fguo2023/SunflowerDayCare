@@ -24,6 +24,10 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
   'student-restored': ['Student restored', '学生恢复'],
   'student-renamed': ['Student renamed', '学生改名'],
   'student-program-changed': ['Student program changed', '更改学生班型'],
+  'student-leave-deleted': [
+    'Leave record deleted after a year',
+    '删除满一年的请假记录',
+  ],
   'student-deleted': [
     'Graduate deleted after 10 years',
     '删除毕业满 10 年的学员',

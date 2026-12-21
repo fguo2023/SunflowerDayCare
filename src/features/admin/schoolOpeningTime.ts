@@ -95,6 +95,7 @@ export async function saveSchoolCalendar(
   school: DocumentReference,
   actorUid: string,
   calendar: SchoolCalendar,
+  section: 'all' | 'closures' | 'programs' = 'all',
 ) {
   if (calendarProblem(calendar)) throw new Error('Invalid school calendar.');
   const reference = doc(school, 'settings', 'opening');
@@ -105,13 +106,25 @@ export async function saveSchoolCalendar(
       typeof current.closingTime !== 'string'
     )
       throw new Error('Set the regular school hours first.');
+    const previous = parseSchoolCalendar(current);
+    const merged =
+      section === 'closures'
+        ? {
+            ...previous,
+            closures: calendar.closures,
+            customHolidays: calendar.customHolidays ?? {},
+          }
+        : section === 'programs'
+          ? { ...previous, holidayPrograms: calendar.holidayPrograms }
+          : calendar;
+    if (calendarProblem(merged)) throw new Error('Invalid school calendar.');
+    if (calendarKey(previous) === calendarKey(merged)) return;
     const next = {
-      closures: calendar.closures,
-      holidayPrograms: calendar.holidayPrograms,
-      holidayDays: holidayDays(calendar.holidayPrograms),
+      closures: merged.closures,
+      customHolidays: merged.customHolidays ?? {},
+      holidayPrograms: merged.holidayPrograms,
+      holidayDays: holidayDays(merged.holidayPrograms),
     };
-    if (calendarKey(parseSchoolCalendar(current)) === calendarKey(calendar))
-      return;
     transaction.update(reference, next);
     writeManagementActivity(transaction, school, actorUid, {
       kind: 'school-calendar-saved',

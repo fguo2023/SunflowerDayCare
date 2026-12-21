@@ -9,8 +9,9 @@ import {
   type SchoolCalendar,
 } from '../admin/schoolCalendar';
 import {
-  addProgramEnrollments,
+  addDayListEntries,
   enrollmentOf,
+  programWindowEnd,
   removeProgramEnrollment,
   watchProgramEnrollments,
   watchStudentEnrollments,
@@ -29,8 +30,10 @@ export function useStudentEnrollments(school: DocumentReference) {
 }
 
 /**
- * Picks the students for a weekend or holiday program day. Several can be
- * added at once, grouped by what they enrolled in; anyone may join.
+ * Picks the students for weekend and holiday program days in the next two
+ * months. Several days and several students can be chosen at once; each
+ * student is listed per day, and only the listed students are expected that
+ * day. Anyone may join, whatever they enrolled in.
  */
 export function ProgramDayPanel({
   school,
@@ -42,7 +45,7 @@ export function ProgramDayPanel({
   actorUid: string;
   /** Current students. */
   students: { id: string; name: string }[];
-  /** Today's list on the attendance page: no day selector. */
+  /** Today's list on the attendance page: no day choice. */
   fixedDay?: string;
 }) {
   const { t, locale } = useLocale();
@@ -52,12 +55,14 @@ export function ProgramDayPanel({
     timeZone: 'UTC',
   });
   const today = schoolDayAt(Date.now());
+  const windowEnd = programWindowEnd(today);
   const [calendar, setCalendar] = useState<SchoolCalendar | 'failed'>();
   const [enrollments, setEnrollments] = useState<
     ProgramEnrollment[] | 'failed'
   >();
   const programs = useStudentEnrollments(school);
-  const [chosenDay, setChosenDay] = useState('');
+  const [chosenDays, setChosenDays] = useState<ReadonlySet<string>>(new Set());
+  const [listDay, setListDay] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [status, setStatus] = useState<
     | { kind: 'saving' | 'removed' | 'remove-failed' }
@@ -82,35 +87,57 @@ export function ProgramDayPanel({
     [school, today],
   );
 
+  // Program days from today up to two months ahead.
+  // Program days and closure days (holidays, listed as holiday days) in the
+  // window; a closure wins over a program on the same day.
   const days =
     calendar && calendar !== 'failed'
-      ? Object.entries(holidayDays(calendar.holidayPrograms))
-          .filter(([day]) => day >= today)
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([day, programId]) => {
-            const program = calendar.holidayPrograms[programId];
-            return {
-              day,
-              name: program?.name ?? '',
-              kind: program ? programKind(program) : ('holiday' as const),
-            };
-          })
+      ? [
+          ...Object.entries(holidayDays(calendar.holidayPrograms))
+            .filter(([day]) => !calendar.closures[day])
+            .map(([day, programId]) => {
+              const program = calendar.holidayPrograms[programId];
+              return {
+                day,
+                name: program?.name ?? '',
+                kind: program ? programKind(program) : ('holiday' as const),
+              };
+            }),
+          ...Object.entries(calendar.closures).map(([day, name]) => ({
+            day,
+            name,
+            kind: 'holiday' as const,
+          })),
+        ]
+          .filter(({ day }) => day >= today && day <= windowEnd)
+          .sort((a, b) => a.day.localeCompare(b.day))
       : [];
-  const day =
+  const listed = enrollments instanceof Array ? enrollments : [];
+  const isListed = (day: string, studentId: string) =>
+    listed.some((entry) => entry.day === day && entry.studentId === studentId);
+  const countOn = (day: string) =>
+    listed.filter((entry) => entry.day === day).length;
+  // The days students are added to: today on the attendance page, otherwise
+  // the chosen days that are still in the window.
+  const targetDays = fixedDay
+    ? [fixedDay]
+    : days.map(({ day }) => day).filter((day) => chosenDays.has(day));
+  const shownDay =
     fixedDay ??
-    (days.some((entry) => entry.day === chosenDay)
-      ? chosenDay
-      : (days[0]?.day ?? ''));
-  const dayKind = days.find((entry) => entry.day === day)?.kind;
-  const onDay = new Set(
-    enrollments instanceof Array
-      ? enrollments.filter((entry) => entry.day === day).map((e) => e.studentId)
-      : [],
-  );
+    (days.some((entry) => entry.day === listDay)
+      ? listDay
+      : (targetDays[0] ?? days[0]?.day ?? ''));
+  const onShownDay = listed
+    .filter((entry) => entry.day === shownDay)
+    .map((entry) => entry.studentId);
   const nameOf = (studentId: string) =>
     students.find((student) => student.id === studentId)?.name ??
     t('Former student', '已不在名册的学员');
-  const available = students.filter(({ id }) => !onDay.has(id));
+  // Students still missing from at least one chosen day.
+  const available = students.filter(
+    ({ id }) =>
+      targetDays.length === 0 || targetDays.some((day) => !isListed(day, id)),
+  );
   const enrollment = (studentId: string) =>
     enrollmentOf(programs instanceof Map ? programs : undefined, studentId);
   const isHolidayOnly = (studentId: string) =>
@@ -132,14 +159,32 @@ export function ProgramDayPanel({
     title: t('Holiday program only', '仅假期班学员'),
     students: available.filter(({ id }) => isHolidayOnly(id)),
   };
-  // Weekend students lead on weekend days; everyone else follows.
-  const groups =
-    dayKind === 'weekend'
-      ? [weekendGroup, regularGroup, holidayGroup]
-      : [regularGroup, weekendGroup, holidayGroup];
+  const kindOf = (day: string) => days.find((entry) => entry.day === day)?.kind;
+  // Weekend students lead when a weekend day is chosen; everyone else follows.
+  const groups = targetDays.some((day) => kindOf(day) === 'weekend')
+    ? [weekendGroup, regularGroup, holidayGroup]
+    : [regularGroup, weekendGroup, holidayGroup];
   const chosen = [...selected].filter((studentId) =>
     available.some(({ id }) => id === studentId),
   );
+  // A weekend day without a list expects its weekend students; the first
+  // entry makes the list decide, so they are listed with it.
+  const weekendStudentIds =
+    programs instanceof Map
+      ? students.filter(({ id }) => enrollment(id).weekend).map(({ id }) => id)
+      : [];
+  const newEntries = targetDays.flatMap((day) => {
+    const ids = new Set(chosen);
+    if (kindOf(day) === 'weekend' && countOn(day) === 0)
+      for (const id of weekendStudentIds) ids.add(id);
+    return [...ids]
+      .filter((studentId) => !isListed(day, studentId))
+      .map((studentId) => ({ day, studentId }));
+  });
+  const dayLabel = (day: string) => {
+    const name = weekday.format(new Date(`${day}T00:00:00Z`));
+    return t(`${day} (${name})`, `${day}（${name}）`);
+  };
 
   function toggle(studentIds: string[], on: boolean) {
     setSelected((current) => {
@@ -151,11 +196,22 @@ export function ProgramDayPanel({
     });
   }
 
+  function toggleDays(dayIds: string[], on: boolean) {
+    setChosenDays((current) => {
+      const next = new Set(current);
+      for (const day of dayIds)
+        if (on) next.add(day);
+        else next.delete(day);
+      return next;
+    });
+    setStatus(undefined);
+  }
+
   async function add() {
-    if (!day || chosen.length === 0 || status?.kind === 'saving') return;
+    if (newEntries.length === 0 || status?.kind === 'saving') return;
     setStatus({ kind: 'saving' });
     try {
-      const count = await addProgramEnrollments(school, actorUid, day, chosen);
+      const count = await addDayListEntries(school, actorUid, newEntries);
       setSelected(new Set());
       setStatus({ kind: 'added', count });
     } catch (error) {
@@ -169,7 +225,7 @@ export function ProgramDayPanel({
 
   async function remove(studentId: string) {
     try {
-      await removeProgramEnrollment(school, day, studentId);
+      await removeProgramEnrollment(school, shownDay, studentId);
       setStatus({ kind: 'removed' });
     } catch {
       setStatus({ kind: 'remove-failed' });
@@ -188,52 +244,126 @@ export function ProgramDayPanel({
     return (
       <p className="pickup-status">
         {t(
-          'No weekend or holiday program days from today on. An admin adds them in School settings → Programs.',
-          '今天以后没有周末班或假期班日期。请管理员先在「园所设置 → 班型」中添加。',
+          `No weekend or holiday program days between today and ${windowEnd}. An admin adds programs in School settings → Programs.`,
+          `今天至 ${windowEnd} 没有周末班或假期班日期。请管理员先在「园所设置 → 班型」中添加。`,
         )}
       </p>
     );
 
+  const weekendDays = days
+    .filter(({ kind }) => kind === 'weekend')
+    .map(({ day }) => day);
+  const holidayDayIds = days
+    .filter(({ kind }) => kind === 'holiday')
+    .map(({ day }) => day);
+
   return (
     <div className="program-day-panel">
-      {!fixedDay && (
-        <label className="family-field">
-          {t('Program day', '班型日期')}
-          <select
-            value={day}
-            onChange={(event) => {
-              setChosenDay(event.currentTarget.value);
-              setSelected(new Set());
-              setStatus(undefined);
-            }}
-          >
-            {days.map((entry) => (
-              <option key={entry.day} value={entry.day}>
-                {entry.day} (
-                {weekday.format(new Date(`${entry.day}T00:00:00Z`))}) ·{' '}
-                {entry.kind === 'weekend'
-                  ? t('Weekend', '周末班')
-                  : t('Holiday', '假期班')}{' '}
-                {entry.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       <p className="pickup-status">
         {t(
-          'On a weekend or holiday program day the attendance page and TV show only the students on that day’s list; those not checked in count as absent. Any student can join, whatever they enrolled in.',
-          '周末班或假期班当天，出勤页和显示屏只显示当天名单中的学生，名单中未签到的算缺席。任何学员都可以加入，不限报读班型。',
+          'On a weekend program day the weekend program students come without being added; other students, and everyone on a holiday program day, show only once added for that day. Those expected who have not checked in count as absent. Add them ahead of time, one entry per day.',
+          '周末班当天，报读周末班的学员自动出勤，无需添加；常规班等其他学员，以及假期班当天的所有学员，须按日加入后才会显示。应到而未签到的算缺席。请提前按日加入，每天单独记录。',
         )}
       </p>
-      <section aria-labelledby={`${id}-add`} className="program-day-add">
-        <h4 id={`${id}-add`}>{t('Add students', '加入学生')}</h4>
-        {available.length === 0 ? (
-          <p className="pickup-status">
+      {!fixedDay && (
+        <fieldset className="program-day-dates">
+          <legend>
             {t(
-              'Every current student is on this day.',
-              '所有当前学员都已加入当天名单。',
+              `1. Choose days (today to ${windowEnd})`,
+              `1. 选择日期（今天至 ${windowEnd}，两个月内）`,
             )}
+          </legend>
+          <div className="board-links">
+            {weekendDays.length > 0 && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() =>
+                  toggleDays(
+                    weekendDays,
+                    !weekendDays.every((day) => chosenDays.has(day)),
+                  )
+                }
+              >
+                {weekendDays.every((day) => chosenDays.has(day))
+                  ? t('Clear weekend days', '取消全部周末班日期')
+                  : t('All weekend days', '全选周末班日期')}
+              </button>
+            )}
+            {holidayDayIds.length > 0 && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() =>
+                  toggleDays(
+                    holidayDayIds,
+                    !holidayDayIds.every((day) => chosenDays.has(day)),
+                  )
+                }
+              >
+                {holidayDayIds.every((day) => chosenDays.has(day))
+                  ? t('Clear holiday days', '取消全部假期班日期')
+                  : t('All holiday days', '全选假期班日期')}
+              </button>
+            )}
+          </div>
+          <ul>
+            {days.map((entry) => (
+              <li key={entry.day} data-kind={entry.kind}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={chosenDays.has(entry.day)}
+                    onChange={(event) =>
+                      toggleDays([entry.day], event.currentTarget.checked)
+                    }
+                  />
+                  <span>
+                    {dayLabel(entry.day)}
+                    <span className="student-program-badge">
+                      {entry.kind === 'weekend'
+                        ? t('Weekend', '周末班')
+                        : t('Holiday', '假期班')}
+                    </span>
+                    {/* The name only when it says more than the kind. */}
+                    {entry.name !==
+                      (entry.kind === 'weekend'
+                        ? t('Weekend', '周末班')
+                        : t('Holiday', '假期班')) && entry.name}
+                  </span>
+                  <small>
+                    {t(
+                      `${countOn(entry.day)} listed`,
+                      `已有 ${countOn(entry.day)} 人`,
+                    )}
+                  </small>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      )}
+      <section aria-labelledby={`${id}-add`} className="program-day-add">
+        <h4 id={`${id}-add`}>
+          {fixedDay
+            ? t('Add students', '加入学生')
+            : t('2. Choose students', '2. 选择学生（全部当前学员）')}
+        </h4>
+        {!fixedDay && targetDays.length === 0 ? (
+          <p className="pickup-status">
+            {t('Choose at least one day first.', '请先选择至少一个日期。')}
+          </p>
+        ) : available.length === 0 ? (
+          <p className="pickup-status">
+            {fixedDay
+              ? t(
+                  'Every current student is on this day.',
+                  '所有当前学员都已加入当天名单。',
+                )
+              : t(
+                  'Every current student is already on all the chosen days.',
+                  '所有当前学员都已在所选日期的名单中。',
+                )}
           </p>
         ) : (
           groups
@@ -262,20 +392,36 @@ export function ProgramDayPanel({
                       : t('Select all', '全选')}
                   </button>
                   <ul>
-                    {group.students.map((student) => (
-                      <li key={student.id}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={selected.has(student.id)}
-                            onChange={(event) =>
-                              toggle([student.id], event.currentTarget.checked)
-                            }
-                          />
-                          {student.name}
-                        </label>
-                      </li>
-                    ))}
+                    {group.students.map((student) => {
+                      const onSome = targetDays.filter((day) =>
+                        isListed(day, student.id),
+                      ).length;
+                      return (
+                        <li key={student.id}>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={selected.has(student.id)}
+                              onChange={(event) =>
+                                toggle(
+                                  [student.id],
+                                  event.currentTarget.checked,
+                                )
+                              }
+                            />
+                            {student.name}
+                            {onSome > 0 && (
+                              <small>
+                                {t(
+                                  ` (already on ${onSome} of the days)`,
+                                  `（已在其中 ${onSome} 天）`,
+                                )}
+                              </small>
+                            )}
+                          </label>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </fieldset>
               );
@@ -285,22 +431,24 @@ export function ProgramDayPanel({
           <button
             className="primary-button"
             type="button"
-            disabled={chosen.length === 0 || status?.kind === 'saving'}
+            disabled={newEntries.length === 0 || status?.kind === 'saving'}
             onClick={() => void add()}
           >
             {status?.kind === 'saving'
               ? t('Saving…', '正在保存…')
-              : t(
-                  `Add ${chosen.length} to ${day}`,
-                  `加入 ${chosen.length} 名学生`,
-                )}
+              : fixedDay
+                ? t(`Add ${chosen.length}`, `加入 ${chosen.length} 名学生`)
+                : t(
+                    `Add ${chosen.length} student(s) to ${targetDays.length} day(s)`,
+                    `把 ${chosen.length} 名学生加入 ${targetDays.length} 天`,
+                  )}
           </button>
         </div>
         {status?.kind === 'added' && (
           <p role="status">
             {t(
-              `${status.count} student(s) added.`,
-              `已加入 ${status.count} 名学生。`,
+              `${status.count} day entries added.`,
+              `已加入 ${status.count} 条（按人按天计）。`,
             )}
           </p>
         )}
@@ -308,8 +456,8 @@ export function ProgramDayPanel({
           <p role="alert">
             {status.count > 0
               ? t(
-                  `${status.count} added, the rest were not. Check the connection and try again.`,
-                  `已加入 ${status.count} 名，其余未加入，请检查网络后重试。`,
+                  `${status.count} entries added, the rest were not. Check the connection and try again.`,
+                  `已加入 ${status.count} 条，其余未加入，请检查网络后重试。`,
                 )
               : t(
                   'Could not add the students. Check the connection and try again.',
@@ -322,14 +470,36 @@ export function ProgramDayPanel({
         <h4 id={`${id}-list`}>
           {fixedDay
             ? t('Today’s list', '今日名单')
-            : t(`On ${day}`, `${day} 名单`)}{' '}
-          <span>{onDay.size}</span>
+            : t('3. Day lists', '3. 每日名单')}{' '}
+          {fixedDay && <span>{onShownDay.length}</span>}
         </h4>
-        {onDay.size === 0 ? (
+        {!fixedDay && (
+          <label className="family-field">
+            {t('Day', '日期')}
+            <select
+              value={shownDay}
+              onChange={(event) => {
+                setListDay(event.currentTarget.value);
+                setStatus(undefined);
+              }}
+            >
+              {days.map((entry) => (
+                <option key={entry.day} value={entry.day}>
+                  {dayLabel(entry.day)} ·{' '}
+                  {entry.kind === 'weekend'
+                    ? t('Weekend', '周末班')
+                    : t('Holiday', '假期班')}{' '}
+                  · {t(`${countOn(entry.day)}`, `${countOn(entry.day)} 人`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {onShownDay.length === 0 ? (
           <p className="pickup-status">{t('None', '暂无')}</p>
         ) : (
           <ul>
-            {[...onDay]
+            {[...onShownDay]
               .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
               .map((studentId) => (
                 <li key={studentId}>
@@ -350,8 +520,8 @@ export function ProgramDayPanel({
                     type="button"
                     className="secondary-button"
                     aria-label={t(
-                      `Remove ${nameOf(studentId)} from ${day}`,
-                      `把 ${nameOf(studentId)} 移出 ${day}`,
+                      `Remove ${nameOf(studentId)} from ${shownDay}`,
+                      `把 ${nameOf(studentId)} 移出 ${shownDay}`,
                     )}
                     onClick={() => void remove(studentId)}
                   >

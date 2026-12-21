@@ -40,6 +40,7 @@ function validWeekdays(value: unknown): value is number[] {
 export type SchoolCalendar = {
   closures: Record<string, string>;
   holidayPrograms: Record<string, HolidayProgram>;
+  customHolidays?: Record<string, string>;
 };
 
 export const emptyCalendar: SchoolCalendar = {
@@ -48,6 +49,7 @@ export const emptyCalendar: SchoolCalendar = {
 };
 
 export const maxClosures = 120;
+export const maxCustomHolidays = 16;
 export const maxHolidayPrograms = 24;
 export const maxHolidayDays = 400;
 export const maxProgramNameLength = 40;
@@ -66,6 +68,10 @@ function validName(value: unknown): value is string {
     value.trim().length > 0 &&
     value.length <= maxProgramNameLength
   );
+}
+
+export function isHolidayMonthDay(value: string) {
+  return isCalendarDay(`2000-${value}`);
 }
 
 export function validHolidayProgram(value: unknown): value is HolidayProgram {
@@ -112,7 +118,17 @@ export function parseSchoolCalendar(
             weekdays: [...(program.weekdays ?? [])],
           }),
         };
-  return { closures, holidayPrograms };
+  const customHolidays: Record<string, string> = {};
+  const rawHolidays = data?.customHolidays;
+  if (rawHolidays && typeof rawHolidays === 'object')
+    for (const [monthDay, name] of Object.entries(rawHolidays))
+      if (isHolidayMonthDay(monthDay) && validName(name))
+        customHolidays[monthDay] = name;
+  return {
+    closures,
+    holidayPrograms,
+    ...(Object.keys(customHolidays).length > 0 && { customHolidays }),
+  };
 }
 
 /** A stable text form of a calendar, to tell whether anything changed. */
@@ -121,6 +137,7 @@ export function calendarKey(calendar: SchoolCalendar) {
     Object.entries(record).sort(([a], [b]) => a.localeCompare(b));
   return JSON.stringify([
     sorted(calendar.closures),
+    sorted(calendar.customHolidays ?? {}),
     sorted(calendar.holidayPrograms).map(([id, program]) => [
       id,
       program.name,
@@ -144,6 +161,47 @@ export function daysBetween(startDate: string, endDate: string) {
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return days;
+}
+
+/** Adds all dates in an inclusive closure range, within the existing limit. */
+export function addClosureRange(
+  closures: Record<string, string>,
+  startDate: string,
+  endDate: string,
+  name: string,
+): Record<string, string> | 'invalid' | 'too-many-closures' {
+  const value = name.trim();
+  if (
+    !validName(value) ||
+    !isCalendarDay(startDate) ||
+    !isCalendarDay(endDate) ||
+    startDate > endDate
+  )
+    return 'invalid';
+
+  const next = { ...closures };
+  for (const day of daysBetween(startDate, endDate)) next[day] = value;
+  return Object.keys(next).length > maxClosures ? 'too-many-closures' : next;
+}
+
+export type ClosureRange = { startDate: string; endDate: string; name: string };
+
+/** Consecutive dates with the same name form one editable range. */
+export function closureRanges(closures: Record<string, string>) {
+  const ranges: ClosureRange[] = [];
+  for (const [day, name] of Object.entries(closures).sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    const last = ranges.at(-1);
+    if (
+      last &&
+      last.name === name &&
+      Date.parse(day) - Date.parse(last.endDate) === 86_400_000
+    )
+      last.endDate = day;
+    else ranges.push({ startDate: day, endDate: day, name });
+  }
+  return ranges;
 }
 
 /** The dates a program runs: every day, or the chosen weekdays only. */
@@ -179,6 +237,8 @@ export function holidayDays(programs: Record<string, HolidayProgram>) {
 export type CalendarProblem =
   | 'closure-name'
   | 'too-many-closures'
+  | 'custom-holiday-invalid'
+  | 'too-many-custom-holidays'
   | 'program-invalid'
   | 'program-overlap'
   | 'too-many-programs'
@@ -192,6 +252,15 @@ export function calendarProblem(
   if (closures.length > maxClosures) return 'too-many-closures';
   if (closures.some(([day, name]) => !isCalendarDay(day) || !validName(name)))
     return 'closure-name';
+  const customHolidays = Object.entries(calendar.customHolidays ?? {});
+  if (customHolidays.length > maxCustomHolidays)
+    return 'too-many-custom-holidays';
+  if (
+    customHolidays.some(
+      ([day, name]) => !isHolidayMonthDay(day) || !validName(name),
+    )
+  )
+    return 'custom-holiday-invalid';
   const programs = Object.values(calendar.holidayPrograms);
   if (programs.length > maxHolidayPrograms) return 'too-many-programs';
   if (programs.some((program) => !validHolidayProgram(program)))
@@ -312,4 +381,20 @@ export function commonHolidays(year: number) {
     { day: fixed(year, 12, 25), name: ['Christmas Day', '圣诞节'] },
     { day: fixed(year, 12, 31), name: ['New Year’s Eve', '新年前夜'] },
   ] as const;
+}
+
+export function holidayOptions(
+  year: number,
+  customHolidays: Record<string, string> = {},
+) {
+  const options = new Map<
+    string,
+    { day: string; name: readonly [string, string]; customDate?: string }
+  >();
+  for (const holiday of commonHolidays(year)) options.set(holiday.day, holiday);
+  for (const [customDate, name] of Object.entries(customHolidays)) {
+    const day = `${year}-${customDate}`;
+    options.set(day, { day, name: [name, name], customDate });
+  }
+  return [...options.values()].sort((a, b) => a.day.localeCompare(b.day));
 }

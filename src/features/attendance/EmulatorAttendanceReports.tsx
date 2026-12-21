@@ -39,6 +39,7 @@ import {
   type AttendanceSaveState,
 } from './firebaseAttendance';
 import { AttendanceHistory } from './AttendanceHistory';
+import { expectedOnProgramDay } from './absenceWindow';
 import type { DayMark } from './AttendanceMonthSummary';
 import {
   onLeaveDay,
@@ -194,12 +195,22 @@ export function EmulatorAttendanceReports({
     [school, minimumDay],
   );
   const expectedOn = useCallback(
-    (studentId: string, day: string) =>
-      scheduleOn(calendar, day).kind === 'holiday'
-        ? enrollments.some(
-            (entry) => entry.day === day && entry.studentId === studentId,
+    (studentId: string, day: string) => {
+      const schedule = scheduleOn(calendar, day);
+      const listed = enrollments.some(
+        (entry) => entry.day === day && entry.studentId === studentId,
+      );
+      // On a closure day only the students listed to come are expected.
+      if (schedule.kind === 'closed') return listed;
+      return schedule.kind === 'holiday'
+        ? expectedOnProgramDay(
+            schedule.programKind,
+            enrollmentOf(programs, studentId),
+            listed,
+            enrollments.some((entry) => entry.day === day),
           )
-        : enrollmentOf(programs, studentId).regular,
+        : enrollmentOf(programs, studentId).regular;
+    },
     [calendar, enrollments, programs],
   );
   // What ran on a day, for the program filter and the calendar marks.

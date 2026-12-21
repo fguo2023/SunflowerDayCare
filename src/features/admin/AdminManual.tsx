@@ -186,16 +186,20 @@ const sections: readonly Section[] = [
         '修改学员时，在名册上方的操作栏先选操作（编辑姓名、请假、停用、毕业、恢复），再选学员。「恢复」只列出停用学员，其余操作只列出当前学员。',
       ],
       [
-        'Leave covers one or more days; the reason is optional and only staff can read it. Students on leave show as On leave, not absent, on the attendance page, the TV and the report. Leave cannot be edited: cancel it and record it again. Teachers can also record leave.',
-        '「请假」可跨多天，原因选填且仅工作人员可见。请假学员在出勤页、显示屏和报表上显示为「请假」，不算缺席。请假不能修改，需取消后重新登记。教师也可以登记请假。',
+        'Leave covers one or more days; the reason is optional and only staff can read it. Students on leave show as On leave, not absent, on the attendance page, the TV and the report. Leave cannot be edited: cancel it and record it again. Leave can be cancelled until its last day. Teachers can also record leave.',
+        '「请假」可跨多天，原因选填且仅工作人员可见。请假学员在出勤页、显示屏和报表上显示为「请假」，不算缺席。请假不能修改，需取消后重新登记；结束日之前（含当天）可以取消。教师也可以登记请假。',
       ],
       [
-        'When adding a student, tick the programs they enroll in: Regular and/or Weekend. Leave both unticked for a child who comes to holiday programs only; they are hidden and never absent on regular days. Holiday programs need no enrollment. Change program edits a current student’s enrollment. The Program filter shows all students, regular, weekend or holiday only.',
-        '新增学生时勾选报读的班型：「常规班」和/或「周末班」。两项都不勾即只上假期班，常规班日不显示、不算缺席。假期班不需要报读，任何学员都可加入当天名单。「更改班型」可修改当前学员的报读。名册的「班型」下拉可筛选全部学员、常规班、周末班或仅假期班。',
+        'Leave records are kept for a year after the last day of leave. After that, Expired leave records under Leave lists how many there are; delete them there. Nothing is deleted automatically; each deletion is recorded in the activity log and cannot be undone.',
+        '请假记录自请假结束日起保留一年。到期后，在「请假」操作下的「到期请假记录」可看到条数并删除。系统不会自动删除；每次删除都记入操作记录，删除后无法恢复。',
       ],
       [
-        'On a weekend or holiday program day the attendance page and TV show only the students on that day’s list. Tick them in Today’s list at the top of the attendance page: students are grouped by enrollment, Select all works per group, and all ticked students are added at once. To check in a student who is not listed, add them first. Weekend / holiday lists on the roster toolbar and in the teacher page let you prepare later days. Teachers can do this too.',
-        '周末班或假期班当天，出勤页和显示屏只显示当天名单中的学生。在出勤页顶部的「今日名单」勾选：学生按报读分组，每组可全选，勾选后一次加入。不在名单里的学生要先加入才能签到。名册操作栏和教师端的「周末班 / 假期班名单」可提前安排以后的日期。教师也可以操作。',
+        'When adding or changing a student’s enrollment, select Regular, Weekend, or both. At least one program must be selected. Holiday programs use a separate list for each day. The Program filter above the roster status filters shows all students, regular, weekend or previously enrolled holiday-only students.',
+        '新增学员或更改报读班型时，勾选「常规班」「周末班」中的至少一项，也可同时勾选两项。假期班使用按日名单。名册状态筛选上方的「班型」可筛选全部学员、常规班、周末班或既有的仅假期班学员。',
+      ],
+      [
+        'On either the administrator or teacher attendance page, open Weekend / holiday attendance list. Pick an eligible date in the calendar (today or up to two months ahead), choose Add students, tick the expected students from all current students, and save. Edit list opens the saved selection so you can add or remove students and save again. On that date the attendance page and display use the saved expected list and retain actual attendance records. The roster toolbar and teacher page also offer bulk day lists for several dates. Students can join regardless of enrollment. The list sits below the attendance list. In its calendar weekend program days are shown in blue only; closure days (holidays) and holiday program days take the holiday colour and say Holiday. A closure day can be chosen too: add the students who still come from all regular and weekend students (All regular students / All weekend students); only they show that day, during the regular hours, and teachers can check in only them. With nobody added the day stays closed. On a weekend program day the weekend program students are expected automatically and need no adding; a regular student shows that day only once added. If a weekend student will not come, record leave for that day.',
+        '「周末班 / 假期班出勤名单」位于出勤列表下方。日历中周末班日期只用蓝色标出；闭园日（节假日）和假期班日期用假期颜色并标「假期」。闭园日也可以选：从常规班、周末班全部学员中添加仍要来的学员（有「全选常规班学员」「全选周末班学员」），当天只显示添加的学员，按常规开关园时间出勤，教师也只能为他们签到；不添加则与以前一样闭园。周末班日期中，报读周末班的学员自动出勤，无需添加；常规班学员须在当天名单中添加后才会显示。周末班学员某天不来，请登记请假。管理员或教师在出勤页打开「周末班 / 假期班出勤名单」，在日历选择日期（当天或提前两个月内），点击「添加出勤学员」，从全部当前学员勾选应出勤者，再点击「保存名单」。已保存名单可点击「更改名单」调整勾选并重新保存。当天出勤页与显示屏使用保存的应出勤名单，并保留实际出勤记录。名册操作栏及教师页面另有批量按日名单入口，可一次安排多个日期。任何当前学员均可加入，不限报读班型。',
       ],
       [
         'Deactivate a student who is away for a while, such as a summer trip abroad. Restore them when they return.',
@@ -260,20 +264,24 @@ const sections: readonly Section[] = [
         '开关园时间决定未到园的学员何时显示为「缺席」。',
       ],
       [
-        'Start with Add school in School settings. After saving its name, choose the school from the selector to open attendance and the other management pages. The Print role links and Guide buttons are beside Sign out in the header.',
-        '先在「园所设置」中「添加园所」。保存名称后在园所选择框选择该园所，即可打开出勤等管理页面。打印各端入口与使用手册按钮位于页首退出登录按钮之前。',
+        'With no school selected, the page shows Add school: only the name is required; the address and hours can be filled in later. Choose a school in the selector to open the management navigation, including Attendance and School settings. The Print role links and Guide buttons are beside Sign out in the header; printed links and QR codes open the selected school.',
+        '未选择园所时页面显示「添加园所」：只有名称必填，地址和开关园时间可以之后补充。选择园所后，出勤、园所设置等功能会显示在同一组管理导航中。打印各端入口与使用手册按钮位于页首退出登录按钮之前，打印的入口和二维码会打开所选园所。',
       ],
       [
-        'Programs: the regular program uses the school hours. Add a weekend program (dates, class days — Saturday and Sunday by default — and hours) or a holiday program (dates and hours); on those days its hours decide check-in, absence, the closing reminder and when the day can be saved. A holiday program wins over a weekend program on the same day. Two weekend programs, or two holiday programs, cannot overlap.',
-        '班型：常规班使用开关园时间。可添加周末班（起止日期、每周上课日（默认周六、周日）和时间）或假期班（起止日期和时间），这些日期内的签到、缺席、关园提醒和保存时间都按该班型。同一天既是周末班又是假期班时按假期班。两个周末班或两个假期班的日期不能重叠。',
+        'Delete school is beside Edit name in School settings. Type the school name to confirm. The school closes at once for everyone, then all of its data is deleted permanently: teachers, students, parent links, attendance, leave, reports and the activity log, including graduate records still within their 10-year retention. It cannot be undone.',
+        '「删除园所」位于园所设置的「编辑名称」旁，须输入园所名称确认。园所会立即对所有人关闭，随后永久删除其全部数据：教师、学员、家长关联、出勤、请假、报表和操作记录，包括仍在 10 年保留期内的毕业学员记录。删除后无法恢复。',
       ],
       [
-        'Closure days: tick this year’s holidays or add other days, then select Save closure days. On a closure day nobody shows as absent, teachers cannot check in and parents get no closing reminder.',
-        '假期（闭园日）：勾选今年的假日或添加其他日期，再点「保存闭园日」。闭园日学员不显示缺席，教师不能签到，家长不会收到关园提醒。',
+        'Programs: the regular program uses the school hours. Add a weekend program (dates, class days — Saturday and Sunday by default — and hours) or a holiday program (dates and hours); on those days its hours decide check-in, absence, the closing reminder and when the day can be saved. A holiday program wins over a weekend program on the same day. Two weekend programs, or two holiday programs, cannot overlap. Removing a program asks for confirmation, and is allowed only when all its students are inactive or graduated: no current student enrolled in weekend programs (for a weekend program) or in holiday programs only (for a holiday program).',
+        '班型：常规班使用开关园时间。可添加周末班（起止日期、每周上课日（默认周六、周日）和时间）或假期班（起止日期和时间），这些日期内的签到、缺席、关园提醒和保存时间都按该班型。同一天既是周末班又是假期班时按假期班。两个周末班或两个假期班的日期不能重叠。删除班型前须确认，且只有该班型的学员都已停用或毕业才能删除：删除周末班时不能有报读周末班的当前学员，删除假期班时不能有仅上假期班的当前学员。',
       ],
       [
-        'The pickup address and map link help parents find the entrance.',
-        '接领地址和地图链接帮助家长找到入口。',
+        'Closure days: tick the common holidays or add other closure dates from a start date to an end date (the same date adds one day). Edit or remove a closure range on its card. Use Add common holiday to create a recurring month-and-day option, then tick it in each year you want to close. Select Save closure days to confirm your changes. On a closure day nobody shows as absent, teachers cannot check in and parents get no closing reminder.',
+        '假期（闭园日）：勾选常见假日，或在「其他闭园日」填写从、至日期和名称；起止日期相同时添加一天。可在日期范围卡片上更改或移除整段日期。「添加常见假日」可保存每年重复的固定月日选项，在需要闭园的年份勾选它。修改完成后点击「保存闭园日」。闭园日学员不显示缺席，教师不能签到，家长不会收到关园提醒。',
+      ],
+      [
+        'Edit or delete the address at the top of the School address card. Opening Google Maps sends the address or confirmed coordinates to Google. The map link helps parents find the entrance.',
+        '在「园所地址」卡片上方可更改或删除地址。点击 Google Maps 链接会向 Google 发送地址或已核对的坐标，帮助家长找到入口。',
       ],
       [
         'The TV display is read-only. It shows the total number of students and how many are checked in, picked up, not checked in or absent.',

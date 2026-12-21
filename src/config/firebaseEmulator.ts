@@ -69,7 +69,22 @@ export const manualAttendanceResetEnabled =
     firebaseEmulator.authPort !== 9099);
 
 export const demoEmulatorPassword = 'sunflower-emulator-fixture';
-export const localSchoolId = 'school-01';
+export const defaultSchoolId = 'school-01';
+const schoolIdPattern = /^school-[a-z0-9]{2,12}$/;
+
+/**
+ * The school a page works with, from its link (`?school=`). Role links and
+ * QR codes printed for a school carry it; the administrator's school
+ * selector sets it. Not private: it only names the school, and the rules
+ * still check every read and write.
+ */
+export function schoolIdFromUrl(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const id = new URLSearchParams(window.location.search).get('school');
+  return id && schoolIdPattern.test(id) ? id : undefined;
+}
+
+export const localSchoolId = schoolIdFromUrl() ?? defaultSchoolId;
 
 type EmulatorClient = {
   app: FirebaseApp;

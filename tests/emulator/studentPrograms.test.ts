@@ -20,9 +20,11 @@ import {
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { createStudent } from '../../src/features/admin/studentRoster';
 import {
+  addDayListEntries,
   addProgramEnrollments,
   enrollmentId,
   removeProgramEnrollment,
+  saveProgramDayRoster,
   setStudentEnrollment,
 } from '../../src/features/attendance/studentPrograms';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
@@ -38,6 +40,9 @@ function shift(days: number) {
 const yesterday = shift(-1);
 const tomorrow = shift(1);
 const regularDay = shift(2);
+// Program days near the two-month (62-day) limit.
+const inWindow = shift(60);
+const pastWindow = shift(63);
 const kids = Array.from({ length: 12 }, (_, index) => `kid-${index + 1}`);
 const [emulatorHost, emulatorPort] = (
   process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
@@ -94,7 +99,13 @@ beforeEach(async () => {
           closingTime: '15:00',
         },
       },
-      holidayDays: { [yesterday]: 'camp', [today]: 'camp', [tomorrow]: 'camp' },
+      holidayDays: {
+        [yesterday]: 'camp',
+        [today]: 'camp',
+        [tomorrow]: 'camp',
+        [inWindow]: 'camp',
+        [pastWindow]: 'camp',
+      },
     });
     await batch.commit();
   });
@@ -123,16 +134,23 @@ const enrollment = (uid: string, day = tomorrow, studentId = 'kid-1') => ({
 
 test('an admin records what a new student enrolls in; staff and the display can read it', async () => {
   const admin = schoolFor('ADMIN');
-  const camper = await assertSucceeds(
-    createStudent(admin, 'ADMIN', 'Sample camper', '', '', {
+  const weekender = await assertSucceeds(
+    createStudent(admin, 'ADMIN', 'Sample weekender', '', '', {
       regular: false,
-      weekend: false,
+      weekend: true,
     }),
   );
-  const both = await assertSucceeds(
+  // One program only: both, or neither, is refused.
+  await assertFails(
     createStudent(admin, 'ADMIN', 'Sample both', '', '', {
       regular: true,
       weekend: true,
+    }),
+  );
+  await assertFails(
+    createStudent(admin, 'ADMIN', 'Sample neither', '', '', {
+      regular: false,
+      weekend: false,
     }),
   );
   // Regular only is the default and leaves no record.
@@ -142,18 +160,17 @@ test('an admin records what a new student enrolls in; staff and the display can 
   const display = schoolFor('DISPLAY');
   expect(
     (
-      await assertSucceeds(getDoc(doc(display, 'studentPrograms', camper.id)))
+      await assertSucceeds(
+        getDoc(doc(display, 'studentPrograms', weekender.id)),
+      )
     ).data(),
-  ).toEqual({ regular: false, weekend: false });
-  expect(
-    (await getDoc(doc(display, 'studentPrograms', both.id))).data(),
-  ).toEqual({ regular: true, weekend: true });
+  ).toEqual({ regular: false, weekend: true });
   expect(
     (await getDoc(doc(display, 'studentPrograms', plain.id))).exists(),
   ).toBe(false);
   expect(
     (await getDocs(collection(schoolFor('TEACHER'), 'studentPrograms'))).size,
-  ).toBe(2);
+  ).toBe(1);
   await assertFails(
     getDocs(collection(schoolFor('OUTSIDER'), 'studentPrograms')),
   );
@@ -162,26 +179,35 @@ test('an admin records what a new student enrolls in; staff and the display can 
 test('only an admin changes enrollment, with an activity record', async () => {
   const admin = schoolFor('ADMIN');
   const teacher = schoolFor('TEACHER');
-  const weekendToo = { regular: true, weekend: true };
+  const weekendOnly = { regular: false, weekend: true };
   await assertFails(
-    setStudentEnrollment(teacher, 'TEACHER', 'kid-1', weekendToo),
+    setStudentEnrollment(teacher, 'TEACHER', 'kid-1', weekendOnly),
   );
   // Bare writes without the activity record, or with other fields, are refused.
-  await assertFails(setDoc(doc(admin, 'studentPrograms', 'kid-1'), weekendToo));
+  await assertFails(
+    setDoc(doc(admin, 'studentPrograms', 'kid-1'), weekendOnly),
+  );
   await assertFails(
     setDoc(doc(admin, 'studentPrograms', 'kid-1'), { holidayOnly: true }),
   );
-  await assertSucceeds(
-    setStudentEnrollment(admin, 'ADMIN', 'kid-1', weekendToo),
-  );
-  expect((await getDoc(doc(admin, 'studentPrograms', 'kid-1'))).data()).toEqual(
-    weekendToo,
-  );
-  await assertSucceeds(
+  // Both programs, or neither, is refused even with the activity record.
+  await assertFails(
     setStudentEnrollment(admin, 'ADMIN', 'kid-1', {
-      regular: false,
+      regular: true,
       weekend: true,
     }),
+  );
+  await assertFails(
+    setStudentEnrollment(admin, 'ADMIN', 'kid-1', {
+      regular: false,
+      weekend: false,
+    }),
+  );
+  await assertSucceeds(
+    setStudentEnrollment(admin, 'ADMIN', 'kid-1', weekendOnly),
+  );
+  expect((await getDoc(doc(admin, 'studentPrograms', 'kid-1'))).data()).toEqual(
+    weekendOnly,
   );
   await assertFails(deleteDoc(doc(admin, 'studentPrograms', 'kid-1')));
   // Back to regular only removes the record.
@@ -195,7 +221,7 @@ test('only an admin changes enrollment, with an activity record', async () => {
     false,
   );
   await expect(
-    setStudentEnrollment(admin, 'ADMIN', 'kid-off', weekendToo),
+    setStudentEnrollment(admin, 'ADMIN', 'kid-off', weekendOnly),
   ).rejects.toThrow('Only current students change program.');
 });
 test('staff add many students to a holiday program day at once', async () => {
@@ -251,4 +277,153 @@ test('day lists refuse bad days, students, ids and writers', async () => {
   // Once listed, an entry is not rewritten.
   await assertSucceeds(rawEnrollment(teacher, enrollment('TEACHER')));
   await assertFails(rawEnrollment(teacher, enrollment('TEACHER')));
+});
+
+test('day lists are filled in at most two months ahead', async () => {
+  const admin = schoolFor('ADMIN');
+  await assertFails(rawEnrollment(admin, enrollment('ADMIN', pastWindow)));
+  await assertSucceeds(rawEnrollment(admin, enrollment('ADMIN', inWindow)));
+});
+
+test('several students join several days at once, one entry per day', async () => {
+  const admin = schoolFor('ADMIN');
+  const entries = [tomorrow, inWindow].flatMap((day) =>
+    ['kid-1', 'kid-2'].map((studentId) => ({ day, studentId })),
+  );
+  await expect(addDayListEntries(admin, 'ADMIN', entries)).resolves.toBe(4);
+  for (const { day, studentId } of entries)
+    expect(
+      (
+        await getDoc(
+          doc(admin, 'programEnrollments', enrollmentId(day, studentId)),
+        )
+      ).exists(),
+    ).toBe(true);
+  // A day past the window fails the whole group; nothing in it is written.
+  await expect(
+    addDayListEntries(admin, 'ADMIN', [
+      { day: tomorrow, studentId: 'kid-3' },
+      { day: pastWindow, studentId: 'kid-3' },
+    ]),
+  ).rejects.toMatchObject({ added: 0 });
+  expect(
+    (
+      await getDoc(
+        doc(admin, 'programEnrollments', enrollmentId(tomorrow, 'kid-3')),
+      )
+    ).exists(),
+  ).toBe(false);
+});
+
+test('saving and editing one day roster preserves independent staff changes and is retryable', async () => {
+  const admin = schoolFor('ADMIN');
+  const first = new Set(kids.slice(0, 10));
+  await expect(
+    saveProgramDayRoster(admin, 'ADMIN', tomorrow, new Set(), first),
+  ).resolves.toBe(10);
+  await assertSucceeds(
+    addProgramEnrollments(schoolFor('TEACHER'), 'TEACHER', tomorrow, [
+      'kid-11',
+    ]),
+  );
+  const edited = new Set([...kids.slice(1, 10), 'kid-12']);
+  await expect(
+    saveProgramDayRoster(admin, 'ADMIN', tomorrow, first, edited),
+  ).resolves.toBe(2);
+  await expect(
+    saveProgramDayRoster(admin, 'ADMIN', tomorrow, first, edited),
+  ).resolves.toBe(2);
+  const roster = await getDocs(collection(admin, 'programEnrollments'));
+  expect(roster.docs.map((entry) => entry.data().studentId).sort()).toEqual(
+    [...edited, 'kid-11'].sort(),
+  );
+  // The display cannot change a list; the save wraps the denial in its own
+  // error, so check that nothing was confirmed and the entry is still there.
+  await expect(
+    saveProgramDayRoster(
+      schoolFor('DISPLAY'),
+      'DISPLAY',
+      tomorrow,
+      new Set(['kid-11']),
+      new Set(),
+    ),
+  ).rejects.toMatchObject({ confirmed: 0 });
+  expect(
+    (
+      await getDoc(
+        doc(admin, 'programEnrollments', enrollmentId(tomorrow, 'kid-11')),
+      )
+    ).exists(),
+  ).toBe(true);
+});
+
+test('partially confirmed list changes can be retried without duplicating entries', async () => {
+  const admin = schoolFor('ADMIN');
+  const selected = new Set([...kids, 'kid-off']);
+  await expect(
+    saveProgramDayRoster(admin, 'ADMIN', tomorrow, new Set(), selected),
+  ).rejects.toMatchObject({
+    confirmed: 10,
+    total: 13,
+    confirmedRoster: new Set(kids.slice(0, 10)),
+  });
+  await expect(
+    saveProgramDayRoster(
+      admin,
+      'ADMIN',
+      tomorrow,
+      new Set(kids.slice(0, 10)),
+      new Set(kids),
+    ),
+  ).resolves.toBe(2);
+  expect((await getDocs(collection(admin, 'programEnrollments'))).size).toBe(
+    12,
+  );
+});
+
+test('closure days take a list; historical dates cannot be changed using direct SDK requests', async () => {
+  const teacher = schoolFor('TEACHER');
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(
+      doc(school, 'settings', 'opening'),
+      { closures: { [tomorrow]: 'Closed' } },
+      { merge: true },
+    );
+    await setDoc(
+      doc(school, 'programEnrollments', enrollmentId(yesterday, 'kid-1')),
+      {
+        day: yesterday,
+        studentId: 'kid-1',
+        addedBy: 'TEACHER',
+        addedAt: new Date(),
+      },
+    );
+  });
+  // Students who still come on a closure day (holiday) can be listed.
+  await assertSucceeds(rawEnrollment(teacher, enrollment('TEACHER', tomorrow)));
+  await assertFails(
+    deleteDoc(
+      doc(teacher, 'programEnrollments', enrollmentId(yesterday, 'kid-1')),
+    ),
+  );
+});
+
+test('a closure day that is not a program day still takes a list', async () => {
+  const teacher = schoolFor('TEACHER');
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(
+      doc(school, 'settings', 'opening'),
+      { closures: { [regularDay]: 'Sample holiday' } },
+      { merge: true },
+    );
+  });
+  await assertSucceeds(
+    rawEnrollment(teacher, enrollment('TEACHER', regularDay, 'kid-2')),
+  );
+  // Still only current students.
+  await assertFails(
+    rawEnrollment(teacher, enrollment('TEACHER', regularDay, 'kid-off')),
+  );
 });

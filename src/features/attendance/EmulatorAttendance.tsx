@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { attendanceArchiveEnabled } from '../../config/firebaseEmulator';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
-import { ProgramDayPanel } from './ProgramDayPanel';
+import { useStudentEnrollments } from './ProgramDayPanel';
+import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
 import { ClockOutAllAction } from './ClockOutAllAction';
 import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
 import {
@@ -65,6 +66,8 @@ function DayAttendance({
   const [pickups, setPickups] = useState<ActivePickup[]>();
   const [estimates, setEstimates] = useState<ReadonlyMap<string, Date>>();
   const [denied, setDenied] = useState(false);
+  const [programListOpen, setProgramListOpen] = useState<boolean>();
+  const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
   const [pendingActions, setPendingActions] = useState(
     () => new Map<string, 'in' | 'out'>(),
   );
@@ -78,6 +81,9 @@ function DayAttendance({
   const saving = useRef(new Set<string>());
   const resetting = useRef(false);
   const absenceWindow = useAbsenceWindow(school, day);
+  // Each student's program badge; none if the enrollments cannot be read.
+  const enrollments = useStudentEnrollments(school);
+  const programs = enrollments === 'failed' ? undefined : enrollments;
   const needsBackfill = useRef(true);
   const backfilled = useRef(new Set<string>());
   const mounted = useRef(false);
@@ -268,33 +274,45 @@ function DayAttendance({
     // One at a time: each clock-out is its own checked transaction.
     for (const id of ids) await update(id, 'out');
   }
-  // On a weekend or holiday program day, staff tick who comes today.
-  const programDay = absenceWindow.hours?.programName;
-  const todayList = programDay !== undefined && (
+  // Staff can prepare the expected list for a program day from the attendance view.
+  // A program day or a closure day (holiday): both use the day's list.
+  const programDay =
+    absenceWindow.hours?.programName ?? absenceWindow.hours?.closed;
+  // Today's expected students: weekend students count on a weekend day
+  // without being added.
+  const expectedCount = students.filter(
+    ({ id, active }) => active && isExpectedToday(absenceWindow, id),
+  ).length;
+  const listOpen =
+    programListOpen ?? (programDay !== undefined && expectedCount === 0);
+  const programList = (
     <details
       className="panel family-panel today-program-list"
-      open={absenceWindow.enrolled?.size === 0}
+      open={listOpen}
+      onToggle={(event) => {
+        const open = event.currentTarget.open;
+        setProgramListOpen(open);
+        if (open) setHasOpenedProgramList(true);
+      }}
     >
       <summary>
         <h2>
-          {absenceWindow.hours?.programKind === 'weekend'
-            ? t(
-                `Today’s list · weekend: ${programDay}`,
-                `今日名单 · 周末班：${programDay}`,
-              )
-            : t(
-                `Today’s list · holiday: ${programDay}`,
-                `今日名单 · 假期班：${programDay}`,
-              )}{' '}
-          <span>{absenceWindow.enrolled?.size ?? 0}</span>
+          {t('Weekend / holiday attendance list', '周末班 / 假期班出勤名单')}
+          {programDay !== undefined && (
+            <span>
+              {t(`Today: ${expectedCount}`, `今日 ${expectedCount} 人`)}
+            </span>
+          )}
         </h2>
       </summary>
-      <ProgramDayPanel
-        school={school}
-        actorUid={actorUid}
-        students={students.filter(({ active }) => active)}
-        fixedDay={day}
-      />
+      {(listOpen || hasOpenedProgramList) && (
+        <ProgramAttendanceRoster
+          school={school}
+          actorUid={actorUid}
+          students={students}
+          today={day}
+        />
+      )}
     </details>
   );
   const clockOutAllAction = (
@@ -323,9 +341,6 @@ function DayAttendance({
 
   return (
     <div className="family-panel">
-      <p className="pickup-status">
-        {t('School date', '园所日期')} <time dateTime={day}>{day}</time>
-      </p>
       {pendingActions.size > 0 &&
         (role === 'teacher' ? teacherTab : adminView) === 'attendance' && (
           <p role="status">{t('Saving attendance…', '正在保存出勤…')}</p>
@@ -385,7 +400,6 @@ function DayAttendance({
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
-              {todayList}
               {clockOutAllAction}
               <TeacherAttendance
                 roster={roster}
@@ -395,7 +409,10 @@ function DayAttendance({
                 onClockIn={(id) => void update(id, 'in')}
                 onClockOut={(id) => void update(id, 'out')}
                 absenceWindow={absenceWindow}
+                programs={programs}
               />
+              {/* The program calendar follows the attendance list. */}
+              {programList}
             </>
           )}
         </>
@@ -403,7 +420,6 @@ function DayAttendance({
         pickupBoard
       ) : (
         <>
-          {todayList}
           {clockOutAllAction}
           <AttendancePanel
             roster={roster
@@ -414,6 +430,7 @@ function DayAttendance({
               )
               .map((student) => ({ ...student, classroom: '' }))}
             records={withReports}
+            programs={programs}
             today={day}
             onClockIn={(id) => void update(id, 'in')}
             onClockOut={(id) => void update(id, 'out')}
@@ -421,6 +438,8 @@ function DayAttendance({
               attendanceArchiveEnabled ? resetToday : undefined
             }
           />
+          {/* The program calendar follows the attendance list. */}
+          {programList}
         </>
       )}
     </div>

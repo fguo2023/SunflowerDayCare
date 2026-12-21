@@ -148,9 +148,7 @@ function DemoApp({
     | 'manual'
   >('pickup');
   const adminTool =
-    adminTab === 'settings' || adminTab === 'access' || adminTab === 'manual'
-      ? adminTab
-      : undefined;
+    adminTab === 'access' || adminTab === 'manual' ? adminTab : undefined;
   const [attendance, updateAttendance, attendanceByDay, archiveUnavailable] =
     useDemoAttendance(
       schoolDay,
@@ -833,10 +831,15 @@ function DemoApp({
                         }
                       />
                       <AdminSchoolSelector
-                        school={{
-                          id: 'demo-school',
-                          name: t('Sample Sunflower School', '向日葵示例园所'),
-                        }}
+                        schools={[
+                          {
+                            id: 'demo-school',
+                            name: t(
+                              'Sample Sunflower School',
+                              '向日葵示例园所',
+                            ),
+                          },
+                        ]}
                         selected="demo-school"
                         onChange={() => setAdminTab('pickup')}
                       />
@@ -845,6 +848,10 @@ function DemoApp({
                           active={adminTab}
                           onChange={setAdminTab}
                           items={[
+                            {
+                              id: 'settings',
+                              label: t('School settings', '园所设置'),
+                            },
                             {
                               id: 'attendance',
                               label: t('Attendance', '出勤'),

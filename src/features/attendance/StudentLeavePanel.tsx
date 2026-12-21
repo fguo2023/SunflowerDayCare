@@ -6,6 +6,10 @@ import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import {
   cancelStudentLeave,
   createStudentLeave,
+  deleteExpiredLeave,
+  leaveRetentionCutoff,
+  loadExpiredLeaves,
+  type LeaveRange,
   leaveProblem,
   leaveWindow,
   maxLeaveReasonLength,
@@ -263,5 +267,129 @@ export function StudentLeavePanel({
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * Administrator only: leave records kept for a year after their last day may
+ * now be deleted. Nothing is deleted on its own; the administrator confirms.
+ */
+export function ExpiredLeavesPanel({
+  school,
+  actorUid,
+  students,
+}: {
+  school: DocumentReference;
+  actorUid: string;
+  students: readonly { id: string; name: string }[];
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const today = schoolDayAt(Date.now());
+  const [expired, setExpired] = useState<LeaveRange[] | 'failed'>();
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<
+    { deleting: number } | { deleted: number } | { failedAfter: number }
+  >();
+  useEffect(() => {
+    let current = true;
+    loadExpiredLeaves(school, today).then(
+      (list) => current && setExpired(list),
+      () => current && setExpired('failed'),
+    );
+    return () => {
+      current = false;
+    };
+  }, [school, today, attempt]);
+  const nameOf = (studentId: string) =>
+    students.find((student) => student.id === studentId)?.name;
+  const busy = status !== undefined && 'deleting' in status;
+
+  async function deleteAll(list: LeaveRange[]) {
+    let done = 0;
+    setStatus({ deleting: 0 });
+    try {
+      for (const leave of list) {
+        await deleteExpiredLeave(
+          school,
+          actorUid,
+          leave.id,
+          nameOf(leave.studentId),
+        );
+        done += 1;
+        setStatus({ deleting: done });
+      }
+      setStatus({ deleted: done });
+    } catch {
+      setStatus({ failedAfter: done });
+    }
+    setAttempt((value) => value + 1);
+  }
+
+  return (
+    <section
+      className="student-leave-expired"
+      aria-labelledby={`${id}-expired`}
+    >
+      <h4 id={`${id}-expired`}>{t('Expired leave records', '到期请假记录')}</h4>
+      <p className="pickup-status">
+        {t(
+          `Leave is kept for a year after its last day. Records that ended on or before ${leaveRetentionCutoff(today)} can be deleted; deletion cannot be undone and is recorded in the activity log.`,
+          `请假记录自结束日起保留一年。${leaveRetentionCutoff(today)} 及以前结束的记录可以删除；删除后无法恢复，并记入操作记录。`,
+        )}
+      </p>
+      {expired === 'failed' ? (
+        <p role="alert">
+          {t('Could not read leave records.', '无法读取请假记录。')}
+        </p>
+      ) : expired === undefined ? (
+        <p role="status">{t('Loading…', '正在读取…')}</p>
+      ) : expired.length === 0 ? (
+        <p className="pickup-status">
+          {t('No expired leave records.', '暂无到期请假记录。')}
+        </p>
+      ) : (
+        <AttendanceConfirmationAction
+          className="secondary-button"
+          disabled={busy}
+          label={t(
+            `Delete ${expired.length} expired leave records`,
+            `删除 ${expired.length} 条到期请假记录`,
+          )}
+          question={t(
+            `Delete ${expired.length} expired leave records for good?`,
+            `永久删除 ${expired.length} 条到期请假记录？`,
+          )}
+          confirmLabel={t('Delete', '删除')}
+          onConfirm={() => void deleteAll(expired)}
+        >
+          {t(
+            `Delete ${expired.length} expired leave records`,
+            `删除 ${expired.length} 条到期请假记录`,
+          )}
+        </AttendanceConfirmationAction>
+      )}
+      {status && 'deleting' in status && (
+        <p role="status">
+          {t(`Deleting… ${status.deleting}`, `正在删除… ${status.deleting}`)}
+        </p>
+      )}
+      {status && 'deleted' in status && (
+        <p role="status">
+          {t(
+            `Deleted ${status.deleted} leave records.`,
+            `已删除 ${status.deleted} 条请假记录。`,
+          )}
+        </p>
+      )}
+      {status && 'failedAfter' in status && (
+        <p role="alert">
+          {t(
+            `Stopped after ${status.failedAfter} records. Check the connection and try again.`,
+            `删除了 ${status.failedAfter} 条后中断，请检查网络后重试。`,
+          )}
+        </p>
+      )}
+    </section>
   );
 }

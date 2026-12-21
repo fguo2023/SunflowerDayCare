@@ -2,8 +2,10 @@ import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import {
+  defaultSchoolId,
   emulatorBrowser,
   localSchoolId,
+  schoolIdFromUrl,
 } from '../../config/firebaseEmulatorBrowser';
 import { EmulatorAttendance } from '../attendance/EmulatorAttendance';
 import { AttendanceActivity } from '../attendance/AttendanceActivity';
@@ -28,6 +30,7 @@ import { formatUsPhoneForDisplay, PhoneInput } from '../pickup/PhoneInput';
 import type { PickupLocation } from '../pickup/pickupLocation';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
 import {
+  ExpiredLeavesPanel,
   StudentLeavePanel,
   useStudentLeaves,
 } from '../attendance/StudentLeavePanel';
@@ -78,7 +81,8 @@ import {
 import { emptyCalendar, type SchoolCalendar } from './schoolCalendar';
 import { ClosureDaysSettings, ProgramSettings } from './SchoolCalendarSettings';
 import { SchoolNameSettings } from './SchoolNameSettings';
-import { SchoolRequestPanel } from './SchoolRequestPanel';
+import { AddSchoolPanel, DeleteSchoolPanel } from './SchoolLifecyclePanels';
+import { loadAdminSchools, type AdminSchool } from './schools';
 import { saveSchoolName, watchSchoolName } from './schoolName';
 
 const db = emulatorBrowser.firestore;
@@ -95,7 +99,7 @@ export default function EmulatorParentApprovals() {
   return (
     <EmulatorAccountAccess role="admin">
       {(uid, email, _displayName, signOutButton) => (
-        <Approvals
+        <AdminHome
           key={uid}
           reviewerUid={uid}
           email={email}
@@ -109,6 +113,7 @@ export default function EmulatorParentApprovals() {
 type DailyView =
   | 'pickup'
   | 'attendance'
+  | 'settings'
   | 'activity'
   | 'students'
   | 'teachers'
@@ -116,7 +121,20 @@ type DailyView =
   | 'linked'
   | 'reports';
 
-function Approvals({
+/** Opens the admin page on another school, or on none (''). */
+function openSchool(id: string) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set('school', id);
+  else url.searchParams.delete('school');
+  window.location.assign(url.href);
+}
+
+/**
+ * The top of the administrator's page: the school selector. With no school chosen it offers Add school.
+ * School settings and the daily pages belong to the chosen school, so they
+ * appear only once one is chosen.
+ */
+function AdminHome({
   reviewerUid,
   email,
   signOutButton,
@@ -126,11 +144,128 @@ function Approvals({
   signOutButton: ReactNode;
 }) {
   const { t } = useLocale();
+  const [schools, setSchools] = useState<AdminSchool[] | 'failed'>();
+  const [tool, setTool] = useState<AdminTool>();
+  useEffect(() => {
+    let current = true;
+    loadAdminSchools(db, reviewerUid, defaultSchoolId).then(
+      (list) => current && setSchools(list),
+      () => current && setSchools('failed'),
+    );
+    return () => {
+      current = false;
+    };
+  }, [reviewerUid]);
+
+  const list = Array.isArray(schools) ? schools : [];
+  const urlSchool = schoolIdFromUrl();
+  const selected = list.find(({ id }) => id === urlSchool);
+  // A new school is opened from one this administrator already runs.
+  const from = (
+    selected && !selected.deleting ? selected : list.find((s) => !s.deleting)
+  )?.id;
+  const manual = tool === 'manual';
+  // Role links open one school; with none chosen the page asks for one.
+  const open = Boolean(selected && !selected.deleting);
+  const accessWithoutSchool = tool === 'access' && !open;
+
+  return (
+    <>
+      <section className="pickup-hero admin-access-hero admin-signed-in-hero">
+        <div className="account-access-heading">
+          <h1>{t('School administration', '园所管理')}</h1>
+          <AdminTools
+            active={tool}
+            onChange={(next) => setTool(tool === next ? undefined : next)}
+            signOutButton={signOutButton}
+          />
+        </div>
+      </section>
+      <div className="panel admin-account-bar">
+        <p className="pickup-status">
+          <span className="admin-account-label">
+            {t('Signed in', '已登录')}
+          </span>{' '}
+          <span className="admin-account-email">{email}</span>
+        </p>
+        <AdminPasswordChange />
+      </div>
+      {schools === undefined ? (
+        <p role="status">{t('Loading schools…', '正在读取园所…')}</p>
+      ) : schools === 'failed' ? (
+        <p role="alert">
+          {t(
+            'Could not load your schools. Check the connection and reload.',
+            '无法读取园所列表，请检查网络后刷新页面。',
+          )}
+        </p>
+      ) : (
+        <div className="admin-school-bar">
+          <AdminSchoolSelector
+            schools={list}
+            selected={selected?.id ?? ''}
+            onChange={openSchool}
+          />
+        </div>
+      )}
+      {manual && <AdminManual />}
+      {accessWithoutSchool && (
+        <section
+          className="panel role-access"
+          aria-labelledby="role-access-heading"
+        >
+          <h2 id="role-access-heading">{t('Role access', '各端入口')}</h2>
+          <p className="pickup-status">
+            {t(
+              'Choose a school above first. The teacher, parent and TV links and QR codes open the school you choose.',
+              '请先在上方选择园所。教师端、家长端和显示屏的入口与二维码会打开所选园所。',
+            )}
+          </p>
+        </section>
+      )}
+      {!manual &&
+        !accessWithoutSchool &&
+        Array.isArray(schools) &&
+        !selected && (
+          <AddSchoolPanel
+            db={db}
+            uid={reviewerUid}
+            from={from}
+            onCreated={openSchool}
+          />
+        )}
+      {!manual && selected?.deleting && (
+        <DeleteSchoolPanel
+          db={db}
+          uid={reviewerUid}
+          schoolId={selected.id}
+          name={selected.name}
+          unfinished
+          onDeleted={() => openSchool('')}
+        />
+      )}
+      {selected && !selected.deleting && (
+        <div className="admin-school-content" hidden={manual}>
+          <Approvals
+            reviewerUid={reviewerUid}
+            tool={tool === 'manual' ? undefined : tool}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Approvals({
+  reviewerUid,
+  tool,
+}: {
+  reviewerUid: string;
+  tool?: AdminTool;
+}) {
+  const { t } = useLocale();
   const today = useSchoolDay();
-  // addSchool opens the request to the owner for another school.
-  const [tool, setTool] = useState<AdminTool | 'addSchool'>();
-  const [selectedSchoolId, setSelectedSchoolId] = useState('');
-  const [dailyView, setDailyView] = useState<DailyView>('pickup');
+  const [dailyView, setDailyView] = useState<DailyView>('attendance');
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [applications, setApplications] = useState<Application[]>();
   const students = useStudentRoster(school);
@@ -174,46 +309,21 @@ function Approvals({
     [],
   );
 
-  function header(withTools: boolean) {
-    return (
-      <section className="pickup-hero admin-access-hero admin-signed-in-hero">
-        <div className="account-access-heading">
-          <h1>{t('School administration', '园所管理')}</h1>
-          {withTools ? (
-            <AdminTools
-              active={tool === 'addSchool' ? undefined : tool}
-              onChange={(next) => setTool(tool === next ? undefined : next)}
-              signOutButton={signOutButton}
-            />
-          ) : (
-            <div className="board-links">{signOutButton}</div>
-          )}
-        </div>
-      </section>
-    );
-  }
-
   if (failed || students === 'denied') {
     return (
-      <>
-        {header(false)}
-        <p role="alert">
-          {t(
-            'Could not open the dashboard. Sign in with an active administrator account for this school.',
-            '无法打开管理界面，请使用本园有效的管理员账号登录。',
-          )}
-        </p>
-      </>
+      <p role="alert">
+        {t(
+          'Could not open the dashboard. Sign in with an active administrator account for this school.',
+          '无法打开管理界面，请使用本园有效的管理员账号登录。',
+        )}
+      </p>
     );
   }
   if (!applications || !students || schoolName === undefined || !schoolHours) {
     return (
-      <>
-        {header(false)}
-        <p role="status">
-          {t('Loading parent applications…', '正在读取家长申请…')}
-        </p>
-      </>
+      <p role="status">
+        {t('Loading parent applications…', '正在读取家长申请…')}
+      </p>
     );
   }
 
@@ -221,89 +331,23 @@ function Approvals({
     applications
       .filter((application) => application.status === status)
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
-  // Until the school is added (named), only School settings is shown, and it
-  // holds only the add-school step.
+  // A school provisioned without a name shows only School settings, which
+  // then asks for the name first.
   const added = schoolName.trim().length > 0;
-  const schoolSelected = added && selectedSchoolId === school.id;
-  const view =
-    tool ?? (!added ? 'settings' : schoolSelected ? dailyView : undefined);
-  const activeTool =
-    view === 'settings' ||
-    view === 'access' ||
-    view === 'manual' ||
-    view === 'addSchool'
-      ? view
-      : undefined;
-  // With no school chosen, the page offers Add school.
-  const requesting =
-    added && (view === 'addSchool' || (!tool && !schoolSelected));
+  const schoolSelected = added;
+  const view = tool ?? (!added ? 'settings' : dailyView);
   const pending = sorted('pending');
   const linked = sorted('linked');
 
   return (
     <>
-      {header(true)}
-      <div className="panel admin-account-bar">
-        <p className="pickup-status">
-          <span className="admin-account-label">
-            {t('Signed in', '已登录')}
-          </span>{' '}
-          <span className="admin-account-email">{email}</span>
-        </p>
-        <AdminPasswordChange />
-      </div>
-      <div className="admin-school-actions">
-        <button
-          type="button"
-          className="secondary-button admin-settings-button"
-          onClick={() =>
-            setTool(activeTool === 'settings' ? undefined : 'settings')
-          }
-        >
-          {/* While settings are open the same button leads back. Before the
-            school is added there is nothing to go back to. */}
-          {added && activeTool === 'settings'
-            ? t('Daily management', '日常管理')
-            : t('School settings', '园所设置')}
-        </button>
-        {added && (
-          <button
-            type="button"
-            className="secondary-button"
-            aria-pressed={view === 'addSchool'}
-            onClick={() =>
-              setTool(view === 'addSchool' ? undefined : 'addSchool')
-            }
-          >
-            {t('Add school', '添加园所')}
-          </button>
-        )}
-      </div>
-      {added && (
-        <AdminSchoolSelector
-          school={{ id: school.id, name: schoolName }}
-          selected={selectedSchoolId}
-          onChange={(id) => {
-            // '' clears the choice: no school is open.
-            if (id !== school.id && id !== '') return;
-            setSelectedSchoolId(id);
-            setTool(undefined);
-          }}
-        />
-      )}
-      {!activeTool && schoolSelected && !validSchoolHours(schoolHours) && (
-        <p className="panel pickup-status admin-setup-notice" role="status">
-          {t(
-            'Set the regular program hours in School settings. Until then check-in has no time limit and no closing reminder is sent.',
-            '请在园所设置中填写常规班开关园时间。设定前签到不受时间限制，也没有关园提醒。',
-          )}
-        </p>
-      )}
-      {!activeTool && schoolSelected && (
+      {!tool && schoolSelected && (
         <AdminNavigation
           active={dailyView}
           onChange={setDailyView}
           items={[
+            // School settings comes first; the page still opens on Attendance.
+            { id: 'settings', label: t('School settings', '园所设置') },
             { id: 'attendance', label: t('Attendance', '出勤') },
             { id: 'pickup', label: t('Pickup', '接领队列') },
             { id: 'teachers', label: t('Teachers', '教师名单') },
@@ -315,6 +359,17 @@ function Approvals({
           ]}
         />
       )}
+      {!tool &&
+        view !== 'settings' &&
+        schoolSelected &&
+        !validSchoolHours(schoolHours) && (
+          <p className="panel pickup-status admin-setup-notice" role="status">
+            {t(
+              'Set the regular program hours in School settings. Until then check-in has no time limit and no closing reminder is sent.',
+              '请在园所设置中填写常规班开关园时间。设定前签到不受时间限制，也没有关园提醒。',
+            )}
+          </p>
+        )}
       {schoolSelected && (
         <div hidden={view !== 'pickup' && view !== 'attendance'}>
           <EmulatorAttendance
@@ -381,7 +436,10 @@ function Approvals({
         </div>
       )}
       <div hidden={view !== 'access'}>
-        <RoleAccess initialOrigin={window.location.origin} />
+        <RoleAccess
+          initialOrigin={window.location.origin}
+          schoolId={school.id}
+        />
         <p className="pickup-status">
           {t(
             'This emulator connects only to services on this computer; links for other devices cannot connect to these local emulators.',
@@ -389,7 +447,7 @@ function Approvals({
           )}
         </p>
       </div>
-      <div hidden={view !== 'settings'}>
+      <div className="admin-school-settings" hidden={view !== 'settings'}>
         {view === 'settings' && <SchoolNamePanel reviewerUid={reviewerUid} />}
         {!added ? null : pickupLocation === undefined ? (
           <p role="status">
@@ -414,11 +472,9 @@ function Approvals({
           />
         )}
         {view === 'settings' && added && (
-          <OpeningTimePanel reviewerUid={reviewerUid} />
+          <OpeningTimePanel reviewerUid={reviewerUid} students={students} />
         )}
       </div>
-      {requesting && <SchoolRequestPanel school={school} uid={reviewerUid} />}
-      {view === 'manual' && <AdminManual />}
       {view === 'reports' && (
         <EmulatorAttendanceReports
           school={school}
@@ -430,11 +486,38 @@ function Approvals({
   );
 }
 
-function OpeningTimePanel({ reviewerUid }: { reviewerUid: string }) {
+function OpeningTimePanel({
+  reviewerUid,
+  students,
+}: {
+  reviewerUid: string;
+  students: Student[];
+}) {
   const { t } = useLocale();
   const today = useSchoolDay();
   const [time, setTime] = useState<SchoolHours>();
   const [failed, setFailed] = useState(false);
+  const enrollments = useStudentEnrollments(school);
+  // Current students in weekend programs and in holiday programs only. A
+  // program can be removed only when none are left; inactive and graduated
+  // students do not count. Unknown until enrollments load.
+  const studentCounts =
+    enrollments !== undefined && enrollments !== 'failed'
+      ? students
+          .filter(({ active }) => active)
+          .reduce(
+            (counts, student) => {
+              const { regular, weekend } = enrollmentOf(
+                enrollments,
+                student.id,
+              );
+              if (weekend) counts.weekend += 1;
+              if (!regular && !weekend) counts.holiday += 1;
+              return counts;
+            },
+            { weekend: 0, holiday: 0 },
+          )
+      : enrollments;
 
   useEffect(() => watchOpeningTime(school, setTime, () => setFailed(true)), []);
 
@@ -451,8 +534,6 @@ function OpeningTimePanel({ reviewerUid }: { reviewerUid: string }) {
     );
   }
   const calendar = time.calendar ?? emptyCalendar;
-  const saveCalendar = (next: SchoolCalendar) =>
-    saveSchoolCalendar(school, reviewerUid, next);
   return (
     <>
       <OpeningTimeSettings
@@ -469,12 +550,17 @@ function OpeningTimePanel({ reviewerUid }: { reviewerUid: string }) {
         calendar={calendar}
         regularHours={time}
         today={today}
-        onSave={saveCalendar}
+        onSave={(next: SchoolCalendar) =>
+          saveSchoolCalendar(school, reviewerUid, next, 'programs')
+        }
+        studentCounts={studentCounts}
       />
       <ClosureDaysSettings
         calendar={calendar}
         today={today}
-        onSave={saveCalendar}
+        onSave={(next: SchoolCalendar) =>
+          saveSchoolCalendar(school, reviewerUid, next, 'closures')
+        }
       />
     </>
   );
@@ -484,6 +570,7 @@ function SchoolNamePanel({ reviewerUid }: { reviewerUid: string }) {
   const { t } = useLocale();
   const [name, setName] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   useEffect(() => watchSchoolName(school, setName, () => setFailed(true)), []);
   if (failed)
     return (
@@ -499,6 +586,19 @@ function SchoolNamePanel({ reviewerUid }: { reviewerUid: string }) {
     <SchoolNameSettings
       name={name}
       onSave={(value) => saveSchoolName(school, reviewerUid, value)}
+      onDelete={name.trim() ? () => setDeleting(true) : undefined}
+      deleteConfirmation={
+        deleting && (
+          <DeleteSchoolPanel
+            db={db}
+            uid={reviewerUid}
+            schoolId={school.id}
+            name={name}
+            onCancel={() => setDeleting(false)}
+            onDeleted={() => openSchool('')}
+          />
+        )
+      }
     />
   );
 }
@@ -515,47 +615,57 @@ type RosterAction =
   | 'restore';
 type ClassFilter = 'all' | 'regular' | 'weekend' | 'holiday';
 
-/** Regular and weekend checkboxes; neither means holiday programs only. */
+const enrollmentChoices = ['regular', 'weekend'] as const;
+
+/** Exactly one program: regular or weekend (the rules refuse both). */
 function EnrollmentFields({
   value,
   disabled,
   onChange,
 }: {
-  value: StudentEnrollment;
+  value: StudentEnrollment | undefined;
   disabled: boolean;
   onChange: (next: StudentEnrollment) => void;
 }) {
   const { t } = useLocale();
+  const name = useId();
+  const labels = {
+    regular: t('Regular program', '常规班'),
+    weekend: t('Weekend program', '周末班'),
+  };
+  // Older records with both or neither show no choice until one is picked.
+  const current =
+    value && value.regular !== value.weekend
+      ? value.regular
+        ? 'regular'
+        : 'weekend'
+      : undefined;
   return (
     <fieldset className="student-enrollment">
-      <legend>{t('Enrolled in', '报读班型')}</legend>
-      {(['regular', 'weekend'] as const).map((key) => (
-        <label key={key} className="student-holiday-only">
+      <legend>{t('Program (required)', '报读班型（必选）')}</legend>
+      {enrollmentChoices.map((choice) => (
+        <label key={choice} className="student-enrollment-choice">
           <input
-            type="checkbox"
-            checked={value[key]}
+            type="radio"
+            name={name}
+            required
+            checked={current === choice}
             disabled={disabled}
-            onChange={(event) =>
-              onChange({ ...value, [key]: event.currentTarget.checked })
+            onChange={() =>
+              onChange({
+                regular: choice === 'regular',
+                weekend: choice === 'weekend',
+              })
             }
           />
-          <span>
-            {key === 'regular'
-              ? t('Regular program', '常规班')
-              : t('Weekend program', '周末班')}
-          </span>
+          <span>{labels[choice]}</span>
         </label>
       ))}
       <small>
-        {!value.regular && !value.weekend
-          ? t(
-              'Neither: holiday programs only. Not shown or counted absent on regular days.',
-              '都不勾：只上假期班，常规班日不显示、不算缺席。',
-            )
-          : t(
-              'Holiday programs need no enrollment: anyone can be added to a holiday day. Weekend students are grouped first on weekend days but still need to be ticked for the day.',
-              '假期班不需要报读，任何学员都能加入假期班当天名单。周末班学员在周末当天名单中排在最前，但仍需勾选加入当天名单。',
-            )}
+        {t(
+          'Choose one: a student is in the regular or the weekend program. A regular student can still join a weekend or holiday day through the day list.',
+          '只能选一项：常规班或周末班。常规班学员临时上周末班或假期班，请在当天名单中添加。',
+        )}
       </small>
     </fieldset>
   );
@@ -589,6 +699,7 @@ function EnrollmentEditor({
         type="button"
         disabled={
           status === 'saving' ||
+          draft.regular === draft.weekend ||
           (draft.regular === current.regular &&
             draft.weekend === current.weekend)
         }
@@ -660,7 +771,7 @@ function StudentRoster({
     null,
   );
   const [status, setStatus] = useState<
-    'saving' | 'empty-name' | 'failed' | 'saved' | 'renamed'
+    'saving' | 'empty-name' | 'no-program' | 'failed' | 'saved' | 'renamed'
   >();
   const [studentView, setStudentView] = useState<StudentView>('current');
   const [confirming, setConfirming] = useState<{
@@ -674,8 +785,8 @@ function StudentRoster({
   const leaves = useStudentLeaves(school);
   const programs = useStudentEnrollments(school);
   const [classFilter, setClassFilter] = useState<ClassFilter>('all');
-  const [newEnrollment, setNewEnrollment] =
-    useState<StudentEnrollment>(defaultEnrollment);
+  // Unset until the admin picks a program for the new student.
+  const [newEnrollment, setNewEnrollment] = useState<StudentEnrollment>();
   const [addedTimes, setAddedTimes] = useState<
     Map<string, RosterTimes> | 'denied'
   >();
@@ -992,8 +1103,8 @@ function StudentRoster({
             return (
               <p className="pickup-status">
                 {t(
-                  'Choose a student to set the programs they enrolled in: regular and/or weekend. With neither they come to holiday programs only.',
-                  '选择学员后设定报读班型：常规班和/或周末班；都不勾就是只上假期班。',
+                  'Choose a student, then select regular, weekend, or both programs.',
+                  '选择学员后勾选常规班、周末班或两项。',
                 )}
               </p>
             );
@@ -1026,6 +1137,13 @@ function StudentRoster({
             )}
           </p>
         ))}
+      {action === 'leave' && (
+        <ExpiredLeavesPanel
+          school={school}
+          actorUid={reviewerUid}
+          students={students}
+        />
+      )}
       {confirming && (
         <div
           className="student-active-confirm"
@@ -1183,6 +1301,14 @@ function StudentRoster({
               setStatus('empty-name');
               return;
             }
+            if (
+              !editing &&
+              (!newEnrollment ||
+                newEnrollment.regular === newEnrollment.weekend)
+            ) {
+              setStatus('no-program');
+              return;
+            }
             setStatus('saving');
             try {
               if (editing) {
@@ -1203,10 +1329,10 @@ function StudentRoster({
                   displayName,
                   preferredName,
                   String(fields.get('enrolledOn') ?? ''),
-                  newEnrollment,
+                  newEnrollment ?? defaultEnrollment,
                 );
                 form.reset();
-                setNewEnrollment(defaultEnrollment);
+                setNewEnrollment(undefined);
                 setStatus('saved');
               }
             } catch {
@@ -1263,7 +1389,10 @@ function StudentRoster({
             <EnrollmentFields
               value={newEnrollment}
               disabled={saving}
-              onChange={setNewEnrollment}
+              onChange={(next) => {
+                setNewEnrollment(next);
+                if (status === 'no-program') setStatus(undefined);
+              }}
             />
           )}
           <div className="board-links">
@@ -1288,6 +1417,14 @@ function StudentRoster({
           {status === 'empty-name' && (
             <p role="alert">
               {t('Enter the student’s name.', '请输入学生姓名。')}
+            </p>
+          )}
+          {status === 'no-program' && (
+            <p role="alert">
+              {t(
+                'Choose the regular or the weekend program.',
+                '请选择常规班或周末班。',
+              )}
             </p>
           )}
           {status === 'failed' && (
@@ -1346,6 +1483,28 @@ function StudentRoster({
         </p>
       ) : (
         <>
+          <label className="family-field student-class-filter">
+            {t('Program', '班型')}
+            <select
+              value={classFilter}
+              aria-controls={`${headingId}-list`}
+              onChange={(event) =>
+                setClassFilter(event.currentTarget.value as ClassFilter)
+              }
+            >
+              <option value="all">
+                {t(
+                  'All students (incl. weekend and holiday only)',
+                  '全部学员（含周末班、仅假期班）',
+                )}
+              </option>
+              <option value="regular">{t('Regular', '常规班')}</option>
+              <option value="weekend">{t('Weekend', '周末班')}</option>
+              <option value="holiday">
+                {t('Holiday program only', '仅假期班')}
+              </option>
+            </select>
+          </label>
           <div
             className="attendance-filters student-roster-filters"
             role="group"
@@ -1371,28 +1530,6 @@ function StudentRoster({
               </button>
             ))}
           </div>
-          <label className="family-field student-class-filter">
-            {t('Program', '班型')}
-            <select
-              value={classFilter}
-              aria-controls={`${headingId}-list`}
-              onChange={(event) =>
-                setClassFilter(event.currentTarget.value as ClassFilter)
-              }
-            >
-              <option value="all">
-                {t(
-                  'All students (incl. weekend and holiday only)',
-                  '全部学员（含周末班、仅假期班）',
-                )}
-              </option>
-              <option value="regular">{t('Regular', '常规班')}</option>
-              <option value="weekend">{t('Weekend', '周末班')}</option>
-              <option value="holiday">
-                {t('Holiday program only', '仅假期班')}
-              </option>
-            </select>
-          </label>
           {studentGroups
             .filter((group) => group.key === studentView)
             .map((group) => ({
@@ -1540,20 +1677,31 @@ function StudentRoster({
                                     />
                                   )}
                               </div>
-                              {student.active &&
-                                enrollment(student).weekend && (
-                                  <span className="student-program-badge">
-                                    {enrollment(student).regular
-                                      ? t(
-                                          'Regular + weekend',
-                                          '常规班 + 周末班',
-                                        )
-                                      : t('Weekend', '周末班')}
-                                  </span>
-                                )}
-                              {isHolidayOnly(student) && (
-                                <span className="student-program-badge">
-                                  {t('Holiday only', '仅假期班')}
+                              {/* Every current student shows what they are
+                                  enrolled in. */}
+                              {student.active && (
+                                <span
+                                  className="student-program-badge"
+                                  data-program={
+                                    isHolidayOnly(student)
+                                      ? 'holiday'
+                                      : enrollment(student).weekend
+                                        ? enrollment(student).regular
+                                          ? 'both'
+                                          : 'weekend'
+                                        : 'regular'
+                                  }
+                                >
+                                  {isHolidayOnly(student)
+                                    ? t('Holiday only', '仅假期班')
+                                    : enrollment(student).weekend
+                                      ? enrollment(student).regular
+                                        ? t(
+                                            'Regular + weekend',
+                                            '常规班 + 周末班',
+                                          )
+                                        : t('Weekend', '周末班')
+                                      : t('Regular', '常规班')}
                                 </span>
                               )}
                               {currentLeave(student) && (

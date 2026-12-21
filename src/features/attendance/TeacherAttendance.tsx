@@ -18,6 +18,8 @@ import {
 import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
+import { ProgramBadge } from './ProgramBadge';
+import type { EnrollmentMap } from './studentPrograms';
 
 export function TeacherAttendance({
   roster,
@@ -27,7 +29,10 @@ export function TeacherAttendance({
   onClockIn,
   onClockOut,
   absenceWindow,
+  programs,
 }: {
+  /** Enrollments for the program badge; no badge while undefined. */
+  programs?: EnrollmentMap;
   roster: { id: string; name: string }[];
   records: DemoAttendance;
   arrivals: DemoPickup[];
@@ -84,9 +89,8 @@ export function TeacherAttendance({
   return (
     <section
       className="panel attendance-panel"
-      aria-labelledby="teacher-attendance-heading"
+      aria-label={t('Attendance', '出勤')}
     >
-      <h2 id="teacher-attendance-heading">{t('Attendance', '出勤')}</h2>
       <div
         className="attendance-filters"
         role="group"
@@ -179,6 +183,11 @@ export function TeacherAttendance({
                   <div className="teacher-student-action">
                     <strong>{child.name}</strong>
                     <span>{localize(group.label)}</span>
+                  </div>
+                )}
+                {programs && (
+                  <div className="teacher-student-program">
+                    <ProgramBadge programs={programs} studentId={child.id} />
                   </div>
                 )}
               </li>

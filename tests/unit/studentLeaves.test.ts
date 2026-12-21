@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
   leaveProblem,
+  leaveRetentionCutoff,
+  leaveRetentionExpired,
   leaveWindow,
   studentsOnLeave,
 } from '../../src/features/attendance/studentLeaves';
@@ -8,6 +10,17 @@ import {
 const today = '2026-12-20';
 
 describe('student leave', () => {
+  test('ended leave is kept a year after its last day', () => {
+    expect(leaveRetentionCutoff(today)).toBe('2025-12-20');
+    const leave = { id: 'l', studentId: 'k', startDate: '2025-12-01' };
+    expect(
+      leaveRetentionExpired({ ...leave, endDate: '2025-12-20' }, today),
+    ).toBe(true);
+    expect(
+      leaveRetentionExpired({ ...leave, endDate: '2025-12-21' }, today),
+    ).toBe(false);
+  });
+
   test('the window runs from 60 days back to one year ahead', () => {
     expect(leaveWindow(today)).toEqual({
       earliest: '2026-10-21',

@@ -411,6 +411,15 @@ test('shows a saved pickup location with a map pin and a closed address editor',
   expect(markup).toContain('-118.24');
   expect(markup).toContain('更改地址');
   expect(markup).toContain('删除地址');
+  expect(markup).toContain('园所地址');
+  expect(markup.indexOf('更改地址')).toBeLessThan(
+    markup.indexOf('1 Sample Lane'),
+  );
+  expect(markup.indexOf('删除地址')).toBeLessThan(
+    markup.indexOf('1 Sample Lane'),
+  );
+  expect(markup).not.toContain('地址未核对');
+  expect(markup).not.toContain('发送给 Google');
   expect(markup).toContain('query=34.05%2C-118.24');
   expect(markup).not.toContain('name="street"');
 });
@@ -475,7 +484,9 @@ test('does not present unconfirmed coordinates as map verified', () => {
       />
     </LocaleProvider>,
   );
-  expect(markup).toContain('地址未核对');
+  expect(markup).not.toContain('地址未核对');
+  expect(markup).not.toContain('管理员已在地图上核对');
+  expect(markup).not.toContain('发送给 Google');
   expect(markup).not.toContain('34.05');
   expect(markup).not.toContain('-118.24');
   expect(markup).toContain('query=1+Sample+Lane');
@@ -1077,7 +1088,7 @@ test('puts arrivals and the shortest pickup countdowns first on the 12-student T
   expect(markup).toContain('Time remaining for Casey R.');
   expect(markup).not.toContain('Casey Rivers');
   expect(markup).not.toContain('Sunflower Room');
-  expect(markup).not.toContain('Daycare pickup address');
+  expect(markup).not.toContain('School address');
   expect(markup).not.toContain('<button');
 });
 
@@ -1107,7 +1118,7 @@ test('a standalone TV preview starts with the complete roster awaiting check-in'
 test('offers the school address editor only on the admin page', () => {
   expect(renderRoute('/teacher')).not.toContain('School settings');
   expect(renderRoute('/teacher')).not.toContain('Save address');
-  expect(renderRoute('/admin')).toContain('Daycare pickup address');
+  expect(renderRoute('/admin')).toContain('School address');
   expect(renderRoute('/admin')).toContain('Save address');
   expect(renderRoute('/parent')).not.toContain('Save address');
 });
@@ -1249,6 +1260,7 @@ test('admin preview separates pickup, attendance and management into navigable v
     /<nav class="admin-views"[\s\S]*?<\/nav>/,
   )?.[0];
   expect(navigation?.match(/<option[^>]*>[^<]+<\/option>/g)).toEqual([
+    '<option value="settings">School settings</option>',
     '<option value="attendance">Attendance</option>',
     '<option value="pickup" selected="">Pickup</option>',
     '<option value="directory">Directory</option>',
@@ -1259,13 +1271,20 @@ test('admin preview separates pickup, attendance and management into navigable v
     [...(navigation?.matchAll(/<button[^>]*>([^<]+)<\/button>/g) ?? [])].map(
       (match) => match[1],
     ),
-  ).toEqual(['Attendance', 'Pickup', 'Directory', 'Reports', 'Activity log']);
+  ).toEqual([
+    'School settings',
+    'Attendance',
+    'Pickup',
+    'Directory',
+    'Reports',
+    'Activity log',
+  ]);
   const tools = admin.match(/<nav class="admin-tools"[\s\S]*?<\/nav>/)?.[0];
   expect(
     [...(tools?.matchAll(/<button[^>]*>([^<]+)<\/button>/g) ?? [])].map(
       (match) => match[1],
     ),
-  ).toEqual(['School settings', 'Print role links', 'Guide']);
+  ).toEqual(['Print role links', 'Guide']);
   expect(admin).toContain(
     '<option value="demo-school" selected="">Sample Sunflower School</option>',
   );

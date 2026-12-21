@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { maxSchoolNameLength, validSchoolName } from './schoolName';
 
 export function SchoolNameSettings({
   name,
   onSave,
+  onDelete,
+  deleteConfirmation,
 }: {
   name: string;
   onSave: (name: string) => Promise<void>;
+  onDelete?: () => void;
+  deleteConfirmation?: ReactNode;
 }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState<string>();
@@ -36,16 +40,30 @@ export function SchoolNameSettings({
       {!editing ? (
         <div className="school-name-summary">
           <p>{name}</p>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() => {
-              setDraft(name);
-              setFeedback(undefined);
-            }}
-          >
-            {t('Edit name', '编辑名称')}
-          </button>
+          <div className="school-name-actions">
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={Boolean(deleteConfirmation)}
+              onClick={() => {
+                setDraft(name);
+                setFeedback(undefined);
+              }}
+            >
+              {t('Edit name', '编辑名称')}
+            </button>
+            {onDelete && (
+              <button
+                className="secondary-button delete-school-open"
+                type="button"
+                aria-expanded={Boolean(deleteConfirmation)}
+                disabled={Boolean(deleteConfirmation)}
+                onClick={onDelete}
+              >
+                {t('Delete school', '删除园所')}
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <form
@@ -126,6 +144,7 @@ export function SchoolNameSettings({
           </div>
         </form>
       )}
+      {deleteConfirmation}
       {feedback === 'saved' && (
         <p role="status">{t('School name saved.', '园所名称已保存。')}</p>
       )}

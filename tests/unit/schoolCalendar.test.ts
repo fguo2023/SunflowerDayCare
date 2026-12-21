@@ -5,9 +5,13 @@ import {
   isWithinSchoolHours,
 } from '../../src/features/admin/openingTime';
 import {
+  addClosureRange,
+  calendarKey,
   calendarProblem,
+  closureRanges,
   commonHolidays,
   holidayDays,
+  holidayOptions,
   hoursOnDay,
   parseSchoolCalendar,
   scheduleOn,
@@ -137,6 +141,108 @@ test('common holidays land on the right days', () => {
   expect(days['Labor Day']).toBe('2027-09-06');
   expect(days.Thanksgiving).toBe('2027-11-25');
   expect(days['Day after Thanksgiving']).toBe('2027-11-26');
+});
+
+test('closure ranges include both endpoints and keep dates outside the range', () => {
+  const existing = { '2027-12-25': 'Christmas', '2028-01-01': 'New Year' };
+  expect(addClosureRange({}, '2027-06-14', '2027-06-14', 'Training')).toEqual({
+    '2027-06-14': 'Training',
+  });
+  expect(
+    addClosureRange(existing, '2027-12-31', '2028-01-02', 'Winter break'),
+  ).toEqual({
+    '2027-12-25': 'Christmas',
+    '2027-12-31': 'Winter break',
+    '2028-01-01': 'Winter break',
+    '2028-01-02': 'Winter break',
+  });
+  expect(addClosureRange({}, '2028-02-28', '2028-03-01', 'Closed')).toEqual({
+    '2028-02-28': 'Closed',
+    '2028-02-29': 'Closed',
+    '2028-03-01': 'Closed',
+  });
+  expect(existing['2028-01-01']).toBe('New Year');
+});
+
+test('invalid or over-limit closure ranges are rejected in full', () => {
+  expect(addClosureRange({}, '2027-07-02', '2027-07-01', 'Closed')).toBe(
+    'invalid',
+  );
+  expect(addClosureRange({}, '2027-02-30', '2027-03-01', 'Closed')).toBe(
+    'invalid',
+  );
+  expect(addClosureRange({}, '2027-01-01', '2027-01-02', ' ')).toBe('invalid');
+  expect(addClosureRange({}, '2027-01-01', '2027-05-01', 'Closed')).toBe(
+    'too-many-closures',
+  );
+  const full = addClosureRange({}, '2027-01-01', '2027-04-30', 'Closed');
+  expect(typeof full).toBe('object');
+  if (typeof full === 'string') throw new Error('Expected 120 closure days.');
+  expect(Object.keys(full)).toHaveLength(120);
+  expect(addClosureRange(full, '2027-04-30', '2027-05-01', 'Closed')).toBe(
+    'too-many-closures',
+  );
+  expect(addClosureRange(full, '2027-04-30', '2027-04-30', 'Last day')).toEqual(
+    { ...full, '2027-04-30': 'Last day' },
+  );
+});
+
+test('contiguous custom closure dates group into editable ranges', () => {
+  expect(
+    closureRanges({
+      '2028-01-02': 'Winter break',
+      '2027-12-31': 'Winter break',
+      '2028-01-01': 'Winter break',
+      '2028-01-04': 'Winter break',
+      '2028-01-05': 'Training',
+    }),
+  ).toEqual([
+    { startDate: '2027-12-31', endDate: '2028-01-02', name: 'Winter break' },
+    { startDate: '2028-01-04', endDate: '2028-01-04', name: 'Winter break' },
+    { startDate: '2028-01-05', endDate: '2028-01-05', name: 'Training' },
+  ]);
+});
+
+test('custom holiday options repeat annually without automatically closing school', () => {
+  const customHolidays = {
+    '07-05': 'School anniversary',
+    '01-01': 'New year closure',
+  };
+  for (const year of [2027, 2028]) {
+    const options = holidayOptions(year, customHolidays);
+    expect(options.filter(({ day }) => day === `${year}-01-01`)).toEqual([
+      {
+        day: `${year}-01-01`,
+        name: ['New year closure', 'New year closure'],
+        customDate: '01-01',
+      },
+    ]);
+    expect(options.find(({ day }) => day === `${year}-07-05`)?.name).toEqual([
+      'School anniversary',
+      'School anniversary',
+    ]);
+  }
+  const parsed = parseSchoolCalendar({
+    customHolidays,
+    closures: {},
+    holidayPrograms: {},
+  });
+  expect(parsed.customHolidays).toEqual(customHolidays);
+  expect(scheduleOn(parsed, '2027-07-05').kind).toBe('regular');
+  expect(calendarKey(parsed)).not.toBe(
+    calendarKey({ closures: {}, holidayPrograms: {} }),
+  );
+  expect(
+    calendarProblem({ ...parsed, customHolidays: { '02-30': 'Invalid' } }),
+  ).toBe('custom-holiday-invalid');
+  expect(
+    calendarProblem({ ...parsed, customHolidays: { '02-29': 'Leap day' } }),
+  ).toBeUndefined();
+  expect(
+    parseSchoolCalendar({
+      customHolidays: { '02-30': 'Invalid', '02-29': 'Leap day', '07-01': '' },
+    }).customHolidays,
+  ).toEqual({ '02-29': 'Leap day' });
 });
 
 const weekends = {

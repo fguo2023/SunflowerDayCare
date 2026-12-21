@@ -6,6 +6,8 @@ import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
 import { canConfirmPickup, type DemoAttendance } from './demoAttendance';
+import { ProgramBadge } from './ProgramBadge';
+import type { EnrollmentMap } from './studentPrograms';
 
 type AttendanceChild = { id: string; name: string; classroom: string };
 
@@ -51,7 +53,10 @@ export function AttendancePanel({
   today,
   onResetToday,
   onArchiveAndResetToday,
+  programs,
 }: {
+  /** Enrollments for the program badge; no badge while undefined. */
+  programs?: EnrollmentMap;
   roster: AttendanceChild[];
   records: DemoAttendance;
   onClockIn: (childId: string) => void;
@@ -73,9 +78,8 @@ export function AttendancePanel({
     <section
       className="panel attendance-panel"
       id="attendance"
-      aria-labelledby="attendance-heading"
+      aria-label={t('Attendance', '出勤')}
     >
-      <h2 id="attendance-heading">{t('Attendance', '出勤')}</h2>
       {onArchiveAndResetToday && (
         <AttendanceResetAction onReset={onArchiveAndResetToday} />
       )}
@@ -92,7 +96,10 @@ export function AttendancePanel({
           return (
             <li className="attendance-row" key={child.id}>
               <div className="attendance-child">
-                <h3>{child.name}</h3>
+                <h3>
+                  {child.name}
+                  <ProgramBadge programs={programs} studentId={child.id} />
+                </h3>
                 {child.classroom && (
                   <p className="pickup-status">{child.classroom}</p>
                 )}

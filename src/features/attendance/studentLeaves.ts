@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDocsFromServer,
   onSnapshot,
   query,
   runTransaction,
@@ -8,6 +9,8 @@ import {
   where,
   type DocumentReference,
 } from 'firebase/firestore';
+import { writeManagementActivity } from '../admin/managementActivity';
+import { schoolDayAt } from '../pickup/schoolPickupTime';
 
 /** A leave as the display sees it: no reason, no author. */
 export type LeaveRange = {
@@ -24,6 +27,20 @@ export const maxLeaveReasonLength = 200;
 /** The rules accept leave that starts up to 60 days back and ends within a year. */
 export const leavePastDays = 60;
 export const leaveFutureDays = 365;
+/**
+ * The owner's retention policy: leave is kept for a year after its last
+ * day; then an administrator deletes it by hand. The rules check the same.
+ */
+export const leaveRetentionYears = 1;
+
+/** The latest last day of leave that may be deleted today. */
+export function leaveRetentionCutoff(today: string) {
+  return `${Number(today.slice(0, 4)) - leaveRetentionYears}${today.slice(4)}`;
+}
+
+export function leaveRetentionExpired(leave: LeaveRange, today: string) {
+  return leave.endDate <= leaveRetentionCutoff(today);
+}
 
 const dayPattern = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
@@ -196,5 +213,53 @@ export async function cancelStudentLeave(
   await runTransaction(school.firestore, async (transaction) => {
     transaction.delete(doc(school, 'studentLeaves', leaveId));
     transaction.delete(doc(school, 'displayLeaves', leaveId));
+  });
+}
+
+/** Staff only: leave whose retention year has passed, read from the server. */
+export async function loadExpiredLeaves(
+  school: DocumentReference,
+  today: string,
+) {
+  const snapshot = await getDocsFromServer(
+    query(
+      collection(school, 'studentLeaves'),
+      where('endDate', '<=', leaveRetentionCutoff(today)),
+    ),
+  );
+  return sortLeaves(
+    snapshot.docs.flatMap((entry) => {
+      const range = parseRange(entry.id, entry.data());
+      return range ? [range] : [];
+    }),
+  );
+}
+
+/**
+ * Administrator only: deletes one expired leave and its display copy, with
+ * an activity entry naming its dates and student. Never queued offline.
+ */
+export async function deleteExpiredLeave(
+  school: DocumentReference,
+  actorUid: string,
+  leaveId: string,
+  studentName?: string,
+) {
+  const leaveRef = doc(school, 'studentLeaves', leaveId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const data = (await transaction.get(leaveRef)).data();
+    const leave = data && parseRange(leaveId, data);
+    if (!leave) throw new Error('The leave is missing.');
+    if (!leaveRetentionExpired(leave, schoolDayAt(Date.now())))
+      throw new Error('This leave is still within the retention period.');
+    transaction.delete(leaveRef);
+    transaction.delete(doc(school, 'displayLeaves', leaveId));
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'student-leave-deleted',
+      subjectId: leaveId,
+      name: `${leave.startDate} – ${leave.endDate}`,
+      relatedId: leave.studentId,
+      ...(studentName ? { relatedName: studentName } : {}),
+    });
   });
 }

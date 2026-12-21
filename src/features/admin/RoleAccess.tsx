@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useLocale } from '../../app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../app/previewAccess';
-import { printRoleAccessGuide, roleQrSource } from './RoleAccessGuide';
+import { printRoleAccessGuide, roleQrSource, roleUrl } from './RoleAccessGuide';
 
 const qrEntries = [
   {
@@ -17,7 +17,14 @@ const qrEntries = [
   },
 ] as const;
 
-export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
+export function RoleAccess({
+  initialOrigin,
+  schoolId,
+}: {
+  initialOrigin: string;
+  /** The school the links open; printed links and QR codes carry it. */
+  schoolId?: string;
+}) {
   const { t, locale, localize } = useLocale();
   const [address, setAddress] = useState(initialOrigin);
   const [printing, setPrinting] = useState(false);
@@ -68,7 +75,7 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
             if (!origin || printing) return;
             setPrinting(true);
             setPrintFailed(false);
-            void printRoleAccessGuide(origin, locale)
+            void printRoleAccessGuide(origin, locale, schoolId)
               .catch(() => setPrintFailed(true))
               .finally(() => setPrinting(false));
           }}
@@ -94,7 +101,7 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
       </div>
       <div className="role-access-grid">
         {qrEntries.map(({ path, title, open }) => {
-          const url = origin ? new URL(path, origin).href : null;
+          const url = origin ? roleUrl(path, origin, schoolId) : null;
           return (
             <section className="role-access-card" key={path}>
               <h3>{localize(title)}</h3>
@@ -112,7 +119,10 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
                   </a>
                 </>
               )}
-              <Link className="secondary-button settings-link" to={path}>
+              <Link
+                className="secondary-button settings-link"
+                to={schoolId ? `${path}?school=${schoolId}` : path}
+              >
                 {localize(open)}
               </Link>
             </section>
@@ -129,12 +139,15 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
           {origin && (
             <a
               className="role-access-url"
-              href={new URL('/display', origin).href}
+              href={roleUrl('/display', origin, schoolId)}
             >
-              {new URL('/display', origin).href}
+              {roleUrl('/display', origin, schoolId)}
             </a>
           )}
-          <Link className="secondary-button settings-link" to="/display">
+          <Link
+            className="secondary-button settings-link"
+            to={schoolId ? `/display?school=${schoolId}` : '/display'}
+          >
             {t('Open TV display', '打开电视显示屏')}
           </Link>
         </section>

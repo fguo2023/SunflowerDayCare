@@ -1,20 +1,22 @@
 import { useLocale } from '../../app/locale';
 import type { ReactNode } from 'react';
 
-export type AdminTool = 'settings' | 'access' | 'manual';
+export type AdminTool = 'access' | 'manual';
 
 export function AdminTools({
   active,
   onChange,
   signOutButton,
+  schoolOpen = true,
 }: {
   active?: AdminTool;
   onChange: (tool: AdminTool) => void;
   signOutButton?: ReactNode;
+  /** Role links belong to a school: hidden until one is chosen. */
+  schoolOpen?: boolean;
 }) {
   const { t } = useLocale();
   const tools = [
-    { id: 'settings', label: t('School settings', '园所设置') },
     { id: 'access', label: t('Print role links', '打印各端入口') },
     { id: 'manual', label: t('Guide', '使用手册') },
   ] as const;
@@ -26,11 +28,11 @@ export function AdminTools({
       aria-label={
         signOutButton
           ? t('Account and help', '账号与帮助')
-          : t('School settings and tools', '园所设置与工具')
+          : t('Printing and help', '打印与帮助')
       }
     >
       {tools
-        .filter(({ id }) => !signOutButton || id !== 'settings')
+        .filter(({ id }) => schoolOpen || id !== 'access')
         .map(({ id, label }) => (
           <button
             key={id}
@@ -48,11 +50,11 @@ export function AdminTools({
 }
 
 export function AdminSchoolSelector({
-  school,
+  schools,
   selected,
   onChange,
 }: {
-  school: { id: string; name: string };
+  schools: readonly { id: string; name: string; deleting?: boolean }[];
   selected: string;
   onChange: (id: string) => void;
 }) {
@@ -64,8 +66,18 @@ export function AdminSchoolSelector({
         value={selected}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">{t('No school selected', '不选择园所')}</option>
-        <option value={school.id}>{school.name}</option>
+        {/* Choosing no school opens the Add school form. */}
+        <option value="">{t('Add school', '添加园所')}</option>
+        {schools.map(({ id, name, deleting }) => (
+          <option key={id} value={id}>
+            {deleting
+              ? t(
+                  `${name || id} (deletion unfinished)`,
+                  `${name || id}（删除未完成）`,
+                )
+              : name || t('Unnamed school', '未命名园所')}
+          </option>
+        ))}
       </select>
     </label>
   );

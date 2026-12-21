@@ -8,6 +8,7 @@ import {
 import {
   doc,
   getDoc,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -17,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { saveSchoolCalendar } from '../../src/features/admin/schoolOpeningTime';
+import { writeManagementActivity } from '../../src/features/admin/managementActivity';
 import { saveSchoolName } from '../../src/features/admin/schoolName';
 import {
   BeforeClosingError,
@@ -197,12 +199,109 @@ test('only an admin saves closure days and programs, with an activity record', a
   );
 });
 
+test('custom annual holidays are saved only by the school admin and validated by rules', async () => {
+  const presets = { '02-29': 'Leap day', '07-05': 'School anniversary' };
+  const calendar = {
+    closures: {},
+    holidayPrograms: {},
+    customHolidays: presets,
+  };
+  await assertFails(
+    saveSchoolCalendar(schoolFor('TEACHER'), 'TEACHER', calendar),
+  );
+  await assertFails(
+    saveSchoolCalendar(schoolFor('OUTSIDER'), 'OUTSIDER', calendar),
+  );
+  await assertSucceeds(
+    saveSchoolCalendar(schoolFor('ADMIN'), 'ADMIN', calendar),
+  );
+  const opening = doc(schoolFor('ADMIN'), 'settings', 'opening');
+  expect((await getDoc(opening)).data()?.customHolidays).toEqual(presets);
+  expect((await getDoc(opening)).data()?.closures).toEqual({});
+
+  await assertFails(
+    updateDoc(opening, { customHolidays: { '08-01': 'No audit' } }),
+  );
+  const school = schoolFor('ADMIN');
+  const invalidWrite = (customHolidays: unknown) =>
+    runTransaction(school.firestore, async (transaction) => {
+      transaction.update(doc(school, 'settings', 'opening'), {
+        customHolidays,
+      });
+      writeManagementActivity(transaction, school, 'ADMIN', {
+        kind: 'school-calendar-saved',
+        subjectId: 'opening',
+      });
+    });
+  await assertFails(invalidWrite({ '02-30': 'Impossible date' }));
+  await assertFails(invalidWrite({ '04-31': 'Impossible date' }));
+  await assertFails(invalidWrite({ '07-05': '' }));
+  await assertFails(invalidWrite({ '07-05': ' '.repeat(4) }));
+  await assertFails(invalidWrite({ '07-05': 'x'.repeat(41) }));
+  await assertFails(invalidWrite({ '07-05': 123 }));
+  await assertFails(invalidWrite(['Wrong type']));
+  const full = Object.fromEntries(
+    Array.from({ length: 16 }, (_, index) => [
+      `01-${String(index + 1).padStart(2, '0')}`,
+      'Closed',
+    ]),
+  );
+  await assertFails(invalidWrite({ ...full, '02-01': 'Too many' }));
+  await assertSucceeds(invalidWrite(full));
+  expect((await getDoc(opening)).data()?.customHolidays).toEqual(full);
+
+  // Saving only the class programs must retain the separately managed presets.
+  await assertSucceeds(
+    saveSchoolCalendar(
+      school,
+      'ADMIN',
+      {
+        closures: {},
+        holidayPrograms: {
+          camp: {
+            name: 'Camp',
+            startDate: '2030-06-01',
+            endDate: '2030-06-02',
+            openingTime: '09:00',
+            closingTime: '15:00',
+          },
+        },
+      },
+      'programs',
+    ),
+  );
+  expect((await getDoc(opening)).data()?.customHolidays).toEqual(full);
+});
+
 test('teachers cannot check in on a closure day; an admin still can', async () => {
   await setHours({ closures: { [day]: 'Sample closure' } });
   await assertFails(teacherCheckIn());
   await assertSucceeds(
     saveAttendance(schoolFor('ADMIN'), day, 'kid-a', 'in', undefined, 'ADMIN'),
   );
+});
+
+test('on a closure day a teacher checks in only listed students, within regular hours', async () => {
+  const listKidA = () =>
+    asOwner((school) =>
+      setDoc(doc(school, 'programEnrollments', `${day}_kid-a`), {
+        day,
+        studentId: 'kid-a',
+        addedBy: 'ADMIN',
+        addedAt: new Date(),
+      }),
+    );
+  // Listed, but the regular hours are over (they end at 00:01).
+  await setHours({
+    openingTime: '00:00',
+    closingTime: '00:01',
+    closures: { [day]: 'Sample holiday' },
+  });
+  await listKidA();
+  await assertFails(teacherCheckIn());
+  // Listed and within the regular hours.
+  await setHours({ closures: { [day]: 'Sample holiday' } });
+  await assertSucceeds(teacherCheckIn());
 });
 
 test('a holiday program’s hours decide teacher check-in today', async () => {

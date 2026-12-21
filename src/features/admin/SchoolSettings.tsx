@@ -77,12 +77,48 @@ export function SchoolSettings({
 
   return (
     <section
-      className="panel school-settings"
+      className="panel school-settings school-address-card"
       id="school-settings"
       aria-labelledby="school-settings-heading"
     >
-      <h2 id="school-settings-heading">{t('School settings', '园所设置')}</h2>
-      <h3>{t('Daycare pickup address', '园所接领地址')}</h3>
+      <header className="school-address-header">
+        <h2 id="school-settings-heading">{t('School address', '园所地址')}</h2>
+        {!editing && (
+          <div className="school-settings-actions">
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={saving || confirmingDelete}
+              onClick={() => {
+                setDraft(pickupAddressFields(location));
+                setLatitude(location.coordinates?.latitude.toString() ?? '');
+                setLongitude(location.coordinates?.longitude.toString() ?? '');
+                setMapConfirmed(location.mapConfirmed === true);
+                setEditing(true);
+                setConfirmingSave(false);
+                setFeedback(null);
+              }}
+            >
+              {location.address
+                ? t('Edit address', '更改地址')
+                : t('Add address', '填写地址')}
+            </button>
+            {location.address && (
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={saving || confirmingDelete}
+                onClick={() => {
+                  setConfirmingDelete(true);
+                  setFeedback(null);
+                }}
+              >
+                {t('Delete address', '删除地址')}
+              </button>
+            )}
+          </div>
+        )}
+      </header>
       {editing ? (
         <form
           className="school-settings"
@@ -132,12 +168,6 @@ export function SchoolSettings({
             }
           }}
         >
-          <p className="pickup-status">
-            {t(
-              'You can skip this or save an unverified address.',
-              '可以稍后填写，也可以先保存未核对的地址。',
-            )}
-          </p>
           <div className="school-address-fields">
             {fields.map(({ field, label, autoComplete }) => (
               <label key={field} className="family-field">
@@ -163,13 +193,7 @@ export function SchoolSettings({
             ))}
           </div>
           {address && (
-            <div>
-              <p className="pickup-status">
-                {t(
-                  'Opening Google Maps sends this address to Google.',
-                  '打开 Google Maps 会将此地址发送给 Google。',
-                )}
-              </p>
+            <div className="school-address-map">
               <a
                 href={pickupMapUrl({ address }, 'search')}
                 target="_blank"
@@ -181,8 +205,8 @@ export function SchoolSettings({
           )}
           <p className="pickup-status">
             {t(
-              'Optional: after checking the address in Google Maps, copy its latitude and longitude here. The app does not verify them automatically.',
-              '可选：在 Google Maps 核对地址后，将纬度和经度复制到此处。应用不会自动核对。',
+              'Optional: copy the coordinates after checking the address in Google Maps.',
+              '可选：在 Google Maps 核对地址后复制经纬度。',
             )}
           </p>
           <div className="school-coordinate-fields">
@@ -344,37 +368,30 @@ export function SchoolSettings({
         <>
           {location.address ? (
             <>
-              <address className="school-address">{location.address}</address>
-              <p className="pickup-status">
-                {location.mapConfirmed
-                  ? t('Map checked by an administrator', '管理员已在地图上核对')
-                  : t('Address unverified', '地址未核对')}
-              </p>
+              <div className="school-address-details">
+                <address className="school-address">{location.address}</address>
+                <a
+                  href={pickupMapUrl(
+                    location.mapConfirmed
+                      ? location
+                      : { address: location.address },
+                    'search',
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('View in Google Maps', '在 Google Maps 查看')}
+                </a>
+              </div>
               {location.mapConfirmed && location.coordinates && (
-                <p>
+                <p className="pickup-status school-address-coordinates">
+                  {t('Map checked by an administrator', '管理员已在地图上核对')}
+                  {' · '}
                   {t('Latitude', '纬度')}: {location.coordinates.latitude}
                   {' · '}
                   {t('Longitude', '经度')}: {location.coordinates.longitude}
                 </p>
               )}
-              <p className="pickup-status">
-                {t(
-                  'Opening Google Maps sends this address or its coordinates to Google.',
-                  '打开 Google Maps 会将此地址或坐标发送给 Google。',
-                )}
-              </p>
-              <a
-                href={pickupMapUrl(
-                  location.mapConfirmed
-                    ? location
-                    : { address: location.address },
-                  'search',
-                )}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('View in Google Maps', '在 Google Maps 查看')}
-              </a>
             </>
           ) : (
             <p className="pickup-status">
@@ -403,37 +420,6 @@ export function SchoolSettings({
                 '无法确认是否删除，请检查当前地址后再重试。',
               )}
             </p>
-          )}
-          <button
-            className="secondary-button"
-            type="button"
-            disabled={saving || confirmingDelete}
-            onClick={() => {
-              setDraft(pickupAddressFields(location));
-              setLatitude(location.coordinates?.latitude.toString() ?? '');
-              setLongitude(location.coordinates?.longitude.toString() ?? '');
-              setMapConfirmed(location.mapConfirmed === true);
-              setEditing(true);
-              setConfirmingSave(false);
-              setFeedback(null);
-            }}
-          >
-            {location.address
-              ? t('Edit address', '更改地址')
-              : t('Add address', '填写地址')}
-          </button>
-          {location.address && !confirmingDelete && (
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={saving}
-              onClick={() => {
-                setConfirmingDelete(true);
-                setFeedback(null);
-              }}
-            >
-              {t('Delete address', '删除地址')}
-            </button>
           )}
           {location.address && confirmingDelete && (
             <div>

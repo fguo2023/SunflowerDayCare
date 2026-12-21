@@ -1,15 +1,22 @@
-import { useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { validSchoolHours, type SchoolHours } from './openingTime';
 import {
+  addClosureRange,
   calendarProblem,
+  closureRanges,
   commonHolidays,
+  daysBetween,
   defaultWeekendDays,
   holidayDays,
+  holidayOptions,
   isCalendarDay,
+  isHolidayMonthDay,
   programKind,
+  maxCustomHolidays,
   maxProgramNameLength,
   type CalendarProblem,
+  type ClosureRange,
   type HolidayProgram,
   type SchoolCalendar,
 } from './schoolCalendar';
@@ -27,6 +34,14 @@ function useProblemText() {
       'too-many-closures': t(
         'Up to 120 closure days can be saved.',
         '最多可保存 120 个闭园日。',
+      ),
+      'custom-holiday-invalid': t(
+        'Enter a valid month, day and holiday name.',
+        '请选择有效的月份、日期并填写假日名称。',
+      ),
+      'too-many-custom-holidays': t(
+        `Up to ${maxCustomHolidays} custom common holidays can be saved.`,
+        `最多可保存 ${maxCustomHolidays} 个自定义常见假日。`,
       ),
       'program-invalid': t(
         'Check the name, dates and hours: the end date cannot be before the start date, and closing must be later than opening.',
@@ -81,22 +96,81 @@ export function ClosureDaysSettings({
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
   const [draft, setDraft] = useState<Record<string, string>>();
-  const [customDay, setCustomDay] = useState('');
+  const [holidayDraft, setHolidayDraft] = useState<Record<string, string>>();
+  const [holidayEditor, setHolidayEditor] = useState<{
+    original?: string;
+    month: string;
+    day: string;
+    name: string;
+  }>();
+  const [editingRange, setEditingRange] = useState<ClosureRange>();
+  const [customStartDay, setCustomStartDay] = useState('');
+  const [customEndDay, setCustomEndDay] = useState('');
   const [customName, setCustomName] = useState('');
+  const rangeStartInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<
-    CalendarProblem | 'failed' | 'saving' | 'saved' | 'custom-invalid'
+    | CalendarProblem
+    | 'failed'
+    | 'saving'
+    | 'saved'
+    | 'custom-invalid'
+    | 'holiday-duplicate'
   >();
   const closures = draft ?? calendar.closures;
-  const presets = commonHolidays(year);
-  const presetDays = new Set<string>(presets.map(({ day }) => day));
-  const custom = Object.entries(closures)
-    .filter(([day]) => day.startsWith(`${year}-`) && !presetDays.has(day))
-    .sort(([a], [b]) => a.localeCompare(b));
+  const customHolidays = holidayDraft ?? calendar.customHolidays ?? {};
+  // Only holidays from today on are offered; ones already past are left out.
+  const presets = holidayOptions(year, customHolidays).filter(
+    ({ day }) => day >= today,
+  );
+  const standardPresets = presets.filter(({ customDate }) => !customDate);
+  const recurringPresets = presets.filter(({ customDate }) => customDate);
+  const knownPresets = [thisYear, thisYear + 1].flatMap((value) => [
+    ...commonHolidays(value),
+    ...holidayOptions(value, customHolidays),
+  ]);
+  const visibleClosures = Object.fromEntries(
+    Object.entries(closures).filter(
+      ([day]) => day >= `${thisYear}-01-01` && day <= `${thisYear + 1}-12-31`,
+    ),
+  );
+  const custom = closureRanges(visibleClosures).filter(
+    ({ startDate, endDate, name }) =>
+      startDate <= `${year}-12-31` &&
+      endDate >= `${year}-01-01` &&
+      (startDate !== endDate ||
+        !knownPresets.some(
+          (preset) =>
+            preset.day === startDate &&
+            preset.name.some((presetName) => presetName === name),
+        )),
+  );
   const busy = status === 'saving';
+  const dirty = draft !== undefined || holidayDraft !== undefined;
 
   function change(next: Record<string, string>) {
     setDraft(next);
     setStatus(undefined);
+  }
+
+  function clearRangeEditor() {
+    setEditingRange(undefined);
+    setCustomStartDay('');
+    setCustomEndDay('');
+    setCustomName('');
+  }
+
+  function removeRange(range: ClosureRange) {
+    const next = { ...closures };
+    for (const day of daysBetween(range.startDate, range.endDate))
+      delete next[day];
+    return next;
+  }
+
+  function formatDay(day: string, includeYear = false) {
+    const date = dayFormats[locale].format(new Date(`${day}T00:00:00Z`));
+    return includeYear
+      ? t(`${date}, ${day.slice(0, 4)}`, `${day.slice(0, 4)}年${date}`)
+      : date;
   }
 
   return (
@@ -107,8 +181,8 @@ export function ClosureDaysSettings({
       <h2 id="closure-days-heading">{t('Closure days', '假期（闭园日）')}</h2>
       <p className="pickup-status">
         {t(
-          'The school is closed on these days: nobody shows as absent, teachers cannot check in, and parents get no closing reminder. Winter and summer programs are set under Programs above.',
-          '这些日子不开园：学员不显示缺席，教师不能签到，家长也不会收到关园提醒。寒暑假的假期班请在上方「班型」中设定。',
+          'The regular program is closed on these days and parents get no closing reminder. Students who still come can be added for the day in the weekend / holiday attendance list below the attendance list (from all regular and weekend students): only they show that day, teachers can check in only them, during the regular hours. With nobody added, nobody shows as absent. Winter and summer programs are set under Programs above.',
+          '这些日子常规班不开园，家长也不会收到关园提醒。仍要来的学员可在出勤页下方的「周末班 / 假期班出勤名单」中按日添加（可从常规班、周末班全部学员中选）：当天只显示这些学员，教师也只能为他们签到，按常规开关园时间。没有添加学员时，没有人显示缺席。寒暑假的假期班请在上方「班型」中设定。',
         )}
       </p>
       <label className="family-field school-calendar-year">
@@ -116,7 +190,11 @@ export function ClosureDaysSettings({
         <select
           value={year}
           disabled={busy}
-          onChange={(event) => setYear(Number(event.currentTarget.value))}
+          onChange={(event) => {
+            setYear(Number(event.currentTarget.value));
+            clearRangeEditor();
+            setStatus(undefined);
+          }}
         >
           {[thisYear, thisYear + 1].map((value) => (
             <option key={value} value={value}>
@@ -127,64 +205,332 @@ export function ClosureDaysSettings({
       </label>
       <fieldset className="school-calendar-presets" disabled={busy}>
         <legend>{t('Common holidays', '常见假日')}</legend>
-        {presets.map(({ day, name }) => (
-          <label key={day} className="school-calendar-check">
-            <input
-              type="checkbox"
-              checked={day in closures}
-              onChange={(event) => {
-                const next = { ...closures };
-                if (event.currentTarget.checked)
-                  next[day] = t(name[0], name[1]);
-                else delete next[day];
-                change(next);
-              }}
-            />
-            <span>{t(name[0], name[1])}</span>
-            <time dateTime={day}>
-              {dayFormats[locale].format(new Date(`${day}T00:00:00Z`))}
-            </time>
-          </label>
-        ))}
+        {presets.length === 0 && (
+          <p className="pickup-status">
+            {t(
+              'The common holidays of this year are past. Choose next year above.',
+              '本年的常见假日都已过去，请在上方选择下一年。',
+            )}
+          </p>
+        )}
+        {[...standardPresets, ...recurringPresets].map(
+          ({ day, name, customDate }, index) => (
+            <Fragment key={day}>
+              {customDate && index === standardPresets.length && (
+                <h3 className="school-calendar-preset-heading">
+                  {t('Custom common holidays', '自定义常见假日')}
+                </h3>
+              )}
+              <div className="school-calendar-option">
+                <label className="school-calendar-check">
+                  <input
+                    type="checkbox"
+                    disabled={!isCalendarDay(day)}
+                    checked={day in closures}
+                    onChange={(event) => {
+                      const next = { ...closures };
+                      if (event.currentTarget.checked)
+                        next[day] = t(name[0], name[1]);
+                      else delete next[day];
+                      change(next);
+                    }}
+                  />
+                  <span>{t(name[0], name[1])}</span>
+                  <time dateTime={isCalendarDay(day) ? day : customDate}>
+                    {isCalendarDay(day)
+                      ? formatDay(day)
+                      : t(
+                          'Feb 29 (no date this year)',
+                          '2月29日（本年无此日）',
+                        )}
+                  </time>
+                </label>
+                {customDate && (
+                  <div className="school-calendar-option-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={busy}
+                      onClick={() => {
+                        const [month, date] = customDate.split('-');
+                        setHolidayEditor({
+                          original: customDate,
+                          month,
+                          day: date,
+                          name: name[0],
+                        });
+                        setStatus(undefined);
+                      }}
+                    >
+                      {t('Edit', '更改')}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={busy}
+                      onClick={() => {
+                        const next = { ...customHolidays };
+                        delete next[customDate];
+                        setHolidayDraft(next);
+                        if (holidayEditor?.original === customDate)
+                          setHolidayEditor(undefined);
+                        setStatus(undefined);
+                      }}
+                    >
+                      {t('Remove', '移除')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </Fragment>
+          ),
+        )}
       </fieldset>
+      {holidayEditor ? (
+        <div className="school-calendar-holiday-editor">
+          <h3>
+            {holidayEditor.original
+              ? t('Edit common holiday', '更改常见假日')
+              : t('Add common holiday', '添加常见假日')}
+          </h3>
+          <div className="school-calendar-add">
+            <label className="family-field">
+              {t('Month', '月份')}
+              <select
+                value={holidayEditor.month}
+                disabled={busy}
+                onChange={(event) =>
+                  setHolidayEditor({
+                    ...holidayEditor,
+                    month: event.currentTarget.value,
+                  })
+                }
+              >
+                <option value="">{t('Select', '请选择')}</option>
+                {Array.from({ length: 12 }, (_, index) =>
+                  String(index + 1).padStart(2, '0'),
+                ).map((month) => (
+                  <option key={month} value={month}>
+                    {month}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="family-field">
+              {t('Day', '日期')}
+              <select
+                value={holidayEditor.day}
+                disabled={busy}
+                onChange={(event) =>
+                  setHolidayEditor({
+                    ...holidayEditor,
+                    day: event.currentTarget.value,
+                  })
+                }
+              >
+                <option value="">{t('Select', '请选择')}</option>
+                {Array.from({ length: 31 }, (_, index) =>
+                  String(index + 1).padStart(2, '0'),
+                ).map((day) => (
+                  <option key={day} value={day}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="family-field">
+              {t('Name', '名称')}
+              <input
+                value={holidayEditor.name}
+                maxLength={maxProgramNameLength}
+                disabled={busy}
+                onChange={(event) =>
+                  setHolidayEditor({
+                    ...holidayEditor,
+                    name: event.currentTarget.value,
+                  })
+                }
+              />
+            </label>
+            <div className="school-settings-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={busy}
+                onClick={() => {
+                  const monthDay = `${holidayEditor.month}-${holidayEditor.day}`;
+                  const name = holidayEditor.name.trim();
+                  if (
+                    !isHolidayMonthDay(monthDay) ||
+                    !name ||
+                    name.length > maxProgramNameLength
+                  ) {
+                    setStatus('custom-holiday-invalid');
+                    return;
+                  }
+                  if (
+                    monthDay !== holidayEditor.original &&
+                    monthDay in customHolidays
+                  ) {
+                    setStatus('holiday-duplicate');
+                    return;
+                  }
+                  const next = { ...customHolidays };
+                  if (holidayEditor.original)
+                    delete next[holidayEditor.original];
+                  next[monthDay] = name;
+                  if (Object.keys(next).length > maxCustomHolidays) {
+                    setStatus('too-many-custom-holidays');
+                    return;
+                  }
+                  setHolidayDraft(next);
+                  setHolidayEditor(undefined);
+                  setStatus(undefined);
+                }}
+              >
+                {holidayEditor.original
+                  ? t('Confirm changes', '确认更改')
+                  : t('Add', '添加')}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={busy}
+                onClick={() => {
+                  setHolidayEditor(undefined);
+                  setStatus(undefined);
+                }}
+              >
+                {t('Cancel', '取消')}
+              </button>
+            </div>
+          </div>
+          <p className="pickup-status">
+            {t(
+              'The date repeats each year. Select it in the holiday list for each year you intend to close.',
+              '日期每年重复，在需要闭园的年份勾选该假日。',
+            )}
+          </p>
+          {status === 'holiday-duplicate' && (
+            <p role="alert">
+              {t(
+                'A custom holiday already uses that date. Edit the existing holiday.',
+                '该日期已有自定义常见假日，请更改原有选项。',
+              )}
+            </p>
+          )}
+          {(status === 'custom-holiday-invalid' ||
+            status === 'too-many-custom-holidays') && (
+            <p role="alert">{problemText(status)}</p>
+          )}
+        </div>
+      ) : (
+        <div className="school-settings-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={busy}
+            onClick={() => {
+              setHolidayEditor({ month: '', day: '', name: '' });
+              setStatus(undefined);
+            }}
+          >
+            {t('Add common holiday', '添加常见假日')}
+          </button>
+        </div>
+      )}
       <div className="school-calendar-custom">
         <h3>{t('Other closure days', '其他闭园日')}</h3>
         {custom.length === 0 ? (
           <p className="pickup-status">{t('None this year.', '今年暂无。')}</p>
         ) : (
-          <ul className="school-calendar-list">
-            {custom.map(([day, name]) => (
-              <li key={day}>
-                <time dateTime={day}>
-                  {dayFormats[locale].format(new Date(`${day}T00:00:00Z`))}
-                </time>
-                <span>{name}</span>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    const next = { ...closures };
-                    delete next[day];
-                    change(next);
-                  }}
-                >
-                  {t('Remove', '移除')}
-                </button>
-              </li>
+          <div className="school-calendar-presets school-calendar-ranges">
+            {custom.map((range) => (
+              <div className="school-calendar-range" key={range.startDate}>
+                <span>{range.name}</span>
+                <div className="school-calendar-range-dates">
+                  <time dateTime={range.startDate}>
+                    {formatDay(
+                      range.startDate,
+                      range.startDate.slice(0, 4) !== range.endDate.slice(0, 4),
+                    )}
+                  </time>
+                  {range.endDate !== range.startDate && (
+                    <time dateTime={range.endDate}>
+                      {t('to ', '至 ')}
+                      {formatDay(
+                        range.endDate,
+                        range.startDate.slice(0, 4) !==
+                          range.endDate.slice(0, 4),
+                      )}
+                    </time>
+                  )}
+                </div>
+                <div className="school-calendar-option-actions">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setEditingRange(range);
+                      setCustomStartDay(range.startDate);
+                      setCustomEndDay(range.endDate);
+                      setCustomName(range.name);
+                      setStatus(undefined);
+                      rangeStartInput.current?.focus();
+                    }}
+                  >
+                    {t('Edit', '更改')}
+                  </button>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      change(removeRange(range));
+                      if (editingRange?.startDate === range.startDate)
+                        clearRangeEditor();
+                    }}
+                  >
+                    {t('Remove', '移除')}
+                  </button>
+                </div>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
         <div className="school-calendar-add">
           <label className="family-field">
-            {t('Date', '日期')}
+            {t('From', '从')}
+            <input
+              ref={rangeStartInput}
+              type="date"
+              value={customStartDay}
+              min={`${editingRange ? thisYear : year}-01-01`}
+              max={`${editingRange ? thisYear + 1 : year}-12-31`}
+              disabled={busy}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setCustomStartDay(value);
+                setCustomEndDay((current) =>
+                  !value || !current || current < value ? value : current,
+                );
+                setStatus(undefined);
+              }}
+            />
+          </label>
+          <label className="family-field">
+            {t('To', '至')}
             <input
               type="date"
-              value={customDay}
-              min={`${year}-01-01`}
-              max={`${year}-12-31`}
+              value={customEndDay}
+              min={customStartDay || `${year}-01-01`}
+              max={`${thisYear + 1}-12-31`}
               disabled={busy}
-              onChange={(event) => setCustomDay(event.currentTarget.value)}
+              onChange={(event) => {
+                setCustomEndDay(event.currentTarget.value);
+                setStatus(undefined);
+              }}
             />
           </label>
           <label className="family-field">
@@ -194,7 +540,10 @@ export function ClosureDaysSettings({
               maxLength={maxProgramNameLength}
               placeholder={t('e.g. Staff training', '例如：教师培训')}
               disabled={busy}
-              onChange={(event) => setCustomName(event.currentTarget.value)}
+              onChange={(event) => {
+                setCustomName(event.currentTarget.value);
+                setStatus(undefined);
+              }}
             />
           </label>
           <button
@@ -202,32 +551,66 @@ export function ClosureDaysSettings({
             type="button"
             disabled={busy}
             onClick={() => {
-              const name = customName.trim();
-              if (!isCalendarDay(customDay) || !name) {
+              if (
+                (editingRange
+                  ? customStartDay < `${thisYear}-01-01`
+                  : !customStartDay.startsWith(`${year}-`)) ||
+                customEndDay > `${thisYear + 1}-12-31`
+              ) {
                 setStatus('custom-invalid');
                 return;
               }
-              change({ ...closures, [customDay]: name });
-              setCustomDay('');
-              setCustomName('');
+              const next = addClosureRange(
+                editingRange ? removeRange(editingRange) : closures,
+                customStartDay,
+                customEndDay,
+                customName,
+              );
+              if (typeof next === 'string') {
+                setStatus(next === 'invalid' ? 'custom-invalid' : next);
+                return;
+              }
+              change(next);
+              clearRangeEditor();
             }}
           >
-            {t('Add closure day', '添加闭园日')}
+            {editingRange
+              ? t('Confirm changes', '确认更改')
+              : t('Add closure days', '添加闭园日')}
           </button>
         </div>
+        {editingRange && (
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={busy}
+            onClick={() => {
+              clearRangeEditor();
+              setStatus(undefined);
+            }}
+          >
+            {t('Cancel editing', '取消更改')}
+          </button>
+        )}
         {status === 'custom-invalid' && (
           <p role="alert">
-            {t('Choose a date and enter a name.', '请选择日期并填写名称。')}
+            {t(
+              'Enter a name and valid start and end dates. The end date cannot be before the start date.',
+              '请填写名称和有效的起止日期，结束日期不能早于开始日期。',
+            )}
           </p>
+        )}
+        {status === 'too-many-closures' && (
+          <p role="alert">{problemText(status)}</p>
         )}
       </div>
       <div className="school-settings-actions">
         <button
           className="primary-button"
           type="button"
-          disabled={busy || draft === undefined}
+          disabled={busy || !dirty}
           onClick={async () => {
-            const next = { ...calendar, closures };
+            const next = { ...calendar, closures, customHolidays };
             const problem = calendarProblem(next);
             if (problem) {
               setStatus(problem);
@@ -237,6 +620,7 @@ export function ClosureDaysSettings({
             try {
               await onSave(next);
               setDraft(undefined);
+              setHolidayDraft(undefined);
               setStatus('saved');
             } catch {
               setStatus('failed');
@@ -247,13 +631,16 @@ export function ClosureDaysSettings({
             ? t('Saving…', '正在保存…')
             : t('Save closure days', '保存闭园日')}
         </button>
-        {draft !== undefined && (
+        {dirty && (
           <button
             className="secondary-button"
             type="button"
             disabled={busy}
             onClick={() => {
               setDraft(undefined);
+              setHolidayDraft(undefined);
+              setHolidayEditor(undefined);
+              clearRangeEditor();
               setStatus(undefined);
             }}
           >
@@ -261,7 +648,7 @@ export function ClosureDaysSettings({
           </button>
         )}
       </div>
-      {draft !== undefined && !status && (
+      {dirty && !status && (
         <p className="pickup-status" role="status">
           {t('Changes are not saved yet.', '修改尚未保存。')}
         </p>
@@ -269,6 +656,11 @@ export function ClosureDaysSettings({
       {status &&
         status !== 'saving' &&
         status !== 'saved' &&
+        status !== 'holiday-duplicate' &&
+        (!holidayEditor ||
+          (status !== 'custom-holiday-invalid' &&
+            status !== 'too-many-custom-holidays')) &&
+        status !== 'too-many-closures' &&
         status !== 'custom-invalid' && (
           <p role="alert">{problemText(status)}</p>
         )}
@@ -289,21 +681,28 @@ const blankProgram: ProgramDraft = {
   closingTime: '',
 };
 
+/** Current students in each kind of program; undefined while loading. */
+export type ProgramStudentCounts = { weekend: number; holiday: number };
+
 /** Programs (班型): the regular program and any holiday programs. */
 export function ProgramSettings({
   calendar,
   regularHours,
   today,
   onSave,
+  studentCounts,
 }: {
   calendar: SchoolCalendar;
   regularHours: SchoolHours;
   today: string;
   onSave: SaveCalendar;
+  studentCounts: ProgramStudentCounts | 'failed' | undefined;
 }) {
   const { t, locale } = useLocale();
   const problemText = useProblemText();
   const [editing, setEditing] = useState<ProgramDraft>();
+  // The program waiting for the admin to confirm its removal.
+  const [removing, setRemoving] = useState<string>();
   const [status, setStatus] = useState<
     CalendarProblem | 'failed' | 'saving' | 'saved' | 'removed'
   >();
@@ -374,6 +773,8 @@ export function ProgramSettings({
         {programs.map(([id, program]) => {
           const kind = programKind(program);
           const active = daysOf(id).some(([day]) => day === today);
+          const enrolled =
+            studentCounts === 'failed' ? undefined : studentCounts?.[kind];
           return (
             <li key={id} className="school-program" data-kind={kind}>
               <div>
@@ -408,6 +809,7 @@ export function ProgramSettings({
                   disabled={busy}
                   onClick={() => {
                     setEditing({ ...program, id });
+                    setRemoving(undefined);
                     setStatus(undefined);
                   }}
                 >
@@ -416,16 +818,85 @@ export function ProgramSettings({
                 <button
                   className="secondary-button"
                   type="button"
-                  disabled={busy}
+                  disabled={busy || removing === id}
                   onClick={() => {
-                    const holidayPrograms = { ...calendar.holidayPrograms };
-                    delete holidayPrograms[id];
-                    void save({ ...calendar, holidayPrograms }, 'removed');
+                    setRemoving(id);
+                    setStatus(undefined);
                   }}
                 >
                   {t('Remove', '删除')}
                 </button>
               </div>
+              {removing === id && (
+                <div className="school-program-remove">
+                  {studentCounts === 'failed' ? (
+                    <p role="alert">
+                      {t(
+                        'Could not check the students in this program, so it cannot be removed now. Reload and try again.',
+                        '无法核对该班型的学员，暂时不能删除。请刷新后重试。',
+                      )}
+                    </p>
+                  ) : enrolled === undefined ? (
+                    <p role="status">
+                      {t(
+                        'Checking the students in this program…',
+                        '正在核对该班型的学员…',
+                      )}
+                    </p>
+                  ) : enrolled > 0 ? (
+                    <p role="alert">
+                      {kind === 'weekend'
+                        ? t(
+                            `${enrolled} current student${enrolled === 1 ? ' is' : 's are'} enrolled in the weekend program. A program can be removed only when all its students are inactive or graduated: deactivate or graduate them first, or change their program.`,
+                            `还有 ${enrolled} 名当前学员报读周末班。只有该班型的学员都已停用或毕业才能删除：请先将他们停用或设为毕业，或在「学生名册 → 更改班型」中取消周末班。`,
+                          )
+                        : t(
+                            `${enrolled} current student${enrolled === 1 ? ' comes' : 's come'} to holiday programs only. A program can be removed only when all its students are inactive or graduated: deactivate or graduate them first, or change their program.`,
+                            `还有 ${enrolled} 名当前学员仅上假期班。只有该班型的学员都已停用或毕业才能删除：请先将他们停用或设为毕业，或在「学生名册 → 更改班型」中改为其他班型。`,
+                          )}
+                    </p>
+                  ) : (
+                    <p role="alert">
+                      {t(
+                        `Remove “${program.name}”? Its dates will follow the regular program. This cannot be undone.`,
+                        `确定删除「${program.name}」吗？删除后这些日期将按常规班运行，此操作无法撤销。`,
+                      )}
+                    </p>
+                  )}
+                  <div className="board-links">
+                    {enrolled === 0 && (
+                      <button
+                        className="primary-button delete-school-button"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          const holidayPrograms = {
+                            ...calendar.holidayPrograms,
+                          };
+                          delete holidayPrograms[id];
+                          setRemoving(undefined);
+                          void save(
+                            { ...calendar, holidayPrograms },
+                            'removed',
+                          );
+                        }}
+                      >
+                        {t('Remove program', '确认删除')}
+                      </button>
+                    )}
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setRemoving(undefined)}
+                    >
+                      {enrolled === 0
+                        ? t('Cancel', '取消')
+                        : t('Close', '关闭')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </li>
           );
         })}

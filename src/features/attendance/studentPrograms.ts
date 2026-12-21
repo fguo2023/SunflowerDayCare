@@ -25,7 +25,9 @@ export function parseEnrollment(
   if (!data) return defaultEnrollment;
   // Records from before weekend programs marked holiday-only students.
   const regular =
-    typeof data.regular === 'boolean' ? data.regular : data.holidayOnly !== true;
+    typeof data.regular === 'boolean'
+      ? data.regular
+      : data.holidayOnly !== true;
   return { regular, weekend: data.weekend === true };
 }
 
@@ -57,7 +59,10 @@ export function watchStudentEnrollments(
         return;
       onMap(
         new Map(
-          snapshot.docs.map((entry) => [entry.id, parseEnrollment(entry.data())]),
+          snapshot.docs.map((entry) => [
+            entry.id,
+            parseEnrollment(entry.data()),
+          ]),
         ),
       );
     },
@@ -135,6 +140,25 @@ export function watchProgramEnrollments(
   );
 }
 
+/** Day lists are filled in at most two months ahead. */
+export const programWindowMonths = 2;
+/** The rules' bound: two calendar months are never more than 62 days. */
+export const programWindowMaxDays = 62;
+
+/**
+ * The last day students can be added for: the same date two months on, or
+ * the month's last day when that date does not exist (Dec 31 → Feb 28).
+ */
+export function programWindowEnd(today: string) {
+  const [year, month, date] = today.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + programWindowMonths, 1));
+  const lastDate = new Date(
+    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  target.setUTCDate(Math.min(date, lastDate));
+  return target.toISOString().slice(0, 10);
+}
+
 /** The rules read each student once per write, so large lists go in groups. */
 export const enrollmentGroupSize = 10;
 
@@ -148,12 +172,28 @@ export async function addProgramEnrollments(
   day: string,
   studentIds: readonly string[],
 ) {
+  return addDayListEntries(
+    school,
+    actorUid,
+    studentIds.map((studentId) => ({ day, studentId })),
+  );
+}
+
+/**
+ * Adds each student to each chosen day. Pairs already listed should be left
+ * out by the caller: the rules refuse to rewrite an entry.
+ */
+export async function addDayListEntries(
+  school: DocumentReference,
+  actorUid: string,
+  entries: readonly ProgramEnrollment[],
+) {
   let added = 0;
-  for (let start = 0; start < studentIds.length; start += enrollmentGroupSize) {
-    const group = studentIds.slice(start, start + enrollmentGroupSize);
+  for (let start = 0; start < entries.length; start += enrollmentGroupSize) {
+    const group = entries.slice(start, start + enrollmentGroupSize);
     try {
       await runTransaction(school.firestore, async (transaction) => {
-        for (const studentId of group)
+        for (const { day, studentId } of group)
           transaction.set(
             doc(school, 'programEnrollments', enrollmentId(day, studentId)),
             { day, studentId, addedBy: actorUid, addedAt: serverTimestamp() },
@@ -180,4 +220,71 @@ export async function removeProgramEnrollment(
       doc(school, 'programEnrollments', enrollmentId(day, studentId)),
     );
   });
+}
+
+/** Saves only the differences from the list the staff member started editing. */
+export async function saveProgramDayRoster(
+  school: DocumentReference,
+  actorUid: string,
+  day: string,
+  original: ReadonlySet<string>,
+  selected: ReadonlySet<string>,
+) {
+  const changes = [
+    ...[...selected]
+      .filter((studentId) => !original.has(studentId))
+      .map((studentId) => ({ studentId, included: true })),
+    ...[...original]
+      .filter((studentId) => !selected.has(studentId))
+      .map((studentId) => ({ studentId, included: false })),
+  ];
+  let confirmed = 0;
+  const confirmedRoster = new Set(original);
+  for (let start = 0; start < changes.length; start += enrollmentGroupSize) {
+    const group = changes.slice(start, start + enrollmentGroupSize);
+    try {
+      await runTransaction(school.firestore, async (transaction) => {
+        const entries = await Promise.all(
+          group.map(async ({ studentId, included }) => {
+            const reference = doc(
+              school,
+              'programEnrollments',
+              enrollmentId(day, studentId),
+            );
+            return {
+              studentId,
+              included,
+              reference,
+              exists: (await transaction.get(reference)).exists(),
+            };
+          }),
+        );
+        for (const { studentId, included, reference, exists } of entries) {
+          if (included && !exists) {
+            transaction.set(reference, {
+              day,
+              studentId,
+              addedBy: actorUid,
+              addedAt: serverTimestamp(),
+            });
+          } else if (!included && exists) {
+            transaction.delete(reference);
+          }
+        }
+      });
+    } catch (error) {
+      throw Object.assign(new Error('The day list could not be fully saved.'), {
+        confirmed,
+        confirmedRoster,
+        total: changes.length,
+        cause: error,
+      });
+    }
+    for (const { studentId, included } of group) {
+      if (included) confirmedRoster.add(studentId);
+      else confirmedRoster.delete(studentId);
+    }
+    confirmed += group.length;
+  }
+  return confirmed;
 }
