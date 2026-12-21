@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import {
+  attendanceKindFor,
   createAttendancePlan,
   plannedAttendanceTotal,
+  shownAttendanceKinds,
   summarizeAttendanceMonth,
   type AttendancePlan,
 } from '../../src/features/attendance/attendanceReport';
@@ -86,9 +88,16 @@ test('attended days split into regular, weekend and holiday by the kind of day',
     '2027-02',
     '2027-02-10',
     {
-      '2027-02-01': { regular: { clockInAt: 123 }, both: { clockInAt: 124 } },
+      '2027-02-01': {
+        regular: { clockInAt: 123 },
+        both: { clockInAt: 124 },
+        weekend: { clockInAt: 126 },
+      },
       '2027-02-03': { regular: { clockInAt: 125 } },
-      '2027-02-06': { regular: { clockInAt: 456 } },
+      '2027-02-06': {
+        regular: { clockInAt: 456 },
+        weekend: { clockInAt: 457 },
+      },
     },
     students,
     'en',
@@ -112,11 +121,27 @@ test('attended days split into regular, weekend and holiday by the kind of day',
     group: 'regular',
     attended: { regular: 1, weekend: 0, holiday: 0 },
   });
+  // Days by kind in the whole month, the base each class is measured
+  // against: reported days (01, 03, 06 and today, the 10th) plus the 12
+  // upcoming weekdays; ordinary weekends without check-ins are not counted.
+  expect(report.kindDays).toEqual({ regular: 14, weekend: 1, holiday: 1 });
+  // A weekend-class student's regular-day check-in is not charted.
   expect(find('weekend')).toMatchObject({
-    count: 0,
+    count: 1,
     group: 'weekend',
-    attended: { regular: 0, weekend: 0, holiday: 0 },
+    attended: { regular: 1, weekend: 1, holiday: 0 },
   });
+  expect(shownAttendanceKinds('weekend', find('weekend')!.attended)).toEqual([
+    'weekend',
+  ]);
+  expect(shownAttendanceKinds('regular', find('regular')!.attended)).toEqual([
+    'regular',
+    'weekend',
+    'holiday',
+  ]);
+  expect(shownAttendanceKinds('regular', find('both')!.attended)).toEqual([
+    'regular',
+  ]);
   expect(report.chartStudents).toHaveLength(3);
 });
 
@@ -132,4 +157,15 @@ test('the regular plan excludes ordinary weekends and respects the report start 
     weekend: 0,
     holiday: 0,
   });
+});
+
+test('a holiday on a weekend counts as weekend; only weekday holidays are holidays', () => {
+  // 2027-02-06 is a Saturday, 2027-02-07 a Sunday, 2027-02-08 a Monday.
+  expect(attendanceKindFor('2027-02-06', 'closed')).toBe('weekend');
+  expect(attendanceKindFor('2027-02-07', 'holiday')).toBe('weekend');
+  expect(attendanceKindFor('2027-02-08', 'closed')).toBe('holiday');
+  expect(attendanceKindFor('2027-02-08', 'holiday')).toBe('holiday');
+  expect(attendanceKindFor('2027-02-06', 'weekend')).toBe('weekend');
+  expect(attendanceKindFor('2027-02-06', undefined)).toBe('regular');
+  expect(attendanceKindFor('2027-02-08', undefined)).toBe('regular');
 });

@@ -511,6 +511,8 @@
 /* Attendance report: one student's month of check-in and clock-out times. */
 .history-student-month {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.4rem;
   margin-block: 0.5rem 1rem;
 }
@@ -521,6 +523,7 @@
 
 .history-student-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--text-small);
 }
@@ -529,6 +532,7 @@
   padding: 0.35rem 0.5rem;
   border-block-end: 1px solid var(--border);
   text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .history-student-table thead th {
@@ -542,8 +546,22 @@
   background: none;
   color: inherit;
   font: inherit;
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   cursor: pointer;
+}
+
+@media (max-width: 40rem) {
+  .history-student-table :is(th, td) {
+    padding-inline: 0.2rem;
+    font-size: var(--text-caption);
+  }
+
+  .history-day-table th:first-child {
+    width: 32%;
+  }
 }
 
 .history-day-link[aria-current='date'] {

@@ -20,6 +20,8 @@ import {
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
 import { AttendanceActivity } from '../../src/features/attendance/AttendanceActivity';
 import { AttendanceHistory } from '../../src/features/attendance/AttendanceHistory';
+import { AttendanceMonthSummary } from '../../src/features/attendance/AttendanceMonthSummary';
+import { summarizeAttendanceMonth } from '../../src/features/attendance/attendanceReport';
 import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
 import { clockInChild } from '../../src/features/attendance/demoAttendance';
@@ -831,10 +833,52 @@ test('summarizes a leap month in the calendar and chart, counting each student o
   const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
   // Each bar's name selects that student in the report filter.
   expect(chart).toMatch(
-    /aria-pressed="false">Avery Lane<\/button><span class="attendance-bar-count">Attended 2 days<span class="attendance-bar-absent"> · absent 1<\/span>/,
+    /class="attendance-bar-name"[^>]*>Avery Lane<\/button><span class="attendance-bar-count">Attended 2 days<span class="attendance-bar-absent"> · absent 1<\/span>/,
   );
   expect(chart).toMatch(
-    /aria-pressed="false">Casey Rivers<\/button><span class="attendance-bar-count">Attended 1 day<span class="attendance-bar-absent"> · absent 2<\/span>/,
+    /class="attendance-bar-name"[^>]*>Casey Rivers<\/button><span class="attendance-bar-count">Attended 1 day<span class="attendance-bar-absent"> · absent 2<\/span>/,
+  );
+});
+
+test('individual attendance shows a static student name, calendar, chart and daily details in order', () => {
+  const students = [{ id: 'sample', name: 'Sample Student', classroom: '' }];
+  const programs = new Map([['sample', { regular: true, weekend: true }]]);
+  const report = summarizeAttendanceMonth(
+    '2026-12',
+    '2026-12-12',
+    {},
+    students,
+    'en',
+    undefined,
+    programs,
+  );
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <AttendanceMonthSummary
+        report={report}
+        day="2026-12-12"
+        students={students}
+        selectedStudentId="sample"
+        programs={programs}
+        onSelectStudent={() => {}}
+        onSelectDay={() => {}}
+        onBrowseMonth={() => {}}
+      >
+        <div id="attendance-history">Daily attendance details</div>
+      </AttendanceMonthSummary>
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('data-view="student"');
+  expect(markup).toContain('Individual monthly attendance');
+  expect(markup).toMatch(
+    /class="attendance-bar-student">Sample Student<span[^>]*data-program="both">Regular \+ weekend<\/span>/,
+  );
+  expect(markup).not.toContain('class="attendance-bar-name"');
+  expect(markup.indexOf('class="attendance-calendar-pane"')).toBeLessThan(
+    markup.indexOf('id="attendance-chart"'),
+  );
+  expect(markup.indexOf('id="attendance-chart"')).toBeLessThan(
+    markup.indexOf('id="attendance-history"'),
   );
 });
 
@@ -852,11 +896,13 @@ test('marks weekends by colour, shows closures as holidays and shows one class o
         dayMark={(day) =>
           day === '2026-12-05'
             ? { kind: 'weekend', name: '周末班' }
-            : day === '2026-12-08'
-              ? { kind: 'closed', name: '冬假' }
-              : day === '2026-12-09'
-                ? { kind: 'holiday', name: '冬令营' }
-                : undefined
+            : day === '2026-12-06'
+              ? { kind: 'closed', name: '周日闭园' }
+              : day === '2026-12-08'
+                ? { kind: 'closed', name: '冬假' }
+                : day === '2026-12-09'
+                  ? { kind: 'holiday', name: '冬令营' }
+                  : undefined
         }
         programs={
           new Map([
@@ -876,6 +922,10 @@ test('marks weekends by colour, shows closures as holidays and shows one class o
   };
   expect(cell('2026-12-05')).toContain('data-mark="weekend"');
   expect(cell('2026-12-05')).not.toContain('attendance-calendar-mark');
+  // A closure on a Sunday takes the weekend colour and no holiday text.
+  expect(cell('2026-12-06')).toContain('data-mark="weekend"');
+  expect(cell('2026-12-06')).toContain('闭园：周日闭园');
+  expect(cell('2026-12-06')).not.toContain('attendance-calendar-mark');
   expect(cell('2026-12-08')).toContain('data-mark="holiday"');
   expect(cell('2026-12-08')).toContain('闭园：冬假');
   expect(cell('2026-12-08')).toContain('>假期</small>');
@@ -902,9 +952,9 @@ test('marks weekends by colour, shows closures as holidays and shows one class o
   );
   expect(avery).toContain('出勤 1 天');
   expect(avery).toContain('data-kind="regular"');
-  expect(avery).toContain('常规出勤 0 天');
+  expect(avery).toContain('常规出勤 0 / 14 天');
   expect(avery).toContain('data-kind="weekend"');
-  expect(avery).toContain('周末出勤 1 天');
+  expect(avery).toContain('周末出勤 1 / 1 天');
   expect(avery).not.toContain('data-kind="holiday"');
   expect(bars).not.toContain('应');
   expect(bars).toMatch(
@@ -933,6 +983,12 @@ test('lists every student status for the selected day and preserves the first ch
             rowan: { parentCollectedAt: 1000 },
           },
         }}
+        programs={
+          new Map([
+            ['casey', { regular: false, weekend: true }],
+            ['rowan', { regular: true, weekend: true }],
+          ])
+        }
       />
     </LocaleProvider>,
   );
@@ -983,6 +1039,15 @@ test('lists every student status for the selected day and preserves the first ch
   );
   expect(details).toMatch(/data-status="absent">.*?Casey Rivers.*?Absent/);
   expect(details).toMatch(/data-status="absent">.*?Rowan Park.*?Absent/);
+  expect(details).toMatch(
+    /Avery Lane<\/button><span[^>]*data-program="regular">Regular<\/span>/,
+  );
+  expect(details).toMatch(
+    /Casey Rivers<\/button><span[^>]*data-program="weekend">Weekend<\/span>/,
+  );
+  expect(details).toMatch(
+    /Rowan Park<\/button><span[^>]*data-program="both">Regular \+ weekend<\/span>/,
+  );
 });
 
 test('the standalone parent preview displays only the student linked to its sample account', () => {

@@ -73,6 +73,37 @@ export function plannedAttendanceTotal(
   return days.regular + days.weekend + days.holiday;
 }
 
+/**
+ * The attendance bars a student's chart row shows: the class's own kind
+ * always (regular or weekend), holiday and, for regular students, weekend
+ * only when attended. Weekend-class students never show regular days.
+ */
+export function shownAttendanceKinds(
+  group: 'regular' | 'weekend',
+  attended: Record<PlannedAttendanceKind, number>,
+): PlannedAttendanceKind[] {
+  return plannedAttendanceKinds.filter((kind) =>
+    group === 'weekend'
+      ? kind === 'weekend' || (kind === 'holiday' && attended.holiday > 0)
+      : kind === 'regular' || attended[kind] > 0,
+  );
+}
+
+/**
+ * The kind of school day a date counts as, from its calendar mark. A closure
+ * or holiday program on a Saturday or Sunday counts as weekend; only one on
+ * a weekday is a holiday. Unmarked days are regular.
+ */
+export function attendanceKindFor(
+  date: string,
+  mark: 'closed' | 'weekend' | 'holiday' | undefined,
+): PlannedAttendanceKind {
+  if (!mark) return 'regular';
+  if (mark === 'weekend') return 'weekend';
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return weekday === 0 || weekday === 6 ? 'weekend' : 'holiday';
+}
+
 export type AttendanceReportStudent = {
   id: string;
   name: string;
@@ -133,6 +164,16 @@ export function summarizeAttendanceMonth(
   const studentDays = new Map<string, Record<PlannedAttendanceKind, number>>();
   let recordedDays = 0;
   let total = 0;
+  // School days in the whole month by kind: each class's attendance is
+  // measured against its own days (weekend program days for the weekend
+  // class). Regular days are all weekdays that are not holidays (closures or
+  // holiday programs); upcoming days count, past days outside the report
+  // range do not.
+  const kindDays: Record<PlannedAttendanceKind, number> = {
+    regular: 0,
+    weekend: 0,
+    holiday: 0,
+  };
   const dates = Array.from({ length: monthEnd.getUTCDate() }, (_, index) => {
     const dayNumber = index + 1;
     const date = `${month}-${String(dayNumber).padStart(2, '0')}`;
@@ -142,6 +183,14 @@ export function summarizeAttendanceMonth(
     const checkIns = available ? dailyCheckIns(students, records) : [];
     if (available) recordedDays += 1;
     const kind = dayKind?.(date) ?? 'regular';
+    // Regular days are Monday to Friday only; an ordinary Saturday or Sunday
+    // is never one, even if someone checked in.
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (
+      (available || date > today) &&
+      (kind !== 'regular' || (weekday >= 1 && weekday <= 5))
+    )
+      kindDays[kind] += 1;
     for (const { student } of checkIns) {
       const days = studentDays.get(student.id) ?? {
         regular: 0,
@@ -170,7 +219,12 @@ export function summarizeAttendanceMonth(
       return {
         id,
         name,
-        count: plannedAttendanceTotal(attended),
+        // The total matches the bars shown, so a weekend-class student's
+        // regular-day check-ins are left out of the chart.
+        count: shownAttendanceKinds(group, attended).reduce(
+          (sum, kind) => sum + attended[kind],
+          0,
+        ),
         group,
         attended,
       };
@@ -179,7 +233,16 @@ export function summarizeAttendanceMonth(
 
   // With enrollments known, the chart and PDF list each class separately.
   const byProgram = programs !== undefined;
-  return { month, today, dates, recordedDays, total, chartStudents, byProgram };
+  return {
+    month,
+    today,
+    dates,
+    recordedDays,
+    kindDays,
+    total,
+    chartStudents,
+    byProgram,
+  };
 }
 
 export type MonthlyAttendanceReport = ReturnType<

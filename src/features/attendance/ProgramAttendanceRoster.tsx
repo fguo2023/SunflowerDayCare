@@ -7,7 +7,11 @@ import {
   programKind,
   type SchoolCalendar,
 } from '../admin/schoolCalendar';
-import { adjacentMonth, monthStart } from './attendanceReport';
+import {
+  adjacentMonth,
+  attendanceKindFor,
+  monthStart,
+} from './attendanceReport';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import {
   enrollmentOf,
@@ -80,6 +84,11 @@ export function ProgramAttendanceRoster({
     for (const [day, name] of Object.entries(calendar.closures))
       if (inWindow(day)) programDays.set(day, { kind: 'closed', name });
   }
+  // Program days for the whole calendar, used only for colours.
+  const calendarDays =
+    calendar && calendar !== 'failed'
+      ? holidayDays(calendar.holidayPrograms)
+      : {};
   const sortedDays = [...programDays.keys()].sort();
   const selectedDay = programDays.has(chosenDay)
     ? chosenDay
@@ -337,13 +346,21 @@ export function ProgramAttendanceRoster({
                     return <td key={name} />;
                   const day = `${month}-${String(number).padStart(2, '0')}`;
                   const program = programDays.get(day);
-                  // Closure days (holidays) take the holiday colour; past
-                  // or far-off ones stay marked but cannot be chosen.
-                  const kind =
-                    program?.kind === 'closed' ||
-                    (!program && calendar.closures[day])
-                      ? 'holiday'
-                      : program?.kind;
+                  // Every day keeps its colour from the school calendar, even
+                  // past or far-off days that cannot be chosen. A closure or
+                  // holiday program on a weekend is shown as weekend; only
+                  // weekday holidays take the holiday colour.
+                  const calendarProgram = calendarDays[day]
+                    ? calendar.holidayPrograms[calendarDays[day]]
+                    : undefined;
+                  const scheduled = calendar.closures[day]
+                    ? 'closed'
+                    : calendarProgram
+                      ? programKind(calendarProgram)
+                      : undefined;
+                  const kind = scheduled
+                    ? attendanceKindFor(day, scheduled)
+                    : undefined;
                   return (
                     <td key={name}>
                       <button

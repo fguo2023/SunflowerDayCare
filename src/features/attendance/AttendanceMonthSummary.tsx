@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { AttendancePdfExport } from './AttendancePdfExport';
 import {
   adjacentMonth,
   monthStart,
-  plannedAttendanceKinds,
+  shownAttendanceKinds,
   type AttendanceReportStudent,
   type MonthlyAttendanceReport,
+  attendanceKindFor,
 } from './attendanceReport';
 import { ProgramBadge } from './ProgramBadge';
 import type { EnrollmentMap } from './studentPrograms';
@@ -36,10 +37,11 @@ const formats = {
 export type DayMark = { kind: 'closed' | 'weekend' | 'holiday'; name: string };
 /** A student's absent and leave days so far in the month. */
 export type StudentMonthStatus = { absent: string[]; leave: string[] };
-// Like the attendance-list calendar: closures and holiday programs share the
-// holiday colour, weekends are colour only.
-const shownMark = (mark: DayMark) =>
-  mark.kind === 'weekend' ? 'weekend' : 'holiday';
+// Like the attendance-list calendar: weekday closures and holiday programs
+// share the holiday colour; weekend days, including a closure or holiday
+// program on a weekend, take the weekend colour alone.
+const shownMark = (date: string, mark: DayMark) =>
+  attendanceKindFor(date, mark.kind);
 
 export function AttendanceMonthSummary({
   report,
@@ -77,11 +79,17 @@ export function AttendanceMonthSummary({
   monthStatuses?: Map<string, StudentMonthStatus>;
 }) {
   const { locale, t } = useLocale();
+  const layoutRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectedStudentId) {
+      layoutRef.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [selectedStudentId]);
   // With all students shown, the chart lists one class at a time.
   const [chartGroup, setChartGroup] = useState<'regular' | 'weekend'>(
     'regular',
   );
-  const { month, today, dates, recordedDays, chartStudents } = report;
+  const { month, today, dates, recordedDays, kindDays, chartStudents } = report;
   const firstWeekday = monthStart(month).getUTCDay();
   const nextMonth = adjacentMonth(month, 1);
   // The student filter narrows the chart to one bar; a bar selects its student.
@@ -92,7 +100,15 @@ export function AttendanceMonthSummary({
   const byGroup = !selectedStudentId && programs !== undefined;
   const groupBars = (group: 'regular' | 'weekend') =>
     shownBars.filter((bar) => bar.group === group);
-  const visibleBars = byGroup ? groupBars(chartGroup) : shownBars;
+  // A class with no students cannot be chosen; the other is shown instead.
+  const otherGroup = chartGroup === 'regular' ? 'weekend' : 'regular';
+  const shownGroup =
+    groupBars(chartGroup).length === 0 && groupBars(otherGroup).length > 0
+      ? otherGroup
+      : chartGroup;
+  const visibleBars = byGroup ? groupBars(shownGroup) : shownBars;
+  // The class whose days the chart is measured against.
+  const baseGroup = byGroup ? shownGroup : selectedBars[0]?.group;
   const kindLabels = {
     regular: t('Regular', '常规出勤'),
     weekend: t('Weekend', '周末出勤'),
@@ -112,7 +128,7 @@ export function AttendanceMonthSummary({
     dayMark
       ? dates.flatMap(({ date }) => {
           const mark = dayMark(date);
-          return mark ? [shownMark(mark)] : [];
+          return mark ? [shownMark(date, mark)] : [];
         })
       : [],
   );
@@ -174,7 +190,11 @@ export function AttendanceMonthSummary({
           {t('Today', '今天')}
         </button>
       </div>
-      <div className="attendance-report-layout">
+      <div
+        className="attendance-report-layout"
+        data-view={selectedStudentId ? 'student' : 'all'}
+        ref={layoutRef}
+      >
         <div className="attendance-calendar-pane">
           {minimumDay && month === minimumDay.slice(0, 7) && (
             <p className="pickup-status">
@@ -217,7 +237,7 @@ export function AttendanceMonthSummary({
                         <button
                           className="attendance-calendar-day"
                           type="button"
-                          data-mark={mark && shownMark(mark)}
+                          data-mark={mark && shownMark(date, mark)}
                           title={mark ? markLabel(mark) : undefined}
                           aria-label={`${dateLabel}${mark ? ` · ${markLabel(mark)}` : ''}`}
                           aria-controls="attendance-history"
@@ -230,7 +250,7 @@ export function AttendanceMonthSummary({
                           onClick={() => onSelectDay(date)}
                         >
                           <time dateTime={date}>{dayNumber}</time>
-                          {mark && mark.kind !== 'weekend' && (
+                          {mark && shownMark(date, mark) === 'holiday' && (
                             <small className="attendance-calendar-mark">
                               {t('Hol.', '假期')}
                             </small>
@@ -259,7 +279,7 @@ export function AttendanceMonthSummary({
                 ))}
             </ul>
           )}
-          {children}
+          {!selectedStudentId && children}
         </div>
         <section
           className="attendance-chart"
@@ -268,20 +288,35 @@ export function AttendanceMonthSummary({
         >
           <div className="attendance-chart-heading">
             <h3 id="attendance-chart-heading">
-              {t('Attendance by student', '学生出勤柱状图')}
+              {selectedStudentId
+                ? t('Individual monthly attendance', '个人月度出勤')
+                : t('Attendance by student', '学生出勤柱状图')}
             </h3>
-            <span className="attendance-student-total">
-              {t(
-                `${currentStudents} current ${currentStudents === 1 ? 'student' : 'students'}`,
-                `当前学员 ${currentStudents} 人`,
-              )}
-            </span>
+            {!selectedStudentId && (
+              <span className="attendance-student-total">
+                {t(
+                  `${currentStudents} current ${currentStudents === 1 ? 'student' : 'students'}`,
+                  `当前学员 ${currentStudents} 人`,
+                )}
+              </span>
+            )}
           </div>
           <p className="pickup-status">
-            {t(
-              `${recordedDays} ${recordedDays === 1 ? 'day' : 'days'} tracked this month`,
-              `本月已统计 ${recordedDays} 天`,
-            )}
+            {baseGroup && programs
+              ? t(
+                  `${baseGroup === 'weekend' ? 'Weekend program' : 'Regular'} days this month (holidays excluded): ${kindDays[baseGroup]}`,
+                  `本月${baseGroup === 'weekend' ? '周末班日' : '常规日（不含假期）'} ${kindDays[baseGroup]} 天`,
+                ) +
+                (kindDays.holiday > 0
+                  ? t(
+                      ` · holidays: ${kindDays.holiday}`,
+                      ` · 假期日 ${kindDays.holiday} 天`,
+                    )
+                  : '')
+              : t(
+                  `${recordedDays} ${recordedDays === 1 ? 'day' : 'days'} tracked this month`,
+                  `本月已统计 ${recordedDays} 天`,
+                )}
           </p>
           {studentFilter}
           {byGroup && (
@@ -294,7 +329,8 @@ export function AttendanceMonthSummary({
                 <button
                   key={group}
                   type="button"
-                  aria-pressed={chartGroup === group}
+                  aria-pressed={shownGroup === group}
+                  disabled={groupBars(group).length === 0}
                   onClick={() => setChartGroup(group)}
                 >
                   {group === 'regular'
@@ -328,38 +364,29 @@ export function AttendanceMonthSummary({
                         '每位学生的出勤天数',
                       )}
                     >
-                      {bars.map(({ id, name, count, attended }) => (
+                      {bars.map(({ id, name, count, group, attended }) => (
                         <li className="attendance-bar" key={id}>
-                          {onSelectStudent ? (
+                          {onSelectStudent && !selectedStudentId ? (
                             <button
                               className="attendance-bar-name"
                               type="button"
                               aria-controls="attendance-history"
-                              aria-pressed={id === selectedStudentId}
-                              onClick={() =>
-                                onSelectStudent(
-                                  id === selectedStudentId ? '' : id,
-                                )
-                              }
+                              onClick={() => onSelectStudent(id)}
                             >
                               {name}
-                              {!selectedStudentId && (
-                                <ProgramBadge
-                                  programs={programs}
-                                  studentId={id}
-                                />
-                              )}
+                              <ProgramBadge
+                                programs={programs}
+                                studentId={id}
+                              />
                             </button>
                           ) : (
-                            <strong>
+                            <span className="attendance-bar-student">
                               {name}
-                              {!selectedStudentId && (
-                                <ProgramBadge
-                                  programs={programs}
-                                  studentId={id}
-                                />
-                              )}
-                            </strong>
+                              <ProgramBadge
+                                programs={programs}
+                                studentId={id}
+                              />
+                            </span>
                           )}
                           <span className="attendance-bar-count">
                             {monthStatuses
@@ -387,14 +414,10 @@ export function AttendanceMonthSummary({
                             )}
                           </span>
                           {/* Regular, weekend and holiday attendance as separate
-                              bars; weekend and holiday only when attended. */}
+                              bars; weekend-class students show no regular bar. */}
                           <div className="attendance-bar-kinds">
-                            {plannedAttendanceKinds
-                              .filter(
-                                (kind) =>
-                                  kind === 'regular' || attended[kind] > 0,
-                              )
-                              .map((kind) => (
+                            {shownAttendanceKinds(group, attended).map(
+                              (kind) => (
                                 <div
                                   className="attendance-bar-kind"
                                   data-kind={kind}
@@ -403,8 +426,8 @@ export function AttendanceMonthSummary({
                                   <span className="attendance-bar-kind-label">
                                     {kindLabels[kind]}{' '}
                                     {t(
-                                      `${attended[kind]} ${attended[kind] === 1 ? 'day' : 'days'}`,
-                                      `${attended[kind]} 天`,
+                                      `${attended[kind]} / ${kindDays[kind]} ${kindDays[kind] === 1 ? 'day' : 'days'}`,
+                                      `${attended[kind]} / ${kindDays[kind]} 天`,
                                     )}
                                   </span>
                                   <div
@@ -413,12 +436,14 @@ export function AttendanceMonthSummary({
                                   >
                                     <span
                                       style={{
-                                        width: `${(attended[kind] / Math.max(1, recordedDays)) * 100}%`,
+                                        // Measured against that kind's days.
+                                        width: `${Math.min(100, (attended[kind] / Math.max(1, kindDays[kind])) * 100)}%`,
                                       }}
                                     />
                                   </div>
                                 </div>
-                              ))}
+                              ),
+                            )}
                           </div>
                         </li>
                       ))}
@@ -441,6 +466,9 @@ export function AttendanceMonthSummary({
             </p>
           )}
         </section>
+        {selectedStudentId && (
+          <div className="attendance-report-detail">{children}</div>
+        )}
       </div>
     </section>
   );

@@ -1793,9 +1793,15 @@ a.secondary-button:hover {
   gap: 0.5rem 0.75rem;
 }
 
+.attendance-chart-filters > label {
+  min-width: 0;
+}
+
 /* Every student's status on the day picked in the calendar. */
 .history-day-all {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.5rem;
 }
 
@@ -1838,12 +1844,27 @@ button.history-day-chip {
   border-radius: 999px;
   background: var(--leaf-light);
   font-size: var(--text-small);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .history-day-table th[scope='row'] {
   text-align: start;
   font-weight: normal;
+}
+
+.history-day-table th[scope='row'] .history-day-link {
+  display: block;
+}
+
+.history-day-table th[scope='row'] .student-program-badge {
+  max-width: 100%;
+  margin-block-start: 0.2rem;
+  padding-inline: 0.35rem;
+  font-size: var(--text-caption);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .history-day-table tr[data-status='in'] .history-day-status {
@@ -1863,6 +1884,8 @@ button.history-day-chip {
   --day-accent: var(--leaf);
   --day-background: var(--leaf-light);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.35rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
@@ -1887,6 +1910,7 @@ button.history-day-chip {
   align-items: center;
   gap: 0.25rem 0.5rem;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .history-student-day-badge {
@@ -1994,20 +2018,57 @@ button.history-day-chip {
 }
 
 /* The months and Export PDF read as one control. */
+/* One frame holds both parts: same height, corners, type and border, with a
+   divider between them. */
 .attendance-export-actions[data-joined='true'] {
   flex-wrap: nowrap;
+  align-items: stretch;
   gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.75rem;
+  background: var(--field);
+}
+
+.attendance-export-actions[data-joined='true'] > :not(.visually-hidden) {
+  min-height: 2.6rem;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
 }
 
 .attendance-export-actions[data-joined='true'] .attendance-export-scope {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
+/* Also used alone, as for the student PDF; the divider only follows a part. */
 .attendance-export-actions[data-joined='true'] :is(button, a) {
-  margin-inline-start: -1px;
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.9rem;
+}
+
+.attendance-export-actions[data-joined='true'] > * + :is(button, a) {
+  border-inline-start: 1px solid var(--border-warm);
+}
+
+.attendance-export-actions[data-joined='true'] button:disabled {
+  background: transparent;
+  color: var(--muted);
+}
+
+/* The student PDF frame fits its button, at the end of the row. */
+.history-student-export {
+  width: fit-content;
+  margin-inline-start: auto;
+}
+
+/* The frame clips outside focus rings, so they sit inside each part. */
+.attendance-export-actions[data-joined='true'] > :focus-visible {
+  outline-offset: -3px;
 }
 
 .attendance-export-actions button:disabled {
@@ -2035,6 +2096,7 @@ button.history-day-chip {
 }
 
 .attendance-chart-heading h3 {
+  min-width: 0;
   margin: 0;
 }
 
@@ -2087,7 +2149,25 @@ button.history-day-chip {
 
 .attendance-chart-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
+  min-width: 0;
+}
+
+.attendance-chart {
+  container: attendance-chart / inline-size;
+}
+
+.attendance-report-layout {
+  scroll-margin-block-start: 0.8rem;
+}
+
+.attendance-report-detail {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  min-width: 0;
 }
 
 .attendance-chart-group h4 {
@@ -2171,6 +2251,75 @@ button.history-day-chip {
   list-style: none;
 }
 
+/* Day-type tag beside a date, coloured like the chart bars. */
+.history-day-kind {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+  padding: 0 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: 0.1rem;
+}
+
+.history-day-kind[data-kind='regular'] {
+  color: var(--attendance-plan-regular);
+}
+
+.history-day-kind[data-kind='weekend'] {
+  color: var(--attendance-plan-weekend);
+}
+
+.history-day-kind[data-kind='holiday'] {
+  color: var(--attendance-plan-holiday);
+}
+
+.history-kind-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block: 0.75rem 0;
+}
+
+.history-kind-filter button {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-kind-filter button[aria-pressed='true'] {
+  border-color: var(--leaf);
+  background: var(--leaf-light);
+  font-weight: var(--weight-semibold);
+}
+
+.history-kind-filter button[data-kind='weekend'][aria-pressed='true'] {
+  border-color: var(--attendance-plan-weekend);
+  background: #d6e2f7;
+}
+
+.history-kind-filter button[data-kind='holiday'][aria-pressed='true'] {
+  border-color: var(--attendance-plan-holiday);
+  background: #fbd9cc;
+}
+
+/* A filter with nothing to show (count 0) is greyed out and cannot be used. */
+.attendance-chart-programs button:disabled,
+.history-kind-filter button:disabled,
+.student-picker-filters button:disabled,
+button.history-day-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .history-absent-days .history-day-chip[aria-current='date'] {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
@@ -2240,14 +2389,11 @@ button.history-day-chip {
 
 /* A bar's name selects that student in the report's student filter. */
 .attendance-bar-name {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.45rem;
+  display: block;
   min-width: 0;
   max-width: 100%;
   justify-self: start;
-  min-height: 2rem;
+  min-height: 2.75rem;
   padding: 0.1rem 0.4rem;
   margin-inline-start: -0.4rem;
   border: 1px solid transparent;
@@ -2255,18 +2401,34 @@ button.history-day-chip {
   background: none;
   color: var(--ink);
   font: inherit;
-  font-weight: var(--weight-semibold);
+  font-weight: 400;
   text-align: start;
+  overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.attendance-bar-name .student-program-badge,
+.attendance-bar-student .student-program-badge,
+.history-student-month h3 .student-program-badge,
+.history-student-day-heading .student-program-badge {
+  max-width: 100%;
+  margin-inline-start: 0.35rem;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
 }
 
 .attendance-bar-name:hover {
   border-color: var(--border-warm);
 }
 
-.attendance-bar-name[aria-pressed='true'] {
-  border-color: var(--yellow-edge);
-  background: var(--pollen);
+.attendance-bar-student {
+  display: block;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .attendance-day-detail,
@@ -2277,7 +2439,9 @@ button.history-day-chip {
 
 .attendance-bars {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.7rem;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2285,16 +2449,27 @@ button.history-day-chip {
 
 .attendance-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.24rem 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.3rem 0.75rem;
+  min-width: 0;
+  padding-block-end: 0.7rem;
+  border-block-end: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
 
+.attendance-bar:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
 .attendance-bar-count {
+  min-width: 0;
   color: var(--green);
-  font-weight: var(--weight-bold);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .attendance-bar-track {
@@ -2316,21 +2491,25 @@ button.history-day-chip {
 .attendance-bar-kinds {
   grid-column: 1 / -1;
   display: grid;
-  gap: 0.3rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  min-width: 0;
 }
 
 .attendance-bar-kind {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.18rem 0.6rem;
+  min-width: 0;
 }
 
 .attendance-bar-kind-label {
+  min-width: 0;
   color: var(--muted);
   font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .attendance-bar-kind .attendance-bar-track {
@@ -2349,6 +2528,21 @@ button.history-day-chip {
   background: var(--attendance-plan-holiday);
 }
 
+@container attendance-chart (min-width: 25rem) {
+  .attendance-bar {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .attendance-bar-count {
+    text-align: end;
+  }
+
+  .attendance-bar-kind {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+
 @media (min-width: 48rem) {
   .attendance-report-layout {
     grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
@@ -2360,6 +2554,10 @@ button.history-day-chip {
     padding-inline-start: 1.4rem;
     border-block-start: 0;
     border-inline-start: 1px solid var(--border);
+  }
+
+  .attendance-report-layout[data-view='student'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -4047,7 +4245,7 @@ button.teacher-student-action:hover {
 }
 
 /* The chosen day keeps its colour and gets a strong outline. */
-:is(.program-roster-calendar, .attendance-calendar-pane)
+.program-roster-calendar
   .attendance-calendar-day[data-mark][aria-pressed='true'] {
   outline: 3px solid var(--ink);
   outline-offset: 1px;
@@ -4065,6 +4263,18 @@ button.teacher-student-action:hover {
   border-color: #c4512d;
   background: #fbd9cc;
   color: #6e2410;
+}
+
+.attendance-calendar-pane .attendance-calendar-day[aria-pressed='true'] {
+  outline: 2px solid var(--yellow-edge);
+  outline-offset: -2px;
+}
+
+.attendance-calendar-pane
+  .attendance-calendar-day:not([data-mark])[aria-pressed='true'] {
+  border-color: var(--yellow-edge);
+  background: var(--pollen);
+  color: var(--ink);
 }
 
 .attendance-calendar-legend {

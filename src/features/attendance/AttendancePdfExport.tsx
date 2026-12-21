@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import type { MonthlyAttendanceReport } from './attendanceReport';
+import type { StudentAttendanceSummary } from './attendancePdf';
 
 function PdfDownload({ file, label }: { file: File; label: string }) {
   const link = useRef<HTMLAnchorElement>(null);
@@ -17,6 +18,79 @@ function PdfDownload({ file, label }: { file: File; label: string }) {
     <a ref={link} download={file.name} className="primary-button settings-link">
       {label}
     </a>
+  );
+}
+
+// Exports one student's month: totals, absent dates and each day's times.
+// The file is made in the browser on request and never cached.
+export function StudentAttendancePdfExport({
+  summary,
+}: {
+  summary: StudentAttendanceSummary;
+}) {
+  const { locale, t } = useLocale();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [download, setDownload] = useState<{ key: string; file: File }>();
+  const key = JSON.stringify([locale, summary]);
+
+  async function generate() {
+    setBusy(true);
+    setFailed(false);
+    setDownload(undefined);
+    try {
+      const { buildStudentAttendancePdf } = await import('./attendancePdf');
+      const pdf = await buildStudentAttendancePdf(summary, locale);
+      const safeName =
+        summary.name.replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-|-$/g, '') ||
+        'student';
+      const file = new File(
+        [pdf],
+        `sunflower-attendance-${summary.month}-${safeName}.pdf`,
+        { type: pdf.type },
+      );
+      setDownload({ key, file });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const ready = download?.key === key ? download.file : undefined;
+  return (
+    <div
+      className="attendance-export-actions history-student-export"
+      role="group"
+      aria-label={t('Student PDF', '学员 PDF')}
+      // Framed like the month export control.
+      data-joined="true"
+    >
+      {ready ? (
+        <PdfDownload file={ready} label={t('Download PDF', '下载 PDF')} />
+      ) : (
+        <button
+          className="primary-button"
+          type="button"
+          disabled={busy}
+          onClick={() => void generate()}
+        >
+          {busy
+            ? t('Generating…', '生成中…')
+            : failed
+              ? t('Retry PDF', '重新导出')
+              : t('Export student PDF', '导出学员 PDF')}
+        </button>
+      )}
+      {failed && (
+        <span className="visually-hidden" role="alert">
+          {t(
+            'Could not generate the PDF. Try again.',
+            '无法生成 PDF，请重试。',
+          )}
+        </span>
+      )}
+    </div>
   );
 }
 

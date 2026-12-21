@@ -35,10 +35,14 @@ export function StudentPicker({
     kind === 'all' ||
     !programs ||
     (kind === 'weekend') === enrollmentOf(programs, studentId).weekend;
+  const filterCount = (kind: PickerFilter) =>
+    students.filter((student) => inFilter(student.id, kind)).length;
+  // A program with no students cannot be chosen.
+  const activeFilter = filterCount(filter) > 0 ? filter : 'all';
   const search = query.trim().toLocaleLowerCase();
   const shown = students.filter(
     (student) =>
-      inFilter(student.id, filter) &&
+      inFilter(student.id, activeFilter) &&
       (!search || student.name.toLocaleLowerCase().includes(search)),
   );
   const filters: { key: PickerFilter; label: string }[] = [
@@ -74,13 +78,11 @@ export function StudentPicker({
           <button
             key={key}
             type="button"
-            aria-pressed={filter === key}
+            aria-pressed={activeFilter === key}
+            disabled={filterCount(key) === 0}
             onClick={() => setFilter(key)}
           >
-            {label}{' '}
-            <strong>
-              {students.filter((student) => inFilter(student.id, key)).length}
-            </strong>
+            {label} <strong>{filterCount(key)}</strong>
           </button>
         ))}
       </div>
