@@ -4,11 +4,13 @@ import { SchoolTime } from '../pickup/SchoolTime';
 import {
   AttendanceMonthSummary,
   type DayMark,
-  type StudentProgramKind,
+  type StudentMonthStatus,
 } from './AttendanceMonthSummary';
+import type { EnrollmentMap } from './studentPrograms';
 import {
   dailyCheckIns,
   summarizeAttendanceMonth,
+  type AttendanceDayKind,
   type AttendanceReportStudent,
 } from './attendanceReport';
 import type { DemoAttendanceByDay } from './demoAttendance';
@@ -25,8 +27,7 @@ export function AttendanceHistory({
   onLeave,
   expectedOn,
   dayMark,
-  extraFilters,
-  studentProgram,
+  programs,
 }: {
   today: string;
   attendanceByDay: DemoAttendanceByDay;
@@ -42,10 +43,8 @@ export function AttendanceHistory({
   expectedOn?: (studentId: string, day: string) => boolean;
   /** Closure, weekend or holiday program marks for the month calendar. */
   dayMark?: (day: string) => DayMark | undefined;
-  /** More filters beside the month and student, e.g. the program filter. */
-  extraFilters?: ReactNode;
-  /** Each student's program, for the chart's regular / weekend filter. */
-  studentProgram?: (studentId: string) => StudentProgramKind | undefined;
+  /** Each student's enrollment, shown alongside the student name. */
+  programs?: EnrollmentMap;
 }) {
   const { locale, t } = useLocale();
   const [selectedDay, setSelectedDay] = useState('');
@@ -110,6 +109,47 @@ export function AttendanceHistory({
   }
   const records = loadMonth ? (loaded?.records ?? {}) : attendanceByDay;
   const filteredStudent = students.find(({ id }) => id === studentFilter);
+  // Attended days count as weekend or holiday (closure or holiday program)
+  // by the calendar mark of that day, otherwise as regular.
+  const dayKind: AttendanceDayKind = (date) => {
+    const mark = dayMark?.(date);
+    return !mark ? 'regular' : mark.kind === 'weekend' ? 'weekend' : 'holiday';
+  };
+  const report = summarizeAttendanceMonth(
+    month,
+    today,
+    records,
+    students,
+    locale,
+    dayKind,
+    programs,
+  );
+  // Absent and leave days so far this month, counted like the daily list:
+  // only saved days on which the student was expected and did not check in.
+  const recordedDates = report.dates
+    .filter(
+      ({ date }) =>
+        date <= today && Object.keys(records[date] ?? {}).length > 0,
+    )
+    .map(({ date }) => date);
+  function monthStatus(student: AttendanceReportStudent): StudentMonthStatus {
+    const absent: string[] = [];
+    const leave: string[] = [];
+    for (const date of recordedDates) {
+      if (dailyCheckIns([student], records[date]).length > 0) continue;
+      if (expectedOn?.(student.id, date) === false) continue;
+      (onLeave?.(student.id, date) === true ? leave : absent).push(date);
+    }
+    return { absent, leave };
+  }
+  const monthStatuses = new Map(
+    students
+      .filter(({ active }) => active !== false)
+      .map((student) => [student.id, monthStatus(student)]),
+  );
+  const selectedStatus = filteredStudent
+    ? monthStatus(filteredStudent)
+    : undefined;
   const checkIns = dailyCheckIns(
     filteredStudent ? [filteredStudent] : students,
     records[day],
@@ -131,6 +171,7 @@ export function AttendanceHistory({
     ([date, entries]) =>
       date.startsWith(month) && Object.keys(entries ?? {}).length > 0,
   ).length;
+  const comparisonDays = schoolDays;
   const currentMonth = today.slice(0, 7);
   // Months that can be reported, newest first.
   const firstMonth =
@@ -172,10 +213,8 @@ export function AttendanceHistory({
   return (
     <>
       <AttendanceMonthSummary
-        today={today}
+        report={report}
         day={day}
-        month={month}
-        attendanceByDay={records}
         students={students}
         minimumDay={minimumDay}
         selectedStudentId={filteredStudent?.id}
@@ -186,7 +225,8 @@ export function AttendanceHistory({
         }}
         onBrowseMonth={browseMonth}
         dayMark={dayMark}
-        studentProgram={studentProgram}
+        programs={programs}
+        monthStatuses={monthStatuses}
         exportMonths={months}
         loadReport={async (value) =>
           summarizeAttendanceMonth(
@@ -195,11 +235,12 @@ export function AttendanceHistory({
             loadMonth ? await loadMonth(value) : attendanceByDay,
             students,
             locale,
+            dayKind,
+            programs,
           )
         }
         studentFilter={
           <div className="attendance-chart-filters">
-            {extraFilters}
             <label className="family-field history-month">
               {t('Attendance month', '出勤月份')}
               <select
@@ -299,16 +340,87 @@ export function AttendanceHistory({
                     )}
                   </span>
                 )}
-                {schoolDays > 0 && (
+                {comparisonDays > 0 && (
                   <span className="attendance-days-meter" aria-hidden="true">
                     <span
                       style={{
-                        width: `${Math.min(100, (studentMonth.length / schoolDays) * 100)}%`,
+                        width: `${Math.min(100, (studentMonth.length / comparisonDays) * 100)}%`,
                       }}
                     />
                   </span>
                 )}
               </div>
+              {selectedStatus && (
+                <div className="history-student-absences">
+                  <p className="history-student-absence-total">
+                    <strong data-status="present">
+                      {t(
+                        `Attended ${studentMonth.length} ${studentMonth.length === 1 ? 'day' : 'days'}`,
+                        `出勤 ${studentMonth.length} 天`,
+                      )}
+                    </strong>
+                    <strong data-status="absent">
+                      {t(
+                        `Absent ${selectedStatus.absent.length} ${selectedStatus.absent.length === 1 ? 'day' : 'days'}`,
+                        `缺席 ${selectedStatus.absent.length} 天`,
+                      )}
+                    </strong>
+                    {selectedStatus.leave.length > 0 && (
+                      <strong data-status="leave">
+                        {t(
+                          `On leave ${selectedStatus.leave.length} ${selectedStatus.leave.length === 1 ? 'day' : 'days'}`,
+                          `请假 ${selectedStatus.leave.length} 天`,
+                        )}
+                      </strong>
+                    )}
+                  </p>
+                  {(
+                    [
+                      [
+                        'absent',
+                        selectedStatus.absent,
+                        t('Absent on', '缺席日期'),
+                      ],
+                      [
+                        'leave',
+                        selectedStatus.leave,
+                        t('On leave', '请假日期'),
+                      ],
+                    ] as const
+                  )
+                    .filter(([, dates]) => dates.length > 0)
+                    .map(([kind, dates, label]) => (
+                      <div className="history-absent-days" key={kind}>
+                        <span>{label}</span>
+                        <ul role="list" aria-label={label}>
+                          {dates.map((date) => (
+                            <li key={date}>
+                              <button
+                                className="history-day-chip"
+                                data-status={kind}
+                                type="button"
+                                aria-current={date === day ? 'date' : undefined}
+                                onClick={() => selectDay(date)}
+                              >
+                                {dayFormats[locale].format(
+                                  new Date(`${date}T00:00:00Z`),
+                                )}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  {selectedStatus.absent.length === 0 && (
+                    <p className="pickup-status">
+                      {t(
+                        'No absences so far this month.',
+                        '本月到目前没有缺席。',
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
               {studentMonth.length > 0 && (
                 <table className="history-student-table">
                   <thead>
@@ -361,6 +473,7 @@ export function AttendanceHistory({
           )}
           {!filteredStudent && (
             <AllStudentsDay
+              key={day}
               day={day}
               today={today}
               students={students}
@@ -531,6 +644,9 @@ function AllStudentsDay({
   expectedOn?: (studentId: string, day: string) => boolean;
 }) {
   const { locale, t } = useLocale();
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'present' | 'absent' | 'leave'
+  >('all');
   const dayLabel = dayFormats[locale].format(new Date(`${day}T00:00:00Z`));
   if (!recorded) {
     return (
@@ -568,22 +684,57 @@ function AllStudentsDay({
     ...checkIns.map((entry) => ({ student: entry.student, entry })),
     ...notAttended.map((student) => ({ student, entry: undefined })),
   ];
+  const visibleRows = rows.filter(
+    ({ student, entry }) =>
+      statusFilter === 'all' ||
+      (statusFilter === 'present' && entry !== undefined) ||
+      (statusFilter === 'absent' && !entry && !leaveIds.has(student.id)) ||
+      (statusFilter === 'leave' && leaveIds.has(student.id)),
+  );
   return (
     <div className="history-day-all">
-      <p className="history-day-summary" role="status">
+      <div
+        className="history-day-summary"
+        role="group"
+        aria-label={t('Filter daily attendance', '筛选每日签到记录')}
+      >
         <strong>{dayLabel}</strong>
-        <span className="history-day-chip" data-status="present">
+        <button
+          type="button"
+          className="history-day-chip"
+          data-status="present"
+          aria-pressed={statusFilter === 'present'}
+          onClick={() =>
+            setStatusFilter(statusFilter === 'present' ? 'all' : 'present')
+          }
+        >
           {t(`${checkIns.length} attended`, `到园 ${checkIns.length} 人`)}
-        </span>
-        <span className="history-day-chip" data-status="absent">
+        </button>
+        <button
+          type="button"
+          className="history-day-chip"
+          data-status="absent"
+          aria-pressed={statusFilter === 'absent'}
+          onClick={() =>
+            setStatusFilter(statusFilter === 'absent' ? 'all' : 'absent')
+          }
+        >
           {t(`${absent.length} absent`, `缺席 ${absent.length} 人`)}
-        </span>
+        </button>
         {leaveIds.size > 0 && (
-          <span className="history-day-chip" data-status="leave">
+          <button
+            type="button"
+            className="history-day-chip"
+            data-status="leave"
+            aria-pressed={statusFilter === 'leave'}
+            onClick={() =>
+              setStatusFilter(statusFilter === 'leave' ? 'all' : 'leave')
+            }
+          >
             {t(`${leaveIds.size} on leave`, `请假 ${leaveIds.size} 人`)}
-          </span>
+          </button>
         )}
-      </p>
+      </div>
       <table className="history-student-table history-day-table">
         <thead>
           <tr>
@@ -594,7 +745,7 @@ function AllStudentsDay({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ student, entry }) => {
+          {visibleRows.map(({ student, entry }) => {
             const status = !entry
               ? leaveIds.has(student.id)
                 ? 'leave'
@@ -643,6 +794,13 @@ function AllStudentsDay({
               </tr>
             );
           })}
+          {visibleRows.length === 0 && (
+            <tr>
+              <td colSpan={4}>
+                {t('No matching students.', '暂无符合条件的学员。')}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

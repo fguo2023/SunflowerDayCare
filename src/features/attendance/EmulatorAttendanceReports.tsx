@@ -6,7 +6,7 @@ import {
   Timestamp,
   type DocumentReference,
 } from 'firebase/firestore';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
   attendanceArchiveEnabled,
@@ -21,7 +21,6 @@ import {
   type SchoolCalendar,
 } from '../admin/schoolCalendar';
 import {
-  enrollmentOf,
   watchProgramEnrollments,
   watchStudentEnrollments,
   type EnrollmentMap,
@@ -39,7 +38,6 @@ import {
   type AttendanceSaveState,
 } from './firebaseAttendance';
 import { AttendanceHistory } from './AttendanceHistory';
-import { expectedOnProgramDay } from './absenceWindow';
 import type { DayMark } from './AttendanceMonthSummary';
 import {
   onLeaveDay,
@@ -47,7 +45,10 @@ import {
   type LeaveRange,
 } from './studentLeaves';
 import { AttendanceArchiveCorrections } from './AttendanceArchiveCorrections';
-import { earliestAttendanceDay } from './attendanceReport';
+import {
+  createAttendancePlan,
+  earliestAttendanceDay,
+} from './attendanceReport';
 import { useSchoolDay } from './useSchoolDay';
 import type { DemoAttendance, DemoAttendanceByDay } from './demoAttendance';
 import type { SchoolStudent } from './useStudentRoster';
@@ -142,8 +143,6 @@ export async function loadAttendanceMonth(
   return Object.fromEntries(days);
 }
 
-type DayFilter = 'all' | 'regular' | 'weekend' | 'holiday';
-
 export function EmulatorAttendanceReports({
   school,
   students,
@@ -153,11 +152,9 @@ export function EmulatorAttendanceReports({
   students: SchoolStudent[];
   actorUid: string;
 }) {
-  const { t } = useLocale();
   const today = useSchoolDay();
   const minimumDay = earliestAttendanceDay(today);
   const [revision, setRevision] = useState(0);
-  const [dayFilter, setDayFilter] = useState<DayFilter>('all');
   // Leave over the report period, so absent students on leave read as on leave.
   const [leaves, setLeaves] = useState<LeaveRange[]>([]);
   useEffect(
@@ -165,12 +162,10 @@ export function EmulatorAttendanceReports({
       watchDisplayLeaves(school, minimumDay, setLeaves, () => setLeaves([])),
     [school, minimumDay],
   );
-  // Who was expected each day: holiday program days count only the students
-  // added to that day; other days everyone but holiday-only students. The
-  // holiday-only mark is the current one, not as it was on the day.
+  // Monthly expectations use the current calendar, enrollment and day lists.
   const [calendar, setCalendar] = useState<SchoolCalendar>();
   const [programs, setPrograms] = useState<EnrollmentMap>();
-  const [enrollments, setEnrollments] = useState<ProgramEnrollment[]>([]);
+  const [enrollments, setEnrollments] = useState<ProgramEnrollment[]>();
   useEffect(
     () =>
       watchOpeningTime(
@@ -190,53 +185,25 @@ export function EmulatorAttendanceReports({
   useEffect(
     () =>
       watchProgramEnrollments(school, minimumDay, setEnrollments, () =>
-        setEnrollments([]),
+        setEnrollments(undefined),
       ),
     [school, minimumDay],
   );
+  const plan = useMemo(
+    () =>
+      calendar && programs && enrollments
+        ? createAttendancePlan(calendar, programs, enrollments, minimumDay)
+        : undefined,
+    [calendar, programs, enrollments, minimumDay],
+  );
   const expectedOn = useCallback(
-    (studentId: string, day: string) => {
-      const schedule = scheduleOn(calendar, day);
-      const listed = enrollments.some(
-        (entry) => entry.day === day && entry.studentId === studentId,
-      );
-      // On a closure day only the students listed to come are expected.
-      if (schedule.kind === 'closed') return listed;
-      return schedule.kind === 'holiday'
-        ? expectedOnProgramDay(
-            schedule.programKind,
-            enrollmentOf(programs, studentId),
-            listed,
-            enrollments.some((entry) => entry.day === day),
-          )
-        : enrollmentOf(programs, studentId).regular;
-    },
-    [calendar, enrollments, programs],
+    (studentId: string, day: string) => Boolean(plan?.(studentId, day)),
+    [plan],
   );
-  // What ran on a day, for the program filter and the calendar marks.
-  const dayKind = useCallback(
-    (day: string): DayFilter | 'closed' => {
-      const schedule = scheduleOn(calendar, day);
-      return schedule.kind === 'holiday' ? schedule.programKind : schedule.kind;
-    },
-    [calendar],
-  );
-  // The filter keeps only the chosen kind of day, so the chart, day counts,
-  // calendar and PDF all follow it.
   const loadMonth = useCallback(
-    async (month: string) => {
-      const records = await loadAttendanceMonth(
-        school,
-        month,
-        today,
-        attendanceArchiveEnabled,
-      );
-      if (dayFilter === 'all') return records;
-      return Object.fromEntries(
-        Object.entries(records).filter(([day]) => dayKind(day) === dayFilter),
-      );
-    },
-    [school, today, dayFilter, dayKind],
+    (month: string) =>
+      loadAttendanceMonth(school, month, today, attendanceArchiveEnabled),
+    [school, today],
   );
   const dayMark = useCallback(
     (day: string): DayMark | undefined => {
@@ -279,36 +246,7 @@ export function EmulatorAttendanceReports({
         onLeave={onLeave}
         expectedOn={expectedOn}
         dayMark={dayMark}
-        // Until enrollments load there is no class filter, so no bar is hidden.
-        studentProgram={
-          programs
-            ? (studentId) =>
-                enrollmentOf(programs, studentId).weekend
-                  ? 'weekend'
-                  : 'regular'
-            : undefined
-        }
-        extraFilters={
-          <label className="family-field history-program">
-            {t('Program', '班型')}
-            <select
-              value={dayFilter}
-              aria-controls="attendance-history"
-              onChange={(event) =>
-                setDayFilter(event.currentTarget.value as DayFilter)
-              }
-            >
-              <option value="all">{t('All days', '全部日期')}</option>
-              <option value="regular">{t('Regular days', '常规班日')}</option>
-              <option value="weekend">
-                {t('Weekend program days', '周末班日')}
-              </option>
-              <option value="holiday">
-                {t('Holiday program days', '假期班日')}
-              </option>
-            </select>
-          </label>
-        }
+        programs={programs}
         renderDayDetails={
           attendanceArchiveEnabled
             ? (day) => (

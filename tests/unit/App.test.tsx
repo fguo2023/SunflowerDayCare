@@ -822,23 +822,23 @@ test('summarizes a leap month in the calendar and chart, counting each student o
     </LocaleProvider>,
   );
   expect(markup).toContain('February 2028');
-  expect(markup).toMatch(/datetime="2028-02-27">27<\/time><span>0<\/span>/i);
-  expect(markup).toMatch(/datetime="2028-02-28">28<\/time><span>1<\/span>/i);
-  expect(markup).toMatch(/datetime="2028-02-29">29<\/time><span>2<\/span>/i);
+  expect(markup).toMatch(/datetime="2028-02-27">27<\/time><\/button>/i);
+  expect(markup).toMatch(/datetime="2028-02-28">28<\/time><\/button>/i);
+  expect(markup).toMatch(/datetime="2028-02-29">29<\/time><\/button>/i);
   expect(markup).not.toContain('Monthly attendance total');
-  expect(markup).toContain('<span>—</span>');
+  expect(markup).not.toContain('means no record');
   expect(markup).not.toContain('2028-03-01');
   const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
   // Each bar's name selects that student in the report filter.
   expect(chart).toMatch(
-    /aria-pressed="false">Avery Lane<\/button><span class="attendance-bar-count">2 days/,
+    /aria-pressed="false">Avery Lane<\/button><span class="attendance-bar-count">Attended 2 days<span class="attendance-bar-absent"> · absent 1<\/span>/,
   );
   expect(chart).toMatch(
-    /aria-pressed="false">Casey Rivers<\/button><span class="attendance-bar-count">1 day/,
+    /aria-pressed="false">Casey Rivers<\/button><span class="attendance-bar-count">Attended 1 day<span class="attendance-bar-absent"> · absent 2<\/span>/,
   );
 });
 
-test('marks weekends by colour only, shows closures as holidays and filters the chart by class', () => {
+test('marks weekends by colour, shows closures as holidays and shows one class of students at a time', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
       <AttendanceHistory
@@ -848,7 +848,7 @@ test('marks weekends by colour only, shows closures as holidays and filters the 
           { id: 'rowan', name: 'Rowan Park', classroom: '' },
           { id: 'casey', name: 'Casey Rivers', classroom: '' },
         ]}
-        attendanceByDay={{}}
+        attendanceByDay={{ '2026-12-05': { avery: { clockInAt: 1000 } } }}
         dayMark={(day) =>
           day === '2026-12-05'
             ? { kind: 'weekend', name: '周末班' }
@@ -858,7 +858,12 @@ test('marks weekends by colour only, shows closures as holidays and filters the 
                 ? { kind: 'holiday', name: '冬令营' }
                 : undefined
         }
-        studentProgram={(id) => (id === 'casey' ? 'weekend' : 'regular')}
+        programs={
+          new Map([
+            ['casey', { regular: false, weekend: true }],
+            ['rowan', { regular: true, weekend: true }],
+          ])
+        }
       />
     </LocaleProvider>,
   );
@@ -883,14 +888,31 @@ test('marks weekends by colour only, shows closures as holidays and filters the 
   expect(markup).not.toContain('data-mark="closed"');
   expect(markup).not.toContain('闭园日</li>');
   const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
-  // The chart starts on the regular class.
-  expect(chart).toContain('aria-pressed="false">全部（3）</button>');
+  // All students: a Regular / Weekend switch, starting on the regular class.
   expect(chart).toContain('aria-pressed="true">常规班（2）</button>');
+  expect(chart).toContain('aria-pressed="false">周末班（1）</button>');
   const bars = chart.slice(chart.indexOf('class="attendance-bars"'));
   expect(bars).toContain('Avery Lane');
   expect(bars).toContain('Rowan Park');
   expect(bars).not.toContain('Casey Rivers');
-  expect(chart).toContain('aria-pressed="false">周末班（1）</button>');
+  // Attended days split by kind: regular always, weekend only when attended.
+  const avery = bars.slice(
+    bars.indexOf('Avery Lane'),
+    bars.indexOf('</li>', bars.indexOf('Avery Lane')),
+  );
+  expect(avery).toContain('出勤 1 天');
+  expect(avery).toContain('data-kind="regular"');
+  expect(avery).toContain('常规出勤 0 天');
+  expect(avery).toContain('data-kind="weekend"');
+  expect(avery).toContain('周末出勤 1 天');
+  expect(avery).not.toContain('data-kind="holiday"');
+  expect(bars).not.toContain('应');
+  expect(bars).toMatch(
+    /Avery Lane<span[^>]*data-program="regular">常规班<\/span>/,
+  );
+  expect(bars).toMatch(
+    /Rowan Park<span[^>]*data-program="both">常规班 \+ 周末班<\/span>/,
+  );
 });
 
 test('lists every student status for the selected day and preserves the first check-in', () => {

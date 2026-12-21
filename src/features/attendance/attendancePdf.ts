@@ -1,6 +1,10 @@
 import { PDFDocument, PageSizes } from 'pdf-lib';
 import type { Locale } from '../../app/locale';
-import { monthStart, type MonthlyAttendanceReport } from './attendanceReport';
+import {
+  monthStart,
+  plannedAttendanceKinds,
+  type MonthlyAttendanceReport,
+} from './attendanceReport';
 
 const [pageWidth, pageHeight] = PageSizes.A4;
 const margin = 42;
@@ -20,6 +24,16 @@ const copy = {
     tracked: (count: number) =>
       `${count} ${count === 1 ? 'day' : 'days'} tracked this month`,
     days: (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`,
+    attended: (count: number) =>
+      `Attended ${count} ${count === 1 ? 'day' : 'days'}`,
+    kind: {
+      regular: 'Regular',
+      weekend: 'Weekend',
+      holiday: 'Holiday',
+    },
+    group: { regular: 'Regular program', weekend: 'Weekend program' },
+    students: (count: number) =>
+      `${count} ${count === 1 ? 'student' : 'students'}`,
     empty: 'No students in the roster.',
     page: (page: number) => `Page ${page}`,
   },
@@ -33,6 +47,10 @@ const copy = {
     missing: '- 表示本次演示没有该日记录。',
     tracked: (count: number) => `本月已统计 ${count} 天`,
     days: (count: number) => `${count} 天`,
+    attended: (count: number) => `出勤 ${count} 天`,
+    kind: { regular: '常规出勤', weekend: '周末出勤', holiday: '假期出勤' },
+    group: { regular: '常规班统计', weekend: '周末班统计' },
+    students: (count: number) => `${count} 人`,
     empty: '学生名册暂无记录。',
     page: (page: number) => `第 ${page} 页`,
   },
@@ -61,6 +79,11 @@ export async function buildAttendancePdf(
     pollen: theme('--pollen'),
     stripe: theme('--field'),
     dayTrack: theme('--leaf-light'),
+    kind: {
+      regular: theme('--attendance-plan-regular'),
+      weekend: theme('--attendance-plan-weekend'),
+      holiday: theme('--attendance-plan-holiday'),
+    },
   };
   const dateFormat = new Intl.DateTimeFormat(language, {
     weekday: 'short',
@@ -194,47 +217,87 @@ export async function buildAttendancePdf(
     }
     await savePage();
 
-    function startChartPage() {
-      startPage(labels.chartTitle);
-      text(labels.tracked(report.recordedDays), margin, 188, 12, {
-        color: palette.muted,
-      });
-      return 221;
-    }
+    // Regular and weekend students each get their own chart pages, like the
+    // groups on screen; without enrollments there is a single list.
+    const sections = report.byProgram
+      ? (['regular', 'weekend'] as const)
+          .map((group) => ({
+            group: group as 'regular' | 'weekend' | undefined,
+            students: report.chartStudents.filter(
+              (student) => student.group === group,
+            ),
+          }))
+          .filter(({ students }) => students.length > 0)
+      : [{ group: undefined, students: report.chartStudents }];
+    if (sections.length === 0)
+      sections.push({ group: undefined, students: [] });
 
-    let chartY = startChartPage();
-    if (report.chartStudents.length === 0)
-      text(labels.empty, margin, chartY, 12);
+    for (const section of sections) {
+      const startChartPage = () => {
+        startPage(
+          section.group
+            ? `${labels.chartTitle} · ${labels.group[section.group]}`
+            : labels.chartTitle,
+        );
+        text(labels.tracked(report.recordedDays), margin, 188, 12, {
+          color: palette.muted,
+        });
+        if (section.group)
+          text(labels.students(section.students.length), right, 188, 12, {
+            color: palette.muted,
+            align: 'right',
+          });
+        return 221;
+      };
 
-    for (const { name, count } of report.chartStudents) {
-      ctx.font = `800 13px ${fontFamily}`;
-      const lines = wrapName(ctx, name, contentWidth - 82);
-      const rowHeight = lines.length * 17 + 23;
-      if (chartY + rowHeight > pageHeight - 53) {
-        await savePage();
-        chartY = startChartPage();
+      let chartY = startChartPage();
+      if (section.students.length === 0) text(labels.empty, margin, chartY, 12);
+
+      for (const { name, count, attended } of section.students) {
+        // Regular attendance always; weekend and holiday only when attended.
+        const kinds = plannedAttendanceKinds.filter(
+          (kind) => kind === 'regular' || attended[kind] > 0,
+        );
+        ctx.font = `800 13px ${fontFamily}`;
+        const lines = wrapName(ctx, name, contentWidth - 82);
+        const rowHeight = lines.length * 17 + kinds.length * 15 + 10;
+        if (chartY + rowHeight > pageHeight - 53) {
+          await savePage();
+          chartY = startChartPage();
+        }
+
+        lines.forEach((line, index) =>
+          text(line, margin, chartY + index * 17, 13, { bold: true }),
+        );
+        text(labels.attended(count), right, chartY, 12, {
+          bold: true,
+          color: palette.green,
+          align: 'right',
+        });
+        const labelWidth = 92;
+        const trackWidth = contentWidth - labelWidth;
+        kinds.forEach((kind, index) => {
+          const rowY = chartY + lines.length * 17 + index * 15;
+          text(
+            `${labels.kind[kind]} ${labels.days(attended[kind])}`,
+            margin,
+            rowY,
+            10,
+            { color: palette.muted },
+          );
+          fill(palette.dayTrack, margin + labelWidth, rowY - 3, trackWidth, 6);
+          fill(
+            palette.kind[kind],
+            margin + labelWidth,
+            rowY - 3,
+            (attended[kind] / Math.max(1, report.recordedDays)) * trackWidth,
+            6,
+          );
+        });
+        chartY += rowHeight;
       }
-
-      lines.forEach((line, index) =>
-        text(line, margin, chartY + index * 17, 13, { bold: true }),
-      );
-      text(labels.days(count), right, chartY, 12, {
-        bold: true,
-        color: palette.green,
-        align: 'right',
-      });
-      const trackY = chartY + lines.length * 17 - 2;
-      fill(palette.dayTrack, margin, trackY, contentWidth, 7);
-      fill(
-        palette.green,
-        margin,
-        trackY,
-        (count / Math.max(1, report.recordedDays)) * contentWidth,
-        7,
-      );
-      chartY += rowHeight;
+      await savePage();
     }
-    await savePage();
   }
   return new Blob([new Uint8Array(await pdf.save())], {
     type: 'application/pdf',

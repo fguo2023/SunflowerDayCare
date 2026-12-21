@@ -148,16 +148,16 @@ const sections: readonly Section[] = [
     title: ['Reports: reading the month', '出勤报表：查看月度出勤'],
     points: [
       [
-        'Choose a month in Attendance month above the bar chart, or use the arrows above the calendar. The calendar shows how many students checked in each day; select a day to see every student’s status that day below: clocked out, checked in or absent, with check-in and clock-out times in PST.',
-        '在柱状图上方的「出勤月份」选择月份，或用月历上方的箭头切换。月历显示每天签到人数；点击某天，下方列出当天全部学员的状态（已签退、已签到或缺席）及签到、签退时间（PST）。',
+        'Choose a month above the bar chart or use the calendar arrows. The calendar marks weekend program days in blue and holidays in the holiday colour. Select a day to see its attendance and times. Select the Attended or Absent count to filter the daily list, and select it again to show the full list.',
+        '在柱状图上方选择出勤月份，或用月历箭头切换。月历用蓝色标出周末班，用假期颜色标出闭园日和假期班。选择日期可查看当天的出勤状态及时间。点击「到园」或「缺席」人数筛选每日名单，再点一次恢复全部记录。',
       ],
       [
-        'Choose a student in the Student filter above the bar chart to see that student’s check-in and clock-out times for the month. The bar chart then shows only that student; select a name in the chart to choose that student, and Show all students to go back.',
-        '在柱状图上方的「学员」下拉框中选择学员，可看到醒目的「本月出勤 N 天」及该学员本月每天的签到、签退时间，柱状图也只显示该学员。选中学员后点击日期，只显示该学员当天的状态。点击柱状图或当天名单中的姓名同样可以选择学员，点「显示全部学员」恢复。',
+        'Choose a student in the Student filter above the bar chart to see that student’s days attended and absent so far this month, the dates absent or on leave (select one to open that day), and check-in and clock-out times. Select a name in the chart or daily list to choose that student, and choose All students in the dropdown to go back.',
+        '在柱状图上方的「学员」下拉框中选择学员，可查看该学员本月到目前的出勤、缺席天数，缺席和请假的日期（点击日期查看当天），以及每日签到、签退时间。点击柱状图或当天名单中的姓名也可以选择学员，在下拉框选择「全部学员」恢复。',
       ],
       [
-        'The Program filter above the chart limits the chart, day counts, calendar and PDF to regular, weekend or holiday program days. The calendar shows weekend program days in blue and closure or holiday program days in orange marked Hol. The chart starts on regular-class students; the All / Regular / Weekend buttons above it filter only the students in the chart.',
-        '柱状图上方的「班型」筛选可只统计常规班日、周末班日或假期班日，柱状图、出勤天数、月历和 PDF 同时生效。月历中周末班日期显示为蓝色，闭园日和假期班日期显示为橙色并标「假期」。柱状图默认只显示常规班学员，可用上方的「全部 / 常规班 / 周末班」按钮切换，只筛选柱状图中的学员。',
+        'With All students selected, the Regular / Weekend buttons above the chart switch between the two classes; Regular is shown first. Students enrolled in both appear under Regular. Each bar also shows days attended and absent so far; an absence is a saved day on which the student was expected, did not check in and was not on leave. Under each name, separate bars show days attended on regular days (green), weekend program days (blue) and holidays — closure days or holiday programs — (orange); the weekend and holiday bars appear only when the student attended such a day. PDF reports show the same bars and list each class on its own pages.',
+        '选择「全部学员」时，柱状图上方的「常规班 / 周末班」按钮切换显示的班型，默认常规班；同时报读两班的学员列在常规班。每根柱子同时显示到目前的出勤和缺席天数：缺席指已保存记录的日子里，学员应到、未签到、也没有请假。姓名下方分条显示常规出勤（绿色）、周末出勤（蓝色）和假期出勤（橙色，闭园日或假期班）的天数；周末和假期为 0 天时不显示。PDF 显示相同的分条，两个班型各自分页。',
       ],
       [
         'Today appears in the report only after it is saved.',
