@@ -279,6 +279,15 @@ export function EmulatorAttendanceReports({
         onLeave={onLeave}
         expectedOn={expectedOn}
         dayMark={dayMark}
+        // Until enrollments load there is no class filter, so no bar is hidden.
+        studentProgram={
+          programs
+            ? (studentId) =>
+                enrollmentOf(programs, studentId).weekend
+                  ? 'weekend'
+                  : 'regular'
+            : undefined
+        }
         extraFilters={
           <label className="family-field history-program">
             {t('Program', '班型')}

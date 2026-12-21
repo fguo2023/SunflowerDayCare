@@ -478,6 +478,17 @@ function TeacherAccountControls({
                 ? t('Saving…', '正在保存…')
                 : t('Save password', '保存密码')}
             </button>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setOpen(false);
+                setStatus(undefined);
+              }}
+            >
+              {t('Cancel', '取消')}
+            </button>
           </div>
           {status === 'mismatch' && (
             <p role="alert">

@@ -337,7 +337,7 @@
   margin-block-start: 1rem;
 }
 
-.student-roster-group h3 {
+.student-roster-group h4 {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -554,7 +554,7 @@
   margin-block-start: 0.75rem;
 }
 
-.student-roster-year h4 {
+.student-roster-year h5 {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -562,7 +562,7 @@
   font-size: var(--text-small);
 }
 
-.student-roster-year h4 span {
+.student-roster-year h5 span {
   border-radius: 999px;
   padding: 0 0.45rem;
   background: #e9edfa;

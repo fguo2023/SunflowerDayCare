@@ -156,16 +156,16 @@ const sections: readonly Section[] = [
         '在柱状图上方的「学员」下拉框中选择学员，可看到醒目的「本月出勤 N 天」及该学员本月每天的签到、签退时间，柱状图也只显示该学员。选中学员后点击日期，只显示该学员当天的状态。点击柱状图或当天名单中的姓名同样可以选择学员，点「显示全部学员」恢复。',
       ],
       [
-        'The Program filter above the chart limits the chart, day counts, calendar and PDF to regular, weekend or holiday program days. The calendar marks closure days, weekend days and holiday days.',
-        '柱状图上方的「班型」筛选可只统计常规班日、周末班日或假期班日，柱状图、出勤天数、月历和 PDF 同时生效。月历标出闭园日、周末班日和假期班日。',
+        'The Program filter above the chart limits the chart, day counts, calendar and PDF to regular, weekend or holiday program days. The calendar shows weekend program days in blue and closure or holiday program days in orange marked Hol. The chart starts on regular-class students; the All / Regular / Weekend buttons above it filter only the students in the chart.',
+        '柱状图上方的「班型」筛选可只统计常规班日、周末班日或假期班日，柱状图、出勤天数、月历和 PDF 同时生效。月历中周末班日期显示为蓝色，闭园日和假期班日期显示为橙色并标「假期」。柱状图默认只显示常规班学员，可用上方的「全部 / 常规班 / 周末班」按钮切换，只筛选柱状图中的学员。',
       ],
       [
         'Today appears in the report only after it is saved.',
         '今日出勤在保存后才会出现在报表中。',
       ],
       [
-        'Export PDF downloads the month’s table and chart. Use Export to pick another month, or All months to date for every month with attendance in one file.',
-        '「导出 PDF」下载本月的签到表和柱状图。可在「导出范围」选择其他月份，或选「至今全部月份」把有出勤记录的所有月份导出为一个文件。',
+        'The months to export and Export PDF form one control. Choose a month, or All months to date for every month with attendance in one file; Export PDF stays disabled until something is chosen. When the PDF is ready the button becomes Download PDF.',
+        '导出月份和「导出 PDF」合为一个控件。先选择某个月份，或选「至今全部月份」把有出勤记录的所有月份导出为一个文件；未选择前「导出 PDF」不可用。PDF 生成后按钮变为「下载 PDF」。',
       ],
       [
         'Archived clock-out corrections: for a past day with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept.',
@@ -182,8 +182,8 @@ const sections: readonly Section[] = [
         '默认显示「当前学员」，在此新增学生；入园日期可选填，学龄按入园日期计算。',
       ],
       [
-        'To change a student, use the toolbar above the list: pick the action (Edit name, Leave, Deactivate, Graduate or Restore), then the student. Restore lists inactive students only; the other actions list current students.',
-        '修改学员时，在名册上方的操作栏先选操作（编辑姓名、请假、停用、毕业、恢复），再选学员。「恢复」只列出停用学员，其余操作只列出当前学员。',
+        'The roster has two cards. Manage students holds Add student and the action bar: pick the action (Edit name, Leave, Change program, Deactivate, Graduate or Restore), then the student in the list shown below, with a name search, All students / Regular / Weekend filters and a program tag after each name. Restore lists inactive students only; the other actions list current students. Cancel action, next to the action menu, leaves the action at any time. Student lists below shows the students by program and status.',
+        '学生名册分为两张卡片。「学员管理」中有「新增学生」和操作栏：先选操作（编辑姓名、请假、更改班型、停用、毕业、恢复），再在下方直接显示的学员列表中选择：可输入姓名搜索，用「全部学员」「常规班」「周末班」筛选，每名学员后面显示班型标签。「恢复」只列出停用学员，其余操作只列出当前学员。操作旁的「取消操作」随时退出当前操作。下方「学员列表」按班型和状态列出学员。',
       ],
       [
         'Leave covers one or more days; the reason is optional and only staff can read it. Students on leave show as On leave, not absent, on the attendance page, the TV and the report. Leave cannot be edited: cancel it and record it again. Leave can be cancelled until its last day. Teachers can also record leave.',
@@ -194,8 +194,8 @@ const sections: readonly Section[] = [
         '请假记录自请假结束日起保留一年。到期后，在「请假」操作下的「到期请假记录」可看到条数并删除。系统不会自动删除；每次删除都记入操作记录，删除后无法恢复。',
       ],
       [
-        'When adding or changing a student’s enrollment, choose either Regular or Weekend; a student has exactly one program. A regular student who joins some weekends is added to those days’ lists instead. Holiday programs use a separate list for each day. The Program filter above the roster status filters shows the Regular (the default) or the Weekend students.',
-        '新增学员或更改报读班型时，在「常规班」「周末班」中选择一项，每名学员只有一种班型。常规班学员偶尔上周末班时，把该学员加入当天名单即可。假期班使用按日名单。名册状态筛选上方的「班型」可选常规班（默认）或周末班学员。',
+        'When adding or changing a student’s enrollment, choose either Regular or Weekend; a student has exactly one program. A regular student who joins some weekends is added to those days’ lists instead. Holiday programs use a separate list for each day. In Student lists, the Program menu (with the number of current students) shows the Regular (the default) or the Weekend students, next to the Current, Inactive and Graduated filters.',
+        '新增学员或更改报读班型时，在「常规班」「周末班」中选择一项，每名学员只有一种班型。常规班学员偶尔上周末班时，把该学员加入当天名单即可。假期班使用按日名单。「学员列表」中的「班型」（括号内为当前学员人数）可选常规班（默认）或周末班学员，旁边是当前、停用、毕业学员筛选。',
       ],
       [
         'On either the administrator or teacher attendance page, open Weekend / holiday attendance list. Pick an eligible date in the calendar (today or up to two months ahead), choose Add students, tick the expected students from all current students, and save. Edit list opens the saved selection so you can add or remove students and save again. On that date the attendance page and display use the saved expected list and retain actual attendance records. The teacher page also offers a bulk day list for several dates. Students can join regardless of enrollment. The list sits below the attendance list. In its calendar weekend program days are shown in blue only; closure days (holidays) and holiday program days take the holiday colour and say Holiday. A closure day can be chosen too: add the students who still come from all regular and weekend students (All regular students / All weekend students); only they show that day, during that day’s opening hours (set under Closure days; the regular hours if not set), and teachers can check in only them. With nobody added the day stays closed. On a weekend program day without a saved list, all weekend program students are expected. Choosing the day ticks them already: untick any who will not come, tick regular students who will join, and save. Once saved, the list decides. If you untick everyone and save, the day returns to the default of all weekend students. You can also record leave for a weekend student.',

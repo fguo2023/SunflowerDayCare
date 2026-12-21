@@ -1983,6 +1983,27 @@ a.secondary-button:hover {
   white-space: nowrap;
 }
 
+/* The months and Export PDF read as one control. */
+.attendance-export-actions[data-joined='true'] {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.attendance-export-actions[data-joined='true'] .attendance-export-scope {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.attendance-export-actions[data-joined='true'] :is(button, a) {
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.attendance-export-actions button:disabled {
+  cursor: not-allowed;
+}
+
 @media (max-width: 35.99rem) {
   .attendance-summary-header h2 {
     font-size: var(--text-card-title);
@@ -3266,8 +3287,165 @@ button.teacher-student-action:hover {
 }
 
 .student-class-filter {
-  max-inline-size: 22rem;
-  margin-block: 0.6rem;
+  min-inline-size: 11rem;
+  margin: 0;
+}
+
+/* The roster has two cards: actions on students, then the lists. */
+.student-roster-section {
+  display: grid;
+  gap: 0.6rem;
+  margin-block-start: 0.9rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+}
+
+.student-roster-section[data-part='actions'] {
+  border-inline-start: 0.35rem solid var(--yellow-edge);
+}
+
+.student-roster-section[data-part='lists'] {
+  border-inline-start: 0.35rem solid var(--leaf);
+}
+
+.student-roster-section > h3,
+.student-roster-section-heading h3 {
+  margin: 0;
+}
+
+.student-roster-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.student-roster-section .student-roster-toolbar {
+  margin-block: 0;
+}
+
+/* Cancels the chosen action; sits where the student field used to be. */
+.student-action-cancel {
+  align-self: end;
+  justify-self: start;
+  min-height: 2.75rem;
+}
+.student-picker-panel {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+
+.student-picker-search {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--yellow-edge);
+  border-radius: 0.6rem;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.student-picker-filters,
+.attendance-chart-programs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.student-picker-filters button,
+.attendance-chart-programs button {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.student-picker-filters button[aria-pressed='true'],
+.attendance-chart-programs button[aria-pressed='true'] {
+  border-color: var(--leaf);
+  background: var(--leaf-light);
+  font-weight: var(--weight-semibold);
+}
+
+.student-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.35rem;
+  max-block-size: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.student-picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.student-picker-option:hover,
+.student-picker-option[aria-pressed='true'] {
+  border-color: var(--leaf-border);
+  background: var(--leaf-light);
+}
+
+.student-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-picker-option .student-program-badge {
+  flex: none;
+}
+
+.student-action-hint {
+  margin: 0;
+}
+
+/* Program and status filters side by side, wrapping on phones. */
+.student-roster-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem 1rem;
+  padding-block-end: 0.6rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.student-roster-list-controls .student-roster-filters {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.student-roster-section .student-roster-group {
+  margin-block-start: 0.25rem;
 }
 
 .student-program-change {

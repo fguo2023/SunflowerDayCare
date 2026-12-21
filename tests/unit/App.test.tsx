@@ -838,6 +838,61 @@ test('summarizes a leap month in the calendar and chart, counting each student o
   );
 });
 
+test('marks weekends by colour only, shows closures as holidays and filters the chart by class', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendanceHistory
+        today="2026-12-12"
+        students={[
+          { id: 'avery', name: 'Avery Lane', classroom: '' },
+          { id: 'rowan', name: 'Rowan Park', classroom: '' },
+          { id: 'casey', name: 'Casey Rivers', classroom: '' },
+        ]}
+        attendanceByDay={{}}
+        dayMark={(day) =>
+          day === '2026-12-05'
+            ? { kind: 'weekend', name: '周末班' }
+            : day === '2026-12-08'
+              ? { kind: 'closed', name: '冬假' }
+              : day === '2026-12-09'
+                ? { kind: 'holiday', name: '冬令营' }
+                : undefined
+        }
+        studentProgram={(id) => (id === 'casey' ? 'weekend' : 'regular')}
+      />
+    </LocaleProvider>,
+  );
+  const cell = (day: string) => {
+    const start = markup.lastIndexOf(
+      '<button',
+      markup.indexOf(`dateTime="${day}"`),
+    );
+    return markup.slice(start, markup.indexOf('</button>', start));
+  };
+  expect(cell('2026-12-05')).toContain('data-mark="weekend"');
+  expect(cell('2026-12-05')).not.toContain('attendance-calendar-mark');
+  expect(cell('2026-12-08')).toContain('data-mark="holiday"');
+  expect(cell('2026-12-08')).toContain('闭园：冬假');
+  expect(cell('2026-12-08')).toContain('>假期</small>');
+  expect(cell('2026-12-09')).toContain('data-mark="holiday"');
+  expect(cell('2026-12-09')).toContain('假期班：冬令营');
+  expect(markup).toContain('<li data-mark="weekend">周末班</li>');
+  expect(markup).toContain(
+    '<li data-mark="holiday">假期（闭园日或假期班）</li>',
+  );
+  expect(markup).not.toContain('data-mark="closed"');
+  expect(markup).not.toContain('闭园日</li>');
+  const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
+  // The chart starts on the regular class.
+  expect(chart).toContain('aria-pressed="false">全部（3）</button>');
+  expect(chart).toContain('aria-pressed="true">常规班（2）</button>');
+  const bars = chart.slice(chart.indexOf('class="attendance-bars"'));
+  expect(bars).toContain('Avery Lane');
+  expect(bars).toContain('Rowan Park');
+  expect(bars).not.toContain('Casey Rivers');
+  expect(chart).toContain('aria-pressed="false">周末班（1）</button>');
+});
+
 test('lists every student status for the selected day and preserves the first check-in', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
@@ -878,15 +933,26 @@ test('lists every student status for the selected day and preserves the first ch
   expect(chart).toContain(
     '<option value="2026-12" selected="">December 2026</option>',
   );
-  // The PDF export offers each month and every month to date.
+  // The PDF export offers each month and every month to date, and stays
+  // disabled until one of them is chosen.
+  const scopeStart = markup.indexOf('attendance-export-scope');
   const exportScope = markup.slice(
-    markup.indexOf('attendance-export-scope'),
-    markup.indexOf('Export PDF'),
+    scopeStart,
+    markup.indexOf('</select>', scopeStart),
   );
   expect(exportScope).toContain('<option value="2026-12">');
   expect(exportScope).toContain(
-    '<option value="all" selected="">All months to date</option>',
+    '<option value="all">All months to date</option>',
   );
+  expect(exportScope).toContain(
+    '<option value="" disabled="" selected="">Choose months to export</option>',
+  );
+  const exportButton = markup.slice(
+    markup.indexOf('</select>', scopeStart),
+    markup.indexOf('</button>', scopeStart),
+  );
+  expect(exportButton).toContain('disabled=""');
+  expect(exportButton).toContain('Export PDF');
   // The day lists every student: a parent note alone is not a check-in.
   expect(details).toContain('1 attended');
   expect(details).toContain('2 absent');

@@ -34,13 +34,19 @@ export function AttendancePdfExport({
   loadReport?: (month: string) => Promise<MonthlyAttendanceReport>;
 }) {
   const { locale, t } = useLocale();
-  const [scope, setScope] = useState(allMonths);
+  // Nothing is chosen at first: Export PDF waits for a month or all months.
+  const [scope, setScope] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [download, setDownload] = useState<{ reportKey: string; file: File }>();
   const choices = loadReport ? months : [];
+  // With a single month there is nothing to choose: it is the one on screen.
   const selected =
-    choices.includes(scope) || scope === allMonths ? scope : report.month;
+    choices.length <= 1
+      ? report.month
+      : choices.includes(scope) || scope === allMonths
+        ? scope
+        : '';
   const reportKey = JSON.stringify([locale, selected, report]);
   const monthFormat = new Intl.DateTimeFormat(
     locale === 'en' ? 'en-US' : locale,
@@ -86,9 +92,15 @@ export function AttendancePdfExport({
   }
 
   const ready = download?.reportKey === reportKey ? download.file : undefined;
-  // One row: the scope, then Export PDF, which becomes Download PDF when ready.
+  // One joined control: the months, then Export PDF, which becomes Download
+  // PDF when ready.
   return (
-    <div className="attendance-export-actions">
+    <div
+      className="attendance-export-actions"
+      role="group"
+      aria-label={t('Export PDF', '导出 PDF')}
+      data-joined={choices.length > 1}
+    >
       {choices.length > 1 && (
         <select
           className="attendance-export-scope"
@@ -97,6 +109,9 @@ export function AttendancePdfExport({
           disabled={busy}
           onChange={(event) => setScope(event.currentTarget.value)}
         >
+          <option value="" disabled>
+            {t('Choose months to export', '选择导出月份')}
+          </option>
           <option value={allMonths}>
             {t('All months to date', '至今全部月份')}
           </option>
@@ -113,7 +128,12 @@ export function AttendancePdfExport({
         <button
           className="primary-button"
           type="button"
-          disabled={busy}
+          disabled={busy || !selected}
+          title={
+            selected
+              ? undefined
+              : t('Choose the months first.', '请先选择导出月份。')
+          }
           onClick={() => void generate()}
         >
           {busy

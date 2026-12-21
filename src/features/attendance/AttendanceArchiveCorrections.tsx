@@ -7,7 +7,7 @@ import {
   Timestamp,
   type DocumentReference,
 } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
 import { schoolTimeZone } from '../pickup/schoolPickupTime';
@@ -70,6 +70,7 @@ export function AttendanceArchiveCorrections({
   const [time, setTime] = useState('');
   const [reason, setReason] = useState('');
   const [offset, setOffset] = useState('');
+  const panel = useRef<HTMLDetailsElement>(null);
   const [status, setStatus] = useState<
     'loading' | 'load-failed' | 'ready' | 'saving' | 'saved' | 'save-failed'
   >('loading');
@@ -164,7 +165,7 @@ export function AttendanceArchiveCorrections({
   const name = (id: string) =>
     students.find((student) => student.id === id)?.name ?? id;
   return (
-    <details className="attendance-history">
+    <details className="attendance-history" ref={panel}>
       <summary>{t('Archived clock-out corrections', '归档签退补记')}</summary>
       {status === 'loading' && (
         <p role="status">
@@ -279,6 +280,20 @@ export function AttendanceArchiveCorrections({
             }
           >
             {t('Save correction', '保存补记')}
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={status === 'saving'}
+            onClick={() => {
+              setSelected('');
+              setTime('');
+              setOffset('');
+              setReason('');
+              if (panel.current) panel.current.open = false;
+            }}
+          >
+            {t('Cancel', '取消')}
           </button>
         </form>
       )}

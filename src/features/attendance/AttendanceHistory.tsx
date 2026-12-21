@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
-import { AttendanceMonthSummary, type DayMark } from './AttendanceMonthSummary';
+import {
+  AttendanceMonthSummary,
+  type DayMark,
+  type StudentProgramKind,
+} from './AttendanceMonthSummary';
 import {
   dailyCheckIns,
   summarizeAttendanceMonth,
@@ -22,6 +26,7 @@ export function AttendanceHistory({
   expectedOn,
   dayMark,
   extraFilters,
+  studentProgram,
 }: {
   today: string;
   attendanceByDay: DemoAttendanceByDay;
@@ -39,6 +44,8 @@ export function AttendanceHistory({
   dayMark?: (day: string) => DayMark | undefined;
   /** More filters beside the month and student, e.g. the program filter. */
   extraFilters?: ReactNode;
+  /** Each student's program, for the chart's regular / weekend filter. */
+  studentProgram?: (studentId: string) => StudentProgramKind | undefined;
 }) {
   const { locale, t } = useLocale();
   const [selectedDay, setSelectedDay] = useState('');
@@ -179,6 +186,7 @@ export function AttendanceHistory({
         }}
         onBrowseMonth={browseMonth}
         dayMark={dayMark}
+        studentProgram={studentProgram}
         exportMonths={months}
         loadReport={async (value) =>
           summarizeAttendanceMonth(

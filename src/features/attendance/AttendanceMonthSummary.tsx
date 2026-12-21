@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { AttendancePdfExport } from './AttendancePdfExport';
 import {
@@ -33,6 +33,13 @@ const formats = {
 
 /** What the calendar marks on a day besides attendance. */
 export type DayMark = { kind: 'closed' | 'weekend' | 'holiday'; name: string };
+/** The class a student is enrolled in, for the chart filter. */
+export type StudentProgramKind = 'regular' | 'weekend';
+type ChartProgram = 'all' | StudentProgramKind;
+// Like the attendance-list calendar: closures and holiday programs share the
+// holiday colour, weekends are colour only.
+const shownMark = (mark: DayMark) =>
+  mark.kind === 'weekend' ? 'weekend' : 'holiday';
 
 export function AttendanceMonthSummary({
   today,
@@ -50,6 +57,7 @@ export function AttendanceMonthSummary({
   exportMonths,
   loadReport,
   dayMark,
+  studentProgram,
 }: {
   today: string;
   day: string;
@@ -68,8 +76,11 @@ export function AttendanceMonthSummary({
   exportMonths?: string[];
   loadReport?: (month: string) => Promise<MonthlyAttendanceReport>;
   dayMark?: (day: string) => DayMark | undefined;
+  // Each student's class; when given, the chart can be filtered by class.
+  studentProgram?: (studentId: string) => StudentProgramKind | undefined;
 }) {
   const { locale, t } = useLocale();
+  const [chartProgram, setChartProgram] = useState<ChartProgram>('regular');
   const firstWeekday = monthStart(month).getUTCDay();
   const nextMonth = adjacentMonth(month, 1);
   const report = summarizeAttendanceMonth(
@@ -85,7 +96,14 @@ export function AttendanceMonthSummary({
     ({ id }) => !selectedStudentId || id === selectedStudentId,
   );
   // A graduated or inactive student has no bar; the chart then says so.
-  const shownBars = selectedStudentId ? selectedBars : chartStudents;
+  const programBars = (program: ChartProgram) =>
+    chartStudents.filter(
+      ({ id }) =>
+        program === 'all' || !studentProgram || studentProgram(id) === program,
+    );
+  const shownBars = selectedStudentId
+    ? selectedBars
+    : programBars(chartProgram);
   const weekdays = weekdayNames[locale];
   const currentStudents = students.filter(
     ({ active }) => active !== false,
@@ -96,17 +114,11 @@ export function AttendanceMonthSummary({
       : mark.kind === 'weekend'
         ? t(`Weekend program: ${mark.name}`, `周末班：${mark.name}`)
         : t(`Holiday program: ${mark.name}`, `假期班：${mark.name}`);
-  const markShort = (mark: DayMark) =>
-    mark.kind === 'closed'
-      ? t('Closed', '闭园')
-      : mark.kind === 'weekend'
-        ? t('Wknd', '周末')
-        : t('Hol.', '假期');
   const monthMarks = new Set(
     dayMark
       ? dates.flatMap(({ date }) => {
           const mark = dayMark(date);
-          return mark ? [mark.kind] : [];
+          return mark ? [shownMark(mark)] : [];
         })
       : [],
   );
@@ -215,7 +227,7 @@ export function AttendanceMonthSummary({
                         <button
                           className="attendance-calendar-day"
                           type="button"
-                          data-mark={mark?.kind}
+                          data-mark={mark && shownMark(mark)}
                           title={mark ? markLabel(mark) : undefined}
                           aria-label={`${dateLabel}${mark ? ` · ${markLabel(mark)}` : ''} · ${date > today ? t('upcoming', '未到日期') : countLabel}`}
                           aria-controls="attendance-history"
@@ -229,9 +241,9 @@ export function AttendanceMonthSummary({
                         >
                           <time dateTime={date}>{dayNumber}</time>
                           <span>{date <= today && (count ?? '—')}</span>
-                          {mark && (
+                          {mark && mark.kind !== 'weekend' && (
                             <small className="attendance-calendar-mark">
-                              {markShort(mark)}
+                              {t('Hol.', '假期')}
                             </small>
                           )}
                         </button>
@@ -244,15 +256,16 @@ export function AttendanceMonthSummary({
           </table>
           {monthMarks.size > 0 && (
             <ul className="attendance-calendar-legend" role="list">
-              {(['closed', 'weekend', 'holiday'] as const)
+              {(['weekend', 'holiday'] as const)
                 .filter((kind) => monthMarks.has(kind))
                 .map((kind) => (
                   <li key={kind} data-mark={kind}>
-                    {kind === 'closed'
-                      ? t('Closure day', '闭园日')
-                      : kind === 'weekend'
-                        ? t('Weekend program', '周末班')
-                        : t('Holiday program', '假期班')}
+                    {kind === 'weekend'
+                      ? t('Weekend program', '周末班')
+                      : t(
+                          'Holiday (closure or holiday program)',
+                          '假期（闭园日或假期班）',
+                        )}
                   </li>
                 ))}
             </ul>
@@ -297,6 +310,32 @@ export function AttendanceMonthSummary({
             )}
           </p>
           {studentFilter}
+          {studentProgram && !selectedStudentId && (
+            <div
+              className="attendance-chart-programs"
+              role="group"
+              aria-label={t('Filter chart by class', '按班型筛选柱状图')}
+            >
+              {(['all', 'regular', 'weekend'] as const).map((program) => (
+                <button
+                  key={program}
+                  type="button"
+                  aria-pressed={chartProgram === program}
+                  onClick={() => setChartProgram(program)}
+                >
+                  {program === 'all'
+                    ? t('All', '全部')
+                    : program === 'regular'
+                      ? t('Regular', '常规班')
+                      : t('Weekend', '周末班')}
+                  {t(
+                    ` (${programBars(program).length})`,
+                    `（${programBars(program).length}）`,
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
           {students.length > 0 ? (
             <ul
               className="attendance-bars"

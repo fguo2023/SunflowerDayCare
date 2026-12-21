@@ -47,6 +47,7 @@ export function StudentLeavePanel({
   students,
   studentId,
   leaves,
+  onClose,
 }: {
   school: DocumentReference;
   actorUid: string;
@@ -55,6 +56,8 @@ export function StudentLeavePanel({
   /** When set, the leave is for this student and no selector is shown. */
   studentId?: string;
   leaves: StudentLeave[] | 'failed' | undefined;
+  /** When set, a Back button leaves the panel. */
+  onClose?: () => void;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -202,6 +205,16 @@ export function StudentLeavePanel({
               ? t('Saving…', '正在保存…')
               : t('Save leave', '保存请假')}
           </button>
+          {onClose && (
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={status === 'saving'}
+              onClick={onClose}
+            >
+              {t('Back', '返回')}
+            </button>
+          )}
         </div>
         {status === 'saved' && (
           <p role="status">{t('Leave saved.', '请假已保存。')}</p>
