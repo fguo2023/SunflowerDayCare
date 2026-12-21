@@ -34,10 +34,7 @@ import {
   StudentLeavePanel,
   useStudentLeaves,
 } from '../attendance/StudentLeavePanel';
-import {
-  ProgramDayPanel,
-  useStudentEnrollments,
-} from '../attendance/ProgramDayPanel';
+import { useStudentEnrollments } from '../attendance/ProgramDayPanel';
 import {
   defaultEnrollment,
   enrollmentOf,
@@ -596,15 +593,8 @@ function SchoolNamePanel({ reviewerUid }: { reviewerUid: string }) {
 
 type StudentView = 'current' | 'inactive' | 'graduated';
 type RosterAction =
-  | ''
-  | 'rename'
-  | 'leave'
-  | 'program'
-  | 'programDay'
-  | 'deactivate'
-  | 'graduate'
-  | 'restore';
-type ClassFilter = 'all' | 'regular' | 'weekend' | 'holiday';
+  '' | 'rename' | 'leave' | 'program' | 'deactivate' | 'graduate' | 'restore';
+type ClassFilter = 'regular' | 'weekend';
 
 const enrollmentChoices = ['regular', 'weekend'] as const;
 
@@ -666,10 +656,12 @@ function EnrollmentEditor({
   student,
   current,
   onSave,
+  onClose,
 }: {
   student: Student;
   current: StudentEnrollment;
   onSave: (next: StudentEnrollment) => Promise<void>;
+  onClose: () => void;
 }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState(current);
@@ -685,29 +677,39 @@ function EnrollmentEditor({
           setStatus(undefined);
         }}
       />
-      <button
-        className="primary-button"
-        type="button"
-        disabled={
-          status === 'saving' ||
-          draft.regular === draft.weekend ||
-          (draft.regular === current.regular &&
-            draft.weekend === current.weekend)
-        }
-        onClick={async () => {
-          setStatus('saving');
-          try {
-            await onSave(draft);
-            setStatus('saved');
-          } catch {
-            setStatus('failed');
+      <div className="confirm-actions">
+        <button
+          className="primary-button"
+          type="button"
+          disabled={
+            status === 'saving' ||
+            draft.regular === draft.weekend ||
+            (draft.regular === current.regular &&
+              draft.weekend === current.weekend)
           }
-        }}
-      >
-        {status === 'saving'
-          ? t('Saving…', '正在保存…')
-          : t('Save program', '保存班型')}
-      </button>
+          onClick={async () => {
+            setStatus('saving');
+            try {
+              await onSave(draft);
+              setStatus('saved');
+            } catch {
+              setStatus('failed');
+            }
+          }}
+        >
+          {status === 'saving'
+            ? t('Saving…', '正在保存…')
+            : t('Save program', '保存班型')}
+        </button>
+        <button
+          className="secondary-button"
+          type="button"
+          disabled={status === 'saving'}
+          onClick={onClose}
+        >
+          {status === 'saved' ? t('Close', '关闭') : t('Cancel', '取消')}
+        </button>
+      </div>
       {status === 'saved' && (
         <p role="status">{t('Program updated.', '班型已更新。')}</p>
       )}
@@ -775,7 +777,7 @@ function StudentRoster({
   const [actionStudentId, setActionStudentId] = useState('');
   const leaves = useStudentLeaves(school);
   const programs = useStudentEnrollments(school);
-  const [classFilter, setClassFilter] = useState<ClassFilter>('all');
+  const [classFilter, setClassFilter] = useState<ClassFilter>('regular');
   // Unset until the admin picks a program for the new student.
   const [newEnrollment, setNewEnrollment] = useState<StudentEnrollment>();
   const [addedTimes, setAddedTimes] = useState<
@@ -923,9 +925,8 @@ function StudentRoster({
   ];
 
   // Restore applies to inactive students; every other action to current ones.
-  // The holiday program day list works on many students at once instead.
   function actionCandidates(next: RosterAction) {
-    if (!next || next === 'programDay') return [];
+    if (!next) return [];
     return studentGroups[next === 'restore' ? 1 : 0].students;
   }
   const enrollment = (student: Student) =>
@@ -933,15 +934,16 @@ function StudentRoster({
   const isHolidayOnly = (student: Student) =>
     !enrollment(student).regular && !enrollment(student).weekend;
   const matchesClass = (student: Student) =>
-    classFilter === 'all' ||
-    (classFilter === 'regular' && enrollment(student).regular) ||
-    (classFilter === 'weekend' && enrollment(student).weekend) ||
-    (classFilter === 'holiday' && isHolidayOnly(student));
+    // Each student has one program. Older records without a weekend
+    // enrollment (including the former holiday-only ones) list as regular,
+    // so nobody drops out of the roster.
+    classFilter === 'weekend'
+      ? enrollment(student).weekend
+      : !enrollment(student).weekend;
   const actionLabels: Record<Exclude<RosterAction, ''>, string> = {
     rename: t('Edit name', '编辑姓名'),
     leave: t('Leave', '请假'),
     program: t('Change program', '更改班型'),
-    programDay: t('Weekend / holiday day list', '周末班 / 假期班名单'),
     deactivate: t('Deactivate', '停用'),
     graduate: t('Graduate', '毕业'),
     restore: t('Restore', '恢复'),
@@ -1059,7 +1061,7 @@ function StudentRoster({
             {t('Student', '学员')}
             <select
               value={actionStudentId}
-              disabled={!action || action === 'programDay' || saving}
+              disabled={!action || saving}
               onChange={(event) =>
                 chooseAction(action, event.currentTarget.value)
               }
@@ -1077,13 +1079,6 @@ function StudentRoster({
             </select>
           </label>
         </div>
-      )}
-      {action === 'programDay' && (
-        <ProgramDayPanel
-          school={school}
-          actorUid={reviewerUid}
-          students={studentGroups[0].students}
-        />
       )}
       {action === 'program' &&
         (() => {
@@ -1107,6 +1102,7 @@ function StudentRoster({
               onSave={(next) =>
                 setStudentEnrollment(school, reviewerUid, student.id, next)
               }
+              onClose={() => chooseAction('', '')}
             />
           );
         })()}
@@ -1483,17 +1479,8 @@ function StudentRoster({
                 setClassFilter(event.currentTarget.value as ClassFilter)
               }
             >
-              <option value="all">
-                {t(
-                  'All students (incl. weekend and holiday only)',
-                  '全部学员（含周末班、仅假期班）',
-                )}
-              </option>
               <option value="regular">{t('Regular', '常规班')}</option>
               <option value="weekend">{t('Weekend', '周末班')}</option>
-              <option value="holiday">
-                {t('Holiday program only', '仅假期班')}
-              </option>
             </select>
           </label>
           <div
