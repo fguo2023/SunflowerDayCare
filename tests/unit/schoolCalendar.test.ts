@@ -15,6 +15,8 @@ import {
   hoursOnDay,
   parseSchoolCalendar,
   scheduleOn,
+  syncClosureHours,
+  weekendProgramFor,
   type SchoolCalendar,
 } from '../../src/features/admin/schoolCalendar';
 
@@ -61,6 +63,141 @@ test('each day follows a closure, a holiday program or the regular hours', () =>
   expect(hoursOnDay(regular, '2027-07-05')?.closed).toBe(
     'Independence Day (observed)',
   );
+});
+
+test('a closure day set to open uses its own hours', () => {
+  const open: SchoolCalendar = {
+    ...calendar,
+    closureHours: {
+      '2027-07-05': {
+        source: 'custom',
+        openingTime: '10:00',
+        closingTime: '14:00',
+      },
+    },
+  };
+  expect(
+    hoursOnDay({ ...regular, calendar: open }, '2027-07-05'),
+  ).toMatchObject({
+    openingTime: '10:00',
+    closingTime: '14:00',
+    closed: 'Independence Day (observed)',
+  });
+  // Without its own hours a closure day keeps the regular hours.
+  expect(hoursOnDay(regular, '2027-07-05')).toMatchObject({
+    openingTime: '08:00',
+    closingTime: '17:30',
+  });
+  // Parsing keeps valid hours of closure days only.
+  expect(
+    parseSchoolCalendar({
+      closures: open.closures,
+      closureHours: {
+        ...open.closureHours,
+        '2027-07-06': {
+          source: 'regular',
+          openingTime: '08:00',
+          closingTime: '17:30',
+        },
+        '2027-07-05x': {
+          source: 'custom',
+          openingTime: '15:00',
+          closingTime: '14:00',
+        },
+      },
+    }).closureHours,
+  ).toEqual(open.closureHours);
+  // Hours on a day that is no longer closed, or with closing before
+  // opening, cannot be saved.
+  expect(
+    calendarProblem({
+      ...open,
+      closureHours: {
+        '2027-07-06': {
+          source: 'regular',
+          openingTime: '08:00',
+          closingTime: '17:30',
+        },
+      },
+    }),
+  ).toBe('closure-hours-invalid');
+  expect(
+    calendarProblem({
+      ...open,
+      closureHours: {
+        '2027-07-05': {
+          source: 'custom',
+          openingTime: '14:00',
+          closingTime: '10:00',
+        },
+      },
+    }),
+  ).toBe('closure-hours-invalid');
+  expect(calendarProblem(open)).toBeUndefined();
+  expect(calendarKey(open)).not.toBe(calendarKey(calendar));
+});
+
+test('closure-day hours follow the program they copy', () => {
+  const weekend = {
+    name: 'Weekend',
+    startDate: '2027-01-02',
+    endDate: '2027-06-27',
+    openingTime: '09:00',
+    closingTime: '15:00',
+    kind: 'weekend' as const,
+    weekdays: [6, 0],
+  };
+  const withWeekend: SchoolCalendar = {
+    closures: { '2027-01-01': 'New Year', '2027-01-18': 'MLK Day' },
+    holidayPrograms: { weekend: { ...weekend, openingTime: '10:00' } },
+    closureHours: {
+      '2027-01-01': {
+        source: 'regular',
+        openingTime: '08:00',
+        closingTime: '17:30',
+      },
+      '2027-01-18': {
+        source: 'weekend',
+        programId: 'weekend',
+        openingTime: '09:00',
+        closingTime: '15:00',
+      },
+      '2027-02-15': {
+        source: 'custom',
+        openingTime: '09:00',
+        closingTime: '12:00',
+      },
+    },
+  };
+  expect(
+    syncClosureHours(withWeekend, {
+      openingTime: '07:00',
+      closingTime: '18:00',
+    }),
+  ).toEqual({
+    '2027-01-01': {
+      source: 'regular',
+      openingTime: '07:00',
+      closingTime: '18:00',
+    },
+    '2027-01-18': {
+      source: 'weekend',
+      programId: 'weekend',
+      openingTime: '10:00',
+      closingTime: '15:00',
+    },
+  });
+  // A removed weekend program leaves its last hours as custom hours.
+  expect(
+    syncClosureHours(
+      { ...withWeekend, holidayPrograms: {} },
+      { openingTime: '07:00', closingTime: '18:00' },
+    )['2027-01-18'],
+  ).toEqual({ source: 'custom', openingTime: '09:00', closingTime: '15:00' });
+  // A day borrows the weekend program around it, else the next one.
+  expect(weekendProgramFor({ weekend }, '2027-03-01')?.[0]).toBe('weekend');
+  expect(weekendProgramFor({ weekend }, '2026-12-25')?.[0]).toBe('weekend');
+  expect(weekendProgramFor({}, '2027-03-01')).toBeUndefined();
 });
 
 test('a holiday program’s hours drive check-in, absence and the reminder', () => {

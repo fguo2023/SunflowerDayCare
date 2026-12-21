@@ -16,6 +16,7 @@ import {
   emptyCalendar,
   holidayDays,
   parseSchoolCalendar,
+  syncClosureHours,
   type SchoolCalendar,
 } from './schoolCalendar';
 
@@ -73,11 +74,24 @@ export async function saveOpeningTime(
       current?.closingTime === hours.closingTime
     )
       return;
-    // Merge keeps the closure days and holiday programs stored beside them.
+    // Merge keeps the closure days and holiday programs stored beside them;
+    // closure days that open with the regular hours follow the new hours.
+    const calendar = parseSchoolCalendar(current);
+    const closureHours = syncClosureHours(calendar, hours);
     transaction.set(
       reference,
-      { openingTime: hours.openingTime, closingTime: hours.closingTime },
-      { merge: true },
+      {
+        openingTime: hours.openingTime,
+        closingTime: hours.closingTime,
+        ...(current?.closureHours !== undefined && { closureHours }),
+      },
+      {
+        mergeFields: [
+          'openingTime',
+          'closingTime',
+          ...(current?.closureHours !== undefined ? ['closureHours'] : []),
+        ],
+      },
     );
     writeManagementActivity(transaction, school, actorUid, {
       kind: 'school-hours-saved',
@@ -97,7 +111,9 @@ export async function saveSchoolCalendar(
   calendar: SchoolCalendar,
   section: 'all' | 'closures' | 'programs' = 'all',
 ) {
-  if (calendarProblem(calendar)) throw new Error('Invalid school calendar.');
+  // Closure-day hours are checked after they are brought in step below.
+  if (calendarProblem({ ...calendar, closureHours: {} }))
+    throw new Error('Invalid school calendar.');
   const reference = doc(school, 'settings', 'opening');
   await runTransaction(school.firestore, async (transaction) => {
     const current = (await transaction.get(reference)).data();
@@ -107,21 +123,31 @@ export async function saveSchoolCalendar(
     )
       throw new Error('Set the regular school hours first.');
     const previous = parseSchoolCalendar(current);
-    const merged =
+    const chosen =
       section === 'closures'
         ? {
             ...previous,
             closures: calendar.closures,
             customHolidays: calendar.customHolidays ?? {},
+            closureHours: calendar.closureHours ?? {},
           }
         : section === 'programs'
           ? { ...previous, holidayPrograms: calendar.holidayPrograms }
           : calendar;
+    // Closure days that borrow a weekend program's hours follow its changes.
+    const merged = {
+      ...chosen,
+      closureHours: syncClosureHours(chosen, {
+        openingTime: current.openingTime,
+        closingTime: current.closingTime,
+      }),
+    };
     if (calendarProblem(merged)) throw new Error('Invalid school calendar.');
     if (calendarKey(previous) === calendarKey(merged)) return;
     const next = {
       closures: merged.closures,
       customHolidays: merged.customHolidays ?? {},
+      closureHours: merged.closureHours,
       holidayPrograms: merged.holidayPrograms,
       holidayDays: holidayDays(merged.holidayPrograms),
     };

@@ -41,6 +41,20 @@ export type SchoolCalendar = {
   closures: Record<string, string>;
   holidayPrograms: Record<string, HolidayProgram>;
   customHolidays?: Record<string, string>;
+  /** Closure days that open anyway, with the hours they open. */
+  closureHours?: Record<string, ClosureHours>;
+};
+
+/**
+ * The hours a closure day opens: copied from the regular program, from a
+ * weekend program (programId), or set for that day. Copies are refreshed
+ * whenever their source changes, so the rules read one map entry.
+ */
+export type ClosureHours = {
+  source: 'regular' | 'weekend' | 'custom';
+  openingTime: string;
+  closingTime: string;
+  programId?: string;
 };
 
 export const emptyCalendar: SchoolCalendar = {
@@ -124,11 +138,97 @@ export function parseSchoolCalendar(
     for (const [monthDay, name] of Object.entries(rawHolidays))
       if (isHolidayMonthDay(monthDay) && validName(name))
         customHolidays[monthDay] = name;
+  const closureHours: Record<string, ClosureHours> = {};
+  const rawHours = data?.closureHours;
+  if (rawHours && typeof rawHours === 'object')
+    for (const [day, hours] of Object.entries(rawHours))
+      if (day in closures && validClosureHours(hours))
+        closureHours[day] = {
+          source: hours.source,
+          openingTime: hours.openingTime,
+          closingTime: hours.closingTime,
+          ...(hours.programId !== undefined && { programId: hours.programId }),
+        };
   return {
     closures,
     holidayPrograms,
     ...(Object.keys(customHolidays).length > 0 && { customHolidays }),
+    ...(Object.keys(closureHours).length > 0 && { closureHours }),
   };
+}
+
+export function validClosureHours(value: unknown): value is ClosureHours {
+  if (!value || typeof value !== 'object') return false;
+  const hours = value as Record<string, unknown>;
+  return (
+    (hours.source === 'regular' ||
+      hours.source === 'custom' ||
+      (hours.source === 'weekend' && typeof hours.programId === 'string')) &&
+    (hours.source === 'weekend' || hours.programId === undefined) &&
+    typeof hours.openingTime === 'string' &&
+    typeof hours.closingTime === 'string' &&
+    isValidOpeningTime(hours.openingTime) &&
+    isValidOpeningTime(hours.closingTime) &&
+    hours.openingTime < hours.closingTime
+  );
+}
+
+/** The weekend program whose hours a closure day borrows: the one around it,
+ * else the next to start, else the latest. */
+export function weekendProgramFor(
+  programs: Record<string, HolidayProgram>,
+  day: string,
+) {
+  const weekend = Object.entries(programs)
+    .filter(([, program]) => programKind(program) === 'weekend')
+    .sort(([, a], [, b]) => a.startDate.localeCompare(b.startDate));
+  return (
+    weekend.find(
+      ([, program]) => program.startDate <= day && day <= program.endDate,
+    ) ??
+    weekend.find(([, program]) => program.startDate > day) ??
+    weekend.at(-1)
+  );
+}
+
+/**
+ * Keeps closure-day hours in step with their sources: drops days that are no
+ * longer closures, refreshes regular and weekend copies, and keeps the last
+ * copied hours as custom hours when their weekend program is gone.
+ */
+export function syncClosureHours(
+  calendar: SchoolCalendar,
+  regular: { openingTime: string; closingTime: string },
+): Record<string, ClosureHours> {
+  const next: Record<string, ClosureHours> = {};
+  for (const [day, hours] of Object.entries(calendar.closureHours ?? {})) {
+    if (!(day in calendar.closures)) continue;
+    if (hours.source === 'regular')
+      next[day] = {
+        source: 'regular',
+        openingTime: regular.openingTime,
+        closingTime: regular.closingTime,
+      };
+    else if (hours.source === 'weekend') {
+      const program = hours.programId
+        ? calendar.holidayPrograms[hours.programId]
+        : undefined;
+      next[day] =
+        program && programKind(program) === 'weekend'
+          ? {
+              source: 'weekend',
+              programId: hours.programId,
+              openingTime: program.openingTime,
+              closingTime: program.closingTime,
+            }
+          : {
+              source: 'custom',
+              openingTime: hours.openingTime,
+              closingTime: hours.closingTime,
+            };
+    } else next[day] = { ...hours };
+  }
+  return next;
 }
 
 /** A stable text form of a calendar, to tell whether anything changed. */
@@ -138,6 +238,13 @@ export function calendarKey(calendar: SchoolCalendar) {
   return JSON.stringify([
     sorted(calendar.closures),
     sorted(calendar.customHolidays ?? {}),
+    sorted(calendar.closureHours ?? {}).map(([day, hours]) => [
+      day,
+      hours.source,
+      hours.openingTime,
+      hours.closingTime,
+      hours.programId ?? '',
+    ]),
     sorted(calendar.holidayPrograms).map(([id, program]) => [
       id,
       program.name,
@@ -242,7 +349,8 @@ export type CalendarProblem =
   | 'program-invalid'
   | 'program-overlap'
   | 'too-many-programs'
-  | 'too-many-days';
+  | 'too-many-days'
+  | 'closure-hours-invalid';
 
 /** Why the calendar cannot be saved, or undefined when it can. */
 export function calendarProblem(
@@ -261,6 +369,15 @@ export function calendarProblem(
     )
   )
     return 'custom-holiday-invalid';
+  if (
+    // A weekend program that is gone is fine: saving keeps its hours as
+    // custom hours (syncClosureHours).
+    Object.entries(calendar.closureHours ?? {}).some(
+      ([day, hours]) =>
+        !(day in calendar.closures) || !validClosureHours(hours),
+    )
+  )
+    return 'closure-hours-invalid';
   const programs = Object.values(calendar.holidayPrograms);
   if (programs.length > maxHolidayPrograms) return 'too-many-programs';
   if (programs.some((program) => !validHolidayProgram(program)))
@@ -314,8 +431,8 @@ export function scheduleOn(
 
 /**
  * The hours that apply on a day: a holiday program's hours inside its dates,
- * otherwise the regular hours. A closure day keeps the regular hours and
- * carries `closed` so callers treat the whole day as closed.
+ * otherwise the regular hours. A closure day carries `closed`; it keeps the
+ * regular hours unless it was set to open with its own hours.
  */
 export function hoursOnDay(
   hours: SchoolHours | undefined,
@@ -323,7 +440,17 @@ export function hoursOnDay(
 ): SchoolHours | undefined {
   if (!hours) return undefined;
   const schedule = scheduleOn(hours.calendar, day);
-  if (schedule.kind === 'closed') return { ...hours, closed: schedule.name };
+  if (schedule.kind === 'closed') {
+    const open = hours.calendar?.closureHours?.[day];
+    return {
+      ...hours,
+      ...(open && {
+        openingTime: open.openingTime,
+        closingTime: open.closingTime,
+      }),
+      closed: schedule.name,
+    };
+  }
   if (schedule.kind === 'holiday')
     return {
       ...hours,

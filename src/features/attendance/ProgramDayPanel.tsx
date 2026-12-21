@@ -261,8 +261,8 @@ export function ProgramDayPanel({
     <div className="program-day-panel">
       <p className="pickup-status">
         {t(
-          'On a weekend program day the weekend program students come without being added; other students, and everyone on a holiday program day, show only once added for that day. Those expected who have not checked in count as absent. Add them ahead of time, one entry per day.',
-          '周末班当天，报读周末班的学员自动出勤，无需添加；常规班等其他学员，以及假期班当天的所有学员，须按日加入后才会显示。应到而未签到的算缺席。请提前按日加入，每天单独记录。',
+          'A weekend program day without a saved list expects all weekend program students. Once students are added for that day, the saved list decides: the first addition also adds the weekend program students, and they can be removed in the attendance calendar. On a holiday program day or closure day, only added students show. Those expected who have not checked in count as absent. Add them ahead of time, one entry per day.',
+          '周末班当天未保存名单时，所有周末班学员默认出勤；按日加入学员后以保存的名单为准（首次加入时会一并加入周末班学员，可在出勤日历中移除）。假期班或闭园日只显示加入的学员。应到而未签到的算缺席。请提前按日加入，每天单独记录。',
         )}
       </p>
       {!fixedDay && (

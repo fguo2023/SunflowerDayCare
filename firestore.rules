@@ -76,19 +76,27 @@ service cloud.firestore {
         && opening < closing && time >= opening && time < closing;
     }
 
-    // The hours that apply on a Los Angeles day: a holiday program's hours
-    // inside its dates (found through holidayDays), else the regular hours.
+    // The hours that apply on a Los Angeles day: a closure day's own hours
+    // when it was set to open, a holiday program's hours inside its dates
+    // (found through holidayDays), else the regular hours.
     function hoursOnDay(settings, day) {
       let programId = settings.get('holidayDays', {}).get(day, null);
-      return programId == null ? settings : settings.holidayPrograms[programId];
+      return closedOnDay(settings, day) && day in settings.get('closureHours', {})
+        ? settings.closureHours[day]
+        : (programId == null ? settings : settings.holidayPrograms[programId]);
     }
 
     function closedOnDay(settings, day) {
       return day in settings.get('closures', {});
     }
 
+    // A closure day opens with its own hours, if set, else the regular hours.
+    function closureHoursOn(settings, day) {
+      return settings.get('closureHours', {}).get(day, settings);
+    }
+
     // On a closure day a teacher checks in only the students listed for that
-    // day, within the regular hours.
+    // day, within that day's opening hours.
     function teacherCheckInAllowed(schoolId, studentId) {
       let path = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
       let today = schoolDate(schoolLocalTimeAt(request.time));
@@ -99,7 +107,7 @@ service cloud.firestore {
           && schoolHoursAt(request.time, hoursOnDay(get(path).data, today).openingTime, hoursOnDay(get(path).data, today).closingTime))
         || (closedOnDay(get(path).data, today)
           && exists(/databases/$(database)/documents/schools/$(schoolId)/programEnrollments/$(today + '_' + studentId))
-          && schoolHoursAt(request.time, get(path).data.openingTime, get(path).data.closingTime));
+          && schoolHoursAt(request.time, closureHoursOn(get(path).data, today).openingTime, closureHoursOn(get(path).data, today).closingTime));
     }
 
     function isRecentSchoolDay(day) {
@@ -398,19 +406,27 @@ service cloud.firestore {
       return name is string && name.size() <= 100 && name.matches('.*\\S.*');
     }
 
-    function validCustomHoliday(presets, monthDay) {
-      let name = presets[monthDay];
-      return monthDay.matches('^((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))$')
-        && name is string && name.size() <= 40 && name.matches('(?s).*\\S.*');
+    function validCustomHolidayName(name) {
+      return name is string && name.size() <= 40 && name.matches('(?s).*\\S.*');
     }
 
+    // Each name of a custom holiday; the dates are checked together below.
     function validCustomHolidayAt(presets, index) {
       let keys = presets.keys();
-      return keys.size() <= index || validCustomHoliday(presets, keys[index]);
+      return keys.size() <= index || validCustomHolidayName(presets[keys[index]]);
+    }
+
+    // All dates are checked by one pattern over the joined keys, which keeps
+    // a full set of holidays well inside the rules' expression limit.
+    function validCustomHolidayDays(presets) {
+      let monthDay = '((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))';
+      return presets.size() == 0
+        || presets.keys().join(',').matches('^' + monthDay + '(,' + monthDay + ')*$');
     }
 
     function validCustomHolidays(presets) {
       return presets is map && presets.size() <= 16
+        && validCustomHolidayDays(presets)
         && validCustomHolidayAt(presets, 0)
         && validCustomHolidayAt(presets, 1)
         && validCustomHolidayAt(presets, 2)
@@ -785,11 +801,13 @@ service cloud.firestore {
         allow get: if schoolStaff(schoolId) || schoolDisplay(schoolId)
           || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId));
         allow create, update: if schoolAdmin(schoolId)
-          && request.resource.data.keys().hasOnly(['openingTime', 'closingTime', 'closures', 'holidayPrograms', 'holidayDays', 'customHolidays'])
+          && request.resource.data.keys().hasOnly(['openingTime', 'closingTime', 'closures', 'closureHours', 'holidayPrograms', 'holidayDays', 'customHolidays'])
           // Closure days and holiday programs; the app checks each entry and the
           // rules check a day's hours whenever they are used.
           && (!('closures' in request.resource.data)
             || (request.resource.data.closures is map && request.resource.data.closures.size() <= 120))
+          && (!('closureHours' in request.resource.data)
+            || (request.resource.data.closureHours is map && request.resource.data.closureHours.size() <= 120))
           && ((request.method == 'update' && request.resource.data.get('customHolidays', {}) == resource.data.get('customHolidays', {}))
             || validCustomHolidays(request.resource.data.get('customHolidays', {})))
           && (!('holidayPrograms' in request.resource.data)

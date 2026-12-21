@@ -17,7 +17,11 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
-import { saveSchoolCalendar } from '../../src/features/admin/schoolOpeningTime';
+import {
+  saveOpeningTime,
+  saveSchoolCalendar,
+} from '../../src/features/admin/schoolOpeningTime';
+import { parseSchoolCalendar } from '../../src/features/admin/schoolCalendar';
 import { writeManagementActivity } from '../../src/features/admin/managementActivity';
 import { saveSchoolName } from '../../src/features/admin/schoolName';
 import {
@@ -302,6 +306,146 @@ test('on a closure day a teacher checks in only listed students, within regular 
   // Listed and within the regular hours.
   await setHours({ closures: { [day]: 'Sample holiday' } });
   await assertSucceeds(teacherCheckIn());
+});
+
+test('a closure day set to open uses its own hours for check-in and saving', async () => {
+  await asOwner((school) =>
+    setDoc(doc(school, 'programEnrollments', `${day}_kid-a`), {
+      day,
+      studentId: 'kid-a',
+      addedBy: 'ADMIN',
+      addedAt: new Date(),
+    }),
+  );
+  const custom = (openingTime: string, closingTime: string) => ({
+    closures: { [day]: 'Sample holiday' },
+    closureHours: { [day]: { source: 'custom', openingTime, closingTime } },
+  });
+  // Today closes at the holiday's closing time, not the regular one.
+  await setHours({ closingTime: '00:00', ...custom('00:00', '23:59') });
+  await expect(
+    saveTodayAttendance(schoolFor('ADMIN'), day, 'ADMIN'),
+  ).rejects.toBeInstanceOf(BeforeClosingError);
+  // The regular hours run all day, but the holiday opens at 23:58.
+  await setHours(custom('23:58', '23:59'));
+  await assertFails(teacherCheckIn());
+  // The regular hours are over, but the holiday is open all day.
+  await setHours({ closingTime: '00:01', ...custom('00:00', '23:59') });
+  await assertSucceeds(teacherCheckIn());
+});
+
+test('a closure day set to open can be saved once its own hours are over', async () => {
+  await setHours({
+    closures: { [day]: 'Sample holiday' },
+    closureHours: {
+      [day]: { source: 'custom', openingTime: '00:00', closingTime: '00:01' },
+    },
+  });
+  await assertSucceeds(saveTodayAttendance(schoolFor('ADMIN'), day, 'ADMIN'));
+});
+
+test('closure-day hours follow the regular and weekend hours they copy', async () => {
+  const admin = schoolFor('ADMIN');
+  const weekend = {
+    name: 'Weekend program',
+    startDate: '2030-01-05',
+    endDate: '2030-03-31',
+    openingTime: '09:00',
+    closingTime: '15:00',
+    kind: 'weekend' as const,
+    weekdays: [6, 0],
+  };
+  await assertSucceeds(
+    saveSchoolCalendar(admin, 'ADMIN', {
+      closures: { '2030-01-01': 'New Year', '2030-01-21': 'MLK Day' },
+      holidayPrograms: { weekend },
+      closureHours: {
+        '2030-01-01': {
+          source: 'regular',
+          openingTime: '00:00',
+          closingTime: '23:59',
+        },
+        '2030-01-21': {
+          source: 'weekend',
+          programId: 'weekend',
+          openingTime: '09:00',
+          closingTime: '15:00',
+        },
+      },
+    }),
+  );
+  const stored = async () =>
+    (await getDoc(doc(admin, 'settings', 'opening'))).data()?.closureHours;
+  await assertSucceeds(
+    saveOpeningTime(admin, 'ADMIN', {
+      openingTime: '07:30',
+      closingTime: '18:00',
+    }),
+  );
+  expect((await stored())['2030-01-01']).toEqual({
+    source: 'regular',
+    openingTime: '07:30',
+    closingTime: '18:00',
+  });
+  const opening = parseSchoolCalendar(
+    (await getDoc(doc(admin, 'settings', 'opening'))).data(),
+  );
+  await assertSucceeds(
+    saveSchoolCalendar(
+      admin,
+      'ADMIN',
+      {
+        ...opening,
+        holidayPrograms: { weekend: { ...weekend, openingTime: '10:00' } },
+      },
+      'programs',
+    ),
+  );
+  expect((await stored())['2030-01-21']).toMatchObject({
+    source: 'weekend',
+    openingTime: '10:00',
+  });
+  // Without its weekend program the day keeps the hours it had, as custom.
+  await assertSucceeds(
+    saveSchoolCalendar(
+      admin,
+      'ADMIN',
+      { ...opening, holidayPrograms: {} },
+      'programs',
+    ),
+  );
+  expect((await stored())['2030-01-21']).toEqual({
+    source: 'custom',
+    openingTime: '10:00',
+    closingTime: '15:00',
+  });
+  // Removing the closure day drops its hours.
+  await assertSucceeds(
+    saveSchoolCalendar(
+      admin,
+      'ADMIN',
+      {
+        ...opening,
+        holidayPrograms: {},
+        closures: { '2030-01-01': 'New Year' },
+        closureHours: (await stored()) as never,
+      },
+      'closures',
+    ),
+  );
+  expect(Object.keys(await stored())).toEqual(['2030-01-01']);
+  // The rules refuse a closureHours value that is not a map.
+  await assertFails(
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.update(doc(admin, 'settings', 'opening'), {
+        closureHours: 'open',
+      });
+      writeManagementActivity(transaction, admin, 'ADMIN', {
+        kind: 'school-calendar-saved',
+        subjectId: 'opening',
+      });
+    }),
+  );
 });
 
 test('a holiday program’s hours decide teacher check-in today', async () => {

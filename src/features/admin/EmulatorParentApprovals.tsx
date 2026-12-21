@@ -66,7 +66,6 @@ import { StudentAddedTime, StudentTenure } from './StudentAddedTime';
 import { RoleAccess } from './RoleAccess';
 import { SchoolSettings } from './SchoolSettings';
 import { TeacherRoster } from './TeacherRoster';
-import { OpeningTimeSettings } from './OpeningTimeSettings';
 import { validSchoolHours, type SchoolHours } from './openingTime';
 import {
   deleteSchoolPickupLocation,
@@ -536,16 +535,6 @@ function OpeningTimePanel({
   const calendar = time.calendar ?? emptyCalendar;
   return (
     <>
-      <OpeningTimeSettings
-        hours={time}
-        onSave={async (value) => {
-          await saveOpeningTime(school, reviewerUid, value);
-          setTime((current) =>
-            current === time ? { ...value, calendar } : current,
-          );
-        }}
-        serverBacked
-      />
       <ProgramSettings
         calendar={calendar}
         regularHours={time}
@@ -553,10 +542,12 @@ function OpeningTimePanel({
         onSave={(next: SchoolCalendar) =>
           saveSchoolCalendar(school, reviewerUid, next, 'programs')
         }
+        onSaveRegular={(value) => saveOpeningTime(school, reviewerUid, value)}
         studentCounts={studentCounts}
       />
       <ClosureDaysSettings
         calendar={calendar}
+        regularHours={time}
         today={today}
         onSave={(next: SchoolCalendar) =>
           saveSchoolCalendar(school, reviewerUid, next, 'closures')
@@ -1103,8 +1094,8 @@ function StudentRoster({
             return (
               <p className="pickup-status">
                 {t(
-                  'Choose a student, then select regular, weekend, or both programs.',
-                  '选择学员后勾选常规班、周末班或两项。',
+                  'Choose a student, then select regular or weekend.',
+                  '选择学员后选择常规班或周末班。',
                 )}
               </p>
             );
