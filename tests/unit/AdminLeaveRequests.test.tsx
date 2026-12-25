@@ -47,7 +47,7 @@ const render = (requests: LeaveRequest[] | 'failed' | undefined) =>
     </LocaleProvider>,
   );
 
-test('pending requests offer approve and decline with a reply; answered ones show the reply', () => {
+test('waiting requests show at once; answered and expired ones wait for a filter', () => {
   const markup = render([
     request('r1', 'pending', { reason: '家庭旅行' }),
     request('r2', 'approved', { reply: '好的' }),
@@ -59,10 +59,16 @@ test('pending requests offer approve and decline with a reply; answered ones sho
   expect(markup).toContain('回复（选填）');
   expect(markup.match(/>同意</g)).toHaveLength(1);
   expect(markup.match(/>不同意</g)).toHaveLength(1);
-  expect(markup).toContain('回复：好的');
-  expect(markup).toContain('data-status="approved"');
-  expect(markup).toContain('data-status="declined"');
-  expect(markup).toContain('查找到期申请');
+  // Answered requests are counted but not listed until a filter is chosen.
+  expect(markup).toContain('已处理（2）');
+  expect(markup).toContain('选择月份或学员后显示');
+  expect(markup).not.toContain('回复：好的');
+  expect(markup).not.toContain('data-status="approved"');
+  expect(markup).not.toContain('data-status="declined"');
+  // One filter bar for all three lists; no extra button to find expired ones.
+  expect(markup.match(/class="leave-request-filters"/g)).toHaveLength(1);
+  expect(markup).toContain('到期请假申请');
+  expect(markup).not.toContain('查找到期申请');
 });
 
 test('loading, failure and empty states', () => {
@@ -125,7 +131,8 @@ test('a pending request past its last day is marked overdue and can still be ans
     request('soon', 'pending'),
   ]);
   expect(markup.match(/已过期</g)).toHaveLength(1);
-  expect(markup).toContain('请假日期已过仍未处理');
+  // The explanation is said once, above the list.
+  expect(markup.match(/请假日期已过/g)).toHaveLength(1);
   expect(markup).toContain('data-expired="true"');
   expect(markup.match(/>同意</g)).toHaveLength(2);
 });
