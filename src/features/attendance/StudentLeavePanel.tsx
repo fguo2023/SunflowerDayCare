@@ -3,6 +3,8 @@ import type { DocumentReference } from 'firebase/firestore';
 import { useLocale } from '../../app/locale';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
+import { EarlyReturnAction } from './EarlyReturnAction';
+import { useSchoolDay } from './useSchoolDay';
 import {
   cancelStudentLeave,
   createStudentLeave,
@@ -12,22 +14,25 @@ import {
   type LeaveRange,
   leaveProblem,
   leaveWindow,
+  leaveReviewDays,
   maxLeaveReasonLength,
   onLeaveDay,
+  returnFromLeave,
   watchStudentLeaves,
   type StudentLeave,
 } from './studentLeaves';
 
-/** Staff only: leave that has not ended before today, with reasons. */
-export function useStudentLeaves(school: DocumentReference) {
-  const today = schoolDayAt(Date.now());
+/** Staff only. The admin review list also needs the previous 29 days. */
+export function useStudentLeaves(school: DocumentReference, since?: string) {
+  const today = useSchoolDay();
+  const from = since ?? today;
   const [leaves, setLeaves] = useState<StudentLeave[] | 'failed'>();
   useEffect(() => {
     setLeaves(undefined);
-    return watchStudentLeaves(school, today, setLeaves, () =>
+    return watchStudentLeaves(school, from, setLeaves, () =>
       setLeaves('failed'),
     );
-  }, [school, today]);
+  }, [school, from]);
   return leaves;
 }
 
@@ -61,7 +66,7 @@ export function StudentLeavePanel({
 }) {
   const { t } = useLocale();
   const id = useId();
-  const today = schoolDayAt(Date.now());
+  const today = useSchoolDay();
   const { earliest, latest } = leaveWindow(today);
   const [chosen, setChosen] = useState('');
   const selected = studentId ?? chosen;
@@ -77,8 +82,14 @@ export function StudentLeavePanel({
     t('Former student', '已不在名册的学员');
   const shown =
     leaves instanceof Array
-      ? leaves.filter((leave) => !selected || leave.studentId === selected)
+      ? leaves.filter(
+          (leave) =>
+            leave.endDate >= today &&
+            (!selected || leave.studentId === selected),
+        )
       : [];
+  const durationDays =
+    !problem && (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000 + 1;
 
   async function save() {
     if (!selected || problem || status === 'saving') return;
@@ -135,6 +146,12 @@ export function StudentLeavePanel({
             </select>
           </label>
         )}
+        <p className="pickup-status">
+          {t(
+            'Choose Early return to set the first day back. Leave continues through the previous day. Check in on arrival. Only inactive students need Restore.',
+            '点击「提前返园」可预设返园日期，请假保留至返园前一天。到园后再签到。只有停用学员才需要「恢复」。',
+          )}
+        </p>
         <div className="student-leave-dates">
           <label className="family-field">
             {t('From', '开始日期')}
@@ -163,6 +180,21 @@ export function StudentLeavePanel({
             />
           </label>
         </div>
+        <p className="pickup-status">
+          {durationDays && durationDays >= leaveReviewDays ? (
+            <strong role="status">
+              {t(
+                `${durationDays} calendar days planned. Review enrollment on day 30. Long leave is allowed and does not automatically deactivate the student.`,
+                `本次预计请假 ${durationDays} 个自然日。建议第 30 天由管理员复核，可继续请长假，系统不会自动停用。`,
+              )}
+            </strong>
+          ) : (
+            t(
+              'Sick or personal leave usually lasts 1–7 days. For 8–29 days, confirm the return date. At 30 consecutive calendar days, review enrollment with an administrator.',
+              '病假、事假通常为 1–7 天，8–29 天建议确认返园日期。连续满 30 个自然日建议由管理员复核。',
+            )
+          )}
+        </p>
         <label className="family-field">
           {t('Reason (optional)', '请假原因（选填）')}
           <textarea
@@ -262,13 +294,37 @@ export function StudentLeavePanel({
                     <span className="student-leave-reason">{leave.reason}</span>
                   )}
                 </div>
+                {students.some(({ id }) => id === leave.studentId) && (
+                  <EarlyReturnAction
+                    name={nameOf(leave.studentId)}
+                    leave={leave}
+                    today={today}
+                    onReturn={(returnDay) =>
+                      returnFromLeave(
+                        school,
+                        leave.studentId,
+                        shown,
+                        today,
+                        returnDay,
+                      )
+                    }
+                  />
+                )}
                 <AttendanceConfirmationAction
                   className="secondary-button"
                   label={t(
                     `Cancel leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
                     `取消 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
                   )}
-                  question={t('Cancel this leave?', '取消这次请假？')}
+                  question={t('Cancel this entire leave?', '取消整次请假？')}
+                  instruction={
+                    leave.startDate < today
+                      ? t(
+                          'This removes past days too. For an early return, use Early return to keep them.',
+                          '取消会一并移除过去的请假日期。提前返园请改选「提前返园」，保留之前的假期。',
+                        )
+                      : undefined
+                  }
                   confirmLabel={t('Cancel leave', '取消请假')}
                   onConfirm={() => void cancel(leave.id)}
                 >

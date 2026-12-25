@@ -28,6 +28,10 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
     'Leave record deleted after a year',
     '删除满一年的请假记录',
   ],
+  'leave-request-deleted': [
+    'Leave request deleted after a year',
+    '删除满一年的请假申请',
+  ],
   'student-deleted': [
     'Graduate deleted after 10 years',
     '删除毕业满 10 年的学员',
@@ -48,6 +52,8 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
     '更新闭园日或班型',
   ],
   'school-renamed': ['School name updated', '修改园所名称'],
+  'school-year-start-saved': ['School year start changed', '更改学年开始日期'],
+  'school-year-reset': ['School year exported and reset', '学年数据导出后重置'],
 };
 
 type ActivityFilter =

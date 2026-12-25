@@ -20,11 +20,13 @@ import {
 export function AddSchoolPanel({
   db,
   uid,
+  email,
   from,
   onCreated,
 }: {
   db: Firestore;
   uid: string;
+  email: string;
   /** A school this administrator already runs; undefined when there is none. */
   from?: string;
   onCreated: (schoolId: string) => void;
@@ -84,7 +86,7 @@ export function AddSchoolPanel({
           setStatus('saving');
           let school;
           try {
-            school = await createSchool(db, uid, from, name);
+            school = await createSchool(db, uid, from, name, email);
           } catch (error) {
             setStatus(error instanceof SchoolLimitError ? 'limit' : 'failed');
             return;

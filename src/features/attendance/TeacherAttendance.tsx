@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocale } from '../../app/locale';
 import type { DemoPickup, DemoPickupPlan } from '../pickup/PickupDemo';
 import { usePickupClock } from '../pickup/usePickupClock';
+import { schoolDayAt } from '../pickup/schoolPickupTime';
 import {
   attendanceGroups,
   buildAttendanceRoster,
@@ -18,6 +19,8 @@ import {
 import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
+import { LeaveDetails } from './LeaveDetails';
+import type { StudentLeave } from './studentLeaves';
 import { ProgramBadge } from './ProgramBadge';
 import type { EnrollmentMap } from './studentPrograms';
 
@@ -30,7 +33,15 @@ export function TeacherAttendance({
   onClockOut,
   absenceWindow,
   programs,
+  leaves,
+  onSaveLeaveReason,
+  onReturnFromLeave,
 }: {
+  onReturnFromLeave?: (studentId: string, returnDay: string) => Promise<void>;
+  /** Staff-visible leave covering today, by student, with reasons. */
+  leaves?: ReadonlyMap<string, StudentLeave>;
+  /** Saves a corrected leave reason; resolves once the server has it. */
+  onSaveLeaveReason?: (leaveId: string, reason: string) => Promise<void>;
   /** Enrollments for the program badge; no badge while undefined. */
   programs?: EnrollmentMap;
   roster: { id: string; name: string }[];
@@ -75,16 +86,17 @@ export function TeacherAttendance({
   const leaveIds = absenceWindow?.onLeave;
   const isOnLeave = (row: (typeof rows)[number]) =>
     row.group.key === 'notArrived' && leaveIds?.has(row.child.id) === true;
-  const leaveCount = rows.filter(isOnLeave).length;
+  const leaveRows = rows.filter(isOnLeave);
+  const leaveCount = leaveRows.length;
   const countFor = (key: AttendanceStatus) =>
     byStatus[key].length - (key === 'notArrived' ? leaveCount : 0);
-  const visibleRows = rows.filter((row) =>
+  // Keep pickup priority intact and put ordinary check-ins ahead of leave.
+  const visibleRows =
     filter === 'all'
-      ? true
+      ? [...rows.filter((row) => !isOnLeave(row)), ...leaveRows]
       : filter === 'onLeave'
-        ? isOnLeave(row)
-        : row.group.key === filter && !isOnLeave(row),
-  );
+        ? leaveRows
+        : rows.filter((row) => row.group.key === filter && !isOnLeave(row));
 
   return (
     <section
@@ -145,6 +157,7 @@ export function TeacherAttendance({
           {visibleRows.map((row) => {
             const { group, child } = row;
             const leave = isOnLeave(row);
+            const staffLeave = leaves?.get(child.id);
             return (
               <li
                 className="teacher-student"
@@ -171,13 +184,37 @@ export function TeacherAttendance({
                     showName
                     mode="again"
                   />
+                ) : leave ? (
+                  // On leave: no check-in button, only the leave and its
+                  // reason, which staff may correct.
+                  <div className="teacher-student-action teacher-student-leave">
+                    <strong>{child.name}</strong>
+                    {staffLeave ? (
+                      <LeaveDetails
+                        leave={staffLeave}
+                        today={schoolDayAt(now)}
+                        studentName={child.name}
+                        onReturn={
+                          onReturnFromLeave && rosterIds.has(child.id)
+                            ? (returnDay) =>
+                                onReturnFromLeave(child.id, returnDay)
+                            : undefined
+                        }
+                        className="attendance-leave teacher-leave-details"
+                        onSaveReason={onSaveLeaveReason}
+                      />
+                    ) : (
+                      <span className="teacher-student-note">
+                        {localizeText(onLeaveLabel)}
+                      </span>
+                    )}
+                  </div>
                 ) : rosterIds.has(child.id) ? (
                   <ClockInAction
                     child={child}
                     onClockIn={onClockIn}
                     showName
                     mode={group.key === 'needsCheckIn' ? 'makeup' : 'normal'}
-                    note={leave ? localizeText(onLeaveLabel) : undefined}
                   />
                 ) : (
                   <div className="teacher-student-action">

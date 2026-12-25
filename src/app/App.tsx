@@ -4,6 +4,7 @@ import { AdminDirectory } from '../features/admin/AdminDirectory';
 import {
   AdminNavigation,
   AdminSchoolSelector,
+  AdminToolBack,
   AdminTools,
 } from '../features/admin/AdminNavigation';
 import {
@@ -842,7 +843,15 @@ function DemoApp({
                         ]}
                         selected="demo-school"
                         onChange={() => setAdminTab('pickup')}
+                        allowAdd={!adminTool}
                       />
+                      {adminTool && (
+                        <AdminToolBack
+                          tool={adminTool}
+                          schoolChosen
+                          onBack={() => setAdminTab('pickup')}
+                        />
+                      )}
                       {!adminTool && (
                         <AdminNavigation
                           active={adminTab}

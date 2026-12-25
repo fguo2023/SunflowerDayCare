@@ -8,6 +8,9 @@ export function AttendanceConfirmationAction({
   instruction,
   instructionClassName,
   confirmLabel,
+  fields,
+  confirmDisabled = false,
+  onOpen,
   onConfirm,
   disabled = false,
   children,
@@ -18,6 +21,9 @@ export function AttendanceConfirmationAction({
   instruction?: string;
   instructionClassName?: string;
   confirmLabel: string;
+  fields?: ReactNode;
+  confirmDisabled?: boolean;
+  onOpen?: () => void;
   onConfirm: () => void;
   disabled?: boolean;
   children: ReactNode;
@@ -40,7 +46,10 @@ export function AttendanceConfirmationAction({
         aria-haspopup="dialog"
         aria-label={label}
         disabled={disabled}
-        onClick={() => setConfirming(true)}
+        onClick={() => {
+          onOpen?.();
+          setConfirming(true);
+        }}
       >
         {children}
       </button>
@@ -53,6 +62,7 @@ export function AttendanceConfirmationAction({
           onClose={() => setConfirming(false)}
         >
           <h3 id={titleId}>{question}</h3>
+          {fields}
           {instruction && (
             <p id={instructionId} className={instructionClassName}>
               {instruction}
@@ -69,6 +79,7 @@ export function AttendanceConfirmationAction({
             <button
               className="primary-button"
               type="button"
+              disabled={confirmDisabled}
               onClick={() => {
                 dialog.current?.close();
                 onConfirm();

@@ -22,6 +22,9 @@ import {
   shownAttendanceKinds,
 } from './attendanceReport';
 import type { DemoAttendanceByDay } from './demoAttendance';
+import type { InactiveOn } from './studentInactivity';
+
+type HistoryMonth = { records: DemoAttendanceByDay; inactiveOn?: InactiveOn };
 
 export function AttendanceHistory({
   today,
@@ -42,7 +45,7 @@ export function AttendanceHistory({
   archiveUnavailable?: boolean;
   students: AttendanceReportStudent[];
   minimumDay?: string;
-  loadMonth?: (month: string) => Promise<DemoAttendanceByDay>;
+  loadMonth?: (month: string) => Promise<HistoryMonth>;
   reportRevision?: number;
   renderDayDetails?: (day: string) => ReactNode;
   /** Whether a student had recorded leave on a day. */
@@ -60,6 +63,7 @@ export function AttendanceHistory({
   const [loaded, setLoaded] = useState<{
     month: string;
     records?: DemoAttendanceByDay;
+    inactiveOn?: InactiveOn;
     failed?: boolean;
   }>();
   const [attempt, setAttempt] = useState(0);
@@ -80,8 +84,8 @@ export function AttendanceHistory({
     if (!loadMonth) return;
     let active = true;
     void loadMonth(month).then(
-      (records) => {
-        if (active) setLoaded({ month, records });
+      (data) => {
+        if (active) setLoaded({ month, ...data });
       },
       () => {
         if (active) setLoaded({ month, failed: true });
@@ -120,6 +124,9 @@ export function AttendanceHistory({
     );
   }
   const records = loadMonth ? (loaded?.records ?? {}) : attendanceByDay;
+  const inactiveOn = loaded?.inactiveOn;
+  const expected = (id: string, date: string) =>
+    !inactiveOn?.(id, date) && expectedOn?.(id, date) !== false;
   const filteredStudent = students.find(({ id }) => id === studentFilter);
   // Attended days count as weekend or holiday by the calendar mark of that
   // day, otherwise as regular; a holiday on a weekend counts as weekend.
@@ -140,6 +147,7 @@ export function AttendanceHistory({
     locale,
     dayKind,
     programs,
+    inactiveOn,
   );
   // Absent and leave days so far this month, counted like the daily list:
   // only saved days on which the student was expected and did not check in.
@@ -154,7 +162,7 @@ export function AttendanceHistory({
     const leave: string[] = [];
     for (const date of recordedDates) {
       if (dailyCheckIns([student], records[date]).length > 0) continue;
-      if (expectedOn?.(student.id, date) === false) continue;
+      if (!expected(student.id, date)) continue;
       (onLeave?.(student.id, date) === true ? leave : absent).push(date);
     }
     return { absent, leave };
@@ -202,7 +210,8 @@ export function AttendanceHistory({
   );
   const attendedDays = selectedBar?.count ?? studentMonth.length;
   const baseGroup = programs ? selectedBar?.group : undefined;
-  const comparisonDays = baseGroup ? report.kindDays[baseGroup] : schoolDays;
+  const comparisonDays =
+    baseGroup && selectedBar ? selectedBar.kindDays[baseGroup] : schoolDays;
   // The selected student's whole month for the student PDF: every attended,
   // absent or leave day, whatever day type is filtered on screen.
   const schoolClock = (at: number) =>
@@ -253,7 +262,7 @@ export function AttendanceHistory({
                   (kind) => kind === 'regular' || attended[kind] > 0,
                 ),
             attended: counted,
-            kindDays: report.kindDays,
+            kindDays: selectedBar?.kindDays ?? report.kindDays,
             absent: selectedStatus.absent,
             leave: selectedStatus.leave,
             days,
@@ -324,17 +333,21 @@ export function AttendanceHistory({
         programs={programs}
         monthStatuses={monthStatuses}
         exportMonths={months}
-        loadReport={async (value) =>
-          summarizeAttendanceMonth(
+        loadReport={async (value) => {
+          const data = loadMonth
+            ? await loadMonth(value)
+            : { records: attendanceByDay };
+          return summarizeAttendanceMonth(
             value,
             today,
-            loadMonth ? await loadMonth(value) : attendanceByDay,
+            data.records,
             students,
             locale,
             dayKind,
             programs,
-          )
-        }
+            data.inactiveOn,
+          );
+        }}
         studentFilter={
           <div className="attendance-chart-filters">
             <label className="family-field history-month">
@@ -401,7 +414,8 @@ export function AttendanceHistory({
               entry={checkIns[0]}
               recorded={Object.keys(records[day] ?? {}).length > 0}
               onLeave={onLeave?.(filteredStudent.id, day) === true}
-              expected={expectedOn?.(filteredStudent.id, day) !== false}
+              expected={expected(filteredStudent.id, day)}
+              inactive={inactiveOn?.(filteredStudent.id, day)}
             />
           )}
           {filteredStudent && (
@@ -634,7 +648,7 @@ export function AttendanceHistory({
               recorded={Object.keys(records[day] ?? {}).length > 0}
               onSelectStudent={selectStudent}
               onLeave={onLeave}
-              expectedOn={expectedOn}
+              expectedOn={expected}
               programs={programs}
             />
           )}
@@ -684,6 +698,7 @@ function StudentDayStatus({
   entry,
   recorded,
   onLeave = false,
+  inactive = false,
   expected = true,
 }: {
   student: AttendanceReportStudent;
@@ -693,6 +708,7 @@ function StudentDayStatus({
   entry: ReturnType<typeof dailyCheckIns>[number] | undefined;
   recorded: boolean;
   onLeave?: boolean;
+  inactive?: boolean;
   /** False when the student was not in that day's program. */
   expected?: boolean;
 }) {
@@ -731,7 +747,9 @@ function StudentDayStatus({
                 ? t('No clock-out recorded', '未记录签退')
                 : t('Checked in', '已签到')
               : status === 'notExpected'
-                ? t('Not in that day’s program', '不在当天班型')
+                ? inactive
+                  ? t('Inactive', '停用期间')
+                  : t('Not in that day’s program', '不在当天班型')
                 : status === 'leave'
                   ? t('On leave', '请假')
                   : status === 'absent'
@@ -769,10 +787,15 @@ function StudentDayStatus({
       ) : (
         <p className="pickup-status">
           {status === 'notExpected'
-            ? t(
-                `${name} was not in the program that ran on this day, so this is not an absence.`,
-                `${name}不在当天的班型名单中，不算缺席。`,
-              )
+            ? inactive
+              ? t(
+                  'Enrollment was paused that day. It does not count toward expected days, absences or leave.',
+                  '当天学员处于停用期间，不计入应到、缺席或请假。',
+                )
+              : t(
+                  `${name} was not in the program that ran on this day, so this is not an absence.`,
+                  `${name}不在当天的班型名单中，不算缺席。`,
+                )
             : status === 'leave'
               ? t(`${name} was on leave on this day.`, `${name}当天请假。`)
               : status === 'absent'

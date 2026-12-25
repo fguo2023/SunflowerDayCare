@@ -38,6 +38,7 @@ import {
   type AttendanceSaveState,
 } from './firebaseAttendance';
 import { AttendanceHistory } from './AttendanceHistory';
+import { createInactivityLoader } from './studentInactivity';
 import type { DayMark } from './AttendanceMonthSummary';
 import {
   onLeaveDay,
@@ -58,8 +59,9 @@ export async function loadAttendanceMonth(
   month: string,
   today: string,
   includeCorrections = true,
+  // The year-end export reads a whole school year, further back than reports.
+  minimumDay = earliestAttendanceDay(today),
 ): Promise<DemoAttendanceByDay> {
-  const minimumDay = earliestAttendanceDay(today);
   const first = new Date(`${month}-01T00:00:00Z`);
   const dates: string[] = [];
   while (first.toISOString().slice(0, 7) === month) {
@@ -154,12 +156,15 @@ export function EmulatorAttendanceReports({
 }) {
   const today = useSchoolDay();
   const minimumDay = earliestAttendanceDay(today);
+  const { t } = useLocale();
   const [revision, setRevision] = useState(0);
   // Leave over the report period, so absent students on leave read as on leave.
-  const [leaves, setLeaves] = useState<LeaveRange[]>([]);
+  const [leaves, setLeaves] = useState<LeaveRange[] | 'failed'>();
   useEffect(
     () =>
-      watchDisplayLeaves(school, minimumDay, setLeaves, () => setLeaves([])),
+      watchDisplayLeaves(school, minimumDay, setLeaves, () =>
+        setLeaves('failed'),
+      ),
     [school, minimumDay],
   );
   // Monthly expectations use the current calendar, enrollment and day lists.
@@ -200,10 +205,19 @@ export function EmulatorAttendanceReports({
     (studentId: string, day: string) => Boolean(plan?.(studentId, day)),
     [plan],
   );
-  const loadMonth = useCallback(
-    (month: string) =>
-      loadAttendanceMonth(school, month, today, attendanceArchiveEnabled),
+  const loadInactivity = useMemo(
+    () => createInactivityLoader(school, today),
     [school, today],
+  );
+  const loadMonth = useCallback(
+    async (month: string) => {
+      const [records, inactiveOn] = await Promise.all([
+        loadAttendanceMonth(school, month, today, attendanceArchiveEnabled),
+        loadInactivity(month),
+      ]);
+      return { records, inactiveOn };
+    },
+    [school, today, loadInactivity],
   );
   const dayMark = useCallback(
     (day: string): DayMark | undefined => {
@@ -218,6 +232,7 @@ export function EmulatorAttendanceReports({
   );
   const onLeave = useCallback(
     (studentId: string, day: string) =>
+      Array.isArray(leaves) &&
       leaves.some(
         (leave) => leave.studentId === studentId && onLeaveDay(leave, day),
       ),
@@ -236,32 +251,43 @@ export function EmulatorAttendanceReports({
           onChanged={() => setRevision((value) => value + 1)}
         />
       )}
-      <AttendanceHistory
-        today={today}
-        minimumDay={minimumDay}
-        attendanceByDay={{}}
-        students={students.map((student) => ({ ...student, classroom: '' }))}
-        loadMonth={loadMonth}
-        reportRevision={revision}
-        onLeave={onLeave}
-        expectedOn={expectedOn}
-        dayMark={dayMark}
-        programs={programs}
-        renderDayDetails={
-          attendanceArchiveEnabled
-            ? (day) => (
-                <AttendanceArchiveCorrections
-                  key={day}
-                  school={school}
-                  students={students}
-                  actorUid={actorUid}
-                  day={day}
-                  onSaved={() => setRevision((value) => value + 1)}
-                />
-              )
-            : undefined
-        }
-      />
+      {leaves === 'failed' ? (
+        <p role="alert">
+          {t(
+            'Could not load leave records. Refresh to retry the report.',
+            '无法读取请假记录，请刷新后重新加载报表。',
+          )}
+        </p>
+      ) : leaves === undefined ? (
+        <p role="status">{t('Loading leave records…', '正在读取请假记录…')}</p>
+      ) : (
+        <AttendanceHistory
+          today={today}
+          minimumDay={minimumDay}
+          attendanceByDay={{}}
+          students={students.map((student) => ({ ...student, classroom: '' }))}
+          loadMonth={loadMonth}
+          reportRevision={revision}
+          onLeave={onLeave}
+          expectedOn={expectedOn}
+          dayMark={dayMark}
+          programs={programs}
+          renderDayDetails={
+            attendanceArchiveEnabled
+              ? (day) => (
+                  <AttendanceArchiveCorrections
+                    key={day}
+                    school={school}
+                    students={students}
+                    actorUid={actorUid}
+                    day={day}
+                    onSaved={() => setRevision((value) => value + 1)}
+                  />
+                )
+              : undefined
+          }
+        />
+      )}
     </>
   );
 }

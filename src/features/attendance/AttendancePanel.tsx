@@ -6,10 +6,27 @@ import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAction } from './ClockInAction';
 import { ClockOutAction } from './ClockOutAction';
 import { canConfirmPickup, type DemoAttendance } from './demoAttendance';
+import { LeaveDetails } from './LeaveDetails';
 import { ProgramBadge } from './ProgramBadge';
+import type { StudentLeave } from './studentLeaves';
 import type { EnrollmentMap } from './studentPrograms';
 
 type AttendanceChild = { id: string; name: string; classroom: string };
+
+/** One status per student for the filter; leave applies before check-in. */
+type RosterStatus = 'awaiting' | 'onLeave' | 'checkedIn' | 'clockedOut';
+const rosterPriority: Record<RosterStatus, number> = {
+  checkedIn: 0,
+  awaiting: 1,
+  onLeave: 2,
+  clockedOut: 3,
+};
+const statusFilters = [
+  ['awaiting', 'Awaiting clock-in', '等待签到'],
+  ['checkedIn', 'Checked in', '已签到'],
+  ['clockedOut', 'Clocked out', '已签退'],
+  ['onLeave', 'On leave', '请假'],
+] as const;
 
 function ResetAttendanceAction({ onReset }: { onReset: () => boolean }) {
   const { t } = useLocale();
@@ -54,7 +71,15 @@ export function AttendancePanel({
   onResetToday,
   onArchiveAndResetToday,
   programs,
+  leaves,
+  onSaveLeaveReason,
+  onReturnFromLeave,
 }: {
+  onReturnFromLeave?: (studentId: string, returnDay: string) => Promise<void>;
+  /** Staff-visible leave covering today, by student. */
+  leaves?: ReadonlyMap<string, StudentLeave>;
+  /** Saves a corrected leave reason; resolves once the server has it. */
+  onSaveLeaveReason?: (leaveId: string, reason: string) => Promise<void>;
   /** Enrollments for the program badge; no badge while undefined. */
   programs?: EnrollmentMap;
   roster: AttendanceChild[];
@@ -66,14 +91,23 @@ export function AttendancePanel({
   onArchiveAndResetToday?: () => Promise<void>;
 }) {
   const { t } = useLocale();
-  function actionPriority(child: AttendanceChild) {
+  const [filter, setFilter] = useState<'all' | RosterStatus>('all');
+  function statusOf(child: AttendanceChild): RosterStatus {
     const entry = records[child.id];
-    if (entry?.clockOut) return 2;
-    return canConfirmPickup(entry) ? 0 : 1;
+    if (entry?.clockOut) return 'clockedOut';
+    if (entry?.clockInAt !== undefined) return 'checkedIn';
+    return leaves?.has(child.id) ? 'onLeave' : 'awaiting';
   }
-  const orderedRoster = [...roster].sort(
-    (a, b) => actionPriority(a) - actionPriority(b),
-  );
+  const countFor = (status: 'all' | RosterStatus) =>
+    roster.filter((child) => status === 'all' || statusOf(child) === status)
+      .length;
+  // A filter that empties (after check-ins, say) falls back to all.
+  const activeFilter = countFor(filter) > 0 ? filter : 'all';
+  const orderedRoster = roster
+    .filter(
+      (child) => activeFilter === 'all' || statusOf(child) === activeFilter,
+    )
+    .sort((a, b) => rosterPriority[statusOf(a)] - rosterPriority[statusOf(b)]);
   return (
     <section
       className="panel attendance-panel"
@@ -86,6 +120,31 @@ export function AttendancePanel({
       {!onArchiveAndResetToday && onResetToday && (
         <ResetAttendanceAction key={today} onReset={onResetToday} />
       )}
+      <div
+        className="attendance-filters"
+        role="group"
+        aria-label={t('Filter attendance', '筛选出勤')}
+      >
+        <button
+          type="button"
+          aria-pressed={activeFilter === 'all'}
+          onClick={() => setFilter('all')}
+        >
+          {t('All', '全部')} <strong>{countFor('all')}</strong>
+        </button>
+        {statusFilters.map(([status, en, zh]) => (
+          <button
+            key={status}
+            type="button"
+            data-status={status}
+            aria-pressed={activeFilter === status}
+            disabled={countFor(status) === 0}
+            onClick={() => setFilter(status)}
+          >
+            {t(en, zh)} <strong>{countFor(status)}</strong>
+          </button>
+        ))}
+      </div>
       <ul
         className="attendance-roster"
         aria-label={t('Attendance roster', '出勤名单')}
@@ -93,8 +152,13 @@ export function AttendancePanel({
         {orderedRoster.map((child) => {
           const entry = records[child.id];
           const clockedIn = canConfirmPickup(entry);
+          const leave = leaves?.get(child.id);
           return (
-            <li className="attendance-row" key={child.id}>
+            <li
+              className="attendance-row"
+              key={child.id}
+              data-status={statusOf(child)}
+            >
               <div className="attendance-child">
                 <h3>
                   {child.name}
@@ -110,8 +174,23 @@ export function AttendancePanel({
                     {t('Clocked in at ', '签到时间 ')}
                     <SchoolTime at={entry.clockInAt} />
                   </p>
-                ) : (
+                ) : leave ? null : (
+                  // The leave details below already read "On leave".
                   <p>{t('Awaiting clock-in', '等待签到')}</p>
+                )}
+                {/* Shown even after a check-in, so staff see the leave. */}
+                {leave && (
+                  <LeaveDetails
+                    leave={leave}
+                    today={today}
+                    studentName={child.name}
+                    onReturn={
+                      onReturnFromLeave && statusOf(child) === 'onLeave'
+                        ? (returnDay) => onReturnFromLeave(child.id, returnDay)
+                        : undefined
+                    }
+                    onSaveReason={onSaveLeaveReason}
+                  />
                 )}
                 {entry?.parentCollectedAt !== undefined && (
                   <p>
@@ -145,7 +224,9 @@ export function AttendancePanel({
                   onClockOut={onClockOut}
                   className="secondary-button"
                 />
-              ) : (
+              ) : leave ? null : (
+                // On leave: no check-in. Cancel the leave first if the
+                // student comes after all.
                 <ClockInAction child={child} onClockIn={onClockIn} />
               )}
             </li>

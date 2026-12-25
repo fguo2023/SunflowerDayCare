@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 
@@ -13,7 +14,7 @@ export function ClockInAction({
   showName?: boolean;
   mode?: 'normal' | 'again' | 'makeup';
   /** A short status shown under the name, such as on leave. */
-  note?: string;
+  note?: ReactNode;
 }) {
   const { t } = useLocale();
   const action =

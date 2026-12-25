@@ -16,7 +16,7 @@ import { validSchoolName } from './schoolName';
 export const maxSchoolsPerAccount = 10;
 
 /** A school an administrator can choose in the school selector. */
-export type AdminSchool = { id: string; name: string; deleting: boolean };
+export type AdminSchool = { id: string; name: string; deleting: boolean; owner: boolean };
 
 export function newSchoolId() {
   const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -38,6 +38,7 @@ export async function createSchool(
   uid: string,
   from: string,
   value: string,
+  email?: string,
 ) {
   const name = value.trim();
   if (!validSchoolName(name)) throw new Error('Invalid school name.');
@@ -55,12 +56,14 @@ export async function createSchool(
       active: true,
       parentEnrollmentOpen: true,
       createdBy: uid,
+      ownerUid: uid,
       createdAt: serverTimestamp(),
       createdFrom: from,
     });
     transaction.set(doc(school, 'members', uid), {
       role: 'ADMIN',
       active: true,
+      ...(email && { adminEmail: email.toLowerCase() }),
     });
     transaction.set(doc(adminSchoolsOf(db, uid), id), {});
   });
@@ -109,6 +112,7 @@ export async function loadAdminSchools(
           id,
           name: typeof data.name === 'string' ? data.name : '',
           deleting: data.deleting === true,
+          owner: data.ownerUid === uid,
         };
       } catch {
         return undefined;
@@ -123,6 +127,7 @@ export async function loadAdminSchools(
 // Collections directly under a school, and the per-day and per-person
 // collections beneath them. Keep in step with firestore.rules.
 const flatCollections = [
+  'adminInvites',
   'students',
   'studentRosterMetadata',
   'teacherRoster',
@@ -137,6 +142,7 @@ const flatCollections = [
   'displayRoster',
   'studentLeaves',
   'displayLeaves',
+  'leaveRequests',
   'studentPrograms',
   'programEnrollments',
   'attendanceDays',

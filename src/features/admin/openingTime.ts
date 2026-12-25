@@ -17,7 +17,7 @@ export type SchoolHours = {
   programKind?: 'holiday' | 'weekend';
 };
 
-const schoolTime = new Intl.DateTimeFormat('en-GB', {
+export const schoolTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'America/Los_Angeles',
   hour: '2-digit',
   minute: '2-digit',

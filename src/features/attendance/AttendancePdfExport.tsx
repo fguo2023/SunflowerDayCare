@@ -3,7 +3,15 @@ import { useLocale } from '../../app/locale';
 import type { MonthlyAttendanceReport } from './attendanceReport';
 import type { StudentAttendanceSummary } from './attendancePdf';
 
-function PdfDownload({ file, label }: { file: File; label: string }) {
+export function PdfDownload({
+  file,
+  label,
+  onClick,
+}: {
+  file: File;
+  label: string;
+  onClick?: () => void;
+}) {
   const link = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
@@ -15,7 +23,12 @@ function PdfDownload({ file, label }: { file: File; label: string }) {
   }, [file]);
 
   return (
-    <a ref={link} download={file.name} className="primary-button settings-link">
+    <a
+      ref={link}
+      download={file.name}
+      className="primary-button settings-link"
+      onClick={onClick}
+    >
       {label}
     </a>
   );

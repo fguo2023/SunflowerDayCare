@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
 import {
+  inactiveDuring,
+  type RosterChange,
+} from '../../src/features/attendance/studentInactivity';
+import {
   attendanceKindFor,
   createAttendancePlan,
   plannedAttendanceTotal,
@@ -18,6 +22,80 @@ const students = [
   { id: 'weekend', name: 'Sample Weekend', classroom: '' },
   { id: 'both', name: 'Sample Both', classroom: '' },
 ];
+
+test('inactive dates cover multiple pauses, including a pause spanning a month and a same-day return', () => {
+  const change = (day: string, active: boolean, at: number): RosterChange => ({
+    studentId: 'regular',
+    day,
+    active,
+    at,
+  });
+  const inactive = inactiveDuring(
+    [
+      change('2027-02-05', false, 4),
+      change('2027-02-01', true, 1),
+      change('2027-02-03', false, 2),
+      change('2027-02-03', true, 3),
+      change('2027-03-02', true, 5),
+      change('2027-03-06', false, 6),
+    ],
+    '2027-01-01',
+  );
+  expect(inactive('regular', '2027-01-01')).toBe(true);
+  expect(inactive('regular', '2027-02-01')).toBe(false);
+  expect(inactive('regular', '2027-02-03')).toBe(false);
+  expect(inactive('regular', '2027-02-05')).toBe(true);
+  expect(inactive('regular', '2027-03-01')).toBe(true);
+  expect(inactive('regular', '2027-03-02')).toBe(false);
+  expect(inactive('regular', '2027-03-07')).toBe(true);
+  expect(inactive('weekend', '2027-02-07')).toBe(false);
+});
+
+test('only individual denominators drop paused days, preserving actual attendance and the class calendar', () => {
+  const records = {
+    '2027-02-01': { regular: { clockInAt: 1 } },
+    '2027-02-02': { both: { clockInAt: 2 } },
+    '2027-02-03': { both: { clockInAt: 3 } },
+    '2027-02-04': { regular: { clockInAt: 4 } },
+    '2027-02-06': { both: { clockInAt: 5 } },
+  };
+  const inactive = inactiveDuring(
+    [
+      { studentId: 'regular', day: '2027-02-01', active: false, at: 1 },
+      { studentId: 'regular', day: '2027-02-04', active: true, at: 2 },
+      { studentId: 'weekend', day: '2027-02-06', active: false, at: 3 },
+      { studentId: 'weekend', day: '2027-02-07', active: true, at: 4 },
+    ],
+    '2027-02-01',
+  );
+  const report = summarizeAttendanceMonth(
+    '2027-02',
+    '2027-02-28',
+    records,
+    students,
+    'en',
+    (date) =>
+      date.endsWith('06')
+        ? 'weekend'
+        : date.endsWith('03')
+          ? 'holiday'
+          : 'regular',
+    programs,
+    inactive,
+  );
+  const bar = (id: string) =>
+    report.chartStudents.find((row) => row.id === id)!;
+  expect(report.kindDays).toEqual({ regular: 3, weekend: 1, holiday: 1 });
+  expect(bar('regular').kindDays).toEqual({
+    regular: 2,
+    weekend: 1,
+    holiday: 0,
+  });
+  expect(bar('regular').count).toBe(2);
+  expect(bar('weekend').kindDays.weekend).toBe(0);
+  expect(bar('both').kindDays).toEqual(report.kindDays);
+  expect(report.total).toBe(5);
+});
 const programs: EnrollmentMap = new Map([
   ['weekend', { regular: false, weekend: true }],
   ['both', { regular: true, weekend: true }],

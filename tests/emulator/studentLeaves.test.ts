@@ -26,6 +26,8 @@ import {
   leaveRetentionCutoff,
   leaveWindow,
   loadExpiredLeaves,
+  returnFromLeave,
+  updateLeaveReason,
 } from '../../src/features/attendance/studentLeaves';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
@@ -83,6 +85,121 @@ afterAll(async () => {
 });
 
 const range = { studentId: 'kid-a', startDate: today, endDate: today };
+
+test('early return keeps past days, ends overlapping leave and leaves later trips alone', async () => {
+  const teacher = schoolFor('TEACHER');
+  const admin = schoolFor('ADMIN');
+  const startDate = leaveWindow(today).earliest;
+  const yesterday = new Date(Date.parse(today) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const ongoing = { ...range, startDate, endDate: latest, reason: 'Long trip' };
+  const sameDay = { ...range, reason: 'Today' };
+  const future = { ...range, startDate: latest, endDate: latest, reason: '' };
+  const id = await createStudentLeave(teacher, 'TEACHER', ongoing);
+  const second = await createStudentLeave(admin, 'ADMIN', sameDay);
+  const later = await createStudentLeave(admin, 'ADMIN', future);
+  const leaves = [
+    { ...ongoing, id },
+    { ...sameDay, id: second },
+    { ...future, id: later },
+  ];
+  const staff = doc(admin, 'studentLeaves', id);
+  const mirror = doc(schoolFor('DISPLAY'), 'displayLeaves', id);
+  const before = (await getDoc(staff)).data();
+  await assertFails(updateDoc(staff, { endDate: yesterday }));
+  await assertFails(
+    updateDoc(doc(teacher, 'displayLeaves', id), { endDate: yesterday }),
+  );
+  function shortenAs(uid: string, endDate: string, extra = {}) {
+    const school = schoolFor(uid);
+    const batch = writeBatch(school.firestore);
+    batch.update(doc(school, 'studentLeaves', id), { endDate, ...extra });
+    batch.update(doc(school, 'displayLeaves', id), { endDate });
+    return batch.commit();
+  }
+  await assertFails(shortenAs('DISPLAY', yesterday));
+  await assertFails(shortenAs('OUTSIDER', yesterday));
+  await assertFails(shortenAs('ADMIN', startDate));
+  await assertFails(shortenAs('TEACHER', '2099-12-31'));
+  await assertFails(shortenAs('TEACHER', yesterday, { reason: 'Changed' }));
+  await assertFails(shortenAs('TEACHER', yesterday, { studentId: 'kid-off' }));
+  await expect(
+    returnFromLeave(
+      admin,
+      'kid-a',
+      [{ ...ongoing, id, endDate: today }],
+      today,
+    ),
+  ).rejects.toThrow();
+  expect((await getDoc(staff)).data()).toEqual(before);
+  await assertSucceeds(returnFromLeave(teacher, 'kid-a', leaves, today));
+  expect((await getDoc(staff)).data()).toEqual({
+    ...before,
+    endDate: yesterday,
+  });
+  expect((await getDoc(mirror)).data()).toEqual({
+    studentId: 'kid-a',
+    startDate,
+    endDate: yesterday,
+  });
+  for (const path of ['studentLeaves', 'displayLeaves']) {
+    expect((await getDoc(doc(admin, path, second))).exists()).toBe(false);
+    expect((await getDoc(doc(admin, path, later))).data()?.startDate).toBe(
+      latest,
+    );
+  }
+  await assertFails(updateDoc(staff, { reason: 'Past leave' }));
+  await expect(
+    returnFromLeave(admin, 'kid-a', leaves, today),
+  ).rejects.toThrow();
+});
+
+test('a planned early return keeps today on leave and shortens both copies until the day before return', async () => {
+  const admin = schoolFor('ADMIN');
+  const teacher = schoolFor('TEACHER');
+  const after = (days: number) =>
+    new Date(Date.parse(today) + days * 86_400_000).toISOString().slice(0, 10);
+  const leave = {
+    ...range,
+    startDate: earliest,
+    endDate: after(25),
+    reason: 'Trip',
+  };
+  const id = await createStudentLeave(admin, 'ADMIN', leave);
+  const booking = { ...leave, id };
+  const staff = doc(teacher, 'studentLeaves', id);
+  const display = doc(teacher, 'displayLeaves', id);
+  const before = (await getDoc(staff)).data();
+  for (const date of [after(-1), after(26), '']) {
+    await expect(
+      returnFromLeave(teacher, 'kid-a', [booking], today, date),
+    ).rejects.toThrow();
+  }
+  await assertFails(updateDoc(staff, { endDate: after(5) }));
+  await assertSucceeds(
+    returnFromLeave(teacher, 'kid-a', [booking], today, after(6)),
+  );
+  expect((await getDoc(staff)).data()).toEqual({
+    ...before,
+    endDate: after(5),
+  });
+  expect((await getDoc(display)).data()).toEqual({
+    studentId: 'kid-a',
+    startDate: earliest,
+    endDate: after(5),
+  });
+  const extend = writeBatch(teacher.firestore);
+  extend.update(staff, { endDate: after(7) });
+  extend.update(display, { endDate: after(7) });
+  await assertFails(extend.commit());
+  const shorter = { ...booking, endDate: after(5) };
+  await assertSucceeds(
+    returnFromLeave(admin, 'kid-a', [shorter], today, after(1)),
+  );
+  expect((await getDoc(staff)).data()?.endDate).toBe(today);
+  expect((await getDoc(display)).data()?.endDate).toBe(today);
+});
 
 // Writes a leave and mirror directly, bypassing the app helper.
 function rawLeave(
@@ -240,18 +357,55 @@ test('leave without a matching mirror, or with bad fields, is refused', async ()
   );
 });
 
-test('leave is never edited; it is cancelled together with its mirror', async () => {
+test('staff only correct the reason of current leave; the rest is never edited', async () => {
   const teacher = schoolFor('TEACHER');
+  const admin = schoolFor('ADMIN');
   const leaveId = await createStudentLeave(teacher, 'TEACHER', {
     ...range,
     reason: 'Doctor visit',
   });
+  const leaveRef = (school: DocumentReference) =>
+    doc(school, 'studentLeaves', leaveId);
+  const before = (await getDoc(leaveRef(admin))).data();
+
+  // Teachers and administrators correct the reason through the app helper.
+  await assertSucceeds(updateLeaveReason(teacher, leaveId, ' Dentist visit '));
+  await assertSucceeds(updateLeaveReason(admin, leaveId, ''));
+  await assertSucceeds(updateDoc(leaveRef(admin), { reason: 'Dentist' }));
+  const after = (await getDoc(leaveRef(admin))).data();
+  expect(after).toEqual({ ...before, reason: 'Dentist' });
+
+  // The display, outsiders and other fields are refused.
+  await assertFails(updateLeaveReason(schoolFor('DISPLAY'), leaveId, 'x'));
+  await assertFails(updateLeaveReason(schoolFor('OUTSIDER'), leaveId, 'x'));
+  await assertFails(updateDoc(leaveRef(teacher), { reason: 'x'.repeat(201) }));
+  await assertFails(updateDoc(leaveRef(teacher), { reason: 7 }));
+  await assertFails(updateDoc(leaveRef(teacher), { endDate: latest }));
+  await assertFails(updateDoc(leaveRef(teacher), { studentId: 'kid-off' }));
   await assertFails(
-    updateDoc(doc(teacher, 'studentLeaves', leaveId), { reason: 'Changed' }),
+    updateDoc(leaveRef(teacher), { reason: 'x', createdBy: 'ADMIN' }),
   );
+  await assertFails(
+    updateDoc(leaveRef(teacher), { reason: 'x', createdAt: serverTimestamp() }),
+  );
+  await assertFails(updateDoc(leaveRef(teacher), { note: 'extra' }));
   await assertFails(
     updateDoc(doc(teacher, 'displayLeaves', leaveId), { endDate: latest }),
   );
+
+  // Leave that has ended keeps its reason.
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(doc(school, 'studentLeaves', 'ended'), {
+      ...range,
+      startDate: earliest,
+      endDate: earliest,
+      reason: 'Old',
+      createdBy: 'ADMIN',
+      createdAt: serverTimestamp(),
+    });
+  });
+  await assertFails(updateLeaveReason(admin, 'ended', 'Changed'));
   // One half alone cannot go.
   await assertFails(deleteDoc(doc(teacher, 'studentLeaves', leaveId)));
   await assertFails(deleteDoc(doc(teacher, 'displayLeaves', leaveId)));

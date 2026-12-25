@@ -9,6 +9,14 @@ import {
 } from '../../config/firebaseEmulatorBrowser';
 import { EmulatorAttendance } from '../attendance/EmulatorAttendance';
 import { AttendanceActivity } from '../attendance/AttendanceActivity';
+import {
+  AdminLeaveRequests,
+  pendingLeaveRequestCount,
+} from '../attendance/AdminLeaveRequests';
+import {
+  watchLeaveRequests,
+  type LeaveRequest,
+} from '../attendance/leaveRequests';
 import { EmulatorAttendanceReports } from '../attendance/EmulatorAttendanceReports';
 import { watchAttendanceActivity } from '../attendance/firebaseAttendanceActivity';
 import { useSchoolDay } from '../attendance/useSchoolDay';
@@ -34,6 +42,7 @@ import {
   StudentLeavePanel,
   useStudentLeaves,
 } from '../attendance/StudentLeavePanel';
+import { leaveReviewStart, leavesForReview } from '../attendance/studentLeaves';
 import { useStudentEnrollments } from '../attendance/ProgramDayPanel';
 import { StudentPicker } from './StudentPicker';
 import {
@@ -55,6 +64,7 @@ import {
 import { AdminManual } from './AdminManual';
 import {
   AdminNavigation,
+  AdminToolBack,
   AdminSchoolSelector,
   AdminTools,
   type AdminTool,
@@ -81,6 +91,13 @@ import { SchoolNameSettings } from './SchoolNameSettings';
 import { AddSchoolPanel, DeleteSchoolPanel } from './SchoolLifecyclePanels';
 import { loadAdminSchools, type AdminSchool } from './schools';
 import { saveSchoolName, watchSchoolName } from './schoolName';
+import { closureHistoryStart, watchSchoolStart } from './schoolStart';
+import {
+  schoolYearStatus,
+  watchSchoolYear,
+  type SchoolYearState,
+} from './schoolYear';
+import { SchoolYearReminder, SchoolYearSettings } from './SchoolYearSettings';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -110,6 +127,7 @@ export default function EmulatorParentApprovals() {
 type DailyView =
   | 'pickup'
   | 'attendance'
+  | 'leaveRequests'
   | 'settings'
   | 'activity'
   | 'students'
@@ -142,6 +160,7 @@ function AdminHome({
 }) {
   const { t } = useLocale();
   const [schools, setSchools] = useState<AdminSchool[] | 'failed'>();
+  const [schoolName, setSchoolName] = useState<string | null>();
   const [tool, setTool] = useState<AdminTool>();
   useEffect(() => {
     let current = true;
@@ -165,6 +184,18 @@ function AdminHome({
   // Role links open one school; with none chosen the page asks for one.
   const open = Boolean(selected && !selected.deleting);
   const accessWithoutSchool = tool === 'access' && !open;
+
+  useEffect(() => {
+    if (!open) return;
+    return watchSchoolName(
+      school,
+      (name) => {
+        // Keep the last confirmed label if the connection drops.
+        if (name !== undefined) setSchoolName(name);
+      },
+      () => setSchoolName(null),
+    );
+  }, [open]);
 
   return (
     <>
@@ -199,11 +230,27 @@ function AdminHome({
       ) : (
         <div className="admin-school-bar">
           <AdminSchoolSelector
-            schools={list}
+            schools={
+              typeof schoolName === 'string'
+                ? list.map((entry) =>
+                    entry.id === selected?.id
+                      ? { ...entry, name: schoolName }
+                      : entry,
+                  )
+                : list
+            }
             selected={selected?.id ?? ''}
             onChange={openSchool}
+            allowAdd={!tool}
           />
         </div>
+      )}
+      {tool && (
+        <AdminToolBack
+          tool={tool}
+          schoolChosen={open}
+          onBack={() => setTool(undefined)}
+        />
       )}
       {manual && <AdminManual />}
       {accessWithoutSchool && (
@@ -245,6 +292,7 @@ function AdminHome({
         <div className="admin-school-content" hidden={manual}>
           <Approvals
             reviewerUid={reviewerUid}
+            schoolName={schoolName}
             tool={tool === 'manual' ? undefined : tool}
           />
         </div>
@@ -255,9 +303,11 @@ function AdminHome({
 
 function Approvals({
   reviewerUid,
+  schoolName,
   tool,
 }: {
   reviewerUid: string;
+  schoolName: string | null | undefined;
   tool?: AdminTool;
 }) {
   const { t } = useLocale();
@@ -267,16 +317,25 @@ function Approvals({
   const [applications, setApplications] = useState<Application[]>();
   const students = useStudentRoster(school);
   const [failed, setFailed] = useState(false);
-  // The daily pages appear once the school has a name and regular hours.
-  const [schoolName, setSchoolName] = useState<string>();
   const [schoolHours, setSchoolHours] = useState<SchoolHours>();
-  useEffect(
-    () => watchSchoolName(school, setSchoolName, () => setFailed(true)),
-    [],
-  );
+  const [leaveRequests, setLeaveRequests] = useState<
+    LeaveRequest[] | 'failed'
+  >();
+  const [schoolYear, setSchoolYear] = useState<SchoolYearState>();
   useEffect(
     () => watchOpeningTime(school, setSchoolHours, () => setFailed(true)),
     [],
+  );
+  useEffect(
+    () => watchSchoolYear(school, setSchoolYear, () => setFailed(true)),
+    [],
+  );
+  useEffect(
+    () =>
+      watchLeaveRequests(school, today, setLeaveRequests, () =>
+        setLeaveRequests('failed'),
+      ),
+    [today],
   );
 
   useEffect(() => {
@@ -306,7 +365,7 @@ function Approvals({
     [],
   );
 
-  if (failed || students === 'denied') {
+  if (failed || students === 'denied' || schoolName === null) {
     return (
       <p role="alert">
         {t(
@@ -335,6 +394,7 @@ function Approvals({
   const view = tool ?? (!added ? 'settings' : dailyView);
   const pending = sorted('pending');
   const linked = sorted('linked');
+  const pendingLeaves = pendingLeaveRequestCount(leaveRequests);
 
   return (
     <>
@@ -346,6 +406,16 @@ function Approvals({
             // School settings comes first; the page still opens on Attendance.
             { id: 'settings', label: t('School settings', '园所设置') },
             { id: 'attendance', label: t('Attendance', '出勤') },
+            {
+              id: 'leaveRequests',
+              label:
+                pendingLeaves > 0
+                  ? t(
+                      `Leave requests (${pendingLeaves})`,
+                      `请假消息（${pendingLeaves}）`,
+                    )
+                  : t('Leave requests', '请假消息'),
+            },
             { id: 'pickup', label: t('Pickup', '接领队列') },
             { id: 'teachers', label: t('Teachers', '教师名单') },
             { id: 'students', label: t('Students', '学生名册') },
@@ -354,6 +424,25 @@ function Approvals({
             { id: 'reports', label: t('Reports', '出勤报表') },
             { id: 'activity', label: t('Activity log', '操作记录') },
           ]}
+        />
+      )}
+      {!tool && schoolSelected && schoolYear && (
+        <SchoolYearReminder
+          status={schoolYearStatus(schoolYear, today)}
+          owner={schoolYear.ownerUid === reviewerUid}
+          onOpen={
+            view === 'settings'
+              ? undefined
+              : () => {
+                  setDailyView('settings');
+                  // The school year card sits in School settings.
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById('school-year')
+                      ?.scrollIntoView({ block: 'start' }),
+                  );
+                }
+          }
         />
       )}
       {!tool &&
@@ -377,6 +466,22 @@ function Approvals({
             adminView={view === 'attendance' ? 'attendance' : 'pickup'}
           />
         </div>
+      )}
+      {view === 'leaveRequests' && (
+        <AdminLeaveRequests
+          school={school}
+          adminUid={reviewerUid}
+          today={today}
+          requests={leaveRequests}
+          studentName={(id) =>
+            students.find((student) => student.id === id)?.name ??
+            t('Removed student', '已删除的学生')
+          }
+          parentName={(uid) =>
+            applications.find((application) => application.uid === uid)
+              ?.displayName ?? t('Parent', '家长')
+          }
+        />
       )}
       {view === 'activity' && (
         <AttendanceActivity
@@ -445,7 +550,19 @@ function Approvals({
         </p>
       </div>
       <div className="admin-school-settings" hidden={view !== 'settings'}>
-        {view === 'settings' && <SchoolNamePanel reviewerUid={reviewerUid} />}
+        {view === 'settings' && (
+          <SchoolNamePanel reviewerUid={reviewerUid} name={schoolName} />
+        )}
+        {view === 'settings' && added && schoolYear && (
+          <SchoolYearSettings
+            school={school}
+            uid={reviewerUid}
+            today={today}
+            state={schoolYear}
+            schoolName={schoolName}
+            students={students}
+          />
+        )}
         {!added ? null : pickupLocation === undefined ? (
           <p role="status">
             {t('Loading school settings…', '正在读取园所设置…')}
@@ -516,7 +633,12 @@ function OpeningTimePanel({
           )
       : enrollments;
 
+  const [startDay, setStartDay] = useState<string | null>();
   useEffect(() => watchOpeningTime(school, setTime, () => setFailed(true)), []);
+  useEffect(
+    () => watchSchoolStart(school, setStartDay, () => setFailed(true)),
+    [],
+  );
 
   if (failed) {
     return (
@@ -525,7 +647,7 @@ function OpeningTimePanel({
       </p>
     );
   }
-  if (time === undefined) {
+  if (time === undefined || startDay === undefined) {
     return (
       <p role="status">{t('Loading school hours…', '正在读取开关园时间…')}</p>
     );
@@ -547,6 +669,7 @@ function OpeningTimePanel({
         calendar={calendar}
         regularHours={time}
         today={today}
+        historyStart={closureHistoryStart(today, startDay ?? undefined)}
         onSave={(next: SchoolCalendar) =>
           saveSchoolCalendar(school, reviewerUid, next, 'closures')
         }
@@ -555,22 +678,14 @@ function OpeningTimePanel({
   );
 }
 
-function SchoolNamePanel({ reviewerUid }: { reviewerUid: string }) {
-  const { t } = useLocale();
-  const [name, setName] = useState<string>();
-  const [failed, setFailed] = useState(false);
+function SchoolNamePanel({
+  reviewerUid,
+  name,
+}: {
+  reviewerUid: string;
+  name: string;
+}) {
   const [deleting, setDeleting] = useState(false);
-  useEffect(() => watchSchoolName(school, setName, () => setFailed(true)), []);
-  if (failed)
-    return (
-      <p role="alert">
-        {t('Could not load the school name.', '无法读取园所名称。')}
-      </p>
-    );
-  if (name === undefined)
-    return (
-      <p role="status">{t('Loading school name…', '正在读取园所名称…')}</p>
-    );
   return (
     <SchoolNameSettings
       name={name}
@@ -776,7 +891,12 @@ function StudentRoster({
   // One toolbar picks an action, then the student it applies to.
   const [action, setAction] = useState<RosterAction>('');
   const [actionStudentId, setActionStudentId] = useState('');
-  const leaves = useStudentLeaves(school);
+  const today = useSchoolDay();
+  const leaves = useStudentLeaves(school, leaveReviewStart(today));
+  const reviewIds = leavesForReview(Array.isArray(leaves) ? leaves : [], today);
+  const reviewStudents = students.filter(
+    (student) => student.active && reviewIds.has(student.id),
+  );
   const programs = useStudentEnrollments(school);
   const [classFilter, setClassFilter] = useState<ClassFilter>('regular');
   // Unset until the admin picks a program for the new student.
@@ -949,25 +1069,29 @@ function StudentRoster({
       '选择要修改姓名的学员。',
     ),
     leave: t(
-      'Choose a student to record leave. Leave can span several days and the reason is optional.',
-      '选择学员后登记请假，可跨多天，原因选填。',
+      'Choose a student who stays enrolled. Leave is typical for 1–7 days of illness or family matters, or 8–29 days with a known return date. For 30 days or more, review enrollment.',
+      '选择继续在读的学员。病假、事假通常为 1–7 天，返园日期明确也可请 8–29 天。连续 30 个自然日及以上建议由管理员复核。',
     ),
     program: t(
       'Choose a student, then select regular or weekend.',
       '选择学员后选择常规班或周末班。',
     ),
-    deactivate: t('Choose the student to deactivate.', '选择要停用的学员。'),
+    deactivate: t(
+      'Choose a student whose enrollment will pause, for example during a 1–2 month trip home. If the student stays enrolled, use Leave instead.',
+      '选择需要暂停在读的学员，例如回国 1–2 个月，返园前需重新确认。若继续在读，请选「请假」。',
+    ),
     graduate: t('Choose the student who graduates.', '选择要设为毕业的学员。'),
     restore: t(
       'Choose the inactive student to restore.',
       '选择要恢复的停用学员。',
     ),
   };
-  const today = schoolDayAt(Date.now());
   // The row badge: on leave today, or the next leave already recorded.
   function currentLeave(student: Student) {
     if (!student.active || !(leaves instanceof Array)) return undefined;
-    const next = leaves.find((leave) => leave.studentId === student.id);
+    const next = leaves.find(
+      (leave) => leave.studentId === student.id && leave.endDate >= today,
+    );
     if (!next) return undefined;
     const onToday = next.startDate <= today;
     return {
@@ -1027,6 +1151,30 @@ function StudentRoster({
   return (
     <section className="panel family-panel" aria-labelledby={headingId}>
       <h2 id={headingId}>{t('Student roster', '学生名册')}</h2>
+      {reviewStudents.length > 0 && (
+        <aside className="student-active-confirm" role="status">
+          <strong>{t('Review long leave', '长假复核提醒')}</strong>
+          <p className="student-action-hint">
+            {t(
+              'These students have been on leave for at least 30 consecutive calendar days. Confirm the return plan with the family. Keep leave if enrollment continues. Only deactivate if enrollment is paused.',
+              '以下学员已连续请假满 30 个自然日。请与家长确认返园安排。继续在读可保留请假，暂停在读再选择「停用」。',
+            )}
+          </p>
+          <div className="board-links">
+            {reviewStudents.map((student) => (
+              <button
+                key={student.id}
+                type="button"
+                className="secondary-button"
+                disabled={saving}
+                onClick={() => chooseAction('leave', student.id)}
+              >
+                {t(`View leave: ${student.name}`, `查看请假：${student.name}`)}
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
       {/* Actions on students: add, rename, leave, program, status. */}
       <section
         className="student-roster-section"
@@ -1181,8 +1329,8 @@ function StudentRoster({
               {(confirming.graduated
                 ? [
                     t(
-                      'Graduation cannot be undone. For a temporary absence, use Deactivate.',
-                      '毕业后不能恢复；暂时不来园请改用“停用”。',
+                      'Graduation is permanent. Use Leave to keep enrollment active or Deactivate to pause it.',
+                      '毕业后不能恢复。继续在读请选「请假」，暂停在读请选「停用」。',
                     ),
                     t(
                       'Check-ins and parent arrivals stop; the TV hides the child.',
@@ -1196,16 +1344,20 @@ function StudentRoster({
                 : confirming.student.active
                   ? [
                       t(
-                        'For a temporary absence, such as a summer break or a trip back home.',
-                        '适用于暂时不来园，如暑期休假、回国等。',
+                        'Deactivate only to pause enrollment, for example on a 1–2 month trip home. If enrollment continues, use Leave even for 30 days or more.',
+                        '停用适用于暂停在读，例如回国 1–2 个月。若继续在读，即使离园满 30 天也可选「请假」。',
                       ),
                       t(
-                        'Check-ins and parent arrivals stop; the TV hides the child.',
-                        '停用期间不能签到或登记到达，显示屏不显示。',
+                        'Check-in stops and the TV hides the student. Parents cannot view the student or report arrival for pickup.',
+                        '停用期间学员无法签到，也不会出现在显示屏上。家长无法查看该学员或登记到达。',
                       ),
                       t(
-                        'Guardian links and attendance are kept. Restore any time.',
-                        '保留家长关联和出勤，回来后可随时恢复。',
+                        'Attendance and guardian links are kept. An administrator must restore the student before the next check-in.',
+                        '保留出勤记录和家长关联。返园前须由管理员手动恢复，才能再次签到。',
+                      ),
+                      t(
+                        'Reports exclude recorded inactive days from expected attendance. Restore on the first day back.',
+                        '报表会扣除有记录的停用日期。请在返园当天签到前恢复，恢复当天重新计入应到。',
                       ),
                     ]
                   : [
@@ -1562,8 +1714,8 @@ function StudentRoster({
                   {group.key === 'inactive' && (
                     <p className="pickup-status">
                       {t(
-                        'Children away for a while, such as a summer break or a trip back home. Restore them when they return.',
-                        '暂时不来园的学员，例如暑期休假、回国等，回来后可恢复。',
+                        'Enrollment is paused. An administrator must restore the student before the next check-in.',
+                        '学员已暂停在读。返园前须由管理员恢复，才能再次签到。',
                       )}
                     </p>
                   )}

@@ -19,6 +19,13 @@ import {
   type DemoPickupPlan,
 } from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
+import { useStudentLeaves } from './StudentLeavePanel';
+import {
+  onLeaveDay,
+  returnFromLeave,
+  updateLeaveReason,
+  type StudentLeave,
+} from './studentLeaves';
 import { AttendanceResetAction } from './AttendanceResetAction';
 import { TeacherAttendance } from './TeacherAttendance';
 import type { DemoAttendance } from './demoAttendance';
@@ -68,6 +75,8 @@ function DayAttendance({
   const [denied, setDenied] = useState(false);
   const [programListOpen, setProgramListOpen] = useState<boolean>();
   const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
+  // Staff read leave with its reason; only leave covering today is shown.
+  const staffLeaves = useStudentLeaves(school);
   const [pendingActions, setPendingActions] = useState(
     () => new Map<string, 'in' | 'out'>(),
   );
@@ -212,6 +221,26 @@ function DayAttendance({
   const studentsById = new Map(
     students.map((student) => [student.id, student]),
   );
+  const saveLeaveReason = (leaveId: string, reason: string) =>
+    updateLeaveReason(school, leaveId, reason);
+  const setReturnDate = (studentId: string, returnDay: string) =>
+    returnFromLeave(
+      school,
+      studentId,
+      Array.isArray(staffLeaves) ? staffLeaves : [],
+      day,
+      returnDay,
+    );
+  const todayLeaves = new Map<string, StudentLeave>();
+  if (Array.isArray(staffLeaves))
+    for (const leave of staffLeaves) {
+      const existing = todayLeaves.get(leave.studentId);
+      if (
+        onLeaveDay(leave, day) &&
+        (!existing || leave.endDate > existing.endDate)
+      )
+        todayLeaves.set(leave.studentId, leave);
+    }
   const childById = new Map(
     students.map((student) => [student.id, demoChild(student)]),
   );
@@ -410,6 +439,9 @@ function DayAttendance({
                 onClockOut={(id) => void update(id, 'out')}
                 absenceWindow={absenceWindow}
                 programs={programs}
+                leaves={todayLeaves}
+                onSaveLeaveReason={saveLeaveReason}
+                onReturnFromLeave={setReturnDate}
               />
               {/* The program calendar follows the attendance list. */}
               {programList}
@@ -431,6 +463,9 @@ function DayAttendance({
               .map((student) => ({ ...student, classroom: '' }))}
             records={withReports}
             programs={programs}
+            leaves={todayLeaves}
+            onSaveLeaveReason={saveLeaveReason}
+            onReturnFromLeave={setReturnDate}
             today={day}
             onClockIn={(id) => void update(id, 'in')}
             onClockOut={(id) => void update(id, 'out')}

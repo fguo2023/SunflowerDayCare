@@ -46,6 +46,7 @@ import { PhoneInput } from './PhoneInput';
 import { ParentView, createFamilyChild } from './PickupDemo';
 import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
+import { ParentLeaveRequests } from './ParentLeaveRequests';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -669,6 +670,14 @@ function ParentChildren({
           )
         }
       />
+      {/* Leave requests follow the pickup and attendance view. */}
+      {profileRoute === null && (
+        <ParentLeaveRequests
+          school={school}
+          uid={uid}
+          familyChildren={children}
+        />
+      )}
     </>
   );
 }

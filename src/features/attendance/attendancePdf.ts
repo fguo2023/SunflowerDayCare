@@ -6,6 +6,7 @@ import {
   type MonthlyAttendanceReport,
   type PlannedAttendanceKind,
 } from './attendanceReport';
+import type { StudentYearSummary } from './schoolYearReport';
 
 const [pageWidth, pageHeight] = PageSizes.A4;
 const margin = 42;
@@ -347,7 +348,13 @@ export async function buildAttendancePdf(
       let chartY = startChartPage();
       if (section.students.length === 0) text(labels.empty, margin, chartY, 12);
 
-      for (const { name, count, group, attended } of section.students) {
+      for (const {
+        name,
+        count,
+        group,
+        attended,
+        kindDays,
+      } of section.students) {
         const kinds = shownAttendanceKinds(group, attended);
         ctx.font = `800 13px ${fontFamily}`;
         const lines = wrapName(ctx, name, contentWidth - 82);
@@ -370,7 +377,7 @@ export async function buildAttendancePdf(
         kinds.forEach((kind, index) => {
           const rowY = chartY + lines.length * 17 + index * 15;
           text(
-            `${labels.kind[kind]} ${labels.ofDays(attended[kind], report.kindDays[kind])}`,
+            `${labels.kind[kind]} ${labels.ofDays(attended[kind], kindDays[kind])}`,
             margin,
             rowY,
             10,
@@ -381,7 +388,7 @@ export async function buildAttendancePdf(
             palette.kind[kind],
             margin + labelWidth,
             rowY - 3,
-            Math.min(1, attended[kind] / Math.max(1, report.kindDays[kind])) *
+            Math.min(1, attended[kind] / Math.max(1, kindDays[kind])) *
               trackWidth,
             6,
           );
@@ -576,4 +583,196 @@ function wrapName(
   }
   lines.push(line);
   return lines;
+}
+
+const yearCopy = {
+  en: {
+    title: 'School year attendance',
+    cover: 'Summary',
+    student: 'Monthly attendance',
+    students: (count: number) =>
+      `${count} ${count === 1 ? 'student' : 'students'}`,
+    period: (start: string, end: string) => `${start} – ${end}`,
+    month: 'Month',
+    columns: ['Regular', 'Weekend', 'Holiday', 'Absent', 'Leave'],
+    total: 'Year total',
+    absentOn: 'Absent on',
+    leaveOn: 'On leave',
+    none: 'None',
+    left: 'No longer enrolled',
+    group: { regular: 'Regular program', weekend: 'Weekend program' },
+    note: 'Days attended by type of day: regular days, weekend program days and holiday (closure or holiday program) days. Absences count saved school days on which the student was expected and did not check in. Made on this device; keep it private.',
+    empty: 'No students in this school year.',
+  },
+  'zh-CN': {
+    title: '学年出勤报表',
+    cover: '学年概览',
+    student: '每月出勤',
+    students: (count: number) => `${count} 名学员`,
+    period: (start: string, end: string) => `${start} 至 ${end}`,
+    month: '月份',
+    columns: ['常规出勤', '周末班', '假期班', '缺席', '请假'],
+    total: '全年合计',
+    absentOn: '缺席日期',
+    leaveOn: '请假日期',
+    none: '无',
+    left: '已不在读',
+    group: { regular: '常规班', weekend: '周末班' },
+    note: '出勤按日期类型统计：常规日、周末班日、假期日（闭园日或假期班）。缺席指已保存的园所日中，学员应到而未签到的日期。文件只在本设备生成，请妥善保管。',
+    empty: '本学年没有学员。',
+  },
+};
+
+const yearKeys = ['regular', 'weekend', 'holiday', 'absent', 'leave'] as const;
+
+/**
+ * The year-end export: a summary page, then one page per student with each
+ * month of the school year, year totals and the absent and leave dates.
+ */
+export async function buildSchoolYearPdf(
+  students: StudentYearSummary[],
+  {
+    schoolName,
+    startDate,
+    endDate,
+  }: { schoolName: string; startDate: string; endDate: string },
+  locale: Locale,
+) {
+  const words = yearCopy[locale];
+  const {
+    ctx,
+    fontFamily,
+    palette,
+    fill,
+    text,
+    startPage,
+    savePage,
+    finish,
+    formatDate,
+  } = await createPdfPages(
+    locale,
+    `${words.title} ${schoolName} ${startDate}–${endDate}`,
+  );
+  const subtitle = `${schoolName} · ${words.period(startDate, endDate)}`;
+  const pageBottom = pageHeight - 53;
+  const columns = [
+    margin + 11,
+    margin + 170,
+    margin + 240,
+    margin + 310,
+    margin + 380,
+    margin + 450,
+  ];
+
+  // Summary page: every student's year totals.
+  startPage(words.title, subtitle, words.cover);
+  let y = 190;
+  text(words.students(students.length), margin, y, 13, {
+    color: palette.muted,
+  });
+  y += 18;
+  const header = (first: string) => {
+    fill(palette.pollen, margin, y, contentWidth, 25);
+    text(first, columns[0], y + 13, 11, { bold: true });
+    words.columns.forEach((label, index) =>
+      text(label, columns[index + 1], y + 13, 11, { bold: true }),
+    );
+    y += 25;
+  };
+  if (students.length === 0) text(words.empty, margin, y + 10, 12);
+  else {
+    header(words.cover);
+    for (const [index, student] of students.entries()) {
+      if (y + 18 > pageBottom) {
+        await savePage();
+        startPage(words.title, subtitle, words.cover);
+        y = 184;
+        header(words.cover);
+      }
+      if (index % 2 === 1) fill(palette.stripe, margin, y, contentWidth, 18);
+      ctx.font = `400 11px ${fontFamily}`;
+      text(wrapName(ctx, student.name, 150)[0], columns[0], y + 9, 11);
+      yearKeys.forEach((key, column) =>
+        text(String(student.totals[key]), columns[column + 1], y + 9, 11),
+      );
+      y += 18;
+    }
+  }
+  await savePage();
+
+  // One page per student.
+  for (const student of students) {
+    const detail = [
+      student.name,
+      student.group ? words.group[student.group] : undefined,
+      student.active ? undefined : words.left,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    startPage(words.title, subtitle, `${detail} — ${words.student}`);
+    y = 184;
+    header(words.month);
+    for (const [index, row] of student.months.entries()) {
+      if (index % 2 === 1) fill(palette.stripe, margin, y, contentWidth, 18);
+      const [year, month] = row.month.split('-');
+      text(
+        locale === 'zh-CN'
+          ? `${year}年${Number(month)}月`
+          : new Date(`${row.month}-01T00:00:00Z`).toLocaleDateString('en-US', {
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'UTC',
+            }),
+        columns[0],
+        y + 9,
+        11,
+      );
+      yearKeys.forEach((key, column) =>
+        text(String(row[key]), columns[column + 1], y + 9, 11, {
+          color: row[key] === 0 ? palette.muted : palette.ink,
+        }),
+      );
+      y += 18;
+    }
+    fill(palette.border, margin, y, contentWidth, 1);
+    y += 4;
+    text(words.total, columns[0], y + 9, 11, { bold: true });
+    yearKeys.forEach((key, column) =>
+      text(String(student.totals[key]), columns[column + 1], y + 9, 11, {
+        bold: true,
+      }),
+    );
+    y += 30;
+    ctx.font = `400 10.5px ${fontFamily}`;
+    for (const [label, dates] of [
+      [words.absentOn, student.absentDates],
+      [words.leaveOn, student.leaveDates],
+    ] as const) {
+      text(label, margin, y, 12, { bold: true });
+      const lines = wrapName(
+        ctx,
+        dates.length > 0 ? dates.map(formatDate).join('、') : words.none,
+        contentWidth - 100,
+      );
+      for (const line of lines) {
+        if (y + 15 > pageBottom) {
+          await savePage();
+          startPage(words.title, subtitle, `${detail} — ${label}`);
+          y = 190;
+        }
+        text(line, margin + 100, y, 10.5);
+        y += 15;
+      }
+      y += 8;
+    }
+    if (y + 30 < pageBottom) {
+      ctx.font = `400 9.5px ${fontFamily}`;
+      for (const line of wrapName(ctx, words.note, contentWidth)) {
+        text(line, margin, y, 9.5, { color: palette.muted });
+        y += 13;
+      }
+    }
+    await savePage();
+  }
+  return finish();
 }

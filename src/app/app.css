@@ -3446,6 +3446,128 @@ button.teacher-student-action:hover {
   color: var(--status-accent);
 }
 
+/* Admin attendance list: clocked out reads like picked up on the board. */
+.attendance-filters button[data-status='clockedOut'] {
+  --status-background: #f0e8f5;
+  --status-border: #dacbe1;
+  --status-accent: #91639e;
+  --status-text: #533064;
+}
+
+.attendance-filters button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.attendance-panel > .attendance-filters {
+  margin-block-end: 0.75rem;
+}
+
+/* Leave covering today, with its dates, reason and when it was recorded. */
+.attendance-leave {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-block-start: 0.3rem;
+  border: 1px solid #b9dcd8;
+  border-radius: 0.55rem;
+  padding: 0.35rem 0.55rem;
+  background: #e3f2f1;
+  color: #1f4f4b;
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.attendance-leave-dates {
+  font-weight: var(--weight-semibold);
+}
+
+.attendance-leave-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+}
+
+.attendance-leave-edit-button {
+  min-height: 2.25rem;
+  border: 1px solid #b9dcd8;
+  border-radius: 0.5rem;
+  padding: 0 0.6rem;
+  background: #fff;
+  color: #1f4f4b;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.attendance-leave-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-block: 0.2rem;
+}
+
+.attendance-leave-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.attendance-leave-edit textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #b9dcd8;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.attendance-leave-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.attendance-leave-edit-actions button {
+  min-height: 2.5rem;
+  padding-block: 0.3rem;
+  font-size: var(--text-small);
+}
+
+.attendance-leave-saved {
+  color: #2f7f78;
+  font-weight: var(--weight-semibold);
+}
+
+.attendance-leave-recorded {
+  color: #3d6a66;
+  font-size: 0.85em;
+}
+
+.attendance-row[data-status='onLeave'] {
+  border-inline-start: 0.25rem solid #2f7f78;
+  padding-inline-start: 0.6rem;
+}
+
+/* A leave card has no check-in action; its details fill the card. */
+.teacher-student-leave {
+  justify-items: stretch;
+}
+
+/* On a teacher card the note is compact and inherits the card colours. */
+.teacher-leave-details {
+  margin-block-start: 0.15rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--status-text);
+  font-weight: var(--weight-regular, 400);
+}
+
 .history-day-chip[data-status='leave'],
 .student-leave-badge {
   border: 1px solid #b9dcd8;
@@ -3493,6 +3615,23 @@ button.teacher-student-action:hover {
   display: grid;
   gap: 0.75rem;
   margin-block-end: 1rem;
+}
+
+.leave-return {
+  display: inline-grid;
+  gap: 0.3rem;
+  justify-items: start;
+  max-width: 100%;
+}
+
+.leave-return > button {
+  min-height: 44px;
+  white-space: normal;
+}
+
+.leave-return [role='alert'] {
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .student-leave-dates {
@@ -4090,6 +4229,19 @@ button.teacher-student-action:hover {
   overflow-wrap: anywhere;
 }
 
+/* Back from the guide or role links to the school's own pages. */
+.admin-tool-back {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.admin-tool-back .pickup-status {
+  margin: 0;
+}
+
 .admin-school-select {
   width: min(100%, 30rem);
 }
@@ -4374,4 +4526,213 @@ button.teacher-student-action:hover {
   font-size: var(--text-small);
   font-weight: 400;
   color: var(--muted);
+}
+
+/* Parent leave requests (parent page) and their review (admin page). */
+.parent-leave-form,
+.leave-request-expired {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.parent-leave-form .primary-button {
+  align-self: flex-start;
+}
+
+.parent-leave-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+
+.parent-leave-requests textarea,
+.admin-leave-requests textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.leave-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leave-request {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  border: 1px solid #d9ddd8;
+  border-inline-start-width: 4px;
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.leave-request p {
+  margin: 0;
+}
+
+.leave-request[data-status='pending'] {
+  border-inline-start-color: #e6c46d;
+}
+
+.leave-request[data-status='approved'] {
+  border-inline-start-color: #33804b;
+}
+
+.leave-request[data-status='declined'] {
+  border-inline-start-color: #9da49f;
+}
+
+.leave-request-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.6rem;
+}
+
+.leave-request-status {
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  background: #fff0c8;
+  color: #624410;
+}
+
+.leave-request-status[data-status='approved'] {
+  background: #e5f0e6;
+  color: #234830;
+}
+
+.leave-request-status[data-status='declined'] {
+  background: #eeefed;
+  color: #4d5550;
+}
+
+.leave-request-reply {
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  background: #e3f2f1;
+  color: #1f4f4b;
+}
+
+.leave-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.leave-request > .secondary-button,
+.leave-request-expired > .secondary-button {
+  align-self: flex-start;
+}
+
+.admin-leave-requests,
+.parent-leave-requests {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.admin-leave-requests > :is(h2, h3, p),
+.parent-leave-requests > :is(h2, h3, p),
+.leave-request-expired > :is(h3, p) {
+  margin: 0;
+}
+
+.admin-leave-requests > h3,
+.parent-leave-requests > h3,
+.leave-request-expired {
+  margin-block-start: 0.6rem;
+}
+
+/* Past closure days: shown for reference only. */
+.school-calendar-add[hidden] {
+  display: none;
+}
+
+.school-calendar-past {
+  margin-inline-start: 0.4rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  background: #eeefed;
+  color: #4d5550;
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+:is(.school-calendar-option, .school-calendar-range)[data-past] {
+  opacity: 0.85;
+}
+
+/* School year: reminder, start date, export and reset. */
+.school-year-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  border-inline-start: 4px solid #e6c46d;
+  background: #fff8e1;
+}
+
+.school-year-reminder[data-kind='export'],
+.school-year-reminder[data-kind='resetting'] {
+  border-inline-start-color: #c0602f;
+}
+
+.school-year-reminder p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.school-year,
+.school-year-end,
+.school-year-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.school-year > :is(h2, p),
+.school-year-end > :is(h3, p) {
+  margin: 0;
+}
+
+.school-year > .secondary-button,
+.school-year-end .primary-button {
+  align-self: flex-start;
+}
+
+.school-year-start {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.school-year-start > :not(label) {
+  grid-column: 1 / -1;
+}
+
+.school-year-end {
+  margin-block-start: 0.6rem;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.9rem;
+}
+
+.school-year-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
 }

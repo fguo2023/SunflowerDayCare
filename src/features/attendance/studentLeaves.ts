@@ -6,6 +6,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  Timestamp,
   where,
   type DocumentReference,
 } from 'firebase/firestore';
@@ -21,7 +22,12 @@ export type LeaveRange = {
 };
 
 /** A leave as staff see it. The reason is optional and may be ''. */
-export type StudentLeave = LeaveRange & { reason: string; createdBy: string };
+export type StudentLeave = LeaveRange & {
+  reason: string;
+  createdBy: string;
+  /** When the leave was recorded (server time), if known. */
+  createdAt?: number;
+};
 
 export const maxLeaveReasonLength = 200;
 /** The rules accept leave that starts up to 60 days back and ends within a year. */
@@ -74,6 +80,28 @@ export function leaveProblem(
 
 export function onLeaveDay(leave: LeaveRange, day: string) {
   return leave.startDate <= day && day <= leave.endDate;
+}
+
+export const leaveReviewDays = 30;
+
+export function leaveReviewStart(today: string) {
+  return shiftDay(today, 1 - leaveReviewDays);
+}
+
+/** Work backwards through overlapping or adjoining ranges, counting today. */
+export function leavesForReview(leaves: readonly LeaveRange[], today: string) {
+  const first = leaveReviewStart(today);
+  const needed = new Map<string, string>();
+  const review = new Set<string>();
+  const ranges = leaves
+    .filter(({ startDate, endDate }) => startDate <= today && endDate >= first)
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
+  for (const { studentId, startDate, endDate } of ranges) {
+    if (endDate < (needed.get(studentId) ?? today)) continue;
+    if (startDate <= first) review.add(studentId);
+    needed.set(studentId, shiftDay(startDate, -1));
+  }
+  return review;
 }
 
 /** The ids of students on leave on the given day. */
@@ -150,6 +178,9 @@ export function watchStudentLeaves(
         ...range,
         reason: typeof data.reason === 'string' ? data.reason : '',
         createdBy: typeof data.createdBy === 'string' ? data.createdBy : '',
+        ...(data.createdAt instanceof Timestamp && {
+          createdAt: data.createdAt.toMillis(),
+        }),
       };
     },
     onLeaves,
@@ -206,6 +237,24 @@ export async function createStudentLeave(
   return leaveRef.id;
 }
 
+/**
+ * Staff change the reason of leave that has not ended; the dates, student
+ * and who recorded it stay as they were. A transaction so the change is
+ * never queued offline: it reaches the server or fails.
+ */
+export async function updateLeaveReason(
+  school: DocumentReference,
+  leaveId: string,
+  reason: string,
+) {
+  const leaveRef = doc(school, 'studentLeaves', leaveId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const saved = await transaction.get(leaveRef);
+    if (!saved.exists()) throw new Error('The leave no longer exists.');
+    transaction.update(leaveRef, { reason: reason.trim() });
+  });
+}
+
 export async function cancelStudentLeave(
   school: DocumentReference,
   leaveId: string,
@@ -213,6 +262,64 @@ export async function cancelStudentLeave(
   await runTransaction(school.firestore, async (transaction) => {
     transaction.delete(doc(school, 'studentLeaves', leaveId));
     transaction.delete(doc(school, 'displayLeaves', leaveId));
+  });
+}
+
+/** The return day is the first day back, not the final day of leave. */
+export function lastLeaveDay(returnDay: string, today: string) {
+  if (!dayPattern.test(returnDay) || returnDay < today) return undefined;
+  const date = new Date(returnDay);
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== returnDay
+  )
+    return undefined;
+  return shiftDay(returnDay, -1);
+}
+
+/** End leave covering the selected return date. If it starts that day,
+ * there are no earlier days to keep, so cancel it. Other trips stay as booked.
+ */
+export async function returnFromLeave(
+  school: DocumentReference,
+  studentId: string,
+  leaves: readonly LeaveRange[],
+  today: string,
+  returnDay = today,
+) {
+  const endDate = lastLeaveDay(returnDay, today);
+  if (!endDate) throw new Error('Invalid return date.');
+  const current = leaves.filter(
+    (leave) => leave.studentId === studentId && onLeaveDay(leave, returnDay),
+  );
+  if (!current.length) throw new Error('No leave on the return date.');
+  await runTransaction(school.firestore, async (transaction) => {
+    const student = await transaction.get(doc(school, 'students', studentId));
+    if (student.data()?.active !== true || schoolDayAt(Date.now()) !== today)
+      throw new Error('Check the roster and date again.');
+    const saved = await Promise.all(
+      current.map(({ id }) =>
+        transaction.get(doc(school, 'studentLeaves', id)),
+      ),
+    );
+    for (const [index, snapshot] of saved.entries()) {
+      const range = snapshot.data();
+      if (
+        !range ||
+        range.studentId !== studentId ||
+        range.startDate !== current[index].startDate ||
+        range.endDate !== current[index].endDate
+      )
+        throw new Error('Leave has changed.');
+      const mirror = doc(school, 'displayLeaves', snapshot.id);
+      if (range.startDate === returnDay) {
+        transaction.delete(snapshot.ref);
+        transaction.delete(mirror);
+      } else {
+        transaction.update(snapshot.ref, { endDate });
+        transaction.update(mirror, { endDate });
+      }
+    }
   });
 }
 

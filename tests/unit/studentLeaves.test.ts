@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import {
+  lastLeaveDay,
   leaveProblem,
+  leaveReviewStart,
+  leavesForReview,
   leaveRetentionCutoff,
   leaveRetentionExpired,
   leaveWindow,
@@ -10,6 +13,46 @@ import {
 const today = '2026-12-20';
 
 describe('student leave', () => {
+  test('early return preserves the preceding calendar day across months and leap years', () => {
+    expect(lastLeaveDay(today, today)).toBe('2026-12-19');
+    expect(lastLeaveDay('2027-01-01', today)).toBe('2026-12-31');
+    expect(lastLeaveDay('2028-03-01', today)).toBe('2028-02-29');
+    expect(lastLeaveDay('2027-02-29', today)).toBeUndefined();
+    expect(lastLeaveDay('2026-12-19', today)).toBeUndefined();
+    expect(lastLeaveDay('', today)).toBeUndefined();
+  });
+
+  test('the review starts on day 30 including weekends and stops on return', () => {
+    const leave = {
+      id: 'l',
+      studentId: 'a',
+      startDate: '2028-02-01',
+      endDate: '2028-03-31',
+    };
+    expect(leaveReviewStart('2028-03-01')).toBe('2028-02-01');
+    expect(leavesForReview([leave], '2028-02-29').size).toBe(0);
+    expect(leavesForReview([leave], '2028-03-01').has('a')).toBe(true);
+    expect(leavesForReview([leave], '2028-04-01').size).toBe(0);
+  });
+
+  test('review joins consecutive and overlapping leave without counting gaps or future days', () => {
+    const range = (studentId: string, startDate: string, endDate: string) => ({
+      id: startDate,
+      studentId,
+      startDate,
+      endDate,
+    });
+    const records = [
+      range('a', '2026-11-21', '2026-12-01'),
+      range('b', '2026-11-20', '2026-11-30'),
+      range('b', '2026-12-02', '2027-01-01'),
+      range('a', '2026-12-02', '2026-12-22'),
+      range('a', '2026-12-11', '2026-12-24'),
+      range('c', '2026-12-01', '2027-02-01'),
+    ];
+    expect([...leavesForReview(records, today)]).toEqual(['a']);
+  });
+
   test('ended leave is kept a year after its last day', () => {
     expect(leaveRetentionCutoff(today)).toBe('2025-12-20');
     const leave = { id: 'l', studentId: 'k', startDate: '2025-12-01' };

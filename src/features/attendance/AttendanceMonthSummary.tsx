@@ -109,6 +109,9 @@ export function AttendanceMonthSummary({
   const visibleBars = byGroup ? groupBars(shownGroup) : shownBars;
   // The class whose days the chart is measured against.
   const baseGroup = byGroup ? shownGroup : selectedBars[0]?.group;
+  const headerDays = selectedStudentId
+    ? (selectedBars[0]?.kindDays ?? kindDays)
+    : kindDays;
   const kindLabels = {
     regular: t('Regular', '常规出勤'),
     weekend: t('Weekend', '周末出勤'),
@@ -304,13 +307,13 @@ export function AttendanceMonthSummary({
           <p className="pickup-status">
             {baseGroup && programs
               ? t(
-                  `${baseGroup === 'weekend' ? 'Weekend program' : 'Regular'} days this month (holidays excluded): ${kindDays[baseGroup]}`,
-                  `本月${baseGroup === 'weekend' ? '周末班日' : '常规日（不含假期）'} ${kindDays[baseGroup]} 天`,
+                  `${baseGroup === 'weekend' ? 'Weekend program' : 'Regular'} days this month (holidays excluded): ${headerDays[baseGroup]}`,
+                  `本月${baseGroup === 'weekend' ? '周末班日' : '常规日（不含假期）'} ${headerDays[baseGroup]} 天`,
                 ) +
-                (kindDays.holiday > 0
+                (headerDays.holiday > 0
                   ? t(
-                      ` · holidays: ${kindDays.holiday}`,
-                      ` · 假期日 ${kindDays.holiday} 天`,
+                      ` · holidays: ${headerDays.holiday}`,
+                      ` · 假期日 ${headerDays.holiday} 天`,
                     )
                   : '')
               : t(
@@ -364,89 +367,91 @@ export function AttendanceMonthSummary({
                         '每位学生的出勤天数',
                       )}
                     >
-                      {bars.map(({ id, name, count, group, attended }) => (
-                        <li className="attendance-bar" key={id}>
-                          {onSelectStudent && !selectedStudentId ? (
-                            <button
-                              className="attendance-bar-name"
-                              type="button"
-                              aria-controls="attendance-history"
-                              onClick={() => onSelectStudent(id)}
-                            >
-                              {name}
-                              <ProgramBadge
-                                programs={programs}
-                                studentId={id}
-                              />
-                            </button>
-                          ) : (
-                            <span className="attendance-bar-student">
-                              {name}
-                              <ProgramBadge
-                                programs={programs}
-                                studentId={id}
-                              />
-                            </span>
-                          )}
-                          <span className="attendance-bar-count">
-                            {monthStatuses
-                              ? t(
-                                  `Attended ${count} ${count === 1 ? 'day' : 'days'}`,
-                                  `出勤 ${count} 天`,
-                                )
-                              : t(
-                                  `${count} ${count === 1 ? 'day' : 'days'}`,
-                                  `${count} 天`,
-                                )}
-                            {monthStatuses?.get(id) && (
-                              <span className="attendance-bar-absent">
-                                {t(
-                                  ` · absent ${monthStatuses.get(id)?.absent.length ?? 0}`,
-                                  ` · 缺席 ${monthStatuses.get(id)?.absent.length ?? 0} 天`,
-                                )}
-                                {(monthStatuses.get(id)?.leave.length ?? 0) >
-                                  0 &&
-                                  t(
-                                    ` · leave ${monthStatuses.get(id)?.leave.length}`,
-                                    ` · 请假 ${monthStatuses.get(id)?.leave.length} 天`,
-                                  )}
+                      {bars.map(
+                        ({ id, name, count, group, attended, kindDays }) => (
+                          <li className="attendance-bar" key={id}>
+                            {onSelectStudent && !selectedStudentId ? (
+                              <button
+                                className="attendance-bar-name"
+                                type="button"
+                                aria-controls="attendance-history"
+                                onClick={() => onSelectStudent(id)}
+                              >
+                                {name}
+                                <ProgramBadge
+                                  programs={programs}
+                                  studentId={id}
+                                />
+                              </button>
+                            ) : (
+                              <span className="attendance-bar-student">
+                                {name}
+                                <ProgramBadge
+                                  programs={programs}
+                                  studentId={id}
+                                />
                               </span>
                             )}
-                          </span>
-                          {/* Regular, weekend and holiday attendance as separate
-                              bars; weekend-class students show no regular bar. */}
-                          <div className="attendance-bar-kinds">
-                            {shownAttendanceKinds(group, attended).map(
-                              (kind) => (
-                                <div
-                                  className="attendance-bar-kind"
-                                  data-kind={kind}
-                                  key={kind}
-                                >
-                                  <span className="attendance-bar-kind-label">
-                                    {kindLabels[kind]}{' '}
-                                    {t(
-                                      `${attended[kind]} / ${kindDays[kind]} ${kindDays[kind] === 1 ? 'day' : 'days'}`,
-                                      `${attended[kind]} / ${kindDays[kind]} 天`,
+                            <span className="attendance-bar-count">
+                              {monthStatuses
+                                ? t(
+                                    `Attended ${count} ${count === 1 ? 'day' : 'days'}`,
+                                    `出勤 ${count} 天`,
+                                  )
+                                : t(
+                                    `${count} ${count === 1 ? 'day' : 'days'}`,
+                                    `${count} 天`,
+                                  )}
+                              {monthStatuses?.get(id) && (
+                                <span className="attendance-bar-absent">
+                                  {t(
+                                    ` · absent ${monthStatuses.get(id)?.absent.length ?? 0}`,
+                                    ` · 缺席 ${monthStatuses.get(id)?.absent.length ?? 0} 天`,
+                                  )}
+                                  {(monthStatuses.get(id)?.leave.length ?? 0) >
+                                    0 &&
+                                    t(
+                                      ` · leave ${monthStatuses.get(id)?.leave.length}`,
+                                      ` · 请假 ${monthStatuses.get(id)?.leave.length} 天`,
                                     )}
-                                  </span>
+                                </span>
+                              )}
+                            </span>
+                            {/* Regular, weekend and holiday attendance as separate
+                              bars; weekend-class students show no regular bar. */}
+                            <div className="attendance-bar-kinds">
+                              {shownAttendanceKinds(group, attended).map(
+                                (kind) => (
                                   <div
-                                    className="attendance-bar-track"
-                                    aria-hidden="true"
+                                    className="attendance-bar-kind"
+                                    data-kind={kind}
+                                    key={kind}
                                   >
-                                    <span
-                                      style={{
-                                        // Measured against that kind's days.
-                                        width: `${Math.min(100, (attended[kind] / Math.max(1, kindDays[kind])) * 100)}%`,
-                                      }}
-                                    />
+                                    <span className="attendance-bar-kind-label">
+                                      {kindLabels[kind]}{' '}
+                                      {t(
+                                        `${attended[kind]} / ${kindDays[kind]} ${kindDays[kind] === 1 ? 'day' : 'days'}`,
+                                        `${attended[kind]} / ${kindDays[kind]} 天`,
+                                      )}
+                                    </span>
+                                    <div
+                                      className="attendance-bar-track"
+                                      aria-hidden="true"
+                                    >
+                                      <span
+                                        style={{
+                                          // Measured against that kind's days.
+                                          width: `${Math.min(100, (attended[kind] / Math.max(1, kindDays[kind])) * 100)}%`,
+                                        }}
+                                      />
+                                    </div>
                                   </div>
-                                </div>
-                              ),
-                            )}
-                          </div>
-                        </li>
-                      ))}
+                                ),
+                              )}
+                            </div>
+                          </li>
+                        ),
+                      )}
                     </ul>
                   </section>
                 ),

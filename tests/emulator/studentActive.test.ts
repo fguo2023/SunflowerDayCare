@@ -26,6 +26,7 @@ import {
 } from '../../src/features/admin/studentRoster';
 import { studentDisplayLabel } from '../../src/features/attendance/studentDisplayLabel';
 import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
+import { createInactivityLoader } from '../../src/features/attendance/studentInactivity';
 import { submitPickupArrival } from '../../src/features/pickup/firebasePickupRequests';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
@@ -101,6 +102,42 @@ async function readAsOwner(...path: string[]) {
 
 afterAll(async () => {
   await environment?.cleanup();
+});
+
+test('reports read school-scoped status events after restore, even across month boundaries', async () => {
+  const admin = schoolFor('ADMIN');
+  const student = await createStudent(admin, 'ADMIN', 'Sample pause');
+  const start = new Date(Date.parse(day) - 42 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const batch = writeBatch(school.firestore);
+    for (const [date, kind] of [
+      [start, 'student-deactivated'],
+      [day, 'student-restored'],
+    ]) {
+      batch.set(
+        doc(school, 'managementActivityDays', date, 'events', 'test-status'),
+        {
+          kind,
+          subjectId: student.id,
+          at: new Date(`${date}T17:30:00Z`),
+          actorUid: 'ADMIN',
+        },
+      );
+    }
+    await batch.commit();
+  });
+  const read = createInactivityLoader(admin, day);
+  const history = await read(start.slice(0, 7));
+  expect(history(student.id, start)).toBe(true);
+  expect(history(student.id, day)).toBe(false);
+  expect(history('staying', start)).toBe(false);
+  for (const uid of ['TEACHER', 'PARENT', 'OUTSIDER'])
+    await assertFails(
+      createInactivityLoader(schoolFor(uid), day)(day.slice(0, 7)),
+    );
 });
 
 test('only an admin can deactivate a student, and only with the display roster in step', async () => {

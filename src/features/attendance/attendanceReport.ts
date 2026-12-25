@@ -1,4 +1,5 @@
 import type { DemoAttendance, DemoAttendanceByDay } from './demoAttendance';
+import type { InactiveOn } from './studentInactivity';
 import {
   holidayDays,
   programKind,
@@ -157,6 +158,7 @@ export function summarizeAttendanceMonth(
   // without it every attended day counts as regular.
   dayKind?: AttendanceDayKind,
   programs?: EnrollmentMap,
+  inactiveOn?: InactiveOn,
 ) {
   const monthEnd = monthStart(adjacentMonth(month, 1));
   monthEnd.setUTCDate(0);
@@ -174,6 +176,7 @@ export function summarizeAttendanceMonth(
     weekend: 0,
     holiday: 0,
   };
+  const countedDays: { date: string; kind: PlannedAttendanceKind }[] = [];
   const dates = Array.from({ length: monthEnd.getUTCDate() }, (_, index) => {
     const dayNumber = index + 1;
     const date = `${month}-${String(dayNumber).padStart(2, '0')}`;
@@ -189,8 +192,10 @@ export function summarizeAttendanceMonth(
     if (
       (available || date > today) &&
       (kind !== 'regular' || (weekday >= 1 && weekday <= 5))
-    )
+    ) {
       kindDays[kind] += 1;
+      countedDays.push({ date, kind });
+    }
     for (const { student } of checkIns) {
       const days = studentDays.get(student.id) ?? {
         regular: 0,
@@ -216,9 +221,21 @@ export function summarizeAttendanceMonth(
         weekend: 0,
         holiday: 0,
       };
+      // The school calendar stays intact. Only this student's denominator
+      // changes. A real check-in on the day of deactivation takes precedence.
+      const studentKindDays = { ...kindDays };
+      if (inactiveOn)
+        for (const { date, kind } of countedDays) {
+          if (
+            inactiveOn(id, date) &&
+            attendanceByDay[date]?.[id]?.clockInAt === undefined
+          )
+            studentKindDays[kind] -= 1;
+        }
       return {
         id,
         name,
+        kindDays: studentKindDays,
         // The total matches the bars shown, so a weekend-class student's
         // regular-day check-ins are left out of the chart.
         count: shownAttendanceKinds(group, attended).reduce(

@@ -19,6 +19,8 @@ import {
 
 /** What decides whether a student who has not checked in counts as absent. */
 export type AbsenceWindow = {
+  /** The Los Angeles school date (YYYY-MM-DD) the window is for. */
+  day?: string;
   hours?: SchoolHours;
   /** When today's attendance was last saved and reset, if it was. */
   resetAt?: number;
@@ -47,10 +49,18 @@ export function expectedOnProgramDay(
   return kind === 'weekend' && enrollment.weekend;
 }
 
+/** Monday to Friday; regular-class days fall only on these. */
+function isWeekday(day: string) {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return weekday >= 1 && weekday <= 5;
+}
+
 /**
  * Whether a student belongs on today's board. On a weekend or holiday
- * program day see expectedOnProgramDay; on regular days the students
- * enrolled in the regular program. Until the lists load, everyone is shown.
+ * program day see expectedOnProgramDay; on regular days (Monday to Friday)
+ * every student enrolled in the regular program is expected without being
+ * added; an ordinary Saturday or Sunday expects nobody. Until the lists
+ * load, everyone is shown.
  */
 export function isExpectedToday(
   window: AbsenceWindow | undefined,
@@ -69,6 +79,7 @@ export function isExpectedToday(
       window.enrolled.size > 0,
     );
   }
+  if (window?.day !== undefined && !isWeekday(window.day)) return false;
   return enrollmentOf(window?.programs, studentId).regular;
 }
 
@@ -186,6 +197,7 @@ export function useAbsenceWindow(
   }, [school, day, attempt, connect]);
 
   return {
+    day,
     hours,
     resetAt,
     onLeave,
