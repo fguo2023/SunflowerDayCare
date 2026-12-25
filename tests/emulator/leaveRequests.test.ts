@@ -329,7 +329,7 @@ test('answered requests are kept a year, then an administrator deletes them with
     deleteExpiredLeaveRequest(schoolFor('TEACHER'), 'TEACHER', 'old-answered'),
   );
   await assertSucceeds(
-    deleteExpiredLeaveRequest(admin, 'ADMIN', 'old-answered', 'Sample kid-a'),
+    deleteExpiredLeaveRequest(admin, 'ADMIN', 'old-answered'),
   );
   expect(
     (await getDoc(doc(admin, 'leaveRequests', 'old-answered'))).exists(),
@@ -411,7 +411,7 @@ test('the administrator deletes past leave with the parent request, and corrects
       transaction.delete(doc(admin, 'displayLeaves', 'past'));
     }),
   );
-  await assertSucceeds(deleteLeave(admin, 'ADMIN', 'past', 'Sample kid-a'));
+  await assertSucceeds(deleteLeave(admin, 'ADMIN', 'past'));
   await environment!.withSecurityRulesDisabled(async (context) => {
     const school = doc(context.firestore(), 'schools', schoolId);
     for (const path of [
@@ -432,4 +432,50 @@ test('the administrator deletes past leave with the parent request, and corrects
     ),
   );
   expect(own.size).toBe(0);
+});
+
+test('a student with a preferred name: deleting today’s approved leave names the record’s displayName', async () => {
+  // Lists show the preferred name; the activity rules check displayName.
+  // Passing the shown name once refused the whole deletion (2026-12-25).
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(
+      doc(context.firestore(), 'schools', schoolId, 'students', 'kid-a'),
+      { preferredName: 'Kiki' },
+    );
+  });
+  const admin = schoolFor('ADMIN');
+  const requestId = await submitLeaveRequest(
+    schoolFor('PARENT'),
+    'PARENT',
+    request,
+  );
+  await decideLeaveRequest(admin, 'ADMIN', requestId, 'approved', '');
+  const leaveId = (await getDoc(doc(admin, 'leaveRequests', requestId))).data()
+    ?.leaveId as string;
+  await assertSucceeds(deleteLeave(admin, 'ADMIN', leaveId));
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    expect((await getDoc(doc(school, 'studentLeaves', leaveId))).exists()).toBe(
+      false,
+    );
+    expect(
+      (await getDoc(doc(school, 'leaveRequests', requestId))).exists(),
+    ).toBe(false);
+    const head = (
+      await getDoc(doc(school, 'managementActivityHeads', 'ADMIN'))
+    ).data();
+    const event = (
+      await getDoc(
+        doc(
+          school,
+          'managementActivityDays',
+          head?.day as string,
+          'events',
+          head?.eventId as string,
+        ),
+      )
+    ).data();
+    expect(event?.kind).toBe('student-leave-deleted');
+    expect(event?.relatedName).toBe('Sample kid-a');
+  });
 });

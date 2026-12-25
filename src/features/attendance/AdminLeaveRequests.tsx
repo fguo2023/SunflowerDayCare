@@ -274,12 +274,7 @@ export function AdminLeaveRequests({
           )}
         </p>
       )}
-      <ExpiredLeaveRequests
-        school={school}
-        adminUid={adminUid}
-        today={today}
-        studentName={studentName}
-      />
+      <ExpiredLeaveRequests school={school} adminUid={adminUid} today={today} />
     </section>
   );
 }
@@ -503,12 +498,10 @@ function ExpiredLeaveRequests({
   school,
   adminUid,
   today,
-  studentName,
 }: {
   school: DocumentReference;
   adminUid: string;
   today: string;
-  studentName: (studentId: string) => string;
 }) {
   const { t } = useLocale();
   const [expired, setExpired] = useState<LeaveRequest[]>();
@@ -538,12 +531,7 @@ function ExpiredLeaveRequests({
     try {
       for (const request of requests) {
         setStatus({ deleting: requests.length - deleted });
-        await deleteExpiredLeaveRequest(
-          school,
-          adminUid,
-          request.id,
-          studentName(request.studentId),
-        );
+        await deleteExpiredLeaveRequest(school, adminUid, request.id);
         deleted += 1;
       }
       setExpired([]);

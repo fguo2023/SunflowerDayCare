@@ -10,6 +10,7 @@ import {
   Timestamp,
   where,
   type DocumentReference,
+  type Transaction,
 } from 'firebase/firestore';
 import { writeManagementActivity } from '../admin/managementActivity';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
@@ -357,11 +358,26 @@ export async function returnFromLeave(
  * it at once. One activity entry names its dates and student. Never queued
  * offline. Deleting past leave turns those days back into absences.
  */
+/**
+ * The student named in an activity entry as the rules check it: the record's
+ * displayName, never the preferred name shown in lists (a preferred name
+ * failed the whole deletion, 2026-12-25). Read inside the transaction.
+ */
+export async function activityStudentName(
+  transaction: Transaction,
+  school: DocumentReference,
+  studentId: string,
+) {
+  const name = (
+    await transaction.get(doc(school, 'students', studentId))
+  ).data()?.displayName;
+  return typeof name === 'string' ? { relatedName: name } : {};
+}
+
 export async function deleteLeave(
   school: DocumentReference,
   actorUid: string,
   leaveId: string,
-  studentName?: string,
 ) {
   const leaveRef = doc(school, 'studentLeaves', leaveId);
   // A transaction cannot query, so the linked requests are found first and
@@ -376,6 +392,11 @@ export async function deleteLeave(
     const requests = await Promise.all(
       linked.docs.map(({ ref }) => transaction.get(ref)),
     );
+    const named = await activityStudentName(
+      transaction,
+      school,
+      leave.studentId,
+    );
     transaction.delete(leaveRef);
     transaction.delete(doc(school, 'displayLeaves', leaveId));
     for (const request of requests)
@@ -385,7 +406,7 @@ export async function deleteLeave(
       subjectId: leaveId,
       name: `${leave.startDate} – ${leave.endDate}`,
       relatedId: leave.studentId,
-      ...(studentName ? { relatedName: studentName } : {}),
+      ...named,
     });
   });
 }
@@ -417,7 +438,6 @@ export async function deleteExpiredLeave(
   school: DocumentReference,
   actorUid: string,
   leaveId: string,
-  studentName?: string,
 ) {
   const leaveRef = doc(school, 'studentLeaves', leaveId);
   await runTransaction(school.firestore, async (transaction) => {
@@ -426,6 +446,11 @@ export async function deleteExpiredLeave(
     if (!leave) throw new Error('The leave is missing.');
     if (!leaveRetentionExpired(leave, schoolDayAt(Date.now())))
       throw new Error('This leave is still within the retention period.');
+    const named = await activityStudentName(
+      transaction,
+      school,
+      leave.studentId,
+    );
     transaction.delete(leaveRef);
     transaction.delete(doc(school, 'displayLeaves', leaveId));
     writeManagementActivity(transaction, school, actorUid, {
@@ -433,7 +458,7 @@ export async function deleteExpiredLeave(
       subjectId: leaveId,
       name: `${leave.startDate} – ${leave.endDate}`,
       relatedId: leave.studentId,
-      ...(studentName ? { relatedName: studentName } : {}),
+      ...named,
     });
   });
 }

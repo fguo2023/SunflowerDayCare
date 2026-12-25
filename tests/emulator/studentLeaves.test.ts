@@ -514,7 +514,7 @@ test('ended leave is kept a year, then only an administrator deletes it with an 
   await assertFails(forged({ relatedName: 'Someone else' }));
   await assertFails(forged({ extra: true }));
   await assertSucceeds(
-    deleteExpiredLeave(admin, 'ADMIN', 'expired', 'Sample kid-a'),
+    deleteExpiredLeave(admin, 'ADMIN', 'expired'),
   );
   await environment!.withSecurityRulesDisabled(async (context) => {
     const school = doc(context.firestore(), 'schools', schoolId);

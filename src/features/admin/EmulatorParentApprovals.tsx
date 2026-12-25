@@ -1245,11 +1245,7 @@ function StudentRoster({
           />
         )}
         {action === 'leave' && (
-          <ExpiredLeavesPanel
-            school={school}
-            actorUid={reviewerUid}
-            students={students}
-          />
+          <ExpiredLeavesPanel school={school} actorUid={reviewerUid} />
         )}
         {confirming && (
           <div

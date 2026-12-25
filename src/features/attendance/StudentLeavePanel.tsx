@@ -435,7 +435,7 @@ export function AdminLeaveActions({
   async function remove() {
     setFailed(false);
     try {
-      await deleteLeave(school, actorUid, leave.id, studentName);
+      await deleteLeave(school, actorUid, leave.id);
       onDeleted?.();
     } catch {
       setFailed(true);
@@ -552,11 +552,9 @@ function LeaveReasonEdit({
 export function ExpiredLeavesPanel({
   school,
   actorUid,
-  students,
 }: {
   school: DocumentReference;
   actorUid: string;
-  students: readonly { id: string; name: string }[];
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -576,8 +574,6 @@ export function ExpiredLeavesPanel({
       current = false;
     };
   }, [school, today, attempt]);
-  const nameOf = (studentId: string) =>
-    students.find((student) => student.id === studentId)?.name;
   const busy = status !== undefined && 'deleting' in status;
 
   async function deleteAll(list: LeaveRange[]) {
@@ -585,12 +581,7 @@ export function ExpiredLeavesPanel({
     setStatus({ deleting: 0 });
     try {
       for (const leave of list) {
-        await deleteExpiredLeave(
-          school,
-          actorUid,
-          leave.id,
-          nameOf(leave.studentId),
-        );
+        await deleteExpiredLeave(school, actorUid, leave.id);
         done += 1;
         setStatus({ deleting: done });
       }

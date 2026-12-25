@@ -13,6 +13,7 @@ import {
 import { writeManagementActivity } from '../admin/managementActivity';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
 import {
+  activityStudentName,
   leaveRetentionCutoff,
   maxLeaveReasonLength,
   type LeaveRange,
@@ -255,7 +256,6 @@ export async function deleteExpiredLeaveRequest(
   school: DocumentReference,
   adminUid: string,
   requestId: string,
-  studentName?: string,
 ) {
   const reference = doc(school, 'leaveRequests', requestId);
   await runTransaction(school.firestore, async (transaction) => {
@@ -267,13 +267,18 @@ export async function deleteExpiredLeaveRequest(
       request.endDate > leaveRetentionCutoff(schoolDayAt(Date.now()))
     )
       throw new Error('This request is still kept.');
+    const named = await activityStudentName(
+      transaction,
+      school,
+      request.studentId,
+    );
     transaction.delete(reference);
     writeManagementActivity(transaction, school, adminUid, {
       kind: 'leave-request-deleted',
       subjectId: requestId,
       name: `${request.startDate} – ${request.endDate}`,
       relatedId: request.studentId,
-      ...(studentName ? { relatedName: studentName } : {}),
+      ...named,
     });
   });
 }
