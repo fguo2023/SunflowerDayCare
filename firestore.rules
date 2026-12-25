@@ -23,6 +23,14 @@ service cloud.firestore {
         && activeSchool(schoolId) && hasRole(schoolId, 'ADMIN');
     }
 
+    // One school with one administrator for now (owner's decision,
+    // 2026-12-24). Adding schools and inviting or handing over to other
+    // administrators are designed and kept below, but turned off until the
+    // multi-school plan (tasks/13-future-multi-school.md) is taken up.
+    function multiSchoolEnabled() {
+      return false;
+    }
+
     function schoolOwner(schoolId) {
       return schoolAdmin(schoolId)
         && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('ownerUid', '') == request.auth.uid;
@@ -160,13 +168,25 @@ service cloud.firestore {
     }
 
     // Archived attendance and the activity log stay readable for about two
-    // years (800 days), so the owner can export the whole previous school
-    // year before the year-end reset (owner's decision, 2026-12-24).
+    // years (800 days), so the administrator can export everything before a
+    // new term's opening day before clearing it (owner's decision,
+    // 2026-12-24).
     function isRetainedSchoolDay(day) {
       let local = schoolLocalTimeAt(request.time);
       return day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && day >= schoolDate(local - duration.value(800, 'd'))
         && day <= schoolDate(local);
+    }
+
+    // The day before which a new-term clearing deletes: the opening day once
+    // it has come, today before then; from 15 days before the term ends, the
+    // history before today (owner, 2026-12-24); none without an opening day.
+    function termClearingCutoff(termStart, termEnd) {
+      let local = schoolLocalTimeAt(request.time);
+      let today = schoolDate(local);
+      let ending = termEnd != '' && termStart <= today
+        && termEnd <= schoolDate(local + duration.value(15, 'd'));
+      return termStart == '' ? null : ((termStart <= today && !ending) ? termStart : today);
     }
 
     function isRecentSchoolDay(day) {
@@ -569,13 +589,13 @@ service cloud.firestore {
       allow get, list, delete: if schoolBeingDeleted(schoolId);
     }
 
-    // Year-end reset (owner's decision, 2026-12-24): after exporting a
-    // finished school year, the owner moves resetBefore to the first day of
-    // the next year (validated on the school document). Then only the owner
-    // may read and delete the dated daily records before that day. Students,
+    // New-term clearing (owner's decision, 2026-12-24): from the opening
+    // day on, after exporting, the administrator moves resetBefore to that
+    // day (validated on the school document). Then only the administrator
+    // may read and delete the dated daily records before it. Students,
     // accounts, links, settings and graduate records are never touched here.
     function resetDay(schoolId, day) {
-      return schoolOwner(schoolId) && day is string
+      return schoolAdmin(schoolId) && day is string
         && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && day < get(/databases/$(database)/documents/schools/$(schoolId)).data.get('resetBefore', '');
     }
@@ -682,13 +702,16 @@ service cloud.firestore {
     }
 
     // The activity entry names the new and the previous value of the field.
-    function schoolYearEvent(schoolId, event) {
+    function schoolTermEvent(schoolId, event) {
       let path = /databases/$(database)/documents/schools/$(schoolId);
-      let field = event.kind == 'school-year-start-saved' ? 'schoolYearStart' : 'resetBefore';
-      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'previousName'])
+      let field = event.kind == 'term-start-saved' ? 'termStart' : 'resetBefore';
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'previousName', 'relatedName'])
         && event.subjectId == 'school'
         && event.name == getAfter(path).data.get(field, '')
-        && event.previousName == get(path).data.get(field, '');
+        && event.previousName == get(path).data.get(field, '')
+        && (event.kind == 'term-start-saved'
+          ? event.get('relatedName', '') == getAfter(path).data.get('termEnd', '')
+          : !('relatedName' in event));
     }
 
     function studentManagementEvent(schoolId, event) {
@@ -823,6 +846,7 @@ service cloud.firestore {
       // A new school: its creator must already administer another active
       // school, and becomes this school's administrator in the same write.
       allow create: if request.auth != null && request.auth.token.email_verified == true
+        && multiSchoolEnabled()
         && schoolId.matches('^school-[a-z0-9]{12}$')
         && request.resource.data.keys().hasOnly(['name', 'timezone', 'active', 'parentEnrollmentOpen', 'createdBy', 'ownerUid', 'createdAt', 'createdFrom'])
         && request.resource.data.keys().hasAll(['name', 'timezone', 'active', 'parentEnrollmentOpen', 'createdBy', 'ownerUid', 'createdAt', 'createdFrom'])
@@ -846,25 +870,36 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'deleting'])
         && request.resource.data.active == false
         && request.resource.data.deleting == true;
-      // The school year (owner's decision, 2026-12-24): only the owner sets
-      // the month and day it starts (1-28, so every year has that date).
-      allow update: if schoolOwner(schoolId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schoolYearStart'])
-        && request.resource.data.schoolYearStart is string
-        && request.resource.data.schoolYearStart.matches('^(0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-8])$')
-        && recordsManagementActivity(schoolId, ['school-year-start-saved'], 'school');
-      // After a year ends, the owner starts its reset: resetBefore becomes the
-      // first day of a later school year, no later than today, and only moves
-      // forward. The deletion itself follows resetDay above.
-      allow update: if schoolOwner(schoolId)
+      // A term (owner's decisions, 2026-12-24): the school's administrator
+      // sets its opening day, from a year ago to 400 days ahead and not
+      // before an earlier clearing, and its end day, after the opening day
+      // and not before today. The app also keeps the term within 400 days;
+      // the rules bound the end day to 800 days ahead.
+      allow update: if schoolAdmin(schoolId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['termStart', 'termEnd'])
+        && request.resource.data.termStart is string
+        && request.resource.data.termStart.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && request.resource.data.termStart >= schoolDate(schoolLocalTimeAt(request.time - duration.value(366, 'd')))
+        && request.resource.data.termStart <= schoolDate(schoolLocalTimeAt(request.time + duration.value(400, 'd')))
+        && request.resource.data.termStart >= resource.data.get('resetBefore', '')
+        && request.resource.data.termEnd is string
+        && request.resource.data.termEnd.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && request.resource.data.termEnd > request.resource.data.termStart
+        && request.resource.data.termEnd >= schoolDate(schoolLocalTimeAt(request.time))
+        && request.resource.data.termEnd <= schoolDate(schoolLocalTimeAt(request.time + duration.value(800, 'd')))
+        && recordsManagementActivity(schoolId, ['term-start-saved'], 'school');
+      // With an opening day set, the administrator clears the data before
+      // it, early if they choose (owner's decision, 2026-12-24): resetBefore
+      // becomes the opening day once it has come, or today before then, so
+      // records still to be made before the opening day stay until it comes.
+      // It only moves forward. The deletion itself follows resetDay above.
+      allow update: if schoolAdmin(schoolId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resetBefore'])
-        && request.resource.data.resetBefore is string
-        && request.resource.data.resetBefore.matches('^[0-9]{4}-' + resource.data.get('schoolYearStart', '09-01') + '$')
-        && request.resource.data.resetBefore <= schoolDate(schoolLocalTimeAt(request.time))
+        && request.resource.data.resetBefore == termClearingCutoff(resource.data.get('termStart', ''), resource.data.get('termEnd', ''))
         && request.resource.data.resetBefore > resource.data.get('resetBefore', '')
-        && recordsManagementActivity(schoolId, ['school-year-reset'], 'school');
-      // Marks the reset finished once every dated record before it is gone.
-      allow update: if schoolOwner(schoolId)
+        && recordsManagementActivity(schoolId, ['term-data-cleared'], 'school');
+      // Marks the clearing finished once every dated record before it is gone.
+      allow update: if schoolAdmin(schoolId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resetCompletedBefore'])
         && request.resource.data.resetCompletedBefore == resource.data.get('resetBefore', null);
       // Only the name may change, and only by this school's administrator.
@@ -909,8 +944,8 @@ service cloud.firestore {
               && settingManagementEvent(schoolId, request.resource.data))
             || (request.resource.data.kind == 'school-renamed'
               && schoolNameEvent(schoolId, request.resource.data))
-            || (request.resource.data.kind in ['school-year-start-saved', 'school-year-reset']
-              && schoolYearEvent(schoolId, request.resource.data)));
+            || (request.resource.data.kind in ['term-start-saved', 'term-data-cleared']
+              && schoolTermEvent(schoolId, request.resource.data)));
       }
 
       match /settings/pickup {
@@ -955,7 +990,11 @@ service cloud.firestore {
           && request.resource.data.closingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && request.resource.data.openingTime < request.resource.data.closingTime
           && ((request.method == 'update' && request.resource.data == resource.data)
-            || recordsManagementActivity(schoolId, ['school-hours-saved', 'school-calendar-saved'], 'opening'));
+            || recordsManagementActivity(schoolId, ['school-hours-saved', 'school-calendar-saved'], 'opening')
+            // Saving the term moves the weekend program onto it.
+            || (request.method == 'update'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['holidayPrograms', 'holidayDays'])
+              && recordsManagementActivity(schoolId, ['term-start-saved'], 'school')));
       }
 
       match /parentContacts/{uid} {
@@ -1087,7 +1126,7 @@ service cloud.firestore {
         }
         allow list: if schoolOwner(schoolId);
         allow get: if schoolOwner(schoolId) || currentAdminInvite(schoolId, resource.data);
-        allow create: if schoolOwner(schoolId)
+        allow create: if multiSchoolEnabled() && schoolOwner(schoolId)
           && inviteId.matches('^[a-zA-Z0-9]{20}$')
           && request.resource.data.keys().hasOnly(['status','email','kind','targetUid','invitedBy','createdAt','schoolName'])
           && request.resource.data.status == 'pending'

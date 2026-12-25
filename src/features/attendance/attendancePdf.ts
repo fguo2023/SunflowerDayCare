@@ -6,7 +6,7 @@ import {
   type MonthlyAttendanceReport,
   type PlannedAttendanceKind,
 } from './attendanceReport';
-import type { StudentYearSummary } from './schoolYearReport';
+import type { StudentPeriodSummary } from './periodReport';
 
 const [pageWidth, pageHeight] = PageSizes.A4;
 const margin = 42;
@@ -587,7 +587,7 @@ function wrapName(
 
 const yearCopy = {
   en: {
-    title: 'School year attendance',
+    title: 'Term attendance',
     cover: 'Summary',
     student: 'Monthly attendance',
     students: (count: number) =>
@@ -595,42 +595,42 @@ const yearCopy = {
     period: (start: string, end: string) => `${start} – ${end}`,
     month: 'Month',
     columns: ['Regular', 'Weekend', 'Holiday', 'Absent', 'Leave'],
-    total: 'Year total',
+    total: 'Total',
     absentOn: 'Absent on',
     leaveOn: 'On leave',
     none: 'None',
     left: 'No longer enrolled',
     group: { regular: 'Regular program', weekend: 'Weekend program' },
     note: 'Days attended by type of day: regular days, weekend program days and holiday (closure or holiday program) days. Absences count saved school days on which the student was expected and did not check in. Made on this device; keep it private.',
-    empty: 'No students in this school year.',
+    empty: 'No students in this period.',
   },
   'zh-CN': {
-    title: '学年出勤报表',
-    cover: '学年概览',
+    title: '周期出勤报表',
+    cover: '全部学员合计',
     student: '每月出勤',
     students: (count: number) => `${count} 名学员`,
     period: (start: string, end: string) => `${start} 至 ${end}`,
     month: '月份',
     columns: ['常规出勤', '周末班', '假期班', '缺席', '请假'],
-    total: '全年合计',
+    total: '合计',
     absentOn: '缺席日期',
     leaveOn: '请假日期',
     none: '无',
     left: '已不在读',
     group: { regular: '常规班', weekend: '周末班' },
     note: '出勤按日期类型统计：常规日、周末班日、假期日（闭园日或假期班）。缺席指已保存的园所日中，学员应到而未签到的日期。文件只在本设备生成，请妥善保管。',
-    empty: '本学年没有学员。',
+    empty: '这段时间没有学员。',
   },
 };
 
 const yearKeys = ['regular', 'weekend', 'holiday', 'absent', 'leave'] as const;
 
 /**
- * The year-end export: a summary page, then one page per student with each
- * month of the school year, year totals and the absent and leave dates.
+ * The export before a new term: a summary page, then one page per student
+ * with each month of the period, totals and the absent and leave dates.
  */
-export async function buildSchoolYearPdf(
-  students: StudentYearSummary[],
+export async function buildPeriodPdf(
+  students: StudentPeriodSummary[],
   {
     schoolName,
     startDate,

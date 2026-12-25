@@ -15,7 +15,7 @@ export type YearCounts = {
 
 export type YearMonthRow = YearCounts & { month: string };
 
-export type StudentYearSummary = {
+export type StudentPeriodSummary = {
   id: string;
   name: string;
   group?: 'regular' | 'weekend';
@@ -35,13 +35,13 @@ const emptyCounts = (): YearCounts => ({
 });
 
 /**
- * Every student's school year month by month: days attended by type of day
+ * Every student's period (before a new term) month by month: days attended by type of day
  * (regular, weekend program, holiday), absences and leave. Counted like the
  * monthly report: only saved school days; a student who was expected and
  * did not check in is absent, or on leave if leave covers the day.
  * Students who left during the year are kept when they have any day to show.
  */
-export function summarizeSchoolYear({
+export function summarizePeriod({
   startDate,
   endDate,
   months,
@@ -61,7 +61,7 @@ export function summarizeSchoolYear({
   expected: (studentId: string, day: string) => boolean;
   onLeave: (studentId: string, day: string) => boolean;
   groupOf?: (studentId: string) => 'regular' | 'weekend' | undefined;
-}): StudentYearSummary[] {
+}): StudentPeriodSummary[] {
   const savedDays = Object.keys(records)
     .filter(
       (day) =>

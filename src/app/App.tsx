@@ -843,7 +843,7 @@ function DemoApp({
                         ]}
                         selected="demo-school"
                         onChange={() => setAdminTab('pickup')}
-                        allowAdd={!adminTool}
+                        allowAdd={false}
                       />
                       {adminTool && (
                         <AdminToolBack

@@ -14,7 +14,6 @@ import {
   type LeaveRange,
   leaveProblem,
   leaveWindow,
-  leaveReviewDays,
   maxLeaveReasonLength,
   onLeaveDay,
   returnFromLeave,
@@ -181,19 +180,15 @@ export function StudentLeavePanel({
           </label>
         </div>
         <p className="pickup-status">
-          {durationDays && durationDays >= leaveReviewDays ? (
-            <strong role="status">
-              {t(
-                `${durationDays} calendar days planned. Review enrollment on day 30. Long leave is allowed and does not automatically deactivate the student.`,
-                `本次预计请假 ${durationDays} 个自然日。建议第 30 天由管理员复核，可继续请长假，系统不会自动停用。`,
+          {durationDays
+            ? t(
+                `Leave from the first to the last day: ${durationDays} calendar days.`,
+                `从开始日期到结束日期请假，共 ${durationDays} 天。`,
+              )
+            : t(
+                'Choose the first and last day of leave.',
+                '选择请假的开始和结束日期。',
               )}
-            </strong>
-          ) : (
-            t(
-              'Sick or personal leave usually lasts 1–7 days. For 8–29 days, confirm the return date. At 30 consecutive calendar days, review enrollment with an administrator.',
-              '病假、事假通常为 1–7 天，8–29 天建议确认返园日期。连续满 30 个自然日建议由管理员复核。',
-            )
-          )}
         </p>
         <label className="family-field">
           {t('Reason (optional)', '请假原因（选填）')}

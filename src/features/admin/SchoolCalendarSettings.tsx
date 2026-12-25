@@ -104,8 +104,9 @@ type HoursEditor = {
 const maxDay = (a: string, b: string) => (a > b ? a : b);
 
 /**
- * Closure days (闭园日) for a chosen year, up to two years ahead: common
- * holidays plus custom days. A closure day stays closed unless it is set to
+ * Closure days (闭园日) for a chosen year within the window around the
+ * opening day (`historyStart` to `windowEnd`): common holidays plus custom
+ * days. A closure day stays closed unless it is set to
  * open with the regular, the weekend or its own hours.
  */
 export function ClosureDaysSettings({
@@ -113,6 +114,7 @@ export function ClosureDaysSettings({
   regularHours,
   today,
   historyStart = today,
+  windowEnd = `${Number(today.slice(0, 4)) + 2}-12-31`,
   onSave,
 }: {
   calendar: SchoolCalendar;
@@ -120,12 +122,14 @@ export function ClosureDaysSettings({
   today: string;
   /** First past day whose closures are still shown, read-only. */
   historyStart?: string;
+  /** Last day whose closures are shown and can be added. */
+  windowEnd?: string;
   onSave: SaveCalendar;
 }) {
   const { t, locale } = useLocale();
   const problemText = useProblemText();
   const thisYear = Number(today.slice(0, 4));
-  const lastYear = thisYear + 2;
+  const lastYear = Math.max(Number(windowEnd.slice(0, 4)), thisYear);
   const firstYear = Math.min(Number(historyStart.slice(0, 4)), thisYear);
   const years = Array.from(
     { length: lastYear - firstYear + 1 },
@@ -171,8 +175,8 @@ export function ClosureDaysSettings({
   const pastPreset = (day: string) =>
     day < today || (day === today && time >= cutoff);
   // Past holidays show only if they were closure days, and cannot change.
-  const presets = holidayOptions(year, customHolidays).filter(
-    ({ day }) => !pastPreset(day) || (day >= historyStart && day in closures),
+  const presets = holidayOptions(year, customHolidays).filter(({ day }) =>
+    pastPreset(day) ? day >= historyStart && day in closures : day <= windowEnd,
   );
   const standardPresets = presets.filter(({ customDate }) => !customDate);
   const recurringPresets = presets.filter(({ customDate }) => customDate);
@@ -182,7 +186,7 @@ export function ClosureDaysSettings({
   ]);
   const visibleClosures = Object.fromEntries(
     Object.entries(closures).filter(
-      ([day]) => day >= historyStart && day <= `${lastYear}-12-31`,
+      ([day]) => day >= historyStart && day <= windowEnd,
     ),
   );
   const custom = closureRanges(visibleClosures).filter(
@@ -507,15 +511,23 @@ export function ClosureDaysSettings({
       <h2 id="closure-days-heading">{t('Closure days', '假期（闭园日）')}</h2>
       <p className="pickup-status">
         {t(
-          'Choose the holidays of each year, up to two years ahead. The regular program is closed on these days and parents get no closing reminder. To open on a holiday, choose Set opening: regular hours, weekend hours or custom hours. Students who come that day are added in the weekend / holiday attendance list below the attendance list; only they are expected.',
-          '按年份选择假期，最多可提前设置两年。这些日子常规班不开园，家长也不会收到关园提醒。假期要开园时，点击「设置开园」，选择常规班时间、周末班时间或自定义时间。当天来的学员在出勤页下方的「周末班 / 假期班出勤名单」中添加，只有他们算应到。',
+          `Choose the holidays of each year, up to ${formatDay(windowEnd, true)}. The regular program is closed on these days and parents get no closing reminder. To open on a holiday, choose Set opening: regular hours, weekend hours or custom hours. Students who come that day are added in the weekend / holiday attendance list below the attendance list; only they are expected.`,
+          `按年份选择假期，可设置到${formatDay(windowEnd, true)}。这些日子常规班不开园，家长也不会收到关园提醒。假期要开园时，点击「设置开园」，选择常规班时间、周末班时间或自定义时间。当天来的学员在出勤页下方的「周末班 / 假期班出勤名单」中添加，只有他们算应到。`,
         )}
       </p>
       {historyStart < today && (
         <p className="pickup-status">
           {t(
-            `Past closure days since ${formatDay(historyStart, true)} are listed as Past and cannot be changed (at most one year back, from when the school started using the app).`,
-            `自${formatDay(historyStart, true)}起已过的闭园日标为「已过」，只能查看，不能修改（从园所开始使用起，最多显示一年）。`,
+            `Past closure days since ${formatDay(historyStart, true)} are listed as Past and cannot be changed (within the term, not before the school started using the app or a finished clearing).`,
+            `自${formatDay(historyStart, true)}起已过的闭园日标为「已过」，只能查看，不能修改（只显示本周期内的，不早于园所开始使用的那天或已清除的日期）。`,
+          )}
+        </p>
+      )}
+      {windowEnd <= today && (
+        <p className="pickup-status">
+          {t(
+            'To set holidays after today, first set the new term under New term.',
+            '要设置今天以后的假期，请先在「新学期开园」中重新设置开园日与结束日。',
           )}
         </p>
       )}
@@ -909,7 +921,11 @@ export function ClosureDaysSettings({
                   ? editingRange.startDate
                   : maxDay(today, `${editingRange ? thisYear : year}-01-01`)
               }
-              max={`${editingRange ? lastYear : year}-12-31`}
+              max={
+                editingRange || `${year}-12-31` > windowEnd
+                  ? windowEnd
+                  : `${year}-12-31`
+              }
               disabled={busy}
               onChange={(event) => {
                 const value = event.currentTarget.value;
@@ -927,7 +943,7 @@ export function ClosureDaysSettings({
               type="date"
               value={customEndDay}
               min={customStartDay || maxDay(today, `${year}-01-01`)}
-              max={`${lastYear}-12-31`}
+              max={windowEnd}
               disabled={busy}
               onChange={(event) => {
                 setCustomEndDay(event.currentTarget.value);
@@ -962,7 +978,7 @@ export function ClosureDaysSettings({
                 (customStartDay < today &&
                   customStartDay !== editingRange?.startDate) ||
                 customEndDay < today ||
-                customEndDay > `${lastYear}-12-31`
+                customEndDay > windowEnd
               ) {
                 setStatus('custom-invalid');
                 return;
@@ -1086,10 +1102,13 @@ export function ProgramSettings({
   onSave,
   onSaveRegular,
   studentCounts,
+  term,
 }: {
   calendar: SchoolCalendar;
   regularHours: SchoolHours;
   today: string;
+  /** The term the weekend program runs over; it cannot be set up without. */
+  term?: { startDate: string; endDate: string };
   onSave: SaveCalendar;
   onSaveRegular: (hours: SchoolHours) => Promise<void>;
   studentCounts: ProgramStudentCounts | 'failed' | undefined;
@@ -1192,8 +1211,8 @@ export function ProgramSettings({
       <h2 id="programs-heading">{t('Programs', '班型')}</h2>
       <p className="pickup-status">
         {t(
-          'Each day follows one program. The weekend program runs on the chosen weekdays between its dates. On those days its hours decide check-in, absence, the closing reminder and when the day can be saved. Teachers can check in from opening until closing; administrators and check-outs are not restricted. Holidays are set under Closure days below.',
-          '每天只按一个班型运行。周末班在起止日期内的指定星期几运行，这些日子的签到时间、缺席判断、关园提醒和保存时间都按周末班的时间。教师只能在开园后至关园前签到；管理员和签退不受限制。假期请在下方「假期（闭园日）」中设置。',
+          'Each day follows one program. The weekend program runs on the chosen weekdays through the term, from its opening day to its end day (set under New term). On those days its hours decide check-in, absence, the closing reminder and when the day can be saved. Teachers can check in from opening until closing; administrators and check-outs are not restricted. Holidays are set under Closure days below.',
+          '每天只按一个班型运行。周末班在整个周期（「新学期开园」中设置的开园日至结束日）的指定星期几运行，这些日子的签到时间、缺席判断、关园提醒和保存时间都按周末班的时间。教师只能在开园后至关园前签到；管理员和签退不受限制。假期请在下方「假期（闭园日）」中设置。',
         )}
       </p>
       <ul className="school-program-list">
@@ -1320,7 +1339,12 @@ export function ProgramSettings({
                 </span>
               </p>
               <p className="pickup-status">
-                {t('Not set up yet.', '尚未设置。')}
+                {term
+                  ? t('Not set up yet.', '尚未设置。')
+                  : t(
+                      'Set the opening day and the end day under New term first.',
+                      '请先在「新学期开园」中设置开园日和结束日。',
+                    )}
               </p>
             </div>
             {!(editing?.kind === 'weekend' && !editing.id) && (
@@ -1328,7 +1352,7 @@ export function ProgramSettings({
                 <button
                   className="secondary-button"
                   type="button"
-                  disabled={busy || !hasRegularHours}
+                  disabled={busy || !hasRegularHours || !term}
                   onClick={startWeekend}
                 >
                   {t('Set up weekend program', '设置周末班')}
@@ -1475,10 +1499,13 @@ export function ProgramSettings({
           onSubmit={(event) => {
             event.preventDefault();
             const { id, kind, weekdays, ...program } = editing;
+            // The weekend program runs over the whole term.
+            if (kind === 'weekend' && !term) return;
             const holidayPrograms = {
               ...calendar.holidayPrograms,
               [id ?? `p${Date.now().toString(36)}`]: {
                 ...program,
+                ...(kind === 'weekend' && term),
                 name: program.name.trim(),
                 ...(kind === 'weekend' && {
                   kind,
@@ -1517,35 +1544,50 @@ export function ProgramSettings({
               }
             />
           </label>
+          {editing.kind === 'weekend' && term && (
+            <p className="pickup-status">
+              {t(
+                `Runs through the term: ${format(term.startDate)} – ${format(term.endDate)}.`,
+                `按周期运行：${format(term.startDate)} – ${format(term.endDate)}。`,
+              )}
+            </p>
+          )}
           <div className="school-program-fields">
-            <label className="family-field">
-              {t('Start date', '开始日期')}
-              <input
-                type="date"
-                required
-                value={editing.startDate}
-                disabled={busy}
-                onChange={(event) =>
-                  setEditing({
-                    ...editing,
-                    startDate: event.currentTarget.value,
-                  })
-                }
-              />
-            </label>
-            <label className="family-field">
-              {t('End date', '结束日期')}
-              <input
-                type="date"
-                required
-                min={editing.startDate || undefined}
-                value={editing.endDate}
-                disabled={busy}
-                onChange={(event) =>
-                  setEditing({ ...editing, endDate: event.currentTarget.value })
-                }
-              />
-            </label>
+            {editing.kind !== 'weekend' && (
+              <>
+                <label className="family-field">
+                  {t('Start date', '开始日期')}
+                  <input
+                    type="date"
+                    required
+                    value={editing.startDate}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setEditing({
+                        ...editing,
+                        startDate: event.currentTarget.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="family-field">
+                  {t('End date', '结束日期')}
+                  <input
+                    type="date"
+                    required
+                    min={editing.startDate || undefined}
+                    value={editing.endDate}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setEditing({
+                        ...editing,
+                        endDate: event.currentTarget.value,
+                      })
+                    }
+                  />
+                </label>
+              </>
+            )}
             <label className="family-field">
               {t('Opening time', '开园时间')}
               <input

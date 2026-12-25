@@ -84,7 +84,7 @@ export function AdminSchoolSelector({
   schools,
   selected,
   onChange,
-  allowAdd = true,
+  allowAdd = false,
 }: {
   schools: readonly { id: string; name: string; deleting?: boolean }[];
   selected: string;

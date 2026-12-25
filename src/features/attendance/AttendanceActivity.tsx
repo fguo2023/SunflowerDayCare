@@ -52,8 +52,11 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
     '更新闭园日或班型',
   ],
   'school-renamed': ['School name updated', '修改园所名称'],
-  'school-year-start-saved': ['School year start changed', '更改学年开始日期'],
-  'school-year-reset': ['School year exported and reset', '学年数据导出后重置'],
+  'term-start-saved': ['Term set', '设置周期'],
+  'term-data-cleared': [
+    'Data before the opening day cleared',
+    '清除开园日以前的数据',
+  ],
 };
 
 type ActivityFilter =

@@ -39,6 +39,7 @@ export function AttendanceHistory({
   expectedOn,
   dayMark,
   programs,
+  term,
 }: {
   today: string;
   attendanceByDay: DemoAttendanceByDay;
@@ -56,6 +57,8 @@ export function AttendanceHistory({
   dayMark?: (day: string) => DayMark | undefined;
   /** Each student's enrollment, shown alongside the student name. */
   programs?: EnrollmentMap;
+  /** The term; the PDF export offers only its months (owner, 2026-12-24). */
+  term?: { startDate: string; endDate: string };
 }) {
   const { locale, t, clockFormat } = useLocale();
   const [selectedDay, setSelectedDay] = useState('');
@@ -332,7 +335,16 @@ export function AttendanceHistory({
         dayMark={dayMark}
         programs={programs}
         monthStatuses={monthStatuses}
-        exportMonths={months}
+        exportMonths={
+          term
+            ? months.filter(
+                (value) =>
+                  value >= term.startDate.slice(0, 7) &&
+                  value <= term.endDate.slice(0, 7),
+              )
+            : months
+        }
+        inTerm={term !== undefined}
         loadReport={async (value) => {
           const data = loadMonth
             ? await loadMonth(value)

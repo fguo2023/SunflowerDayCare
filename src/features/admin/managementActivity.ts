@@ -30,8 +30,8 @@ export const managementActivityKinds = [
   'school-hours-saved',
   'school-calendar-saved',
   'school-renamed',
-  'school-year-start-saved',
-  'school-year-reset',
+  'term-start-saved',
+  'term-data-cleared',
 ] as const;
 
 export type ManagementActivityKind = (typeof managementActivityKinds)[number];

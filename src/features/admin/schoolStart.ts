@@ -1,8 +1,4 @@
-import {
-  onSnapshot,
-  Timestamp,
-  type DocumentReference,
-} from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
 import { isCalendarDay } from './schoolCalendar';
 
@@ -27,31 +23,37 @@ export function yearBefore(day: string) {
   return monthDay === '02-29' ? `${year}-02-28` : `${year}-${monthDay}`;
 }
 
-/**
- * The first day whose closure days the settings still show: the school's
- * start day, but never more than a year back (owner's decision, 2026-12-24).
- * Days before today are shown read-only.
- */
-export function closureHistoryStart(today: string, startDay?: string) {
-  const earliest = yearBefore(today);
-  if (!startDay || startDay < earliest) return earliest;
-  return startDay > today ? today : startDay;
+/** The same date `months` later; the day is clamped to the month's length. */
+export function monthsAfter(day: string, months: number) {
+  const [year, month, date] = day.split('-').map(Number);
+  const index = year * 12 + month - 1 + months;
+  const nextYear = Math.floor(index / 12);
+  const nextMonth = (index % 12) + 1;
+  const lastDate = new Date(Date.UTC(nextYear, nextMonth, 0)).getUTCDate();
+  return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(
+    Math.min(date, lastDate),
+  ).padStart(2, '0')}`;
 }
 
-/** Watches the school's start day; null when it has none. */
-export function watchSchoolStart(
-  school: DocumentReference,
-  onStart: (day: string | null) => void,
-  onError: () => void,
+/**
+ * The days the closure settings show (owner's decisions, 2026-12-24): the
+ * term, from its opening day to its end day (e.g. 2026-12-28 to
+ * 2027-12-28). While the opening day is still ahead, the days from today up
+ * to it stay too. Nothing is shown before the school's start day or a
+ * finished clearing, and the end is never before today.
+ */
+export function closureWindow(
+  today: string,
+  term: { startDate: string; endDate: string },
+  startDay?: string,
+  clearedBefore?: string,
 ) {
-  return onSnapshot(
-    school,
-    { includeMetadataChanges: true },
-    (snapshot) => {
-      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
-        return;
-      onStart(schoolStartDay(snapshot.data()) ?? null);
-    },
-    onError,
+  const from = [startDay, clearedBefore].reduce<string>(
+    (latest, day) => (day && day > latest ? day : latest),
+    term.startDate < today ? term.startDate : today,
   );
+  return {
+    historyStart: from > today ? today : from,
+    windowEnd: term.endDate < today ? today : term.endDate,
+  };
 }

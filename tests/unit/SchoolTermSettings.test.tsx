@@ -1,0 +1,58 @@
+import type { DocumentReference } from 'firebase/firestore';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test } from 'vitest';
+import { LocaleProvider } from '../../src/app/locale';
+import { SchoolTermSettings } from '../../src/features/admin/SchoolTermSettings';
+import type { SchoolTermState } from '../../src/features/admin/schoolTerm';
+
+function termCard(state: SchoolTermState, today = '2026-12-24') {
+  return renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <SchoolTermSettings
+        school={{} as DocumentReference}
+        uid="admin"
+        today={today}
+        state={state}
+        schoolName="合成测试园"
+        students={[]}
+      />
+    </LocaleProvider>,
+  );
+}
+
+test('export and clearing can be closed; clearing asks before it starts', () => {
+  const markup = termCard({ termStart: '2027-01-08', startDay: '2025-12-24' });
+  expect(markup).toContain('导出出勤 PDF');
+  expect(markup).toContain('提前清除今天以前的数据');
+  expect(markup).toContain('关闭导出与清除');
+  // The question shows only after the clear button; no typed name is needed.
+  expect(markup).not.toContain('是否已经导出数据并保存');
+  expect(markup).not.toContain('输入园所名称');
+  // The clear button is not held back until a PDF is exported.
+  expect(markup).not.toMatch(/disabled=""[^>]*>提前清除今天以前的数据/);
+});
+
+test('without an opening day there is no export or clearing', () => {
+  const markup = termCard({ startDay: '2025-12-24' });
+  expect(markup).not.toContain('关闭导出与清除');
+  expect(markup).not.toContain('导出出勤 PDF');
+});
+
+test('15 days before the end: the term, the days left and the new term button', () => {
+  const markup = termCard(
+    { startDay: '2025-12-24', termStart: '2026-08-01', termEnd: '2026-12-30' },
+    '2026-12-24',
+  );
+  expect(markup).toContain('2026年8月1日至2026年12月30日');
+  expect(markup).toContain('本周期还剩 6 天');
+  expect(markup).toContain('>设置新的开园日与结束日</button>');
+  expect(markup).toContain('清除今天以前的历史数据');
+  expect(markup).not.toContain('下一周期');
+  // Earlier in the term the button changes the current term.
+  const earlier = termCard(
+    { startDay: '2025-12-24', termStart: '2026-08-01', termEnd: '2027-08-01' },
+    '2026-12-24',
+  );
+  expect(earlier).toContain('>更改当前周期</button>');
+  expect(earlier).not.toContain('本周期还剩');
+});

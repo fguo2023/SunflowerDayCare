@@ -113,11 +113,14 @@ const allMonths = 'all';
 export function AttendancePdfExport({
   report,
   months = [],
+  inTerm = false,
   loadReport,
 }: {
   report: MonthlyAttendanceReport;
   // Months that can be exported, newest first.
   months?: string[];
+  /** The months are the term's, so All months means the whole term. */
+  inTerm?: boolean;
   loadReport?: (month: string) => Promise<MonthlyAttendanceReport>;
 }) {
   const { locale, t } = useLocale();
@@ -127,10 +130,11 @@ export function AttendancePdfExport({
   const [failed, setFailed] = useState(false);
   const [download, setDownload] = useState<{ reportKey: string; file: File }>();
   const choices = loadReport ? months : [];
-  // With a single month there is nothing to choose: it is the one on screen.
+  // With a single month there is nothing to choose: the term's one month,
+  // or else the one on screen.
   const selected =
     choices.length <= 1
-      ? report.month
+      ? (choices[0] ?? report.month)
       : choices.includes(scope) || scope === allMonths
         ? scope
         : '';
@@ -200,7 +204,9 @@ export function AttendancePdfExport({
             {t('Choose months to export', '选择导出月份')}
           </option>
           <option value={allMonths}>
-            {t('All months to date', '至今全部月份')}
+            {inTerm
+              ? t('All months of this term', '本周期全部月份')
+              : t('All months to date', '至今全部月份')}
           </option>
           {choices.map((month) => (
             <option key={month} value={month}>

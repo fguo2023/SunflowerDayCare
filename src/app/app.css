@@ -4674,65 +4674,110 @@ button.teacher-student-action:hover {
   opacity: 0.85;
 }
 
-/* School year: reminder, start date, export and reset. */
-.school-year-reminder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem 1rem;
+/* New term: reminder, opening day, export and clearing. */
+.school-term-reminder {
   border-inline-start: 4px solid #e6c46d;
   background: #fff8e1;
 }
 
-.school-year-reminder[data-kind='export'],
-.school-year-reminder[data-kind='resetting'] {
-  border-inline-start-color: #c0602f;
-}
-
-.school-year-reminder p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.school-year,
-.school-year-end,
-.school-year-confirm {
+div.school-term-reminder {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
 
-.school-year > :is(h2, p),
-.school-year-end > :is(h3, p) {
+.school-term-reminder[data-kind='clear'],
+.school-term-reminder[data-kind='resetting'] {
+  border-inline-start-color: #c0602f;
+}
+
+.school-term-reminder p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.school-term-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.school-term,
+.school-term-end,
+.school-term-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.school-term > :is(h2, p),
+.school-term-end > :is(h3, p) {
   margin: 0;
 }
 
-.school-year > .secondary-button,
-.school-year-end .primary-button {
+.school-term > .secondary-button,
+.school-term-end > :is(.primary-button, .secondary-button) {
   align-self: flex-start;
 }
 
-.school-year-start {
+.school-term-start {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 10rem));
   gap: 0.6rem;
-  align-items: end;
 }
 
-.school-year-start > :not(label) {
-  grid-column: 1 / -1;
+.school-term-start > p {
+  margin: 0;
 }
 
-.school-year-end {
+/* In the column of the term card the export button keeps its own size. */
+.school-term-end .attendance-export-actions {
+  flex: none;
+  justify-content: flex-start;
+}
+
+.school-term-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.school-term-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.school-term-list dt {
+  font-weight: 700;
+  min-inline-size: 5.5rem;
+}
+
+.school-term-list dd {
+  margin: 0;
+}
+
+.school-term-start h3 {
+  margin: 0;
+}
+
+.school-term-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 14rem));
+  gap: 0.6rem;
+}
+
+.school-term-confirm {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.school-term-confirm p {
+  margin: 0;
+}
+
+.school-term-end {
   margin-block-start: 0.6rem;
   border-block-start: 1px solid var(--border);
   padding-block-start: 0.9rem;
-}
-
-.school-year-check {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-  overflow-wrap: anywhere;
 }

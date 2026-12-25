@@ -55,6 +55,7 @@ export function AttendanceMonthSummary({
   onSelectStudent,
   studentFilter,
   exportMonths,
+  inTerm,
   loadReport,
   dayMark,
   programs,
@@ -73,6 +74,8 @@ export function AttendanceMonthSummary({
   studentFilter?: ReactNode;
   // Months the PDF export can include, newest first.
   exportMonths?: string[];
+  /** The export months are the term's. */
+  inTerm?: boolean;
   loadReport?: (month: string) => Promise<MonthlyAttendanceReport>;
   dayMark?: (day: string) => DayMark | undefined;
   programs?: EnrollmentMap;
@@ -152,6 +155,7 @@ export function AttendanceMonthSummary({
         <AttendancePdfExport
           report={report}
           months={exportMonths}
+          inTerm={inTerm}
           loadReport={loadReport}
         />
       </header>

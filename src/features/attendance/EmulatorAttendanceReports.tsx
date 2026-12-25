@@ -51,6 +51,11 @@ import {
   earliestAttendanceDay,
 } from './attendanceReport';
 import { useSchoolDay } from './useSchoolDay';
+import {
+  reportTerm,
+  watchSchoolTerm,
+  type SchoolTermState,
+} from '../admin/schoolTerm';
 import type { DemoAttendance, DemoAttendanceByDay } from './demoAttendance';
 import type { SchoolStudent } from './useStudentRoster';
 
@@ -158,6 +163,12 @@ export function EmulatorAttendanceReports({
   const minimumDay = earliestAttendanceDay(today);
   const { t } = useLocale();
   const [revision, setRevision] = useState(0);
+  // The PDF export follows the term; without one, every month can be chosen.
+  const [term, setTerm] = useState<SchoolTermState>();
+  useEffect(
+    () => watchSchoolTerm(school, setTerm, () => setTerm(undefined)),
+    [school],
+  );
   // Leave over the report period, so absent students on leave read as on leave.
   const [leaves, setLeaves] = useState<LeaveRange[] | 'failed'>();
   useEffect(
@@ -263,6 +274,7 @@ export function EmulatorAttendanceReports({
       ) : (
         <AttendanceHistory
           today={today}
+          term={term && reportTerm(term, today)}
           minimumDay={minimumDay}
           attendanceByDay={{}}
           students={students.map((student) => ({ ...student, classroom: '' }))}

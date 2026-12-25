@@ -5,9 +5,9 @@ import {
   createAttendancePlan,
 } from '../attendance/attendanceReport';
 import {
-  summarizeSchoolYear,
-  type StudentYearSummary,
-} from '../attendance/schoolYearReport';
+  summarizePeriod,
+  type StudentPeriodSummary,
+} from '../attendance/periodReport';
 import { createInactivityLoader } from '../attendance/studentInactivity';
 import {
   onLeaveDay,
@@ -25,7 +25,7 @@ import type { SchoolStudent } from '../attendance/useStudentRoster';
 import { emptyCalendar, scheduleOn } from './schoolCalendar';
 import type { SchoolHours } from './openingTime';
 import { watchOpeningTime } from './schoolOpeningTime';
-import { schoolYearMonths, type SchoolYear } from './schoolYear';
+import { periodMonths, type Period } from './schoolTerm';
 
 /** The first server value of a watch, then stops watching. */
 function firstValue<T>(
@@ -48,7 +48,7 @@ function firstValue<T>(
       () => {
         if (done) return;
         done = true;
-        reject(new Error('Could not read the school year.'));
+        reject(new Error('Could not read the school settings.'));
         end();
       },
     );
@@ -56,19 +56,19 @@ function firstValue<T>(
 }
 
 /**
- * Reads a whole school year from the server and counts every student's
+ * Reads a whole period (before a new term) from the server and counts every student's
  * months. Uses the current calendar, programs and day lists, like the
  * monthly report.
  */
-export async function loadSchoolYearSummary(
+export async function loadPeriodSummary(
   school: DocumentReference,
-  year: SchoolYear,
+  year: Period,
   today: string,
   students: readonly SchoolStudent[],
   locale: string,
   onMonth: (done: number, total: number) => void = () => {},
-): Promise<StudentYearSummary[]> {
-  const months = schoolYearMonths(year);
+): Promise<StudentPeriodSummary[]> {
+  const months = periodMonths(year);
   const from = year.startDate;
   const [hours, programs, enrollments, leaves] = await Promise.all([
     firstValue<SchoolHours>((on, error) => watchOpeningTime(school, on, error)),
@@ -98,7 +98,7 @@ export async function loadSchoolYearSummary(
   }
   const calendar = hours.calendar ?? emptyCalendar;
   const plan = createAttendancePlan(calendar, programs, enrollments, from);
-  const summaries = summarizeSchoolYear({
+  const summaries = summarizePeriod({
     startDate: year.startDate,
     endDate: year.endDate,
     months,

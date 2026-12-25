@@ -82,28 +82,6 @@ export function onLeaveDay(leave: LeaveRange, day: string) {
   return leave.startDate <= day && day <= leave.endDate;
 }
 
-export const leaveReviewDays = 30;
-
-export function leaveReviewStart(today: string) {
-  return shiftDay(today, 1 - leaveReviewDays);
-}
-
-/** Work backwards through overlapping or adjoining ranges, counting today. */
-export function leavesForReview(leaves: readonly LeaveRange[], today: string) {
-  const first = leaveReviewStart(today);
-  const needed = new Map<string, string>();
-  const review = new Set<string>();
-  const ranges = leaves
-    .filter(({ startDate, endDate }) => startDate <= today && endDate >= first)
-    .sort((a, b) => b.startDate.localeCompare(a.startDate));
-  for (const { studentId, startDate, endDate } of ranges) {
-    if (endDate < (needed.get(studentId) ?? today)) continue;
-    if (startDate <= first) review.add(studentId);
-    needed.set(studentId, shiftDay(startDate, -1));
-  }
-  return review;
-}
-
 /** The ids of students on leave on the given day. */
 export function studentsOnLeave(leaves: readonly LeaveRange[], day: string) {
   return new Set(

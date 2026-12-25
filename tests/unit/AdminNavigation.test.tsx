@@ -12,12 +12,23 @@ const render = (node: React.ReactNode) =>
     <LocaleProvider initialLocale="zh-CN">{node}</LocaleProvider>,
   );
 
-test('the school list offers Add school only outside the guide and role links', () => {
+test('the school list offers Add school only when asked (one school for now)', () => {
+  // One school for now: Add school is off unless allowAdd is set.
+  expect(
+    render(
+      <AdminSchoolSelector
+        schools={schools}
+        selected="school-a"
+        onChange={() => undefined}
+      />,
+    ),
+  ).not.toContain('添加园所');
   const normal = render(
     <AdminSchoolSelector
       schools={schools}
       selected="school-a"
       onChange={() => undefined}
+      allowAdd
     />,
   );
   expect(normal).toContain('添加园所');

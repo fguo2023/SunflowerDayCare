@@ -26,7 +26,12 @@ import {
   maxSchoolsPerAccount,
 } from '../../src/features/admin/schools';
 import { saveSchoolName } from '../../src/features/admin/schoolName';
-import {acceptInvitation,disableAdministrator,inviteAdministrator,revokeInvitation} from '../../src/features/admin/schoolAdmins';
+import {
+  acceptInvitation,
+  disableAdministrator,
+  inviteAdministrator,
+  revokeInvitation,
+} from '../../src/features/admin/schoolAdmins';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
 const projectId = 'demo-sunflower-schools';
@@ -87,83 +92,164 @@ afterAll(async () => {
 const admin = `${home}-ADMIN`;
 
 function adminDb(uid: string, verified = true) {
-  return environment!.authenticatedContext(uid, {
-    email_verified: verified, email: uid.toLowerCase()+'@example.test',
-  }).firestore() as unknown as Firestore;
+  return environment!
+    .authenticatedContext(uid, {
+      email_verified: verified,
+      email: uid.toLowerCase() + '@example.test',
+    })
+    .firestore() as unknown as Firestore;
 }
 
-test('only the owner can invite; the verified recipient joins once in this school only', async () => {
-  const site = (uid: string, verified=true) => doc(adminDb(uid,verified),'schools',home);
+// One school with one administrator for now (owner's decision, 2026-12-24).
+// The multi-school and multi-administrator tests below are kept for the
+// plan in tasks/13-future-multi-school.md and skipped until it is taken up.
+test('adding a school and inviting administrators are turned off for now', async () => {
+  const db = dbFor(admin);
+  await assertFails(createSchool(db, admin, home, 'Sample second school'));
+  const school = doc(adminDb(admin), 'schools', home);
+  await assertFails(inviteAdministrator(school, admin, 'new@example.test'));
+  await assertFails(
+    inviteAdministrator(school, admin, 'new@example.test', 'new'),
+  );
+  // Nobody makes themselves an administrator either.
+  await assertFails(
+    setDoc(doc(dbFor('outsider'), 'schools', home, 'members', 'outsider'), {
+      role: 'ADMIN',
+      active: true,
+    }),
+  );
+});
+
+test.skip('only the owner can invite; the verified recipient joins once in this school only', async () => {
+  const site = (uid: string, verified = true) =>
+    doc(adminDb(uid, verified), 'schools', home);
   const school = site(admin);
-  const invite = await inviteAdministrator(school,admin,'New@Example.test');
-  const candidate=site('new');
-  await assertFails(getDoc(doc(candidate,'students','one')));
-  await assertFails(getDoc(doc(site('new',false),'adminInvites',invite.id)));
-  await assertFails(getDoc(doc(site('stranger'),'adminInvites',invite.id)));
-  await assertFails(getDocs(collection(candidate,'adminInvites')));
-  await assertFails(updateDoc(doc(candidate,'adminInvites',invite.id),{
-    status:'accepted',resolvedAt:serverTimestamp(),resolvedBy:'new',
-  }));
-  await assertFails(setDoc(doc(candidate,'members','new'),{role:'ADMIN',active:true,adminEmail:'new@example.test',joinedAt:serverTimestamp(),inviteId:invite.id}));
-  await assertSucceeds(acceptInvitation(candidate,invite.id,'new'));
-  expect((await loadAdminSchools(candidate.firestore,'new',other)).map(s=>[s.id,s.owner])).toEqual([[home,false]]);
-  await assertFails(getDoc(doc(candidate.firestore,'schools',other)));
-  await assertFails(inviteAdministrator(candidate,'new','next@example.test'));
-  await assertFails(createSchool(candidate.firestore,'new',home,'Extra'));
-  await assertFails(updateDoc(candidate,{active:false,deleting:true}));
-  await assertFails(updateDoc(candidate,{ownerUid:'new',ownerSince:serverTimestamp(),handoverId:invite.id}));
-  await assertFails(disableAdministrator(candidate,'new',admin));
-  await assertFails(disableAdministrator(school,admin,admin));
-  await assertFails(getDocs(collection(candidate,'members')));
-  await assertFails(updateDoc(invite,{status:'pending'}));
-  const stale=await inviteAdministrator(school,admin,'new@example.test');
-  await assertSucceeds(disableAdministrator(school,admin,'new'));
+  const invite = await inviteAdministrator(school, admin, 'New@Example.test');
+  const candidate = site('new');
+  await assertFails(getDoc(doc(candidate, 'students', 'one')));
+  await assertFails(getDoc(doc(site('new', false), 'adminInvites', invite.id)));
+  await assertFails(getDoc(doc(site('stranger'), 'adminInvites', invite.id)));
+  await assertFails(getDocs(collection(candidate, 'adminInvites')));
+  await assertFails(
+    updateDoc(doc(candidate, 'adminInvites', invite.id), {
+      status: 'accepted',
+      resolvedAt: serverTimestamp(),
+      resolvedBy: 'new',
+    }),
+  );
+  await assertFails(
+    setDoc(doc(candidate, 'members', 'new'), {
+      role: 'ADMIN',
+      active: true,
+      adminEmail: 'new@example.test',
+      joinedAt: serverTimestamp(),
+      inviteId: invite.id,
+    }),
+  );
+  await assertSucceeds(acceptInvitation(candidate, invite.id, 'new'));
+  expect(
+    (await loadAdminSchools(candidate.firestore, 'new', other)).map((s) => [
+      s.id,
+      s.owner,
+    ]),
+  ).toEqual([[home, false]]);
+  await assertFails(getDoc(doc(candidate.firestore, 'schools', other)));
+  await assertFails(inviteAdministrator(candidate, 'new', 'next@example.test'));
+  await assertFails(createSchool(candidate.firestore, 'new', home, 'Extra'));
+  await assertFails(updateDoc(candidate, { active: false, deleting: true }));
+  await assertFails(
+    updateDoc(candidate, {
+      ownerUid: 'new',
+      ownerSince: serverTimestamp(),
+      handoverId: invite.id,
+    }),
+  );
+  await assertFails(disableAdministrator(candidate, 'new', admin));
+  await assertFails(disableAdministrator(school, admin, admin));
+  await assertFails(getDocs(collection(candidate, 'members')));
+  await assertFails(updateDoc(invite, { status: 'pending' }));
+  const stale = await inviteAdministrator(school, admin, 'new@example.test');
+  await assertSucceeds(disableAdministrator(school, admin, 'new'));
   await assertFails(getDoc(candidate));
-  await assertFails(acceptInvitation(candidate,invite.id,'new'));
-  await assertFails(acceptInvitation(candidate,stale.id,'new'));
-  const again=await inviteAdministrator(school,admin,'new@example.test');
-  await assertSucceeds(acceptInvitation(candidate,again.id,'new'));
+  await assertFails(acceptInvitation(candidate, invite.id, 'new'));
+  await assertFails(acceptInvitation(candidate, stale.id, 'new'));
+  const again = await inviteAdministrator(school, admin, 'new@example.test');
+  await assertSucceeds(acceptInvitation(candidate, again.id, 'new'));
   await assertSucceeds(getDoc(candidate));
 });
 
-test('an invitation cannot overwrite another role, survive cancellation, or outlast seven days',async()=>{
-  const owner=doc(adminDb(admin),'schools',home);
-  const join=(uid:string,id:string)=>acceptInvitation(doc(adminDb(uid),'schools',home),id,uid);
-  const teacher=home+'-TEACHER';
-  const conflict=await inviteAdministrator(owner,admin,teacher+'@example.test');
-  await assertFails(join(teacher,conflict.id));
-  const revoked=await inviteAdministrator(owner,admin,'invitee@example.test');
-  await revokeInvitation(revoked,admin);
-  await assertFails(join('invitee',revoked.id));
-  const expired=await inviteAdministrator(owner,admin,'invitee@example.test');
-  await environment!.withSecurityRulesDisabled(async ctx=>{
-    await updateDoc(doc(ctx.firestore(),expired.path),{createdAt:Timestamp.fromMillis(Date.now()-8*86400000)});
+test.skip('an invitation cannot overwrite another role, survive cancellation, or outlast seven days', async () => {
+  const owner = doc(adminDb(admin), 'schools', home);
+  const join = (uid: string, id: string) =>
+    acceptInvitation(doc(adminDb(uid), 'schools', home), id, uid);
+  const teacher = home + '-TEACHER';
+  const conflict = await inviteAdministrator(
+    owner,
+    admin,
+    teacher + '@example.test',
+  );
+  await assertFails(join(teacher, conflict.id));
+  const revoked = await inviteAdministrator(
+    owner,
+    admin,
+    'invitee@example.test',
+  );
+  await revokeInvitation(revoked, admin);
+  await assertFails(join('invitee', revoked.id));
+  const expired = await inviteAdministrator(
+    owner,
+    admin,
+    'invitee@example.test',
+  );
+  await environment!.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), expired.path), {
+      createdAt: Timestamp.fromMillis(Date.now() - 8 * 86400000),
+    });
   });
-  await assertFails(join('invitee',expired.id));
-  await assertFails(updateDoc(owner,{ownerUid:'invitee'}));
+  await assertFails(join('invitee', expired.id));
+  await assertFails(updateDoc(owner, { ownerUid: 'invitee' }));
 });
 
-test('a handover requires the active recipient to accept and invalidates old invitations',async()=>{
-  const school=doc(adminDb(admin),'schools',home);
-  const recipient=doc(adminDb('successor'),'schools',home);
-  const first=await inviteAdministrator(school,admin,'successor@example.test');
-  await acceptInvitation(recipient,first.id,'successor');
-  const old=await inviteAdministrator(school,admin,'late@example.test');
-  const change=await inviteAdministrator(school,admin,'successor@example.test','successor');
-  await assertFails(updateDoc(recipient,{ownerUid:'successor',ownerSince:serverTimestamp(),handoverId:change.id}));
-  await assertFails(updateDoc(school,{ownerUid:'successor'}));
+test.skip('a handover requires the active recipient to accept and invalidates old invitations', async () => {
+  const school = doc(adminDb(admin), 'schools', home);
+  const recipient = doc(adminDb('successor'), 'schools', home);
+  const first = await inviteAdministrator(
+    school,
+    admin,
+    'successor@example.test',
+  );
+  await acceptInvitation(recipient, first.id, 'successor');
+  const old = await inviteAdministrator(school, admin, 'late@example.test');
+  const change = await inviteAdministrator(
+    school,
+    admin,
+    'successor@example.test',
+    'successor',
+  );
+  await assertFails(
+    updateDoc(recipient, {
+      ownerUid: 'successor',
+      ownerSince: serverTimestamp(),
+      handoverId: change.id,
+    }),
+  );
+  await assertFails(updateDoc(school, { ownerUid: 'successor' }));
   expect((await getDoc(school)).data()?.ownerUid).toBe(admin);
-  await assertSucceeds(acceptInvitation(recipient,change.id,'successor'));
+  await assertSucceeds(acceptInvitation(recipient, change.id, 'successor'));
   expect((await getDoc(school)).data()?.ownerUid).toBe('successor');
-  await assertFails(disableAdministrator(school,admin,'successor'));
-  await assertFails(updateDoc(school,{active:false,deleting:true}));
-  await assertFails(acceptInvitation(doc(adminDb('late'),'schools',home),old.id,'late'));
-  await assertSucceeds(createSchool(recipient.firestore,'successor',home,'New campus'));
-  await assertSucceeds(disableAdministrator(recipient,'successor',admin));
+  await assertFails(disableAdministrator(school, admin, 'successor'));
+  await assertFails(updateDoc(school, { active: false, deleting: true }));
+  await assertFails(
+    acceptInvitation(doc(adminDb('late'), 'schools', home), old.id, 'late'),
+  );
+  await assertSucceeds(
+    createSchool(recipient.firestore, 'successor', home, 'New campus'),
+  );
+  await assertSucceeds(disableAdministrator(recipient, 'successor', admin));
   await assertFails(getDoc(school));
 });
 
-test('an administrator adds a school, becomes its administrator and sees it in the list', async () => {
+test.skip('an administrator adds a school, becomes its administrator and sees it in the list', async () => {
   const db = dbFor(admin);
   const school = await createSchool(db, admin, home, '  Sample new school ');
   expect(school.id).toMatch(/^school-[a-z0-9]{12}$/);
@@ -189,7 +275,7 @@ test('an administrator adds a school, becomes its administrator and sees it in t
   );
 });
 
-test('nobody else can add a school or make themselves an administrator', async () => {
+test.skip('nobody else can add a school or make themselves an administrator', async () => {
   const valid = (uid: string, from = home) => ({
     name: 'Sample school',
     timezone: 'America/Los_Angeles',
@@ -257,7 +343,7 @@ test('nobody else can add a school or make themselves an administrator', async (
   );
 });
 
-test(`an account opens at most ${maxSchoolsPerAccount} schools`, async () => {
+test.skip(`an account opens at most ${maxSchoolsPerAccount} schools`, async () => {
   const db = dbFor(admin);
   await environment!.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'schoolCreationCounts', admin), {

@@ -14,6 +14,7 @@ function holidayList(
   openingTime: string,
   calendar: SchoolCalendar = { closures: {}, holidayPrograms: {} },
   historyStart?: string,
+  windowEnd?: string,
 ) {
   const now = Date.parse(at);
   vi.useFakeTimers({ now, toFake: ['Date'] });
@@ -24,6 +25,7 @@ function holidayList(
         regularHours={{ openingTime, closingTime: '18:00', calendar }}
         today={schoolDayAt(now)}
         historyStart={historyStart}
+        windowEnd={windowEnd}
         onSave={async () => undefined}
       />
     </LocaleProvider>,
@@ -108,4 +110,35 @@ test('past closure days since the start day show read-only, up to a year back', 
   const plain = holidayList('2026-12-24T10:00:00-08:00', '07:30', calendar);
   expect(plain).not.toContain('感恩节');
   expect(plain).not.toContain('教师培训日');
+});
+
+test('closure days end 14 months after the opening day', () => {
+  const calendar: SchoolCalendar = {
+    closures: { '2026-12-28': '寒假', '2028-03-01': '春假' },
+    holidayPrograms: {},
+  };
+  const markup = holidayList(
+    '2026-12-24T10:00:00-08:00',
+    '07:30',
+    calendar,
+    '2025-12-01',
+    '2028-02-28',
+  );
+  expect(markup).toContain('<option value="2028">2028 年</option>');
+  expect(markup).not.toContain('2029');
+  expect(markup).toContain('可设置到');
+  expect(markup).toContain('max="2026-12-31"');
+  expect(markup).toContain('max="2028-02-28"');
+  // A closure saved after the window stays in the data but is not listed.
+  expect(markup).not.toContain('春假');
+  // Long after the opening day, adding a holiday needs the next opening day.
+  const late = holidayList(
+    '2026-12-24T10:00:00-08:00',
+    '07:30',
+    calendar,
+    '2026-01-01',
+    '2026-12-24',
+  );
+  expect(late).toContain('请先在「新学期开园」中重新设置开园日与结束日');
+  expect(late).not.toContain('<option value="2027">');
 });
