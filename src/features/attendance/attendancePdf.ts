@@ -129,7 +129,13 @@ async function createPdfPages(locale: Locale, docTitle: string) {
     yellow: theme('--yellow'),
     pollen: theme('--pollen'),
     stripe: theme('--field'),
-    dayTrack: theme('--leaf-light'),
+    dayTrack: theme('--attendance-bar-track'),
+    bar: {
+      regular: theme('--attendance-bar-regular'),
+      weekend: theme('--attendance-bar-weekend'),
+      holiday: theme('--attendance-bar-holiday'),
+      leave: theme('--attendance-bar-leave'),
+    },
     kind: {
       regular: theme('--attendance-plan-regular'),
       weekend: theme('--attendance-plan-weekend'),
@@ -385,7 +391,7 @@ export async function buildAttendancePdf(
           );
           fill(palette.dayTrack, margin + labelWidth, rowY - 3, trackWidth, 6);
           fill(
-            palette.kind[kind],
+            palette.bar[kind],
             margin + labelWidth,
             rowY - 3,
             Math.min(1, attended[kind] / Math.max(1, kindDays[kind])) *
@@ -466,7 +472,7 @@ export async function buildStudentAttendancePdf(
   if (student.leave.length > 0)
     text(words.leave(student.leave.length), margin + 340, y, 15, {
       bold: true,
-      color: palette.muted,
+      color: palette.bar.leave,
     });
   y += 24;
   const labelWidth = 120;
@@ -481,7 +487,7 @@ export async function buildStudentAttendancePdf(
     );
     fill(palette.dayTrack, margin + labelWidth, y - 4, trackWidth, 8);
     fill(
-      palette.kind[kind],
+      palette.bar[kind],
       margin + labelWidth,
       y - 4,
       Math.min(
@@ -552,7 +558,7 @@ export async function buildStudentAttendancePdf(
           day.status === 'absent'
             ? palette.kind.holiday
             : day.status === 'leave'
-              ? palette.muted
+              ? palette.bar.leave
               : palette.ink,
       });
       if (day.status === 'present') {

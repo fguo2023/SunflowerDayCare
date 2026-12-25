@@ -9,6 +9,8 @@ import { schoolTimeZone } from '../pickup/schoolPickupTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ProgramBadge } from './ProgramBadge';
 import { useStudentEnrollments } from './ProgramDayPanel';
+import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
+import { leaveRetentionCutoff, type StudentLeave } from './studentLeaves';
 import type { EnrollmentMap } from './studentPrograms';
 import {
   decideLeaveRequest,
@@ -102,6 +104,12 @@ export function AdminLeaveRequests({
   const [month, setMonth] = useState('');
   const [studentId, setStudentId] = useState('');
   const [choosing, setChoosing] = useState(false);
+  // The leave each approved request recorded, so it can be changed here.
+  const leaves = useStudentLeaves(school, leaveRetentionCutoff(today));
+  const leaveById = new Map(
+    (Array.isArray(leaves) ? leaves : []).map((leave) => [leave.id, leave]),
+  );
+  const [deleted, setDeleted] = useState(false);
   if (requests === undefined)
     return (
       <p role="status">{t('Loading leave requests…', '正在读取请假消息…')}</p>
@@ -220,26 +228,49 @@ export function AdminLeaveRequests({
         </p>
       ) : (
         <ul className="leave-request-list" role="list">
-          {answered.map((request) => (
-            <li
-              key={request.id}
-              className="leave-request"
-              data-status={request.status}
-            >
-              <RequestSummary
-                request={request}
-                studentName={studentName(request.studentId)}
-                parentName={parentName(request.parentUid)}
-                programs={programs}
-              />
-              {request.reply && (
-                <p className="leave-request-reply">
-                  {t(`Reply: ${request.reply}`, `回复：${request.reply}`)}
-                </p>
-              )}
-            </li>
-          ))}
+          {answered.map((request) => {
+            const recorded =
+              request.leaveId === undefined
+                ? undefined
+                : leaveById.get(request.leaveId);
+            return (
+              <li
+                key={request.id}
+                className="leave-request"
+                data-status={request.status}
+              >
+                <RequestSummary
+                  request={request}
+                  studentName={studentName(request.studentId)}
+                  parentName={parentName(request.parentUid)}
+                  programs={programs}
+                />
+                {request.reply && (
+                  <p className="leave-request-reply">
+                    {t(`Reply: ${request.reply}`, `回复：${request.reply}`)}
+                  </p>
+                )}
+                {recorded && (
+                  <RecordedLeave
+                    school={school}
+                    adminUid={adminUid}
+                    leave={recorded}
+                    studentName={studentName(request.studentId)}
+                    onDeleted={() => setDeleted(true)}
+                  />
+                )}
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {deleted && (
+        <p role="status">
+          {t(
+            'Leave deleted, with the parent’s request.',
+            '请假已删除，家长端的请假消息也已删除。',
+          )}
+        </p>
       )}
       <ExpiredLeaveRequests
         school={school}
@@ -248,6 +279,47 @@ export function AdminLeaveRequests({
         studentName={studentName}
       />
     </section>
+  );
+}
+
+/**
+ * The leave an approved request recorded, as it stands now: staff may have
+ * corrected its reason or shortened it with an early return. The
+ * administrator can correct the reason or delete it here (owner, 2026-12-25).
+ */
+function RecordedLeave({
+  school,
+  adminUid,
+  leave,
+  studentName,
+  onDeleted,
+}: {
+  school: DocumentReference;
+  adminUid: string;
+  leave: StudentLeave;
+  studentName: string;
+  onDeleted: () => void;
+}) {
+  const { locale, t } = useLocale();
+  const reason = leave.reason.trim();
+  return (
+    <div className="leave-request-recorded">
+      <p className="pickup-status">
+        {t('Recorded leave: ', '已登记的请假：')}
+        {leaveDates(locale, leave)}
+        {' · '}
+        {reason
+          ? t(`Reason: ${reason}`, `原因：${reason}`)
+          : t('No reason given', '未填写原因')}
+      </p>
+      <AdminLeaveActions
+        school={school}
+        actorUid={adminUid}
+        leave={leave}
+        studentName={studentName}
+        onDeleted={onDeleted}
+      />
+    </div>
   );
 }
 

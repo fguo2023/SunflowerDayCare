@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceResetAction } from './AttendanceResetAction';
@@ -73,6 +73,7 @@ export function AttendancePanel({
   programs,
   leaves,
   onSaveLeaveReason,
+  leaveActions,
   onReturnFromLeave,
 }: {
   onReturnFromLeave?: (studentId: string, returnDay: string) => Promise<void>;
@@ -80,6 +81,8 @@ export function AttendancePanel({
   leaves?: ReadonlyMap<string, StudentLeave>;
   /** Saves a corrected leave reason; resolves once the server has it. */
   onSaveLeaveReason?: (leaveId: string, reason: string) => Promise<void>;
+  /** The administrator's extra actions on a leave, such as Delete. */
+  leaveActions?: (leave: StudentLeave, studentName: string) => ReactNode;
   /** Enrollments for the program badge; no badge while undefined. */
   programs?: EnrollmentMap;
   roster: AttendanceChild[];
@@ -190,6 +193,7 @@ export function AttendancePanel({
                         : undefined
                     }
                     onSaveReason={onSaveLeaveReason}
+                    actions={leaveActions?.(leave, child.name)}
                   />
                 )}
                 {entry?.parentCollectedAt !== undefined && (

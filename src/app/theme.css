@@ -38,6 +38,13 @@
   --attendance-plan-regular: #5c824c;
   --attendance-plan-weekend: #3f63a6;
   --attendance-plan-holiday: #c4512d;
+  /* Monthly chart fills on a neutral track. Calendar badge colours above
+     are also used for small text, so keep those slightly darker. */
+  --attendance-bar-regular: #0d8552;
+  --attendance-bar-weekend: #2463dc;
+  --attendance-bar-holiday: #d45f07;
+  --attendance-bar-leave: #993ec1;
+  --attendance-bar-track: #efece5;
   --leaf-light: #edf2e3;
   --leaf-border: #c5d5b9;
   --yellow: #f7ca4d;

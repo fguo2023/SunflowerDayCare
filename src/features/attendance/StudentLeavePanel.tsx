@@ -82,13 +82,7 @@ export function StudentLeavePanel({
   const [endDate, setEndDate] = useState(today);
   const [reason, setReason] = useState('');
   const [status, setStatus] = useState<
-    | 'saving'
-    | 'saved'
-    | 'failed'
-    | 'cancelled'
-    | 'cancel-failed'
-    | 'deleted'
-    | 'delete-failed'
+    'saving' | 'saved' | 'failed' | 'cancelled' | 'cancel-failed' | 'deleted'
   >();
   const problem = leaveProblem({ startDate, endDate, reason }, today);
   const nameOf = (studentId: string) =>
@@ -142,44 +136,15 @@ export function StudentLeavePanel({
     }
   }
 
-  async function remove(leave: StudentLeave) {
-    try {
-      await deleteLeave(
-        school,
-        actorUid,
-        leave.id,
-        students.find(({ id }) => id === leave.studentId)?.name,
-      );
-      setStatus('deleted');
-    } catch {
-      setStatus('delete-failed');
-    }
-  }
-
   function adminActions(leave: StudentLeave) {
     return (
-      <>
-        <LeaveReasonEdit
-          reason={leave.reason}
-          onSave={(reason) => updateLeaveReason(school, leave.id, reason)}
-        />
-        <AttendanceConfirmationAction
-          className="secondary-button"
-          label={t(
-            `Delete leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
-            `删除 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
-          )}
-          question={t('Delete this leave?', '删除这次请假？')}
-          instruction={t(
-            'Its days count as absences again where the child did not come, and the parent’s leave request for it is deleted too. This is recorded in the activity log.',
-            '删除后，孩子没来的日子重新算作缺席，家长端对应的请假消息也会一并删除，并记入操作记录。',
-          )}
-          confirmLabel={t('Delete leave', '删除请假')}
-          onConfirm={() => void remove(leave)}
-        >
-          {t('Delete', '删除')}
-        </AttendanceConfirmationAction>
-      </>
+      <AdminLeaveActions
+        school={school}
+        actorUid={actorUid}
+        leave={leave}
+        studentName={nameOf(leave.studentId)}
+        onDeleted={() => setStatus('deleted')}
+      />
     );
   }
 
@@ -335,14 +300,6 @@ export function StudentLeavePanel({
         {status === 'deleted' && (
           <p role="status">{t('Leave deleted.', '请假已删除。')}</p>
         )}
-        {status === 'delete-failed' && (
-          <p role="alert">
-            {t(
-              'Could not delete the leave. Please try again.',
-              '无法删除请假，请重试。',
-            )}
-          </p>
-        )}
       </form>
       <section aria-labelledby={`${id}-list`} className="student-leave-list">
         <h4 id={`${id}-list`}>
@@ -442,6 +399,75 @@ export function StudentLeavePanel({
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * The administrator's actions on one leave, wherever it is shown (owner,
+ * 2026-12-25): correct the reason, or delete the leave with its approved
+ * parent request. Deleting asks first and is recorded in the activity log.
+ */
+export function AdminLeaveActions({
+  school,
+  actorUid,
+  leave,
+  studentName,
+  editReason = true,
+  onDeleted,
+}: {
+  school: DocumentReference;
+  actorUid: string;
+  leave: StudentLeave;
+  studentName: string;
+  /** False where the reason already has its own Edit button. */
+  editReason?: boolean;
+  /** After the server deleted it; the leave then leaves the list. */
+  onDeleted?: () => void;
+}) {
+  const { t } = useLocale();
+  const [failed, setFailed] = useState(false);
+  async function remove() {
+    setFailed(false);
+    try {
+      await deleteLeave(school, actorUid, leave.id, studentName);
+      onDeleted?.();
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <span className="admin-leave-actions">
+      {editReason && (
+        <LeaveReasonEdit
+          reason={leave.reason}
+          onSave={(reason) => updateLeaveReason(school, leave.id, reason)}
+        />
+      )}
+      <AttendanceConfirmationAction
+        className="secondary-button"
+        label={t(
+          `Delete leave ${formatRange(leave)} for ${studentName}`,
+          `删除 ${studentName} ${formatRange(leave)} 的请假`,
+        )}
+        question={t('Delete this leave?', '删除这次请假？')}
+        instruction={t(
+          'Its days count as absences again where the child did not come, and the parent’s leave request for it is deleted too. This is recorded in the activity log.',
+          '删除后，孩子没来的日子重新算作缺席，家长端对应的请假消息也会一并删除，并记入操作记录。',
+        )}
+        confirmLabel={t('Delete leave', '删除请假')}
+        onConfirm={() => void remove()}
+      >
+        {t('Delete leave', '删除请假')}
+      </AttendanceConfirmationAction>
+      {failed && (
+        <span role="alert">
+          {t(
+            'Could not delete the leave. Please try again.',
+            '无法删除请假，请重试。',
+          )}
+        </span>
+      )}
+    </span>
   );
 }
 

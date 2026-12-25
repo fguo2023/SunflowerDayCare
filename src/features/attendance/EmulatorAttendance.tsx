@@ -19,7 +19,7 @@ import {
   type DemoPickupPlan,
 } from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
-import { useStudentLeaves } from './StudentLeavePanel';
+import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
 import {
   onLeaveDay,
   returnFromLeave,
@@ -465,6 +465,16 @@ function DayAttendance({
             programs={programs}
             leaves={todayLeaves}
             onSaveLeaveReason={saveLeaveReason}
+            // The administrator can also delete the leave (owner, 2026-12-25).
+            leaveActions={(leave, studentName) => (
+              <AdminLeaveActions
+                school={school}
+                actorUid={actorUid}
+                leave={leave}
+                studentName={studentName}
+                editReason={false}
+              />
+            )}
             onReturnFromLeave={setReturnDate}
             today={day}
             onClockIn={(id) => void update(id, 'in')}

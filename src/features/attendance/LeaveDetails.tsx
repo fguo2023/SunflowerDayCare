@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { formatClockTime } from '../../app/clockFormat';
 import { schoolZoneAbbreviation } from '../pickup/SchoolTime';
@@ -42,6 +42,7 @@ export function LeaveDetails({
   onSaveReason,
   onReturn,
   studentName,
+  actions,
 }: {
   leave: StudentLeave;
   today: string;
@@ -50,6 +51,8 @@ export function LeaveDetails({
   className?: string;
   /** Saves a new reason; resolves once the server has it. No editing without it. */
   onSaveReason?: (leaveId: string, reason: string) => Promise<void>;
+  /** More actions on the leave, such as the administrator's Delete. */
+  actions?: ReactNode;
 }) {
   const { locale, t, clockFormat } = useLocale();
   const [draft, setDraft] = useState<string>();
@@ -156,6 +159,7 @@ export function LeaveDetails({
           onReturn={onReturn}
         />
       )}
+      {!editing && actions}
       {savedReason !== undefined && savedReason === reason && !editing && (
         <span className="attendance-leave-saved" role="status">
           {t('Reason saved.', '原因已保存。')}
