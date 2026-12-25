@@ -3510,16 +3510,59 @@ button.teacher-student-action:hover {
   gap: 0.2rem 0.5rem;
 }
 
-.attendance-leave-edit-button {
+/* Leave actions (Edit reason, Early return, Delete) sit in one row of
+   small buttons, so leave takes little room on a phone. */
+.leave-actions,
+.admin-leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-block: 0.15rem;
+}
+
+.leave-actions > .leave-return,
+.leave-actions > .admin-leave-actions {
+  display: contents;
+}
+
+.leave-actions [role='status'],
+.leave-actions [role='alert'],
+.admin-leave-actions [role='alert'] {
+  flex-basis: 100%;
+}
+
+.leave-action-button,
+.leave-return > .leave-action-button {
   min-height: 2.25rem;
   border: 1px solid #b9dcd8;
-  border-radius: 0.5rem;
-  padding: 0 0.6rem;
+  border-radius: 999px;
+  padding: 0 0.75rem;
   background: #fff;
   color: #1f4f4b;
   font: inherit;
+  font-size: var(--text-small);
   font-weight: var(--weight-semibold);
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.leave-action-button:hover:not(:disabled) {
+  background: #eef7f6;
+}
+
+.leave-action-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.leave-action-danger {
+  border-color: #e2b8ae;
+  color: #9b3524;
+}
+
+.leave-action-danger:hover:not(:disabled) {
+  background: #fbeeea;
 }
 
 .attendance-leave-edit {
@@ -4649,21 +4692,29 @@ button.teacher-student-action:hover {
   margin: 0;
 }
 
-/* The administrator's Edit reason and Delete leave, wherever leave shows. */
-.admin-leave-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
+.leave-request-expired-tag {
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  background: #fbe3dc;
+  color: #8a2f1f;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
-.admin-leave-actions [role='alert'] {
-  flex-basis: 100%;
+.leave-request-expired-note {
+  margin: 0;
+  color: #8a2f1f;
+}
+
+.leave-request[data-expired='true'] {
+  border-color: #e2b8ae;
 }
 
 .leave-request-recorded {
-  display: grid;
-  gap: 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
 }
 
 .leave-request-recorded p {

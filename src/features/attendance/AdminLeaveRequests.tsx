@@ -209,6 +209,7 @@ export function AdminLeaveRequests({
           {pending.map((request) => (
             <PendingRequest
               key={request.id}
+              today={today}
               school={school}
               adminUid={adminUid}
               request={request}
@@ -255,6 +256,7 @@ export function AdminLeaveRequests({
                     school={school}
                     adminUid={adminUid}
                     leave={recorded}
+                    request={request}
                     studentName={studentName(request.studentId)}
                     onDeleted={() => setDeleted(true)}
                   />
@@ -283,35 +285,45 @@ export function AdminLeaveRequests({
 }
 
 /**
- * The leave an approved request recorded, as it stands now: staff may have
- * corrected its reason or shortened it with an early return. The
+ * The leave an approved request recorded. Its dates and reason are shown
+ * only when they differ from the request: staff may have corrected the
+ * reason or shortened it with an early return. The
  * administrator can correct the reason or delete it here (owner, 2026-12-25).
  */
 function RecordedLeave({
   school,
   adminUid,
   leave,
+  request,
   studentName,
   onDeleted,
 }: {
   school: DocumentReference;
   adminUid: string;
   leave: StudentLeave;
+  request: LeaveRequest;
   studentName: string;
   onDeleted: () => void;
 }) {
   const { locale, t } = useLocale();
   const reason = leave.reason.trim();
+  // Shown only once it differs from the request, to keep the row short.
+  const changed =
+    leave.startDate !== request.startDate ||
+    leave.endDate !== request.endDate ||
+    reason !== request.reason.trim();
   return (
     <div className="leave-request-recorded">
-      <p className="pickup-status">
-        {t('Recorded leave: ', '已登记的请假：')}
-        {leaveDates(locale, leave)}
-        {' · '}
-        {reason
-          ? t(`Reason: ${reason}`, `原因：${reason}`)
-          : t('No reason given', '未填写原因')}
-      </p>
+      {changed && (
+        <p className="pickup-status">
+          {t('Now recorded: ', '现登记为：')}
+          {leaveDates(locale, leave)}
+          {' · '}
+          {reason
+            ? t(`Reason: ${reason}`, `原因：${reason}`)
+            : t('No reason given', '未填写原因')}
+        </p>
+      )}
       <AdminLeaveActions
         school={school}
         actorUid={adminUid}
@@ -328,7 +340,10 @@ function RequestSummary({
   studentName,
   parentName,
   programs,
+  expired = false,
 }: {
+  /** A pending request whose last day has passed. */
+  expired?: boolean;
   request: LeaveRequest;
   studentName: string;
   parentName: string;
@@ -352,6 +367,11 @@ function RequestSummary({
           {leaveDates(locale, request)}
         </span>
         <LeaveRequestStatus status={request.status} />
+        {expired && (
+          <span className="leave-request-expired-tag">
+            {t('Overdue', '已过期')}
+          </span>
+        )}
       </div>
       <p className="pickup-status leave-request-meta">
         {request.reason
@@ -370,6 +390,7 @@ function RequestSummary({
 }
 
 function PendingRequest({
+  today,
   school,
   adminUid,
   request,
@@ -377,6 +398,7 @@ function PendingRequest({
   parentName,
   programs,
 }: {
+  today: string;
   school: DocumentReference;
   adminUid: string;
   request: LeaveRequest;
@@ -386,6 +408,9 @@ function PendingRequest({
 }) {
   const { t } = useLocale();
   const id = useId();
+  // Left unanswered past its last day (owner, 2026-12-25): it can still be
+  // answered; approving records the leave for those days.
+  const expired = request.endDate < today;
   const [reply, setReply] = useState('');
   const [state, setState] = useState<'saving' | 'failed' | 'answered'>();
   const saving = state === 'saving';
@@ -404,13 +429,26 @@ function PendingRequest({
   }
 
   return (
-    <li className="leave-request" data-status={request.status}>
+    <li
+      className="leave-request"
+      data-status={request.status}
+      data-expired={expired}
+    >
       <RequestSummary
         request={request}
         studentName={studentName}
         parentName={parentName}
         programs={programs}
+        expired={expired}
       />
+      {expired && (
+        <p className="pickup-status leave-request-expired-note">
+          {t(
+            'These days have passed without an answer. Approve to record the leave for them, or decline to count them as absences.',
+            '请假日期已过仍未处理。同意会补登记这几天的请假；不同意则按缺席统计。',
+          )}
+        </p>
+      )}
       {/* One compact row, so several requests can be answered in a row. */}
       <div className="leave-request-actions">
         <input

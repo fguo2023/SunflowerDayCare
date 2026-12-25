@@ -55,7 +55,7 @@ export function AttendanceHistory({
   attendanceByDay,
   archiveUnavailable,
   students,
-  minimumDay,
+  minimumDay: earliestDay,
   loadMonth,
   reportRevision,
   renderDayDetails,
@@ -85,6 +85,13 @@ export function AttendanceHistory({
   term?: { startDate: string; endDate: string };
 }) {
   const { locale, t, clockFormat } = useLocale();
+  // Within a term the report covers only its days, from the opening day to
+  // the end day or today (owner, 2026-12-25).
+  const minimumDay =
+    term && (!earliestDay || term.startDate > earliestDay)
+      ? term.startDate
+      : earliestDay;
+  const lastDay = term && term.endDate < today ? term.endDate : today;
   const [selectedDay, setSelectedDay] = useState('');
   const [browsedMonth, setBrowsedMonth] = useState('');
   const [loaded, setLoaded] = useState<{
@@ -296,6 +303,7 @@ export function AttendanceHistory({
         })()
       : undefined;
   const currentMonth = today.slice(0, 7);
+  const lastMonth = lastDay.slice(0, 7);
   // Months that can be reported, newest first.
   const firstMonth =
     minimumDay?.slice(0, 7) ??
@@ -303,7 +311,7 @@ export function AttendanceHistory({
     currentMonth;
   const months: string[] = [];
   for (
-    let cursor = new Date(`${currentMonth}-01T00:00:00Z`);
+    let cursor = new Date(`${lastMonth}-01T00:00:00Z`);
     cursor.toISOString().slice(0, 7) >= firstMonth && months.length < 120;
     cursor.setUTCMonth(cursor.getUTCMonth() - 1)
   )
@@ -344,6 +352,7 @@ export function AttendanceHistory({
         day={day}
         students={students}
         minimumDay={minimumDay}
+        lastDay={lastDay}
         selectedStudentId={filteredStudent?.id}
         onSelectStudent={selectStudent}
         onSelectDay={(date) => {

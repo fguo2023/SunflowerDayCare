@@ -137,29 +137,39 @@ export function LeaveDetails({
           {reason
             ? t(`Reason: ${reason}`, `原因：${reason}`)
             : t('No reason given', '未填写原因')}
+        </span>
+      )}
+      {/* One row of small buttons, so the card stays short on a phone. */}
+      {!editing && (onSaveReason || onReturn || actions) && (
+        <span className="leave-actions">
           {onSaveReason && (
             <button
-              className="attendance-leave-edit-button"
+              className="leave-action-button"
               type="button"
+              aria-label={t(
+                `Edit the reason for ${studentName}`,
+                `修改 ${studentName} 的请假原因`,
+              )}
               onClick={() => {
                 setDraft(leave.reason);
                 setFailed(false);
               }}
             >
-              {t('Edit reason', '编辑原因')}
+              {t('Edit reason', '修改原因')}
             </button>
           )}
+          {onReturn && (
+            <EarlyReturnAction
+              name={studentName}
+              leave={leave}
+              today={today}
+              onReturn={onReturn}
+              className="leave-action-button"
+            />
+          )}
+          {actions}
         </span>
       )}
-      {onReturn && !editing && (
-        <EarlyReturnAction
-          name={studentName}
-          leave={leave}
-          today={today}
-          onReturn={onReturn}
-        />
-      )}
-      {!editing && actions}
       {savedReason !== undefined && savedReason === reason && !editing && (
         <span className="attendance-leave-saved" role="status">
           {t('Reason saved.', '原因已保存。')}

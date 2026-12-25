@@ -113,7 +113,7 @@ const sections: readonly Section[] = [
       ],
       [
         'Only administrators can answer. A parent can withdraw a request only while it is waiting; once answered it cannot be changed. To change approved leave, use Leave in Student roster (edit the reason, end it early or delete it). Deleting approved leave also deletes the parent’s request, so it disappears from the parent page; teachers’ lists update at once. Parents can ask for leave from 30 days back to a year ahead (test version; before launch this becomes today to 30 days ahead).',
-        '只有管理员可以审批。家长只能撤回尚未处理的申请；处理后不可更改。已同意的请假在「已处理」中显示「已登记的请假」（当前日期和原因），管理员可直接「修改原因」或「删除请假」；也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
+        '只有管理员可以审批。家长只能撤回尚未处理的申请；处理后不可更改。已同意的请假在「已处理」中有「修改原因」和「删除」两个小按钮；请假日期或原因被改过时，还会显示「现登记为」的当前日期和原因。过了请假日期仍未处理的申请标为「已过期」，仍可同意（补登记请假）或不同意（按缺席统计）。也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
       ],
       [
         'Requests are sent and answered only when the server confirms them; nothing is queued offline. The reason and reply are visible to administrators and that parent only; the TV never shows them.',
@@ -187,7 +187,7 @@ const sections: readonly Section[] = [
       ],
       [
         'Choose a month above the bar chart or use the calendar arrows. The calendar marks weekend program days in blue and holidays in the holiday colour. Select a day to see its attendance and times. Select the Attended or Absent count to filter the daily list, and select it again to show the full list.',
-        '在柱状图上方选择出勤月份，或用月历箭头切换。月历用蓝色标出周末班，用假期颜色标出闭园日和假期班。选择日期可查看当天的出勤状态及时间。点击「到园」或「缺席」人数筛选每日名单，再点一次恢复全部记录。',
+        '在柱状图上方选择出勤月份，或用月历箭头切换；设置周期后，只能切换到开园日至结束日（或今天）之间的月份。月历用蓝色标出周末班，用假期颜色标出闭园日和假期班。选择日期可查看当天的出勤状态及时间。点击「到园」或「缺席」人数筛选每日名单，再点一次恢复全部记录。',
       ],
       [
         'Choose a student in the Student filter or select a name in the chart or daily list. The calendar is above the individual monthly chart on a phone and beside it on a wider screen. Daily check-in and clock-out details appear below both. The selected name remains visible as a label. Use the dropdown to choose another student or All students. In the individual details, select an absent or leave date to view that day, or use the All / Regular / Weekend / Holiday buttons to filter dates.',
@@ -233,7 +233,7 @@ const sections: readonly Section[] = [
       ],
       [
         'The attendance list has filters: All, Awaiting clock-in, Checked in, Clocked out and On leave, each with its count (a filter with nobody in it cannot be chosen). A student on leave today shows the leave dates, the reason (or No reason given) and when the leave was recorded, also after a check-in. A student on leave who has not checked in has no Clock in button; select Early return and choose a date from today through the last day of leave. For example, returning on May 10 keeps leave through May 9. Check in separately on arrival. Select Edit reason to correct the reason and Save reason to keep it; it is saved only when the server confirms. Teachers see the same details, without a check-in button, on the leave cards of their attendance view. The TV never shows the reason.',
-        '出勤列表上方有筛选：「全部」「等待签到」「已签到」「已签退」「请假」，各显示人数（人数为 0 的不能选）。今天请假的学员显示请假日期、原因（未填写时显示「未填写原因」）和登记时间；即使已签到也会显示。请假且未签到的学员不显示「签到」按钮；点「提前返园」，可选今天至假期最后一天。例如选 5 月 10 日返园，5 月 9 日仍算请假，10 日到园后再单独签到。点击「编辑原因」可修改原因，点击「保存原因」保存，收到服务器确认后才算保存。管理员的出勤页还有「删除请假」，确认后删除整次请假及家长端对应的请假消息，并记入操作记录。教师出勤页的请假卡片显示同样的信息，也没有签到按钮。显示屏不会显示请假原因。',
+        '出勤列表上方有筛选：「全部」「等待签到」「已签到」「已签退」「请假」，各显示人数（人数为 0 的不能选）。今天请假的学员显示请假日期、原因（未填写时显示「未填写原因」）和登记时间；即使已签到也会显示。请假且未签到的学员不显示「签到」按钮；点「提前返园」，可选今天至假期最后一天。例如选 5 月 10 日返园，5 月 9 日仍算请假，10 日到园后再单独签到。点击「修改原因」可修改原因，点击「保存原因」保存，收到服务器确认后才算保存。「修改原因」「提前返园」和管理员的「删除」排成一行小按钮；「删除」确认后删除整次请假及家长端对应的请假消息，并记入操作记录。教师出勤页的请假卡片显示同样的信息，也没有签到按钮。显示屏不会显示请假原因。',
       ],
       [
         'Regular-class students need no daily list: Monday to Friday every current regular-class student is expected automatically. Inactive students are not listed, students on leave show as On leave, and holidays and weekend program days follow their own lists. On an ordinary Saturday or Sunday with no weekend program nobody is expected, so nobody shows as absent. Being expected is not attendance: check each student in when they actually arrive.',

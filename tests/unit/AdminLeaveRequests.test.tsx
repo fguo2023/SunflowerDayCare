@@ -115,3 +115,17 @@ test('month and student filters narrow the list; a request across months shows i
   expect(markup).toContain('全部学员');
   expect(markup).toContain('已处理（1）');
 });
+
+test('a pending request past its last day is marked overdue and can still be answered', () => {
+  const markup = render([
+    request('late', 'pending', {
+      startDate: '2026-12-15',
+      endDate: '2026-12-16',
+    }),
+    request('soon', 'pending'),
+  ]);
+  expect(markup.match(/已过期</g)).toHaveLength(1);
+  expect(markup).toContain('请假日期已过仍未处理');
+  expect(markup).toContain('data-expired="true"');
+  expect(markup.match(/>同意</g)).toHaveLength(2);
+});

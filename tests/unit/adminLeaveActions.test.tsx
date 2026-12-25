@@ -36,7 +36,7 @@ test('the administrator can correct the reason or delete a leave', () => {
     </LocaleProvider>,
   );
   expect(markup).toContain('修改原因');
-  expect(markup).toContain('删除请假');
+  expect(markup).toContain('删除 Away 2026-12-25 的请假');
   // Where the reason has its own Edit button, only Delete is added.
   const deleteOnly = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
@@ -50,7 +50,7 @@ test('the administrator can correct the reason or delete a leave', () => {
     </LocaleProvider>,
   );
   expect(deleteOnly).not.toContain('修改原因');
-  expect(deleteOnly).toContain('删除请假');
+  expect(deleteOnly).toContain('删除 Away 2026-12-25 的请假');
 });
 
 test('the admin attendance roster offers Delete leave on the leave row only', () => {
@@ -84,7 +84,10 @@ test('the admin attendance roster offers Delete leave on the leave row only', ()
     markup.indexOf('<h3>Away'),
   );
   const awayRow = markup.slice(markup.indexOf('<h3>Away'));
-  expect(awayRow).toContain('编辑原因');
-  expect(awayRow).toContain('删除请假');
-  expect(waitingRow).not.toContain('删除请假');
+  // Edit reason and Delete share one row of small buttons.
+  const actions = awayRow.slice(awayRow.indexOf('class="leave-actions"'));
+  expect(actions).toContain('修改原因');
+  expect(actions).toContain('删除 Away 2026-12-25 的请假');
+  expect(actions.match(/class="leave-action-button/g)?.length).toBe(2);
+  expect(waitingRow).not.toContain('的请假');
 });

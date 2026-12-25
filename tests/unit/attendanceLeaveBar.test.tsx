@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
-import { studentMonthStatus } from '../../src/features/attendance/AttendanceHistory';
+import {
+  AttendanceHistory,
+  studentMonthStatus,
+} from '../../src/features/attendance/AttendanceHistory';
 import { AttendanceMonthSummary } from '../../src/features/attendance/AttendanceMonthSummary';
 import { summarizeAttendanceMonth } from '../../src/features/attendance/attendanceReport';
 
@@ -68,4 +71,30 @@ test('leave counts only days up to today, not leave booked for later', () => {
     absent: ['2026-12-23'],
     leave: ['2026-12-24', '2026-12-25'],
   });
+});
+
+test('within a term the report months run from the opening day to the end day', () => {
+  const render = (term: { startDate: string; endDate: string }) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <AttendanceHistory
+          today="2026-12-25"
+          attendanceByDay={{}}
+          students={[{ id: 'a', name: 'A', classroom: '' }]}
+          minimumDay="2025-12-25"
+          term={term}
+        />
+      </LocaleProvider>,
+    );
+  const previous = (markup: string) =>
+    /aria-label="上个月"[^>]*disabled/.test(markup) ||
+    /disabled=""[^>]*aria-label="上个月"/.test(markup);
+  // Opening day this month: no earlier month to browse.
+  const opened = render({ startDate: '2026-12-01', endDate: '2027-11-30' });
+  expect(previous(opened)).toBe(true);
+  expect(opened).toContain('报表从 2026-12-01 开始统计');
+  // Opening day earlier: the previous month can be browsed.
+  expect(
+    previous(render({ startDate: '2026-08-01', endDate: '2027-08-01' })),
+  ).toBe(false);
 });

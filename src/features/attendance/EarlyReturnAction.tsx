@@ -9,8 +9,10 @@ export function EarlyReturnAction({
   leave,
   today,
   onReturn,
+  className = 'secondary-button',
 }: {
   name: string;
+  className?: string;
   leave: LeaveRange;
   today: string;
   onReturn: (returnDay: string) => Promise<void>;
@@ -33,7 +35,7 @@ export function EarlyReturnAction({
   return (
     <span className="leave-return">
       <AttendanceConfirmationAction
-        className="secondary-button"
+        className={className}
         label={t(`Early return for ${name}`, `为 ${name} 办理提前返园`)}
         question={t(`When will ${name} return?`, `${name} 哪天返园？`)}
         onOpen={() => {

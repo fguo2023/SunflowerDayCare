@@ -151,7 +151,7 @@ test('staff can end leave early or edit its reason before check-in', () => {
   );
   const awayRow = admin.slice(admin.indexOf('<h3>Away'));
   expect(awayRow).toContain('原因：生病');
-  expect(awayRow).toContain('编辑原因');
+  expect(awayRow).toContain('修改原因');
   expect(awayRow).toContain('提前返园');
   expect(awayRow).not.toContain('签到</button>');
   expect(waitingRow).toContain('签到');
@@ -170,7 +170,7 @@ test('staff can end leave early or edit its reason before check-in', () => {
     teacher.indexOf('class="teacher-student" data-status="onLeave"'),
   );
   expect(card).toContain('teacher-student-leave');
-  expect(card).toContain('编辑原因');
+  expect(card).toContain('修改原因');
   expect(card).toContain('提前返园');
   expect(card).not.toContain('为 Away 签到');
   expect(card.slice(0, card.indexOf('</li>'))).not.toContain('签到');

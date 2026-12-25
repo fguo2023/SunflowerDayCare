@@ -52,6 +52,7 @@ export function AttendanceMonthSummary({
   onBrowseMonth,
   children,
   minimumDay,
+  lastDay,
   selectedStudentId,
   onSelectStudent,
   studentFilter,
@@ -69,6 +70,8 @@ export function AttendanceMonthSummary({
   onBrowseMonth: (month: string) => void;
   children: ReactNode;
   minimumDay?: string;
+  /** The last day that can be shown: today, or an earlier term end. */
+  lastDay?: string;
   selectedStudentId?: string;
   onSelectStudent?: (studentId: string) => void;
   // Rendered above the bars, e.g. the student filter.
@@ -96,6 +99,7 @@ export function AttendanceMonthSummary({
   const { month, today, dates, recordedDays, kindDays, chartStudents } = report;
   const firstWeekday = monthStart(month).getUTCDay();
   const nextMonth = adjacentMonth(month, 1);
+  const lastShown = lastDay && lastDay < today ? lastDay : today;
   // The student filter narrows the chart to one bar; a bar selects its student.
   const selectedBars = chartStudents.filter(
     ({ id }) => !selectedStudentId || id === selectedStudentId,
@@ -184,7 +188,7 @@ export function AttendanceMonthSummary({
           className="secondary-button month-arrow"
           type="button"
           aria-label={t('Next month', '下个月')}
-          disabled={nextMonth > today.slice(0, 7)}
+          disabled={nextMonth > lastShown.slice(0, 7)}
           onClick={() => onBrowseMonth(nextMonth)}
         >
           ›
@@ -252,7 +256,7 @@ export function AttendanceMonthSummary({
                           aria-current={date === today ? 'date' : undefined}
                           aria-pressed={date === day}
                           disabled={
-                            date > today ||
+                            date > lastShown ||
                             (minimumDay !== undefined && date < minimumDay)
                           }
                           onClick={() => onSelectDay(date)}

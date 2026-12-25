@@ -324,46 +324,52 @@ export function StudentLeavePanel({
                     <span className="student-leave-reason">{leave.reason}</span>
                   )}
                 </div>
-                {students.some(({ id }) => id === leave.studentId) && (
-                  <EarlyReturnAction
-                    name={nameOf(leave.studentId)}
-                    leave={leave}
-                    today={today}
-                    onReturn={(returnDay) =>
-                      returnFromLeave(
-                        school,
-                        leave.studentId,
-                        shown,
-                        today,
-                        returnDay,
-                      )
-                    }
-                  />
-                )}
-                {admin ? (
-                  adminActions(leave)
-                ) : (
-                  <AttendanceConfirmationAction
-                    className="secondary-button"
-                    label={t(
-                      `Cancel leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
-                      `取消 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
-                    )}
-                    question={t('Cancel this entire leave?', '取消整次请假？')}
-                    instruction={
-                      leave.startDate < today
-                        ? t(
-                            'This removes past days too. For an early return, use Early return to keep them.',
-                            '取消会一并移除过去的请假日期。提前返园请改选「提前返园」，保留之前的假期。',
-                          )
-                        : undefined
-                    }
-                    confirmLabel={t('Cancel leave', '取消请假')}
-                    onConfirm={() => void cancel(leave.id)}
-                  >
-                    {t('Cancel leave', '取消请假')}
-                  </AttendanceConfirmationAction>
-                )}
+                <span className="leave-actions">
+                  {students.some(({ id }) => id === leave.studentId) && (
+                    <EarlyReturnAction
+                      className="leave-action-button"
+                      name={nameOf(leave.studentId)}
+                      leave={leave}
+                      today={today}
+                      onReturn={(returnDay) =>
+                        returnFromLeave(
+                          school,
+                          leave.studentId,
+                          shown,
+                          today,
+                          returnDay,
+                        )
+                      }
+                    />
+                  )}
+                  {admin ? (
+                    adminActions(leave)
+                  ) : (
+                    <AttendanceConfirmationAction
+                      className="leave-action-button leave-action-danger"
+                      label={t(
+                        `Cancel leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
+                        `取消 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
+                      )}
+                      question={t(
+                        'Cancel this entire leave?',
+                        '取消整次请假？',
+                      )}
+                      instruction={
+                        leave.startDate < today
+                          ? t(
+                              'This removes past days too. For an early return, use Early return to keep them.',
+                              '取消会一并移除过去的请假日期。提前返园请改选「提前返园」，保留之前的假期。',
+                            )
+                          : undefined
+                      }
+                      confirmLabel={t('Cancel leave', '取消请假')}
+                      onConfirm={() => void cancel(leave.id)}
+                    >
+                      {t('Cancel leave', '取消请假')}
+                    </AttendanceConfirmationAction>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -444,7 +450,7 @@ export function AdminLeaveActions({
         />
       )}
       <AttendanceConfirmationAction
-        className="secondary-button"
+        className="leave-action-button leave-action-danger"
         label={t(
           `Delete leave ${formatRange(leave)} for ${studentName}`,
           `删除 ${studentName} ${formatRange(leave)} 的请假`,
@@ -457,7 +463,7 @@ export function AdminLeaveActions({
         confirmLabel={t('Delete leave', '删除请假')}
         onConfirm={() => void remove()}
       >
-        {t('Delete leave', '删除请假')}
+        {t('Delete', '删除')}
       </AttendanceConfirmationAction>
       {failed && (
         <span role="alert">
@@ -485,7 +491,7 @@ function LeaveReasonEdit({
   if (draft === undefined)
     return (
       <button
-        className="secondary-button"
+        className="leave-action-button"
         type="button"
         onClick={() => {
           setDraft(reason);
