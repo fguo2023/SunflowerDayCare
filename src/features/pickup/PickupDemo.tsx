@@ -264,6 +264,8 @@ export type ParentPickupChild = {
   actionStatus?: ParentPickupActionStatus;
   otherGuardianPickup?: 'arrived' | 'reported';
   inSchool?: boolean;
+  /** On leave today: pickup pauses until staff end or cancel the leave. */
+  onLeave?: boolean;
 };
 
 function ParentPickupCard({
@@ -276,6 +278,7 @@ function ParentPickupCard({
   actionStatus,
   otherGuardianPickup,
   inSchool,
+  onLeave,
   maxMinutes,
   closingSoon,
 }: ParentPickupChild & {
@@ -287,7 +290,10 @@ function ParentPickupCard({
 }) {
   const { t, localize } = useLocale();
   const childHeadingId = useId();
-  const canUpdatePickup = status !== 'completed' && status !== 'collected';
+  // An arrival already sent can still be cancelled on a leave day.
+  const pausedForLeave = Boolean(onLeave) && status !== 'arrived';
+  const canUpdatePickup =
+    status !== 'completed' && status !== 'collected' && !pausedForLeave;
   const busy = actionStatus === 'saving' || actionStatus === 'waiting';
 
   return (
@@ -318,7 +324,15 @@ function ParentPickupCard({
           </div>
         )}
       </header>
-      {closingSoon && inSchool && (
+      {pausedForLeave && (
+        <p className="leave-pickup-notice" role="status">
+          {t(
+            `${child.name} is on leave today. To pick up ${child.name}, ask a teacher to cancel the leave or record an early return.`,
+            `${child.name}今天已请假。如需接送孩子，请告知老师取消请假，或登记孩子提前返园。`,
+          )}
+        </p>
+      )}
+      {closingSoon && inSchool && !pausedForLeave && (
         <p className="closing-reminder" role="status">
           {canUpdatePickup
             ? t(
@@ -339,7 +353,9 @@ function ParentPickupCard({
               ? localize(pickupMessages.collected)
               : status
                 ? localize(pickupMessages[status])
-                : t('Ready when you arrive.', '到园后可登记到达。')}
+                : pausedForLeave
+                  ? t('Pickup is paused today.', '今天暂停接送登记。')
+                  : t('Ready when you arrive.', '到园后可登记到达。')}
         </p>
         {actionStatus && (
           <p

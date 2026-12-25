@@ -11,11 +11,13 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import EmulatorAccountAccess from './EmulatorAccountAccess';
+import { ParentConnectionStatus } from './ParentConnectionStatus';
 import {
   canConfirmPickup,
   type DemoAttendance,
 } from '../attendance/demoAttendance';
 import { watchDisplayAttendance } from '../attendance/firebaseAttendance';
+import { watchChildOnLeave } from '../attendance/studentLeaves';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
   maximumPickupMinutes,
@@ -158,7 +160,9 @@ function ParentHome({
   if (!membership || !application) {
     return (
       <ParentAccessFallback signOutButton={signOutButton}>
-        <p role="status">{t('Checking school access…', '正在检查园所权限…')}</p>
+        <ParentConnectionStatus>
+          {t('Checking school access…', '正在检查园所权限…')}
+        </ParentConnectionStatus>
       </ParentAccessFallback>
     );
   }
@@ -344,6 +348,7 @@ function ParentChildren({
     ReadonlyMap<string, SharedPickup>
   >(new Map());
   const [attendance, setAttendance] = useState<DemoAttendance>();
+  const [onLeave, setOnLeave] = useState<ReadonlyMap<string, boolean>>();
   const [reopenedRequests, setReopenedRequests] = useState<
     ReadonlyMap<string, string>
   >(new Map());
@@ -429,9 +434,26 @@ function ParentChildren({
   useEffect(() => {
     setEstimates(undefined);
     setAttendance(undefined);
+    setOnLeave(undefined);
     setSharedPickups(new Map());
     if (studentIdsKey === undefined) return;
     const studentIds = studentIdsKey ? studentIdsKey.split('/') : [];
+    // Shown only once every child's leave has been heard from the server.
+    const leaveValues = new Map<string, boolean>();
+    if (studentIds.length === 0) setOnLeave(leaveValues);
+    const stopLeaves = studentIds.map((id) =>
+      watchChildOnLeave(
+        school,
+        id,
+        day,
+        (value) => {
+          leaveValues.set(id, value);
+          if (leaveValues.size === studentIds.length)
+            setOnLeave(new Map(leaveValues));
+        },
+        () => setFailed(true),
+      ),
+    );
     const estimateValues = new Map<string, PickupEstimate | null>();
     const shared = new Map<string, SharedPickup>();
     if (studentIds.length === 0) setEstimates(estimateValues);
@@ -464,6 +486,7 @@ function ParentChildren({
     );
     return () => {
       stopEstimates.forEach((stop) => stop());
+      stopLeaves.forEach((stop) => stop());
       stopSharedPickups.forEach((stop) => stop());
       stopAttendance();
     };
@@ -525,17 +548,18 @@ function ParentChildren({
     !pickupStates ||
     !estimates ||
     !attendance ||
+    !onLeave ||
     contact === undefined ||
     pickupLocation === undefined
   ) {
     return (
       <ParentAccessFallback signOutButton={signOutButton}>
-        <p role="status">
+        <ParentConnectionStatus>
           {t(
             'Connecting to your children and today’s pickup status…',
             '正在连接已关联孩子和今日接领状态…',
           )}
-        </p>
+        </ParentConnectionStatus>
       </ParentAccessFallback>
     );
   }
@@ -569,6 +593,7 @@ function ParentChildren({
             : undefined,
         actionStatus: pickupActions.get(`${day}/${id}`),
         inSchool: canConfirmPickup(attendance[id]),
+        onLeave: onLeave.get(id) === true,
       },
     ];
   });
@@ -649,11 +674,13 @@ function ParentChildren({
         showProfileInitially={profileRoute !== null}
         profileServerBacked
         onSaveProfile={(details) => saveParentAccount(school, uid, details)}
-        onArrive={(child) =>
+        onArrive={(child) => {
+          // Paused on a leave day; the card hides the button too.
+          if (onLeave.get(child.id)) return;
           void perform(child.id, () =>
             submitPickupArrival(school, day, child.id, uid),
-          )
-        }
+          );
+        }}
         onCancel={(childId) =>
           void perform(childId, () => {
             const requestId = pickupStates.get(childId)?.requestId;
@@ -663,6 +690,7 @@ function ParentChildren({
         }
         maxPickupMinutes={maximumPickupMinutes}
         onSavePickupTime={(child, _time, minutes) =>
+          !onLeave.get(child.id) &&
           void perform(
             child.id,
             () => submitPickupEstimate(school, day, child.id, uid, minutes),

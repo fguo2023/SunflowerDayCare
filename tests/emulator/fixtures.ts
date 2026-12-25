@@ -140,9 +140,6 @@ export async function seedEmulatorFixtures(
   await environment.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     const batch = writeBatch(db);
-    const owner = accounts.find(
-      (account) => account.schoolId === sampleSchools[0].id && account.role === 'ADMIN',
-    )!;
     for (const { id, name, studentName } of sampleSchools) {
       const school = doc(db, 'schools', id);
       batch.set(school, {
@@ -150,7 +147,6 @@ export async function seedEmulatorFixtures(
         timezone: 'America/Los_Angeles',
         active: true,
         parentEnrollmentOpen: true,
-        ownerUid: owner.uid,
       });
       const students = collection(school, 'students');
       const enrolled = new Map(
@@ -243,13 +239,11 @@ export async function seedEmulatorFixtures(
       batch.set(doc(db, 'schools', schoolId, 'members', uid), {
         role,
         displayName,
-        ...(role === 'ADMIN' && { adminEmail: `admin.${schoolId}@example.test` }),
+        ...(role === 'ADMIN' && {
+          adminEmail: `admin.${schoolId}@example.test`,
+        }),
         active: true,
       });
-      // The selector only discovers the default school automatically.
-      if (role === 'ADMIN') {
-        batch.set(doc(profile, 'adminSchools', schoolId), {});
-      }
       if (role === 'PARENT') {
         const studentIds =
           schoolId === sampleSchools[0].id
@@ -275,11 +269,6 @@ export async function seedEmulatorFixtures(
         }
       }
     }
-    const second = sampleSchools[1].id;
-    batch.set(doc(db, 'schools', second, 'members', owner.uid), {
-      role: 'ADMIN', active: true, adminEmail: sampleAccountEmail(sampleSchools[0], 'ADMIN'),
-    });
-    batch.set(doc(db, 'users', owner.uid, 'adminSchools', second), {});
     await batch.commit();
   });
   return accounts;

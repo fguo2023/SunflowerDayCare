@@ -1,17 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { maxSchoolNameLength, validSchoolName } from './schoolName';
 
 export function SchoolNameSettings({
   name,
   onSave,
-  onDelete,
-  deleteConfirmation,
 }: {
   name: string;
   onSave: (name: string) => Promise<void>;
-  onDelete?: () => void;
-  deleteConfirmation?: ReactNode;
 }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState<string>();
@@ -26,15 +22,10 @@ export function SchoolNameSettings({
       className="panel school-settings"
       aria-labelledby="school-name-heading"
     >
-      <h2 id="school-name-heading">
-        {name ? t('School name', '园所名称') : t('Add school', '添加园所')}
-      </h2>
+      <h2 id="school-name-heading">{t('School name', '园所名称')}</h2>
       {!name && (
         <p className="pickup-status">
-          {t(
-            'Add the school first. Its name will appear in the school selector. Choose it to open attendance and the other management pages.',
-            '请先添加园所。保存后名称会出现在园所选择框中，选择园所即可打开出勤等管理页面。',
-          )}
+          {t('Enter the school name first.', '请先填写园所名称。')}
         </p>
       )}
       {!editing ? (
@@ -44,7 +35,6 @@ export function SchoolNameSettings({
             <button
               className="secondary-button"
               type="button"
-              disabled={Boolean(deleteConfirmation)}
               onClick={() => {
                 setDraft(name);
                 setFeedback(undefined);
@@ -52,17 +42,6 @@ export function SchoolNameSettings({
             >
               {t('Edit name', '编辑名称')}
             </button>
-            {onDelete && (
-              <button
-                className="secondary-button delete-school-open"
-                type="button"
-                aria-expanded={Boolean(deleteConfirmation)}
-                disabled={Boolean(deleteConfirmation)}
-                onClick={onDelete}
-              >
-                {t('Delete school', '删除园所')}
-              </button>
-            )}
           </div>
         </div>
       ) : (
@@ -124,9 +103,7 @@ export function SchoolNameSettings({
             >
               {feedback === 'saving'
                 ? t('Saving…', '正在保存…')
-                : name
-                  ? t('Save name', '保存名称')
-                  : t('Add school', '添加园所')}
+                : t('Save name', '保存名称')}
             </button>
             {name && (
               <button
@@ -144,7 +121,6 @@ export function SchoolNameSettings({
           </div>
         </form>
       )}
-      {deleteConfirmation}
       {feedback === 'saved' && (
         <p role="status">{t('School name saved.', '园所名称已保存。')}</p>
       )}

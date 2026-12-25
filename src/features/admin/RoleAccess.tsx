@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useLocale } from '../../app/locale';
-import { isLoopbackHost, readPreviewOrigin } from '../../app/previewAccess';
+import {
+  isLoopbackHost,
+  mobileAccountOrigin,
+  readPreviewOrigin,
+} from '../../app/previewAccess';
 import { printRoleAccessGuide, roleQrSource, roleUrl } from './RoleAccessGuide';
 
 const qrEntries = [
@@ -17,14 +21,7 @@ const qrEntries = [
   },
 ] as const;
 
-export function RoleAccess({
-  initialOrigin,
-  schoolId,
-}: {
-  initialOrigin: string;
-  /** The school the links open; printed links and QR codes carry it. */
-  schoolId?: string;
-}) {
+export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
   const { t, locale, localize } = useLocale();
   const [address, setAddress] = useState(initialOrigin);
   const [printing, setPrinting] = useState(false);
@@ -40,10 +37,15 @@ export function RoleAccess({
           'This address opens on this computer. For phones or a TV, enter the preview address reachable from those devices.',
           '此地址仅供本机使用。手机或电视请使用这些设备能够访问的预览地址。',
         )
-      : t(
-          'Use this preview address on the same network as the phones and TV.',
-          '请让手机和电视连接到能够访问此预览地址的网络。',
-        );
+      : mobileAccountOrigin(origin) !== origin
+        ? t(
+            'Parent and teacher QR codes use port 5176. The display stays on 5175.',
+            '家长和教师二维码使用 5176 登录，显示屏继续使用 5175。',
+          )
+        : t(
+            'Use this preview address on the same network as the phones and TV.',
+            '请让手机和电视连接到能够访问此预览地址的网络。',
+          );
 
   return (
     <section
@@ -75,7 +77,7 @@ export function RoleAccess({
             if (!origin || printing) return;
             setPrinting(true);
             setPrintFailed(false);
-            void printRoleAccessGuide(origin, locale, schoolId)
+            void printRoleAccessGuide(origin, locale)
               .catch(() => setPrintFailed(true))
               .finally(() => setPrinting(false));
           }}
@@ -101,7 +103,7 @@ export function RoleAccess({
       </div>
       <div className="role-access-grid">
         {qrEntries.map(({ path, title, open }) => {
-          const url = origin ? roleUrl(path, origin, schoolId) : null;
+          const url = origin ? roleUrl(path, origin) : null;
           return (
             <section className="role-access-card" key={path}>
               <h3>{localize(title)}</h3>
@@ -119,10 +121,7 @@ export function RoleAccess({
                   </a>
                 </>
               )}
-              <Link
-                className="secondary-button settings-link"
-                to={schoolId ? `${path}?school=${schoolId}` : path}
-              >
+              <Link className="secondary-button settings-link" to={path}>
                 {localize(open)}
               </Link>
             </section>
@@ -137,17 +136,11 @@ export function RoleAccess({
             )}
           </p>
           {origin && (
-            <a
-              className="role-access-url"
-              href={roleUrl('/display', origin, schoolId)}
-            >
-              {roleUrl('/display', origin, schoolId)}
+            <a className="role-access-url" href={roleUrl('/display', origin)}>
+              {roleUrl('/display', origin)}
             </a>
           )}
-          <Link
-            className="secondary-button settings-link"
-            to={schoolId ? `/display?school=${schoolId}` : '/display'}
-          >
+          <Link className="secondary-button settings-link" to="/display">
             {t('Open TV display', '打开电视显示屏')}
           </Link>
         </section>

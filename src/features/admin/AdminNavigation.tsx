@@ -51,7 +51,7 @@ export function AdminTools({
 
 /**
  * Leaves the guide or the role links and returns to the school's own pages
- * (attendance and the rest), or to Add school when none is chosen.
+ * (attendance and the rest).
  */
 export function AdminToolBack({
   tool,
@@ -77,51 +77,6 @@ export function AdminToolBack({
           : t('Printing role links', '正在打印各端入口')}
       </span>
     </div>
-  );
-}
-
-export function AdminSchoolSelector({
-  schools,
-  selected,
-  onChange,
-  allowAdd = false,
-}: {
-  schools: readonly { id: string; name: string; deleting?: boolean }[];
-  selected: string;
-  onChange: (id: string) => void;
-  /** Off in the guide and role links: there the list only switches school. */
-  allowAdd?: boolean;
-}) {
-  const { t } = useLocale();
-  return (
-    <label className="family-field admin-school-select">
-      {t('Select school', '选择园所')}
-      <select
-        value={selected}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {/* Choosing no school opens the Add school form. */}
-        {allowAdd ? (
-          <option value="">{t('Add school', '添加园所')}</option>
-        ) : (
-          selected === '' && (
-            <option value="" disabled>
-              {t('Choose a school', '请选择园所')}
-            </option>
-          )
-        )}
-        {schools.map(({ id, name, deleting }) => (
-          <option key={id} value={id}>
-            {deleting
-              ? t(
-                  `${name || id} (deletion unfinished)`,
-                  `${name || id}（删除未完成）`,
-                )
-              : name || t('Unnamed school', '未命名园所')}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 

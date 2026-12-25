@@ -11,10 +11,12 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
   type DocumentReference,
 } from 'firebase/firestore';
@@ -28,6 +30,7 @@ import {
   loadExpiredLeaves,
   returnFromLeave,
   updateLeaveReason,
+  watchChildOnLeave,
 } from '../../src/features/attendance/studentLeaves';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
@@ -70,6 +73,17 @@ beforeEach(async () => {
       });
     batch.set(doc(school, 'students', 'kid-a'), {
       displayName: 'Sample kid-a',
+      active: true,
+    });
+    // PARENT is linked to kid-a only; OTHER-PARENT to nobody.
+    for (const uid of ['PARENT', 'OTHER-PARENT'])
+      batch.set(doc(school, 'members', uid), { role: 'PARENT', active: true });
+    batch.set(doc(school, 'guardians', 'kid-a', 'grants', 'PARENT'), {
+      authorized: true,
+      relationship: 'parent',
+    });
+    batch.set(doc(school, 'students', 'kid-b'), {
+      displayName: 'Sample kid-b',
       active: true,
     });
     batch.set(doc(school, 'students', 'kid-off'), {
@@ -149,7 +163,12 @@ test('early return keeps past days, ends overlapping leave and leaves later trip
       latest,
     );
   }
-  await assertFails(updateDoc(staff, { reason: 'Past leave' }));
+  // Ended leave: teachers cannot change it; the administrator may correct
+  // the reason (owner's request, 2026-12-25).
+  await assertFails(
+    updateDoc(doc(teacher, 'studentLeaves', id), { reason: 'Past leave' }),
+  );
+  await assertSucceeds(updateDoc(staff, { reason: 'Past leave' }));
   await expect(
     returnFromLeave(admin, 'kid-a', leaves, today),
   ).rejects.toThrow();
@@ -393,7 +412,8 @@ test('staff only correct the reason of current leave; the rest is never edited',
     updateDoc(doc(teacher, 'displayLeaves', leaveId), { endDate: latest }),
   );
 
-  // Leave that has ended keeps its reason.
+  // Leave that has ended keeps its reason for teachers; only the
+  // administrator corrects it (owner's request, 2026-12-25).
   await environment!.withSecurityRulesDisabled(async (context) => {
     const school = doc(context.firestore(), 'schools', schoolId);
     await setDoc(doc(school, 'studentLeaves', 'ended'), {
@@ -405,7 +425,8 @@ test('staff only correct the reason of current leave; the rest is never edited',
       createdAt: serverTimestamp(),
     });
   });
-  await assertFails(updateLeaveReason(admin, 'ended', 'Changed'));
+  await assertFails(updateLeaveReason(teacher, 'ended', 'Changed'));
+  await assertSucceeds(updateLeaveReason(admin, 'ended', 'Changed'));
   // One half alone cannot go.
   await assertFails(deleteDoc(doc(teacher, 'studentLeaves', leaveId)));
   await assertFails(deleteDoc(doc(teacher, 'displayLeaves', leaveId)));
@@ -515,4 +536,89 @@ test('ended leave is kept a year, then only an administrator deletes it with an 
       true,
     );
   });
+});
+
+test("a linked parent sees only their own child's leave dates and hears an early return at once", async () => {
+  const teacher = schoolFor('TEACHER');
+  await createStudentLeave(teacher, 'TEACHER', {
+    ...range,
+    endDate: latest,
+    reason: 'Family trip',
+  });
+  await createStudentLeave(teacher, 'TEACHER', {
+    ...range,
+    studentId: 'kid-b',
+    reason: 'Sample other reason',
+  });
+  const parent = schoolFor('PARENT');
+  const own = await assertSucceeds(
+    getDocs(
+      query(
+        collection(parent, 'displayLeaves'),
+        where('studentId', '==', 'kid-a'),
+      ),
+    ),
+  );
+  expect(own.docs.map((entry) => entry.data())).toEqual([
+    { studentId: 'kid-a', startDate: today, endDate: latest },
+  ]);
+  // Not another child, not the whole list, never the reason.
+  await assertFails(
+    getDocs(
+      query(
+        collection(parent, 'displayLeaves'),
+        where('studentId', '==', 'kid-b'),
+      ),
+    ),
+  );
+  await assertFails(getDocs(collection(parent, 'displayLeaves')));
+  await assertFails(
+    getDocs(
+      query(
+        collection(parent, 'studentLeaves'),
+        where('studentId', '==', 'kid-a'),
+      ),
+    ),
+  );
+  // A parent without a grant sees nothing.
+  await assertFails(
+    getDocs(
+      query(
+        collection(schoolFor('OTHER-PARENT'), 'displayLeaves'),
+        where('studentId', '==', 'kid-a'),
+      ),
+    ),
+  );
+
+  const heard: boolean[] = [];
+  const stop = watchChildOnLeave(
+    parent,
+    'kid-a',
+    today,
+    (value) => heard.push(value),
+    () => heard.push(false),
+  );
+  try {
+    await expect.poll(() => heard.at(-1)).toBe(true);
+    // The teacher records the early return: today's leave is cancelled.
+    const leaves = (
+      await getDocs(
+        query(
+          collection(teacher, 'studentLeaves'),
+          where('studentId', '==', 'kid-a'),
+        ),
+      )
+    ).docs.map((entry) => ({
+      id: entry.id,
+      ...(entry.data() as {
+        studentId: string;
+        startDate: string;
+        endDate: string;
+      }),
+    }));
+    await returnFromLeave(teacher, 'kid-a', leaves, today);
+    await expect.poll(() => heard.at(-1)).toBe(false);
+  } finally {
+    stop();
+  }
 });

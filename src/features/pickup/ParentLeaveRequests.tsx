@@ -9,7 +9,8 @@ import {
 } from '../attendance/leaveRequests';
 import {
   leaveProblem,
-  leaveWindow,
+  leaveRequestPastDays,
+  leaveRequestWindow,
   maxLeaveReasonLength,
 } from '../attendance/studentLeaves';
 import type { FamilyChild } from './parentAccountData';
@@ -75,7 +76,8 @@ export function ParentLeaveRequests({
   const { locale, t } = useLocale();
   const id = useId();
   const today = schoolDayAt(Date.now());
-  const { earliest, latest } = leaveWindow(today);
+  const requestWindow = leaveRequestWindow(today);
+  const { earliest, latest } = requestWindow;
   const [requests, setRequests] = useState<LeaveRequest[] | 'failed'>();
   const [studentId, setStudentId] = useState('');
   const [startDate, setStartDate] = useState(today);
@@ -95,7 +97,11 @@ export function ParentLeaveRequests({
   const nameOf = (child: string) =>
     familyChildren.find(({ id }) => id === child)?.name ??
     t('Former link', '已解除关联的学生');
-  const problem = leaveProblem({ startDate, endDate, reason }, today);
+  const problem = leaveProblem(
+    { startDate, endDate, reason },
+    today,
+    requestWindow,
+  );
   const sending = status === 'sending';
 
   async function send() {
@@ -215,8 +221,8 @@ export function ParentLeaveRequests({
         {problem === 'range' && (
           <p role="alert">
             {t(
-              'Choose dates from 60 days ago to a year ahead.',
-              '请选择 60 天前到一年后之间的日期。',
+              `Choose dates from ${leaveRequestPastDays} days ago to a year ahead.`,
+              `请选择 ${leaveRequestPastDays} 天前到一年后之间的日期。`,
             )}
           </p>
         )}

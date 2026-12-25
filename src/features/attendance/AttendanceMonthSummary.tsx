@@ -4,6 +4,7 @@ import { AttendancePdfExport } from './AttendancePdfExport';
 import {
   adjacentMonth,
   monthStart,
+  plannedAttendanceTotal,
   shownAttendanceKinds,
   type AttendanceReportStudent,
   type MonthlyAttendanceReport,
@@ -451,6 +452,33 @@ export function AttendanceMonthSummary({
                                     </div>
                                   </div>
                                 ),
+                              )}
+                              {/* Leave days as their own bar, only when there
+                                are any (owner's request, 2026-12-25). */}
+                              {(monthStatuses?.get(id)?.leave.length ?? 0) >
+                                0 && (
+                                <div
+                                  className="attendance-bar-kind"
+                                  data-kind="leave"
+                                >
+                                  <span className="attendance-bar-kind-label">
+                                    {t(
+                                      `Leave ${monthStatuses?.get(id)?.leave.length} ${monthStatuses?.get(id)?.leave.length === 1 ? 'day' : 'days'}`,
+                                      `请假 ${monthStatuses?.get(id)?.leave.length} 天`,
+                                    )}
+                                  </span>
+                                  <div
+                                    className="attendance-bar-track"
+                                    aria-hidden="true"
+                                  >
+                                    <span
+                                      style={{
+                                        // Measured against the planned days.
+                                        width: `${Math.min(100, ((monthStatuses?.get(id)?.leave.length ?? 0) / Math.max(1, plannedAttendanceTotal(kindDays))) * 100)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
                               )}
                             </div>
                           </li>

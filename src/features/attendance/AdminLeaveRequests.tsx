@@ -1,11 +1,15 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useId, useState } from 'react';
+import { StudentPicker } from '../admin/StudentPicker';
 import { formatClockTime } from '../../app/clockFormat';
 import { useLocale } from '../../app/locale';
 import { leaveDates, LeaveRequestStatus } from '../pickup/ParentLeaveRequests';
 import { schoolZoneAbbreviation } from '../pickup/SchoolTime';
 import { schoolTimeZone } from '../pickup/schoolPickupTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
+import { ProgramBadge } from './ProgramBadge';
+import { useStudentEnrollments } from './ProgramDayPanel';
+import type { EnrollmentMap } from './studentPrograms';
 import {
   decideLeaveRequest,
   deleteExpiredLeaveRequest,
@@ -28,6 +32,38 @@ const submittedDayFormats = {
   }),
 };
 
+/** The months, YYYY-MM, a request's days fall in. */
+export function requestMonths(request: { startDate: string; endDate: string }) {
+  const months: string[] = [];
+  let [year, month] = request.startDate.slice(0, 7).split('-').map(Number);
+  const last = request.endDate.slice(0, 7);
+  for (let guard = 0; guard < 24; guard += 1) {
+    const value = `${year}-${String(month).padStart(2, '0')}`;
+    months.push(value);
+    if (value >= last) break;
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return months;
+}
+
+/**
+ * The requests shown for a month ('' for all) and a student ('' for all).
+ * A request spanning two months shows under both.
+ */
+export function filterLeaveRequests<
+  T extends { studentId: string; startDate: string; endDate: string },
+>(requests: readonly T[], month: string, studentId: string) {
+  return requests.filter(
+    (request) =>
+      (!month || requestMonths(request).includes(month)) &&
+      (!studentId || request.studentId === studentId),
+  );
+}
+
 export function pendingLeaveRequestCount(
   requests: readonly LeaveRequest[] | 'failed' | undefined,
 ) {
@@ -46,6 +82,7 @@ export function AdminLeaveRequests({
   adminUid,
   today,
   requests,
+  students,
   studentName,
   parentName,
 }: {
@@ -53,11 +90,18 @@ export function AdminLeaveRequests({
   adminUid: string;
   today: string;
   requests: readonly LeaveRequest[] | 'failed' | undefined;
+  /** Current students, for the student filter. */
+  students: readonly { id: string; name: string }[];
   studentName: (studentId: string) => string;
   parentName: (uid: string) => string;
 }) {
   const { t } = useLocale();
   const id = useId();
+  const enrollments = useStudentEnrollments(school);
+  const programs = enrollments instanceof Map ? enrollments : undefined;
+  const [month, setMonth] = useState('');
+  const [studentId, setStudentId] = useState('');
+  const [choosing, setChoosing] = useState(false);
   if (requests === undefined)
     return (
       <p role="status">{t('Loading leave requests…', '正在读取请假消息…')}</p>
@@ -71,8 +115,13 @@ export function AdminLeaveRequests({
         )}
       </p>
     );
-  const pending = requests.filter(({ status }) => status === 'pending');
-  const answered = requests.filter(({ status }) => status !== 'pending');
+  // Requests are kept for the term; the filters narrow what is shown.
+  const months = [...new Set(requests.flatMap(requestMonths))].sort().reverse();
+  const shown = filterLeaveRequests(requests, month, studentId);
+  const pending = shown.filter(({ status }) => status === 'pending');
+  const answered = shown.filter(({ status }) => status !== 'pending');
+  const requested = new Set(requests.map((request) => request.studentId));
+  const pickable = students.filter(({ id }) => requested.has(id));
   return (
     <section
       className="panel admin-leave-requests"
@@ -85,6 +134,63 @@ export function AdminLeaveRequests({
           '与家长核对后审批。同意后自动登记请假；家长端会看到审批结果和回复。',
         )}
       </p>
+      <div className="leave-request-filters">
+        <label className="family-field">
+          {t('Month', '月份')}
+          <select
+            value={month}
+            onChange={(event) => setMonth(event.currentTarget.value)}
+          >
+            <option value="">{t('All months', '全部月份')}</option>
+            {months.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="leave-request-student-filter">
+          <span>{t('Student', '学员')}</span>
+          <button
+            className="secondary-button"
+            type="button"
+            aria-expanded={choosing}
+            onClick={() => setChoosing(!choosing)}
+          >
+            {studentId ? (
+              <>
+                {studentName(studentId)}
+                <ProgramBadge programs={programs} studentId={studentId} />
+              </>
+            ) : (
+              t('All students', '全部学员')
+            )}
+          </button>
+          {studentId && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setStudentId('');
+                setChoosing(false);
+              }}
+            >
+              {t('Show all', '显示全部')}
+            </button>
+          )}
+        </div>
+      </div>
+      {choosing && (
+        <StudentPicker
+          students={pickable}
+          programs={programs}
+          emptyLabel={t('No requests yet.', '暂无请假申请。')}
+          onChange={(chosen) => {
+            setStudentId(chosen);
+            setChoosing(false);
+          }}
+        />
+      )}
       <h3>{t(`Waiting (${pending.length})`, `待审批（${pending.length}）`)}</h3>
       {pending.length === 0 ? (
         <p className="pickup-status">
@@ -100,11 +206,14 @@ export function AdminLeaveRequests({
               request={request}
               studentName={studentName(request.studentId)}
               parentName={parentName(request.parentUid)}
+              programs={programs}
             />
           ))}
         </ul>
       )}
-      <h3>{t('Answered', '已处理')}</h3>
+      <h3>
+        {t(`Answered (${answered.length})`, `已处理（${answered.length}）`)}
+      </h3>
       {answered.length === 0 ? (
         <p className="pickup-status">
           {t('No answered requests.', '暂无已处理的申请。')}
@@ -121,6 +230,7 @@ export function AdminLeaveRequests({
                 request={request}
                 studentName={studentName(request.studentId)}
                 parentName={parentName(request.parentUid)}
+                programs={programs}
               />
               {request.reply && (
                 <p className="leave-request-reply">
@@ -145,10 +255,12 @@ function RequestSummary({
   request,
   studentName,
   parentName,
+  programs,
 }: {
   request: LeaveRequest;
   studentName: string;
   parentName: string;
+  programs: EnrollmentMap | undefined;
 }) {
   const { locale, t, clockFormat } = useLocale();
   const submitted =
@@ -163,15 +275,17 @@ function RequestSummary({
     <>
       <div className="leave-request-head">
         <strong>{studentName}</strong>
+        <ProgramBadge programs={programs} studentId={request.studentId} />
+        <span className="leave-request-dates">
+          {leaveDates(locale, request)}
+        </span>
         <LeaveRequestStatus status={request.status} />
       </div>
-      <p>{leaveDates(locale, request)}</p>
-      <p className="pickup-status">
+      <p className="pickup-status leave-request-meta">
         {request.reason
           ? t(`Reason: ${request.reason}`, `原因：${request.reason}`)
           : t('No reason given', '未填写原因')}
-      </p>
-      <p className="pickup-status">
+        {' · '}
         {submitted
           ? t(
               `From ${parentName} · sent ${submitted}`,
@@ -189,12 +303,14 @@ function PendingRequest({
   request,
   studentName,
   parentName,
+  programs,
 }: {
   school: DocumentReference;
   adminUid: string;
   request: LeaveRequest;
   studentName: string;
   parentName: string;
+  programs: EnrollmentMap | undefined;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -221,19 +337,19 @@ function PendingRequest({
         request={request}
         studentName={studentName}
         parentName={parentName}
+        programs={programs}
       />
-      <label className="family-field" htmlFor={`${id}-reply`}>
-        {t('Reply (optional)', '回复（选填）')}
-      </label>
-      <textarea
-        id={`${id}-reply`}
-        value={reply}
-        rows={2}
-        maxLength={maxLeaveReplyLength}
-        disabled={saving}
-        onChange={(event) => setReply(event.currentTarget.value)}
-      />
+      {/* One compact row, so several requests can be answered in a row. */}
       <div className="leave-request-actions">
+        <input
+          id={`${id}-reply`}
+          value={reply}
+          maxLength={maxLeaveReplyLength}
+          disabled={saving}
+          placeholder={t('Reply (optional)', '回复（选填）')}
+          aria-label={t('Reply (optional)', '回复（选填）')}
+          onChange={(event) => setReply(event.currentTarget.value)}
+        />
         <button
           className="primary-button"
           type="button"

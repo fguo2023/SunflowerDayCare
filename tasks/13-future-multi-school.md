@@ -1,29 +1,19 @@
-# 第 13 阶段 · 多园所与多管理员（计划，暂不实施）
+# 第 13 阶段 · 多园所与多管理员（已取消）
 
-状态：暂缓。所有者 2026-12-24 决定，为简化软件，当前只允许一个园所、一个管理员。下面的设计已写好代码和测试，但在规则和界面中关闭，等本阶段获批后再启用。
+状态：已取消。所有者 2026-12-25 决定不要多园所设计：只有一个园所（`school-01`）、一个管理员。
 
-## 当前限制（已实施）
+## 已删除（2026-12-25）
 
-- Firestore 规则用 `multiSchoolEnabled()`（返回 `false`）关闭：新建园所（`schools/{sid}` 的 `create`）和邀请管理员（`adminInvites` 的 `create`）。没有邀请时，加入管理和转让主管理员都无法进行。
-- 管理页面不显示「添加园所」和添加园所面板（`AdminSchoolSelector` 的 `allowAdd` 默认 `false`）。
-- 新学期开园日、导出和清除只需本园有效管理员（`schoolAdmin`）。因为只有一个管理员，管理员即主管理员。
-- 模拟器测试 `tests/emulator/schools.test.ts` 中 6 项多园所 / 多管理员测试暂时 `test.skip`，另有一项测试确认新建园所和邀请都被拒绝。
+- 代码：`src/features/admin/schools.ts`（新建园所、园所列表、删除园所）、`schoolAdmins.ts`（邀请、接受、转让、停用管理员）、`SchoolLifecyclePanels.tsx`（添加 / 删除园所面板）、管理页园所选择框（`AdminSchoolSelector`）、园所名称旁的「删除园所」。管理页改为直接核对本账号是否为 `school-01` 的有效管理员。
+- 规则：`multiSchoolEnabled`、`schoolOwner`、邀请相关函数，`schoolCreationCounts`、`users/{uid}/adminSchools`、`adminInvites`，园所的新建、转让、关闭和删除，成员的加入 / 恢复 / 停用管理员写入，以及删除中园所的读取和删除。剩余规则只会更严。
+- 测试：`tests/emulator/schools.test.ts` 改为对抗性测试，确认以上请求全部被拒绝、管理员仍可管理本园；种子数据不再写 `ownerUid` 和 `adminSchools`。
+- 页面地址不带园所（`?school=`），见 `docs/DECISIONS.md`。
 
-## 已有设计（保留待启用）
+## 保留
 
-- **新建园所**：`createSchool`（`src/features/admin/schools.ts`）。新建人必须是另一所有效园所的主管理员（`createdFrom`），成为新园所的 `ownerUid` 和管理员；园所编号为 `school-` 加 12 位小写字母数字；每个账号最多建 10 所（`schoolCreationCounts`，只增不减）；写入 `users/{uid}/adminSchools/{sid}` 供园所选择框使用。
-- **邀请管理员**：`src/features/admin/schoolAdmins.ts`。只有主管理员可邀请；邀请绑定已验证邮箱，7 天有效，可撤销，只能使用一次，被停用后不能重放；不能覆盖已有的教师、家长等身份。
-- **转让主管理员**：`kind: 'transfer'` 的邀请，接收人须已是有效管理员并接受；转让后旧邀请全部失效（`ownerSince`）。主管理员可停用其他管理员，不能停用自己。
-- **关闭和删除园所**：只有主管理员可关闭园所并删除其全部数据（`deleteSchool`）。
+- 数据库路径仍为 `schools/{sid}/…`，规则仍按园所编号检查成员资格。测试种子中的第二所园（`school-02`）只用于跨园隔离测试。
 
-## 启用步骤（获批后）
+## 2026-12-25 状态核对
 
-1. 规则中 `multiSchoolEnabled()` 改为返回 `true`。
-2. 管理页面恢复「添加园所」：`AdminSchoolSelector` 传 `allowAdd`，在未选园所时渲染 `AddSchoolPanel`（需传入管理员邮箱）；加入管理员邀请、接受和转让的界面。
-3. 新学期开园日、导出和清除改为只限主管理员（`schoolOwner`），其他管理员只看提醒。
-4. 去掉 `schools.test.ts` 中的 `test.skip`，删除「暂时关闭」测试，全部模拟器测试通过。
-5. 更新使用手册、`docs/DATABASE_DESIGN.md`、`docs/SECURITY_DESIGN.md`、`docs/DECISIONS.md`。
-
-## 验收标准
-
-工作范围须单独获批。不得引入计费，不得破坏跨园所隔离，不得允许用户自行分配角色。
+- 局域网模拟器只读核对：一个园所，23 名学员。多园功能开关仍关闭。需确认是否重建第二园或由所有者自行添加。
+- 类型检查、lint、202 项单元测试、构建通过，构建有体积提示。隔离模拟器当前配置通过 104 项，6 项暂缓的多园所测试跳过。全库格式检查仍提示另 4 个文件。邀请和移交的界面与局域网账号关联待确认。

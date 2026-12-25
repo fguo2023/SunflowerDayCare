@@ -56,3 +56,13 @@ export function readPreviewOrigin(value: string) {
   }
   return null;
 }
+
+/** Only the separately started LAN accounts site serves mobile sign-in. */
+export function mobileAccountOrigin(origin: URL) {
+  if (origin.protocol !== 'http:' || !isPrivateLanIPv4(origin.hostname))
+    return origin;
+  if (origin.port !== '5175') return origin;
+  const mobile = new URL(origin.origin);
+  mobile.port = '5176';
+  return mobile;
+}

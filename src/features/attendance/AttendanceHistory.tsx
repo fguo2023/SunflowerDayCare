@@ -26,6 +26,30 @@ import type { InactiveOn } from './studentInactivity';
 
 type HistoryMonth = { records: DemoAttendanceByDay; inactiveOn?: InactiveOn };
 
+/**
+ * A student's absent and leave days in a month, up to and including today:
+ * leave booked for later days is not counted yet (owner, 2026-12-25). Only
+ * saved days count, on which the student was expected and did not check in.
+ */
+export function studentMonthStatus(
+  student: AttendanceReportStudent,
+  dates: string[],
+  records: DemoAttendanceByDay,
+  today: string,
+  expected: (studentId: string, day: string) => boolean,
+  onLeave?: (studentId: string, day: string) => boolean,
+): StudentMonthStatus {
+  const absent: string[] = [];
+  const leave: string[] = [];
+  for (const date of dates) {
+    if (date > today) continue;
+    if (dailyCheckIns([student], records[date]).length > 0) continue;
+    if (!expected(student.id, date)) continue;
+    (onLeave?.(student.id, date) === true ? leave : absent).push(date);
+  }
+  return { absent, leave };
+}
+
 export function AttendanceHistory({
   today,
   attendanceByDay,
@@ -160,16 +184,15 @@ export function AttendanceHistory({
         date <= today && Object.keys(records[date] ?? {}).length > 0,
     )
     .map(({ date }) => date);
-  function monthStatus(student: AttendanceReportStudent): StudentMonthStatus {
-    const absent: string[] = [];
-    const leave: string[] = [];
-    for (const date of recordedDates) {
-      if (dailyCheckIns([student], records[date]).length > 0) continue;
-      if (!expected(student.id, date)) continue;
-      (onLeave?.(student.id, date) === true ? leave : absent).push(date);
-    }
-    return { absent, leave };
-  }
+  const monthStatus = (student: AttendanceReportStudent) =>
+    studentMonthStatus(
+      student,
+      recordedDates,
+      records,
+      today,
+      expected,
+      onLeave,
+    );
   const monthStatuses = new Map(
     students
       .filter(({ active }) => active !== false)

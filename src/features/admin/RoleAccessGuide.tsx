@@ -2,7 +2,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { renderSVG } from 'uqr';
 import type { Locale, LocalizedText } from '../../app/locale';
-import { isLoopbackHost } from '../../app/previewAccess';
+import { isLoopbackHost, mobileAccountOrigin } from '../../app/previewAccess';
 import printStyles from './roleAccessGuide.css?inline';
 
 const guides = [
@@ -76,12 +76,10 @@ export function RoleAccessGuide({
   origin,
   locale,
   onPrint,
-  schoolId,
 }: {
   origin: URL;
   locale: Locale;
   onPrint: () => void;
-  schoolId?: string;
 }) {
   const localize = (value: LocalizedText) => value[locale === 'en' ? 0 : 1];
   const loopback = isLoopbackHost(origin.hostname);
@@ -93,7 +91,7 @@ export function RoleAccessGuide({
         </button>
       </div>
       {guides.map(({ path, title, steps, reminder }) => {
-        const url = roleUrl(path, origin, schoolId);
+        const url = roleUrl(path, origin);
         return (
           <article className="guide-sheet" key={path}>
             <header className="guide-header">
@@ -163,18 +161,13 @@ export function RoleAccessGuide({
   );
 }
 
-/** A role page address for one school: printed links open that school. */
-export function roleUrl(path: string, origin: URL, schoolId?: string) {
-  const url = new URL(path, origin);
-  if (schoolId) url.searchParams.set('school', schoolId);
-  return url.href;
+/** A role page address. There is one school, so it names none. */
+export function roleUrl(path: string, origin: URL) {
+  const accounts = path === '/parent' || path === '/teacher';
+  return new URL(path, accounts ? mobileAccountOrigin(origin) : origin).href;
 }
 
-export async function printRoleAccessGuide(
-  origin: URL,
-  locale: Locale,
-  schoolId?: string,
-) {
+export async function printRoleAccessGuide(origin: URL, locale: Locale) {
   const preview = window.open('', '_blank');
   if (!preview) throw new Error('The print preview window was blocked.');
 
@@ -197,7 +190,6 @@ export async function printRoleAccessGuide(
         <RoleAccessGuide
           origin={origin}
           locale={locale}
-          schoolId={schoolId}
           onPrint={() => preview.print()}
         />,
       ),

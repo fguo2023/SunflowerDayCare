@@ -20,6 +20,7 @@ import {
 import { requestPasswordReset } from './passwordReset';
 import { submitParentApplication } from './parentAccountData';
 import { PhoneInput } from './PhoneInput';
+import { ParentConnectionStatus } from './ParentConnectionStatus';
 import {
   validateParentRegistration,
   type ParentRegistrationErrors,
@@ -251,6 +252,7 @@ export default function EmulatorAccountAccess({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<
     | 'auth-error'
+    | 'auth-network'
     | 'action-error'
     | 'verification-sent'
     | 'not-verified'
@@ -304,8 +306,13 @@ export default function EmulatorAccountAccess({
     setBusy(true);
     try {
       await action();
-    } catch {
-      setFeedback(error);
+    } catch (failure) {
+      const networkError =
+        failure instanceof FirebaseError &&
+        failure.code === 'auth/network-request-failed';
+      setFeedback(
+        error === 'auth-error' && networkError ? 'auth-network' : error,
+      );
     } finally {
       setBusy(false);
     }
@@ -441,9 +448,14 @@ export default function EmulatorAccountAccess({
       {role === 'teacher' && account && !awaitingStaffVerification && (
         <h1 className="visually-hidden">{heading}</h1>
       )}
-      {account === undefined && (
-        <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
-      )}
+      {account === undefined &&
+        (role === 'parent' ? (
+          <ParentConnectionStatus>
+            {t('Checking sign-in…', '正在检查登录状态…')}
+          </ParentConnectionStatus>
+        ) : (
+          <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
+        ))}
       {account === null && !resettingPassword && (
         <section
           className={`panel family-panel account-access-panel${role === 'admin' ? ' admin-login-panel' : ''}`}
@@ -616,6 +628,8 @@ export default function EmulatorAccountAccess({
                   name="email"
                   type="email"
                   autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   maxLength={254}
                   required
                   {...errorAttributes('email')}
@@ -900,6 +914,23 @@ export default function EmulatorAccountAccess({
           </div>
         </section>
       )}
+      {role === 'parent' &&
+        busy &&
+        !registering &&
+        !account &&
+        !resettingPassword && (
+          <ParentConnectionStatus>
+            {t('Signing in…', '正在登录…')}
+          </ParentConnectionStatus>
+        )}
+      {feedback === 'auth-network' && (
+        <p role="alert">
+          {t(
+            'Cannot reach sign-in. Check the Wi-Fi connection and ask the school to check the account service.',
+            '无法连接登录服务。请检查 Wi-Fi 连接，并联系园方确认账号服务是否可用。',
+          )}
+        </p>
+      )}
       {feedback === 'auth-error' && (
         <p role="alert">
           {registering
@@ -908,8 +939,8 @@ export default function EmulatorAccountAccess({
                 '无法创建账号，请检查输入和网络连接；如已注册，请尝试登录。',
               )
             : t(
-                'Could not sign in. Check your credentials and emulator connection.',
-                '无法登录，请检查账号、密码和模拟器连接。',
+                'Could not sign in. Check your login email and password, then try again.',
+                '无法登录，请核对登录邮箱和密码后重试。',
               )}
         </p>
       )}

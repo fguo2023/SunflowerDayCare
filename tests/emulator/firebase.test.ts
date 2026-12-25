@@ -159,12 +159,6 @@ test('seeds the same Auth accounts and Firestore documents on a second run', asy
           role: account.role,
           active: true,
         });
-        const choices = await getDocsFromServer(
-          collection(db, 'users', account.uid, 'adminSchools'),
-        );
-        expect(choices.docs.map((entry) => entry.id)).toEqual(
-          account.role !== 'ADMIN' ? [] : school === sampleSchools[0] ? sampleSchools.map(({ id }) => id) : [school.id],
-        );
         if (account.role === 'PARENT') {
           const grant = await getDocFromServer(
             doc(

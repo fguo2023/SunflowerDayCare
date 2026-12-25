@@ -9,6 +9,7 @@ import {
   cancelStudentLeave,
   createStudentLeave,
   deleteExpiredLeave,
+  deleteLeave,
   leaveRetentionCutoff,
   loadExpiredLeaves,
   type LeaveRange,
@@ -17,6 +18,7 @@ import {
   maxLeaveReasonLength,
   onLeaveDay,
   returnFromLeave,
+  updateLeaveReason,
   watchStudentLeaves,
   type StudentLeave,
 } from './studentLeaves';
@@ -52,6 +54,7 @@ export function StudentLeavePanel({
   studentId,
   leaves,
   onClose,
+  admin = false,
 }: {
   school: DocumentReference;
   actorUid: string;
@@ -62,6 +65,12 @@ export function StudentLeavePanel({
   leaves: StudentLeave[] | 'failed' | undefined;
   /** When set, a Back button leaves the panel. */
   onClose?: () => void;
+  /**
+   * The administrator (owner's request, 2026-12-25): past leave is listed
+   * too, any reason can be corrected, and Delete also removes the parent's
+   * approved request. `leaves` should then reach back a year.
+   */
+  admin?: boolean;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -73,7 +82,13 @@ export function StudentLeavePanel({
   const [endDate, setEndDate] = useState(today);
   const [reason, setReason] = useState('');
   const [status, setStatus] = useState<
-    'saving' | 'saved' | 'failed' | 'cancelled' | 'cancel-failed'
+    | 'saving'
+    | 'saved'
+    | 'failed'
+    | 'cancelled'
+    | 'cancel-failed'
+    | 'deleted'
+    | 'delete-failed'
   >();
   const problem = leaveProblem({ startDate, endDate, reason }, today);
   const nameOf = (studentId: string) =>
@@ -86,6 +101,17 @@ export function StudentLeavePanel({
             leave.endDate >= today &&
             (!selected || leave.studentId === selected),
         )
+      : [];
+  // Newest first: the administrator usually corrects recent leave.
+  const past =
+    admin && leaves instanceof Array
+      ? leaves
+          .filter(
+            (leave) =>
+              leave.endDate < today &&
+              (!selected || leave.studentId === selected),
+          )
+          .reverse()
       : [];
   const durationDays =
     !problem && (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000 + 1;
@@ -114,6 +140,47 @@ export function StudentLeavePanel({
     } catch {
       setStatus('cancel-failed');
     }
+  }
+
+  async function remove(leave: StudentLeave) {
+    try {
+      await deleteLeave(
+        school,
+        actorUid,
+        leave.id,
+        students.find(({ id }) => id === leave.studentId)?.name,
+      );
+      setStatus('deleted');
+    } catch {
+      setStatus('delete-failed');
+    }
+  }
+
+  function adminActions(leave: StudentLeave) {
+    return (
+      <>
+        <LeaveReasonEdit
+          reason={leave.reason}
+          onSave={(reason) => updateLeaveReason(school, leave.id, reason)}
+        />
+        <AttendanceConfirmationAction
+          className="secondary-button"
+          label={t(
+            `Delete leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
+            `删除 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
+          )}
+          question={t('Delete this leave?', '删除这次请假？')}
+          instruction={t(
+            'Its days count as absences again where the child did not come, and the parent’s leave request for it is deleted too. This is recorded in the activity log.',
+            '删除后，孩子没来的日子重新算作缺席，家长端对应的请假消息也会一并删除，并记入操作记录。',
+          )}
+          confirmLabel={t('Delete leave', '删除请假')}
+          onConfirm={() => void remove(leave)}
+        >
+          {t('Delete', '删除')}
+        </AttendanceConfirmationAction>
+      </>
+    );
   }
 
   return (
@@ -265,6 +332,17 @@ export function StudentLeavePanel({
             )}
           </p>
         )}
+        {status === 'deleted' && (
+          <p role="status">{t('Leave deleted.', '请假已删除。')}</p>
+        )}
+        {status === 'delete-failed' && (
+          <p role="alert">
+            {t(
+              'Could not delete the leave. Please try again.',
+              '无法删除请假，请重试。',
+            )}
+          </p>
+        )}
       </form>
       <section aria-labelledby={`${id}-list`} className="student-leave-list">
         <h4 id={`${id}-list`}>
@@ -305,32 +383,133 @@ export function StudentLeavePanel({
                     }
                   />
                 )}
-                <AttendanceConfirmationAction
-                  className="secondary-button"
-                  label={t(
-                    `Cancel leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
-                    `取消 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
-                  )}
-                  question={t('Cancel this entire leave?', '取消整次请假？')}
-                  instruction={
-                    leave.startDate < today
-                      ? t(
-                          'This removes past days too. For an early return, use Early return to keep them.',
-                          '取消会一并移除过去的请假日期。提前返园请改选「提前返园」，保留之前的假期。',
-                        )
-                      : undefined
-                  }
-                  confirmLabel={t('Cancel leave', '取消请假')}
-                  onConfirm={() => void cancel(leave.id)}
-                >
-                  {t('Cancel leave', '取消请假')}
-                </AttendanceConfirmationAction>
+                {admin ? (
+                  adminActions(leave)
+                ) : (
+                  <AttendanceConfirmationAction
+                    className="secondary-button"
+                    label={t(
+                      `Cancel leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
+                      `取消 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
+                    )}
+                    question={t('Cancel this entire leave?', '取消整次请假？')}
+                    instruction={
+                      leave.startDate < today
+                        ? t(
+                            'This removes past days too. For an early return, use Early return to keep them.',
+                            '取消会一并移除过去的请假日期。提前返园请改选「提前返园」，保留之前的假期。',
+                          )
+                        : undefined
+                    }
+                    confirmLabel={t('Cancel leave', '取消请假')}
+                    onConfirm={() => void cancel(leave.id)}
+                  >
+                    {t('Cancel leave', '取消请假')}
+                  </AttendanceConfirmationAction>
+                )}
               </li>
             ))}
           </ul>
         )}
       </section>
+      {admin && (
+        <section
+          aria-labelledby={`${id}-past`}
+          className="student-leave-list student-leave-past"
+        >
+          <h4 id={`${id}-past`}>{t('Past leave', '过去的请假')}</h4>
+          {leaves instanceof Array &&
+            (past.length === 0 ? (
+              <p className="pickup-status">{t('None', '暂无')}</p>
+            ) : (
+              <ul>
+                {past.map((leave) => (
+                  <li key={leave.id}>
+                    <div>
+                      {!selected && <strong>{nameOf(leave.studentId)}</strong>}
+                      <span>{formatRange(leave)}</span>
+                      {leave.reason && (
+                        <span className="student-leave-reason">
+                          {leave.reason}
+                        </span>
+                      )}
+                    </div>
+                    {adminActions(leave)}
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </section>
+      )}
     </div>
+  );
+}
+
+/** The administrator corrects a leave's reason in place. */
+function LeaveReasonEdit({
+  reason,
+  onSave,
+}: {
+  reason: string;
+  onSave: (reason: string) => Promise<void>;
+}) {
+  const { t } = useLocale();
+  const [draft, setDraft] = useState<string>();
+  const [state, setState] = useState<'saving' | 'failed'>();
+  if (draft === undefined)
+    return (
+      <button
+        className="secondary-button"
+        type="button"
+        onClick={() => {
+          setDraft(reason);
+          setState(undefined);
+        }}
+      >
+        {t('Edit reason', '修改原因')}
+      </button>
+    );
+  return (
+    <form
+      className="leave-reason-edit"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setState('saving');
+        try {
+          await onSave(draft);
+          setDraft(undefined);
+          setState(undefined);
+        } catch {
+          setState('failed');
+        }
+      }}
+    >
+      <input
+        value={draft}
+        maxLength={maxLeaveReasonLength}
+        aria-label={t('Reason', '请假原因')}
+        disabled={state === 'saving'}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+      />
+      <button
+        className="primary-button"
+        type="submit"
+        disabled={state === 'saving'}
+      >
+        {t('Save', '保存')}
+      </button>
+      <button
+        className="secondary-button"
+        type="button"
+        disabled={state === 'saving'}
+        onClick={() => setDraft(undefined)}
+      >
+        {t('Cancel', '取消')}
+      </button>
+      {state === 'failed' && (
+        <p role="alert">{t('Not saved. Try again.', '未保存，请重试。')}</p>
+      )}
+    </form>
   );
 }
 

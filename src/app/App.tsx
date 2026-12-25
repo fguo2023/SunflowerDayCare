@@ -3,7 +3,6 @@ import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router';
 import { AdminDirectory } from '../features/admin/AdminDirectory';
 import {
   AdminNavigation,
-  AdminSchoolSelector,
   AdminToolBack,
   AdminTools,
 } from '../features/admin/AdminNavigation';
@@ -830,20 +829,6 @@ function DemoApp({
                         onChange={(tool) =>
                           setAdminTab(adminTool === tool ? 'pickup' : tool)
                         }
-                      />
-                      <AdminSchoolSelector
-                        schools={[
-                          {
-                            id: 'demo-school',
-                            name: t(
-                              'Sample Sunflower School',
-                              '向日葵示例园所',
-                            ),
-                          },
-                        ]}
-                        selected="demo-school"
-                        onChange={() => setAdminTab('pickup')}
-                        allowAdd={false}
                       />
                       {adminTool && (
                         <AdminToolBack

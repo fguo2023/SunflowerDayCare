@@ -100,7 +100,8 @@ export async function loadPeriodSummary(
   const plan = createAttendancePlan(calendar, programs, enrollments, from);
   const summaries = summarizePeriod({
     startDate: year.startDate,
-    endDate: year.endDate,
+    // Days after today are not counted yet, so booked leave is not either.
+    endDate: year.endDate < today ? year.endDate : today,
     months,
     records,
     students: students.map((student) => ({ ...student, classroom: '' })),

@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDocs,
   getDocsFromServer,
   onSnapshot,
   query,
@@ -34,6 +35,13 @@ export const maxLeaveReasonLength = 200;
 export const leavePastDays = 60;
 export const leaveFutureDays = 365;
 /**
+ * Parents' leave requests (owner's decision, 2026-12-25). Test version: from
+ * 30 days back to a year ahead. Before launch this becomes today to 30 days
+ * ahead, here and in firestore.rules (see docs/DECISIONS.md).
+ */
+export const leaveRequestPastDays = 30;
+export const leaveRequestFutureDays = 365;
+/**
  * The owner's retention policy: leave is kept for a year after its last
  * day; then an administrator deletes it by hand. The rules check the same.
  */
@@ -63,16 +71,25 @@ export function leaveWindow(today: string) {
   };
 }
 
+/** The days a parent may ask leave for. */
+export function leaveRequestWindow(today: string) {
+  return {
+    earliest: shiftDay(today, -leaveRequestPastDays),
+    latest: shiftDay(today, leaveRequestFutureDays),
+  };
+}
+
 export type LeaveProblem = 'dates' | 'order' | 'range' | 'reason';
 
 export function leaveProblem(
   draft: { startDate: string; endDate: string; reason: string },
   today: string,
+  window = leaveWindow(today),
 ): LeaveProblem | undefined {
   if (!dayPattern.test(draft.startDate) || !dayPattern.test(draft.endDate))
     return 'dates';
   if (draft.startDate > draft.endDate) return 'order';
-  const { earliest, latest } = leaveWindow(today);
+  const { earliest, latest } = window;
   if (draft.startDate < earliest || draft.endDate > latest) return 'range';
   if (draft.reason.trim().length > maxLeaveReasonLength) return 'reason';
   return undefined;
@@ -179,6 +196,38 @@ export function watchDisplayLeaves(
     fromDay,
     parseRange,
     onLeaves,
+    onError,
+  );
+}
+
+/**
+ * A linked parent: whether one child is on leave on `day`, from the dated
+ * mirror (no reason). Only that child's leave is asked for, as the rules
+ * require. Cached snapshots are skipped, so the answer is the server's.
+ */
+export function watchChildOnLeave(
+  school: DocumentReference,
+  studentId: string,
+  day: string,
+  onLeave: (onLeave: boolean) => void,
+  onError: () => void,
+) {
+  return onSnapshot(
+    query(
+      collection(school, 'displayLeaves'),
+      where('studentId', '==', studentId),
+    ),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
+        return;
+      onLeave(
+        snapshot.docs.some((entry) => {
+          const leave = parseRange(entry.id, entry.data());
+          return leave !== undefined && onLeaveDay(leave, day);
+        }),
+      );
+    },
     onError,
   );
 }
@@ -298,6 +347,46 @@ export async function returnFromLeave(
         transaction.update(mirror, { endDate });
       }
     }
+  });
+}
+
+/**
+ * Administrator only (owner's request, 2026-12-25): deletes any leave still
+ * kept, past ones included, with its display copy and the parent's approved
+ * request that created it, so the parent page and the teachers' lists drop
+ * it at once. One activity entry names its dates and student. Never queued
+ * offline. Deleting past leave turns those days back into absences.
+ */
+export async function deleteLeave(
+  school: DocumentReference,
+  actorUid: string,
+  leaveId: string,
+  studentName?: string,
+) {
+  const leaveRef = doc(school, 'studentLeaves', leaveId);
+  // A transaction cannot query, so the linked requests are found first and
+  // read again inside it.
+  const linked = await getDocs(
+    query(collection(school, 'leaveRequests'), where('leaveId', '==', leaveId)),
+  );
+  await runTransaction(school.firestore, async (transaction) => {
+    const data = (await transaction.get(leaveRef)).data();
+    const leave = data && parseRange(leaveId, data);
+    if (!leave) throw new Error('The leave is missing.');
+    const requests = await Promise.all(
+      linked.docs.map(({ ref }) => transaction.get(ref)),
+    );
+    transaction.delete(leaveRef);
+    transaction.delete(doc(school, 'displayLeaves', leaveId));
+    for (const request of requests)
+      if (request.data()?.leaveId === leaveId) transaction.delete(request.ref);
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'student-leave-deleted',
+      subjectId: leaveId,
+      name: `${leave.startDate} – ${leave.endDate}`,
+      relatedId: leave.studentId,
+      ...(studentName ? { relatedName: studentName } : {}),
+    });
   });
 }
 

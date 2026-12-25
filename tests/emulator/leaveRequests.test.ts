@@ -27,8 +27,11 @@ import {
   withdrawLeaveRequest,
 } from '../../src/features/attendance/leaveRequests';
 import {
+  deleteLeave,
+  leaveRequestWindow,
   leaveRetentionCutoff,
   leaveWindow,
+  updateLeaveReason,
 } from '../../src/features/attendance/studentLeaves';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 import { writeManagementActivity } from '../../src/features/admin/managementActivity';
@@ -331,4 +334,102 @@ test('answered requests are kept a year, then an administrator deletes them with
   expect(
     (await getDoc(doc(admin, 'leaveRequests', 'old-answered'))).exists(),
   ).toBe(false);
+});
+
+function shiftDay(day: string, days: number) {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+test('parents ask for leave from 30 days back (test version)', async () => {
+  const parent = schoolFor('PARENT');
+  const window = leaveRequestWindow(today);
+  expect(window.earliest).toBe(shiftDay(today, -30));
+  const raw = (startDate: string) =>
+    setDoc(doc(collection(parent, 'leaveRequests')), {
+      ...request,
+      startDate,
+      endDate: startDate,
+      parentUid: 'PARENT',
+      status: 'pending',
+      createdAt: serverTimestamp(),
+    });
+  await assertSucceeds(raw(shiftDay(today, -30)));
+  await assertFails(raw(shiftDay(today, -31)));
+});
+
+test('the administrator deletes past leave with the parent request, and corrects any reason', async () => {
+  const start = shiftDay(today, -10);
+  const end = shiftDay(today, -8);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const batch = writeBatch(context.firestore());
+    batch.set(doc(school, 'studentLeaves', 'past'), {
+      studentId: 'kid-a',
+      startDate: start,
+      endDate: end,
+      reason: 'Fever',
+      createdBy: 'ADMIN',
+      createdAt: serverTimestamp(),
+    });
+    batch.set(doc(school, 'displayLeaves', 'past'), {
+      studentId: 'kid-a',
+      startDate: start,
+      endDate: end,
+    });
+    batch.set(doc(school, 'leaveRequests', 'asked'), {
+      ...request,
+      startDate: start,
+      endDate: end,
+      parentUid: 'PARENT',
+      status: 'approved',
+      createdAt: serverTimestamp(),
+      decidedBy: 'ADMIN',
+      decidedAt: serverTimestamp(),
+      reply: '',
+      leaveId: 'past',
+    });
+    await batch.commit();
+  });
+  const admin = schoolFor('ADMIN');
+  const teacher = schoolFor('TEACHER');
+  // Teachers keep to current leave; the administrator corrects past ones.
+  await assertFails(updateLeaveReason(teacher, 'past', 'Cold'));
+  await assertSucceeds(updateLeaveReason(admin, 'past', 'Cold'));
+  await assertFails(
+    updateDoc(doc(admin, 'studentLeaves', 'past'), { endDate: start }),
+  );
+  // The request cannot go on its own while its leave stays.
+  await assertFails(deleteDoc(doc(admin, 'leaveRequests', 'asked')));
+  await assertFails(deleteLeave(teacher, 'TEACHER', 'past'));
+  // Without an activity entry the administrator cannot delete it either.
+  await assertFails(
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.delete(doc(admin, 'studentLeaves', 'past'));
+      transaction.delete(doc(admin, 'displayLeaves', 'past'));
+    }),
+  );
+  await assertSucceeds(deleteLeave(admin, 'ADMIN', 'past', 'Sample kid-a'));
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    for (const path of [
+      ['studentLeaves', 'past'],
+      ['displayLeaves', 'past'],
+      ['leaveRequests', 'asked'],
+    ])
+      expect(
+        (await getDoc(doc(school, path[0], path[1]))).exists(),
+        path.join('/'),
+      ).toBe(false);
+  });
+  // The parent's own list no longer has it.
+  const own = await getDocs(
+    query(
+      collection(schoolFor('PARENT'), 'leaveRequests'),
+      where('parentUid', '==', 'PARENT'),
+    ),
+  );
+  expect(own.size).toBe(0);
 });

@@ -18,66 +18,12 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(request.auth.uid)).data.authorized == true;
     }
 
+    // One school with one administrator (owner's decision, 2026-12-25): no
+    // rule adds or deletes a school, and no account becomes an administrator
+    // through the app. The administrator is provisioned outside it.
     function schoolAdmin(schoolId) {
       return request.auth != null && request.auth.token.email_verified == true
         && activeSchool(schoolId) && hasRole(schoolId, 'ADMIN');
-    }
-
-    // One school with one administrator for now (owner's decision,
-    // 2026-12-24). Adding schools and inviting or handing over to other
-    // administrators are designed and kept below, but turned off until the
-    // multi-school plan (tasks/13-future-multi-school.md) is taken up.
-    function multiSchoolEnabled() {
-      return false;
-    }
-
-    function schoolOwner(schoolId) {
-      return schoolAdmin(schoolId)
-        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('ownerUid', '') == request.auth.uid;
-    }
-
-    function verifiedInviteEmail(email) {
-      return request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email is string
-        && request.auth.token.email.lower() == email;
-    }
-
-    function currentAdminInvite(schoolId, invite) {
-      let school = get(/databases/$(database)/documents/schools/$(schoolId)).data;
-      return school.active == true && invite.status == 'pending'
-        && invite.invitedBy == school.ownerUid
-        && invite.createdAt > school.get('ownerSince', timestamp.date(1970, 1, 1))
-        && request.time < invite.createdAt + duration.value(7, 'd')
-        && verifiedInviteEmail(invite.email)
-        && request.auth.uid != invite.invitedBy
-        && (invite.kind == 'join' || invite.targetUid == request.auth.uid);
-    }
-
-    // Both sides of the same write must reference each other. A previously
-    // accepted invitation cannot be replayed, even after deactivation.
-    function acceptsInvitation(schoolId, id, kind) {
-      let path = /databases/$(database)/documents/schools/$(schoolId)/adminInvites/$(id);
-      let invite = get(path).data;
-      let result = getAfter(path).data;
-      return invite.kind == kind && currentAdminInvite(schoolId, invite)
-        && result.status == 'accepted' && result.resolvedBy == request.auth.uid
-        && result.resolvedAt == request.time;
-    }
-
-    function joinsAdministration(schoolId, uid, member) {
-      return accountOwner(uid) && member.role == 'ADMIN' && member.active == true
-        && member.adminEmail == request.auth.token.email.lower()
-        && member.joinedAt == request.time
-        && acceptsInvitation(schoolId, member.inviteId, 'join');
-    }
-
-    function receivesSchool(schoolId) {
-      let after = request.resource.data;
-      return schoolAdmin(schoolId)
-        && after.diff(resource.data).affectedKeys().hasOnly(['ownerUid', 'ownerSince', 'handoverId'])
-        && after.ownerUid == request.auth.uid && after.ownerUid != resource.data.ownerUid
-        && after.ownerSince == request.time
-        && acceptsInvitation(schoolId, after.handoverId, 'transfer');
     }
 
     function schoolDisplay(schoolId) {
@@ -541,54 +487,6 @@ service cloud.firestore {
         && validProfile(request.resource.data);
     }
 
-    // Adding a school (owner-approved exception to "no self-assigned roles",
-    // 2026-12-20): only an active administrator of an existing school may
-    // open another one, becoming its first administrator. Each account may
-    // open at most 10 schools; the count only goes up.
-    match /schoolCreationCounts/{uid} {
-      allow get: if accountOwner(uid);
-      allow create: if accountOwner(uid)
-        && request.resource.data.keys().hasOnly(['count'])
-        && request.resource.data.count == 1;
-      allow update: if accountOwner(uid)
-        && request.resource.data.keys().hasOnly(['count'])
-        && request.resource.data.count == resource.data.count + 1
-        && request.resource.data.count <= 10;
-    }
-
-    function schoolCountRaisedAfter() {
-      let path = /databases/$(database)/documents/schoolCreationCounts/$(request.auth.uid);
-      let before = exists(path) ? get(path).data.count : 0;
-      return getAfter(path).data.count == before + 1;
-    }
-
-    // The schools an administrator can choose; only the account reads its
-    // list. An entry may be added only while the account is an active
-    // administrator of that school, and removed at any time.
-    match /users/{uid}/adminSchools/{schoolId} {
-      allow get, list: if accountOwner(uid);
-      allow create: if accountOwner(uid)
-        && request.resource.data.keys().size() == 0
-        && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)).data.role == 'ADMIN'
-        && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)).data.active == true;
-      allow delete: if accountOwner(uid);
-    }
-
-    // Deleting a school: an administrator first closes it (active false,
-    // deleting true), which ends everyone else's access at once. Then only
-    // that school's active administrators may read and delete what is left,
-    // document by document, the school document last.
-    function schoolBeingDeleted(schoolId) {
-      return request.auth != null && request.auth.token.email_verified == true
-        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('deleting', false) == true
-        && get(/databases/$(database)/documents/schools/$(schoolId)).data.ownerUid == request.auth.uid
-        && hasRole(schoolId, 'ADMIN');
-    }
-
-    match /schools/{schoolId}/{path=**} {
-      allow get, list, delete: if schoolBeingDeleted(schoolId);
-    }
-
     // New-term clearing (owner's decision, 2026-12-24): from the opening
     // day on, after exporting, the administrator moves resetBefore to that
     // day (validated on the school document). Then only the administrator
@@ -842,34 +740,6 @@ service cloud.firestore {
     match /schools/{schoolId} {
       allow get: if schoolAdmin(schoolId) || schoolTeacher(schoolId) || (request.auth != null
         && resource.data.active == true && approvedParent(schoolId));
-      allow get, delete: if schoolBeingDeleted(schoolId);
-      // A new school: its creator must already administer another active
-      // school, and becomes this school's administrator in the same write.
-      allow create: if request.auth != null && request.auth.token.email_verified == true
-        && multiSchoolEnabled()
-        && schoolId.matches('^school-[a-z0-9]{12}$')
-        && request.resource.data.keys().hasOnly(['name', 'timezone', 'active', 'parentEnrollmentOpen', 'createdBy', 'ownerUid', 'createdAt', 'createdFrom'])
-        && request.resource.data.keys().hasAll(['name', 'timezone', 'active', 'parentEnrollmentOpen', 'createdBy', 'ownerUid', 'createdAt', 'createdFrom'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 60
-        && request.resource.data.name.matches('(?s)\\S(.*\\S)?')
-        && request.resource.data.timezone == 'America/Los_Angeles'
-        && request.resource.data.active == true
-        && request.resource.data.parentEnrollmentOpen == true
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.createdFrom is string
-        && request.resource.data.createdFrom != schoolId
-        && schoolOwner(request.resource.data.createdFrom)
-        && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.role == 'ADMIN'
-        && schoolCountRaisedAfter();
-      allow update: if receivesSchool(schoolId);
-      // Only the owner can close the school or resume its deletion.
-      allow update: if schoolOwner(schoolId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'deleting'])
-        && request.resource.data.active == false
-        && request.resource.data.deleting == true;
       // A term (owner's decisions, 2026-12-24): the school's administrator
       // sets its opening day, from a year ago to 400 days ahead and not
       // before an earlier clearing, and its end day, after the opening day
@@ -1107,70 +977,8 @@ service cloud.firestore {
         );
       }
 
-      match /adminInvites/{inviteId} {
-        function validRecipient(data) {
-          let target = get(/databases/$(database)/documents/schools/$(schoolId)/members/$(data.targetUid)).data;
-          return data.targetUid != request.auth.uid && target.role == 'ADMIN'
-            && target.active == true && target.adminEmail == data.email;
-        }
-        function applied() {
-          let member = getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data;
-          let school = getAfter(/databases/$(database)/documents/schools/$(schoolId)).data;
-          return currentAdminInvite(schoolId, resource.data)
-            && member.role == 'ADMIN' && member.active == true
-            && (resource.data.kind == 'join'
-              ? member.inviteId == inviteId && member.joinedAt == request.time
-              : school.ownerUid == request.auth.uid && school.handoverId == inviteId
-                && school.ownerSince == request.time
-                && member.get('joinedAt', resource.data.createdAt) <= resource.data.createdAt);
-        }
-        allow list: if schoolOwner(schoolId);
-        allow get: if schoolOwner(schoolId) || currentAdminInvite(schoolId, resource.data);
-        allow create: if multiSchoolEnabled() && schoolOwner(schoolId)
-          && inviteId.matches('^[a-zA-Z0-9]{20}$')
-          && request.resource.data.keys().hasOnly(['status','email','kind','targetUid','invitedBy','createdAt','schoolName'])
-          && request.resource.data.status == 'pending'
-          && request.resource.data.invitedBy == request.auth.uid
-          && request.resource.data.createdAt == request.time
-          && request.resource.data.schoolName == get(/databases/$(database)/documents/schools/$(schoolId)).data.name
-          && request.resource.data.email is string
-          && request.resource.data.email.size() <= 254
-          && request.resource.data.email.matches('^[^@/\\s]+@[^@/\\s]+$')
-          && request.resource.data.email == request.resource.data.email.lower()
-          && ((request.resource.data.kind == 'join' && request.resource.data.targetUid == '')
-            || (request.resource.data.kind == 'transfer' && validRecipient(request.resource.data)));
-        allow update: if resource.data.status == 'pending'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolvedBy'])
-          && request.resource.data.resolvedBy == request.auth.uid
-          && request.resource.data.resolvedAt == request.time
-          && ((request.resource.data.status == 'revoked' && schoolOwner(schoolId))
-            || (request.resource.data.status == 'accepted' && applied()));
-      }
-
       match /members/{uid} {
-        allow list: if schoolOwner(schoolId) && resource.data.role == 'ADMIN';
-        allow create: if request.resource.data.keys().hasOnly(['role','active','adminEmail','joinedAt','inviteId'])
-          && joinsAdministration(schoolId, uid, request.resource.data);
-        allow update: if resource.data.role == 'ADMIN' && resource.data.active == false
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','adminEmail','joinedAt','inviteId'])
-          && get(/databases/$(database)/documents/schools/$(schoolId)/adminInvites/$(request.resource.data.inviteId)).data.createdAt > resource.data.disabledAt
-          && joinsAdministration(schoolId, uid, request.resource.data);
-        allow update: if schoolOwner(schoolId) && uid != request.auth.uid
-          && resource.data.role == 'ADMIN' && resource.data.active == true
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','disabledBy','disabledAt'])
-          && request.resource.data.active == false
-          && request.resource.data.disabledBy == request.auth.uid
-          && request.resource.data.disabledAt == request.time;
         allow get: if schoolAdmin(schoolId) || (accountOwner(uid) && activeSchool(schoolId));
-        // The creator of a new school becomes its administrator, only in the
-        // write that creates the school.
-        allow create: if accountOwner(uid)
-          && !exists(/databases/$(database)/documents/schools/$(schoolId))
-          && getAfter(/databases/$(database)/documents/schools/$(schoolId)).data.createdBy == uid
-          && request.resource.data.keys().hasOnly(['role', 'active', 'adminEmail'])
-          && (!('adminEmail' in request.resource.data) || verifiedInviteEmail(request.resource.data.adminEmail))
-          && request.resource.data.role == 'ADMIN'
-          && request.resource.data.active == true;
         allow create: if schoolAdmin(schoolId) && applicant(schoolId, uid)
           && request.resource.data.keys().hasOnly(['role', 'active', 'displayName'])
           && request.resource.data.role == 'PARENT'
@@ -1818,20 +1626,26 @@ service cloud.firestore {
             };
         }
 
+        // The administrator corrects the reason of any leave still kept,
+        // past ones included (owner's request, 2026-12-25).
+        allow update: if schoolAdmin(schoolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() <= 200;
         allow update: if schoolStaff(schoolId)
           && resource.data.endDate >= schoolDate(schoolLocalTimeAt(request.time))
           && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
               && request.resource.data.reason is string
               && request.resource.data.reason.size() <= 200)
             || earlierReturn());
-        // Staff may cancel leave that has not ended. Ended leave is kept for
-        // a year after its last day (owner's policy, 2026-12-20); after that
-        // an administrator deletes it by hand, each with an activity entry.
+        // Staff may cancel leave that has not ended. The administrator may
+        // delete any leave, past ones included (owner's request, 2026-12-25),
+        // each with an activity entry. Ended leave is otherwise kept for a
+        // year after its last day (owner's policy, 2026-12-20).
         allow delete: if !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/displayLeaves/$(leaveId))
           && ((schoolStaff(schoolId)
               && resource.data.endDate >= schoolDate(schoolLocalTimeAt(request.time)))
             || (schoolAdmin(schoolId)
-              && resource.data.endDate <= leaveRetentionCutoff()
               && recordsManagementActivity(schoolId, ['student-leave-deleted'], leaveId)));
       }
 
@@ -1867,7 +1681,9 @@ service cloud.firestore {
           && requestDay(request.resource.data.startDate)
           && requestDay(request.resource.data.endDate)
           && request.resource.data.startDate <= request.resource.data.endDate
-          && request.resource.data.startDate >= schoolDate(schoolLocalTimeAt(request.time) - duration.value(60, 'd'))
+          // Test version: 30 days back to a year ahead. Before launch: today
+          // to 30 days ahead (owner's decision, 2026-12-25).
+          && request.resource.data.startDate >= schoolDate(schoolLocalTimeAt(request.time) - duration.value(30, 'd'))
           && request.resource.data.endDate <= schoolDate(schoolLocalTimeAt(request.time) + duration.value(365, 'd'))
           && request.resource.data.reason is string
           && request.resource.data.reason.size() <= 200;
@@ -1887,6 +1703,13 @@ service cloud.firestore {
               && getAfter(leavePath(request.resource.data.leaveId)).data.startDate == resource.data.startDate
               && getAfter(leavePath(request.resource.data.leaveId)).data.endDate == resource.data.endDate
               && getAfter(leavePath(request.resource.data.leaveId)).data.reason == resource.data.reason));
+        // When the administrator deletes an approved leave, its request goes
+        // in the same write, so the parent no longer sees it.
+        allow delete: if schoolAdmin(schoolId)
+          && resource.data.status == 'approved'
+          && resource.data.leaveId is string
+          && exists(leavePath(resource.data.leaveId))
+          && !existsAfter(leavePath(resource.data.leaveId));
         allow delete: if (accountOwner(resource.data.parentUid)
             && resource.data.status == 'pending')
           || (schoolAdmin(schoolId)
@@ -1897,6 +1720,12 @@ service cloud.firestore {
 
       match /displayLeaves/{leaveId} {
         allow get, list: if schoolStaff(schoolId) || schoolDisplay(schoolId);
+        // A linked parent sees the dates of their own child's leave, never the
+        // reason, so the parent page can pause pickup on a leave day (owner's
+        // request, 2026-12-25). Queries must ask for one child by studentId.
+        allow get, list: if request.auth != null && activeSchool(schoolId)
+          && approvedParent(schoolId)
+          && hasGuardianGrant(schoolId, resource.data.studentId);
         // Only the matching staff record can authorize shortening this mirror.
         allow update: if schoolStaff(schoolId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endDate'])

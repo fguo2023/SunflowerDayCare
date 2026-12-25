@@ -5,7 +5,9 @@ import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
 import {
   AdminLeaveRequests,
+  filterLeaveRequests,
   pendingLeaveRequestCount,
+  requestMonths,
 } from '../../src/features/attendance/AdminLeaveRequests';
 import type { LeaveRequest } from '../../src/features/attendance/leaveRequests';
 
@@ -38,6 +40,7 @@ const render = (requests: LeaveRequest[] | 'failed' | undefined) =>
         adminUid="admin"
         today="2026-12-24"
         requests={requests}
+        students={[{ id: 'sample-a', name: 'Sample A' }]}
         studentName={(id) => (id === 'sample-a' ? 'Sample A' : id)}
         parentName={(uid) => (uid === 'parent-a' ? 'Parent A' : uid)}
       />
@@ -80,4 +83,35 @@ test('the navigation count is only pending requests', () => {
       request('c', 'approved'),
     ]),
   ).toBe(2);
+});
+
+test('month and student filters narrow the list; a request across months shows in both', () => {
+  expect(
+    requestMonths({ startDate: '2026-12-30', endDate: '2027-01-02' }),
+  ).toEqual(['2026-12', '2027-01']);
+  const requests = [
+    request('dec', 'pending'),
+    request('jan', 'approved', {
+      startDate: '2027-01-05',
+      endDate: '2027-01-05',
+    }),
+    request('span', 'pending', {
+      studentId: 'sample-b',
+      startDate: '2026-12-31',
+      endDate: '2027-01-01',
+    }),
+  ];
+  const ids = (month: string, student: string) =>
+    filterLeaveRequests(requests, month, student).map(({ id }) => id);
+  expect(ids('', '')).toEqual(['dec', 'jan', 'span']);
+  expect(ids('2027-01', '')).toEqual(['jan', 'span']);
+  expect(ids('2026-12', 'sample-a')).toEqual(['dec']);
+  expect(ids('', 'sample-b')).toEqual(['span']);
+
+  const markup = render(requests);
+  expect(markup).toContain('全部月份');
+  expect(markup).toContain('<option value="2027-01">2027-01</option>');
+  expect(markup).toContain('<option value="2026-12">2026-12</option>');
+  expect(markup).toContain('全部学员');
+  expect(markup).toContain('已处理（1）');
 });

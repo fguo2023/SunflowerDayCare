@@ -1438,15 +1438,11 @@ test('admin preview separates pickup, attendance and management into navigable v
       (match) => match[1],
     ),
   ).toEqual(['Print role links', 'Guide']);
-  expect(admin).toContain(
-    '<option value="demo-school" selected="">Sample Sunflower School</option>',
-  );
+  // One school: no school selector between the tools and the views.
+  expect(admin).not.toContain('admin-school-select');
   expect(admin.indexOf('class="admin-tools"')).toBeLessThan(
-    admin.indexOf('class="family-field admin-school-select"'),
+    admin.indexOf('class="admin-views"'),
   );
-  expect(
-    admin.indexOf('class="family-field admin-school-select"'),
-  ).toBeLessThan(admin.indexOf('class="admin-views"'));
   expect(admin).toMatch(/aria-pressed="true"[^>]*>Pickup<\/button>/);
   expect(admin).toMatch(/aria-pressed="false"[^>]*>Attendance<\/button>/);
   expect(admin).toContain('>Directory</button>');

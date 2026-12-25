@@ -422,7 +422,8 @@ h4 {
   min-width: 0;
 }
 
-.closing-reminder {
+.closing-reminder,
+.leave-pickup-notice {
   padding: 0.6rem;
   border: 1px solid var(--border-warm);
   border-radius: 0.65rem;
@@ -2528,6 +2529,11 @@ button.history-day-chip:disabled {
   background: var(--attendance-plan-holiday);
 }
 
+/* Leave: the same calm teal as On leave elsewhere. */
+.attendance-bar-kind[data-kind='leave'] .attendance-bar-track span {
+  background: #2f7f78;
+}
+
 @container attendance-chart (min-width: 25rem) {
   .attendance-bar {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -4242,62 +4248,12 @@ button.teacher-student-action:hover {
   margin: 0;
 }
 
-.admin-school-select {
-  width: min(100%, 30rem);
-}
-
-/* Top level: the school selector. With no school chosen, Add school appears
-   below it; a chosen school brings School settings and the daily pages. */
-.admin-school-bar {
-  display: flex;
-  align-items: end;
-}
-
-.admin-school-bar .admin-school-select {
-  flex: 0 1 28rem;
-}
-
 .admin-school-content:not([hidden]),
 .admin-school-settings:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
-}
-
-.add-school-hours {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem 0.75rem;
-}
-
-/* Keep the confirmation below the school name actions. */
-.delete-school {
-  border-style: dashed;
-}
-
-.delete-school-inline {
-  display: grid;
-  gap: 0.6rem;
-  border: 1px solid var(--border-warm);
-  border-radius: 0.75rem;
-  padding: 0.75rem;
-  min-width: 0;
-}
-
-.delete-school-warning {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.delete-school-confirm {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.delete-school-open {
-  color: #84281f;
-  border-color: #b86b60;
 }
 
 @media (max-width: 41.99rem) {
@@ -4337,15 +4293,6 @@ button.teacher-student-action:hover {
   .admin-header-actions button {
     min-width: 0;
     width: 100%;
-  }
-
-  .admin-school-bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .admin-school-bar .admin-school-select {
-    flex-basis: 100%;
   }
 }
 
@@ -4565,11 +4512,11 @@ button.teacher-student-action:hover {
 .leave-request {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
   border: 1px solid #d9ddd8;
   border-inline-start-width: 4px;
   border-radius: 0.65rem;
-  padding: 0.6rem 0.75rem;
+  padding: 0.45rem 0.65rem;
   background: #fff;
   overflow-wrap: anywhere;
 }
@@ -4594,8 +4541,34 @@ button.teacher-student-action:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.3rem 0.6rem;
+  gap: 0.25rem 0.6rem;
+}
+
+.leave-request-head .leave-request-status {
+  margin-inline-start: auto;
+}
+
+.leave-request-meta {
+  font-size: var(--text-small);
+}
+
+/* Month and student filters above the requests. */
+.leave-request-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+}
+
+.leave-request-filters .family-field {
+  width: min(100%, 12rem);
+}
+
+.leave-request-student-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .leave-request-status {
@@ -4627,7 +4600,38 @@ button.teacher-student-action:hover {
 .leave-request-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.leave-request-actions input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding-block: 0.35rem;
+}
+
+.leave-request-actions button {
+  min-height: 0;
+  padding-block: 0.35rem;
+}
+
+/* The administrator corrects a leave's reason in place. */
+.leave-reason-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex-basis: 100%;
+}
+
+.leave-reason-edit input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.leave-reason-edit p {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .leave-request > .secondary-button,

@@ -104,12 +104,16 @@ const sections: readonly Section[] = [
     ],
     points: [
       [
+        'Use Month and Student above the list to narrow it: Student opens a search by name with Regular and Weekend tags. Requests are kept for the term (until the data is cleared for a new term). Each request is one compact row, so several can be answered in a row.',
+        '列表上方可按「月份」和「学员」筛选：「学员」可搜索姓名，并显示常规班、周末班标签。请假消息按开园日至结束日的周期保存（清除旧数据时一并删除）。每条申请占一行，方便连续审批多条。',
+      ],
+      [
         'Each request shows the child, dates, reason (optional), the parent and when it was sent. Check it with the family, add a reply if you like, then choose Approve or Decline. Approving records the leave at once, exactly as if staff had entered it under Leave; declining changes nothing in attendance. The parent sees Approved or Not approved and your reply.',
         '每条申请显示孩子、日期、原因（选填）、家长和提交时间。与家长核对后，可填写回复（选填），再点「同意」或「不同意」。同意后系统自动登记这次请假，与在「请假」中手动登记相同；不同意不改变出勤。家长端会看到「已同意」或「未同意」以及回复。',
       ],
       [
-        'Only administrators can answer. A parent can withdraw a request only while it is waiting; once answered it cannot be changed. To change approved leave, use Leave in Student roster (edit the reason, end it early or cancel it).',
-        '只有管理员可以审批。家长只能撤回尚未处理的申请；处理后不可更改。已同意的请假如需调整，在「学生名册」的「请假」中修改原因、办理提前返园或取消请假。',
+        'Only administrators can answer. A parent can withdraw a request only while it is waiting; once answered it cannot be changed. To change approved leave, use Leave in Student roster (edit the reason, end it early or delete it). Deleting approved leave also deletes the parent’s request, so it disappears from the parent page; teachers’ lists update at once. Parents can ask for leave from 30 days back to a year ahead (test version; before launch this becomes today to 30 days ahead).',
+        '只有管理员可以审批。家长只能撤回尚未处理的申请；处理后不可更改。已同意的请假如需调整，在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
       ],
       [
         'Requests are sent and answered only when the server confirms them; nothing is queued offline. The reason and reply are visible to administrators and that parent only; the TV never shows them.',
@@ -190,8 +194,8 @@ const sections: readonly Section[] = [
         '在「学员」下拉框选择学员，或点击柱状图、当天名单中的姓名，进入个人月度出勤情况。手机端日历位于个人柱状图上方，宽屏端两者并排，每日签到、签退明细显示在下方。选中学员的姓名作为标签显示。通过下拉框切换其他学员或「全部学员」。个人明细中可点击缺席、请假日期查看当天，或者使用「全部 / 常规 / 周末 / 假期」按钮筛选日期。',
       ],
       [
-        'With All students selected, the Regular / Weekend buttons above the chart switch between the two classes; Regular is shown first. Students enrolled in both appear under Regular. Each bar also shows days attended and absent so far; an absence is a saved day on which the student was expected, did not check in and was not on leave. Under each name, separate bars show days attended on regular days (green), weekend program days (blue) and holidays — closure days or holiday programs — (orange); the weekend and holiday bars appear only when the student attended such a day, and weekend-class students show no regular bar. Each bar reads days attended / days of that kind in the month after excluding recorded pauses without check-ins (regular days are all weekdays except closures and holiday program days; a closure or holiday program on a Saturday or Sunday counts as weekend, and only weekday ones count as holidays), so the weekend class is measured against this month’s weekend program days and the regular class against regular days. Selecting a calendar date returns to All students and shows everyone’s check-in and clock-out that day. PDF reports show the same bars and list each class on its own pages.',
-        '选择「全部学员」时，柱状图上方的「常规班 / 周末班」按钮切换显示的班型，默认常规班；同时报读两班的学员列在常规班。每根柱子同时显示到目前的出勤和缺席天数：缺席指已保存记录的日子里，学员应到、未签到、也没有请假。姓名下方分条显示常规出勤（绿色）、周末出勤（蓝色）和假期出勤（橙色，闭园日或假期班）的天数；周末和假期为 0 天时不显示；周末班学员不显示常规出勤，只显示周末出勤和（有时）假期出勤。每条写成「出勤天数 / 本月该类日子天数（扣除有停用记录且未签到的日期）」：周末班学员按本月全部周末班日计算，常规班学员按本月全部常规日（周一至周五，剔除闭园日和假期班日）计算；闭园日或假期班若在周六、周日，算作周末出勤，只有工作日的才算假期出勤，不混在一起。点击月历日期会回到「全部学员」，显示当天全部学员的签到、签退。PDF 显示相同的分条，两个班型各自分页。',
+        'With All students selected, the Regular / Weekend buttons above the chart switch between the two classes; Regular is shown first. Students enrolled in both appear under Regular. Each bar also shows days attended and absent so far; an absence is a saved day on which the student was expected, did not check in and was not on leave. Under each name, separate bars show days attended on regular days (green), weekend program days (blue) and holidays — closure days or holiday programs — (orange); the weekend and holiday bars appear only when the student attended such a day, and weekend-class students show no regular bar. A separate teal bar shows days on leave that month; it appears only when there are any. Each bar reads days attended / days of that kind in the month after excluding recorded pauses without check-ins (regular days are all weekdays except closures and holiday program days; a closure or holiday program on a Saturday or Sunday counts as weekend, and only weekday ones count as holidays), so the weekend class is measured against this month’s weekend program days and the regular class against regular days. Selecting a calendar date returns to All students and shows everyone’s check-in and clock-out that day. PDF reports show the same bars and list each class on its own pages.',
+        '选择「全部学员」时，柱状图上方的「常规班 / 周末班」按钮切换显示的班型，默认常规班；同时报读两班的学员列在常规班。每根柱子同时显示到目前的出勤和缺席天数：缺席指已保存记录的日子里，学员应到、未签到、也没有请假。姓名下方分条显示常规出勤（绿色）、周末出勤（蓝色）和假期出勤（橙色，闭园日或假期班）的天数；周末和假期为 0 天时不显示；周末班学员不显示常规出勤，只显示周末出勤和（有时）假期出勤。请假天数另用青绿色柱子显示，只算到今天为止的请假日，以后的请假日到了才计入；为 0 时不显示。每条写成「出勤天数 / 本月该类日子天数（扣除有停用记录且未签到的日期）」：周末班学员按本月全部周末班日计算，常规班学员按本月全部常规日（周一至周五，剔除闭园日和假期班日）计算；闭园日或假期班若在周六、周日，算作周末出勤，只有工作日的才算假期出勤，不混在一起。点击月历日期会回到「全部学员」，显示当天全部学员的签到、签退。PDF 显示相同的分条，两个班型各自分页。',
       ],
       [
         'Today appears in the report only after it is saved.',
@@ -224,8 +228,8 @@ const sections: readonly Section[] = [
         '学生名册分为两张卡片。「学员管理」中有「新增学生」和操作栏：先选操作（编辑姓名、请假、更改班型、停用、毕业、恢复），再在下方直接显示的学员列表中选择：可输入姓名搜索，用「全部学员」「常规班」「周末班」筛选，每名学员后面显示班型标签。「恢复」只列出停用学员，其余操作只列出当前学员。操作旁的「取消操作」随时退出当前操作。下方「学员列表」按班型和状态列出学员。',
       ],
       [
-        'Leave covers one or more days; the reason is optional and only staff can read it. Students on leave show as On leave, not absent, on the attendance page, the TV and the report. Administrators and teachers can edit the reason or choose Early return for current or upcoming leave. Leave covering the return date ends the previous day. If the return date is the first day, that leave is cancelled. Other trips are kept. Cancel leave removes the entire entry, including past days, and is available through the last day of leave.',
-        '「请假」可跨多天，原因选填且仅工作人员可见。请假学员在出勤页、显示屏和报表上显示为「请假」，不算缺席。管理员和教师可在当前或未来的请假记录上点「提前返园」。覆盖返园日的请假保留至前一天。选请假首日会取消该次请假，其他未覆盖返园日的假期照常保留。「取消请假」会删除整次记录，包括过去的请假日期，最晚可在假期最后一天操作。',
+        'Leave covers one or more days; the reason is optional and only staff can read it. Students on leave show as On leave, not absent, on the attendance page, the TV and the report. Administrators and teachers can edit the reason or choose Early return for current or upcoming leave. Leave covering the return date ends the previous day. If the return date is the first day, that leave is cancelled. Other trips are kept. Cancel leave removes the entire entry, including past days, and is available through the last day of leave. Administrators also see Past leave under Leave in Student roster (a year back) and can edit the reason or delete any leave there; deleting turns the days the child did not come into absences and is recorded in the activity log.',
+        '「请假」可跨多天，原因选填且仅工作人员可见。请假学员在出勤页、显示屏和报表上显示为「请假」，不算缺席。管理员和教师可在当前或未来的请假记录上点「提前返园」。覆盖返园日的请假保留至前一天。选请假首日会取消该次请假，其他未覆盖返园日的假期照常保留。「取消请假」会删除整次记录，包括过去的请假日期，最晚可在假期最后一天操作。管理员在「学生名册」的「请假」中还能看到「过去的请假」（一年内），可修改原因或删除任何请假；删除后孩子没来的日子重新算作缺席，并记入操作记录。',
       ],
       [
         'The attendance list has filters: All, Awaiting clock-in, Checked in, Clocked out and On leave, each with its count (a filter with nobody in it cannot be chosen). A student on leave today shows the leave dates, the reason (or No reason given) and when the leave was recorded, also after a check-in. A student on leave who has not checked in has no Clock in button; select Early return and choose a date from today through the last day of leave. For example, returning on May 10 keeps leave through May 9. Check in separately on arrival. Select Edit reason to correct the reason and Save reason to keep it; it is saved only when the server confirms. Teachers see the same details, without a check-in button, on the leave cards of their attendance view. The TV never shows the reason.',
@@ -310,20 +314,12 @@ const sections: readonly Section[] = [
     title: ['School settings and the TV display', '园所设置与显示屏'],
     points: [
       [
-        'After you save a new school name, the school selector updates automatically.',
-        '保存园所新名称后，「选择园所」会同步更新。',
-      ],
-      [
         'School hours decide when a child who has not arrived shows as absent.',
         '开关园时间决定未到园的学员何时显示为「缺席」。',
       ],
       [
-        'For now the app runs one school with one administrator, so there is no Add school. Choose the school in the selector to open the management navigation, including Attendance and School settings. The Print role links and Guide buttons are beside Sign out in the header; printed links and QR codes open the selected school.',
-        '目前一个应用只管理一个园所、一个管理员，因此没有「添加园所」。在选择框选中园所后，出勤、园所设置等功能会显示在同一组管理导航中。打印各端入口与使用手册按钮位于页首退出登录按钮之前，打印的入口和二维码会打开所选园所。',
-      ],
-      [
-        'Delete school is beside Edit name in School settings. Type the school name to confirm. The school closes at once for everyone, then all of its data is deleted permanently: teachers, students, parent links, attendance, leave, reports and the activity log, including graduate records still within their 10-year retention. It cannot be undone.',
-        '「删除园所」位于园所设置的「编辑名称」旁，须输入园所名称确认。园所会立即对所有人关闭，随后永久删除其全部数据：教师、学员、家长关联、出勤、请假、报表和操作记录，包括仍在 10 年保留期内的毕业学员记录。删除后无法恢复。',
+        'The app runs one school with one administrator. After you sign in, the management navigation, including Attendance and School settings, opens for the school. The Print role links and Guide buttons are beside Sign out in the header.',
+        '一个应用只管理一个园所、一个管理员。登录后直接显示本园的出勤、园所设置等管理导航。打印各端入口与使用手册按钮位于页首退出登录按钮之前。',
       ],
       [
         'New term: under New term in School settings, choose Set the term and enter the opening day (from a year back up to 400 days ahead) and the end day (after the opening day, not before today, at most 400 days later; it defaults to a year after the opening day and can be changed), for example December 28, 2026 to December 28, 2027. The card shows the Current term; Change the current term adjusts it. Closure days and the weekend program follow the term, and saving it also moves the weekend program onto it. From 15 days before the end day, administrators see a reminder with the days left (also after the end day, until a new term is set): export and keep the data, clear the history, then set the new opening day and end day. Its button opens this card; the reminder also has shortcuts to update the student roster and the pending and linked parents. 1. Select Export attendance PDF: one file from the last clearing (or first use) to the end day, with a summary page and a page per student listing each month’s regular days, weekend and holiday program days attended, absences and leave, with the dates; download it, open it and keep it safe. 2. Clear the history before today: the button first asks whether the data has been exported and saved, and clearing starts only after Exported and saved — clear. 3. Choose Set the new opening and end days (the opening day defaults to the old end day, the end day to a year later) and save. If you choose an opening day that has already passed, the card offers to export and clear the data before it. Close export and clearing hides the export and clearing; Open export and clearing, or the reminder, shows it again. Attendance, leave, parent leave requests, day lists, pickup estimates and the activity log dated before the cutoff are deleted permanently. Students, accounts, parent links, teachers, closure days and settings stay, and graduate records keep their 10-year rule. If clearing stops (for example at the daily free-plan limit), the reminder offers Continue clearing.',
@@ -358,6 +354,10 @@ const sections: readonly Section[] = [
       [
         'Does a student on leave need Restore? No. Leave keeps enrollment active. Choose Early return, confirm the return date, then check in on arrival. Use Restore only after deactivation.',
         '请假学员提前返园要点「恢复」吗？请假期间仍在读，点「提前返园」确认返园日期，实际到园后再单独签到。只有停用的学员才需要管理员先「恢复」。',
+      ],
+      [
+        'Can a parent pick up a child who is on leave today? The parent page pauses pickup that day: no estimated arrival time and no I’m here, with a note to ask a teacher to cancel the leave or record an early return. Once staff do, pickup comes back on the parent page at once. This is only a reminder on the page: staff still check every pickup person in person.',
+        '孩子今天请假，家长还能接吗？家长端当天会暂停接送登记：不能设置预计到园时间，也没有「我到了」，并提示请老师取消请假或登记提前返园。工作人员操作后，家长端立即恢复。这只是页面提醒，交接孩子仍须当面核验接领人。',
       ],
       [
         'What if a student travels for two months? Use Leave with the first and last day if the school keeps the place. Deactivate only if enrollment pauses.',

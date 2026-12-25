@@ -70,21 +70,14 @@ export const manualAttendanceResetEnabled =
 
 export const demoEmulatorPassword = 'sunflower-emulator-fixture';
 export const defaultSchoolId = 'school-01';
-const schoolIdPattern = /^school-[a-z0-9]{2,12}$/;
 
 /**
- * The school a page works with, from its link (`?school=`). Role links and
- * QR codes printed for a school carry it; the administrator's school
- * selector sets it. Not private: it only names the school, and the rules
- * still check every read and write.
+ * The one school every page works with (owner's decision, 2026-12-25). Page
+ * addresses carry no school: a `?school=` left in an old link is ignored.
+ * The multi-school plan (tasks/13-future-multi-school.md) would bring the
+ * choice back.
  */
-export function schoolIdFromUrl(): string | undefined {
-  if (typeof window === 'undefined') return undefined;
-  const id = new URLSearchParams(window.location.search).get('school');
-  return id && schoolIdPattern.test(id) ? id : undefined;
-}
-
-export const localSchoolId = schoolIdFromUrl() ?? defaultSchoolId;
+export const localSchoolId = defaultSchoolId;
 
 type EmulatorClient = {
   app: FirebaseApp;

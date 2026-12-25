@@ -2,12 +2,40 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './app/App';
-import { LocaleProvider } from './app/locale';
-import { emulatorPreviewAccess } from './app/previewAccess';
+import { LocaleProvider, useLocale } from './app/locale';
+import { ParentConnectionStatus } from './features/pickup/ParentConnectionStatus';
+import {
+  emulatorPreviewAccess,
+  mobileAccountOrigin,
+} from './app/previewAccess';
 import '@fontsource-variable/nunito';
 import './app/theme.css';
 import './app/app.css';
 import './app/page-templates.css';
+
+function MobileParentAccess({ href }: { href: string }) {
+  const { t } = useLocale();
+  return (
+    <section className="panel family-panel">
+      <h1>{t('Parent sign-in', '家长登录')}</h1>
+      <p>
+        {t(
+          'Open the family page on the same Wi-Fi to sign in.',
+          '请连接园所 Wi-Fi，再打开家长登录页。',
+        )}
+      </p>
+      <a className="primary-button" href={href}>
+        {t('Open parent sign-in', '打开家长登录页')}
+      </a>
+      <p className="pickup-status">
+        {t(
+          'If the page does not open, ask the school to start the LAN account site on port 5176.',
+          '如果打不开，请联系园方确认已启动 5176 端口的局域网账号服务。',
+        )}
+      </p>
+    </section>
+  );
+}
 
 const root = document.getElementById('root');
 const access = emulatorPreviewAccess(
@@ -61,11 +89,26 @@ createRoot(root).render(
             )
           }
           parentAccount={
-            ParentAccount && (
-              <Suspense>
+            ParentAccount ? (
+              <Suspense
+                fallback={
+                  <ParentConnectionStatus>
+                    Sunflower Connect…
+                  </ParentConnectionStatus>
+                }
+              >
                 <ParentAccount />
               </Suspense>
-            )
+            ) : access.display && window.location.port === '5175' ? (
+              <MobileParentAccess
+                href={
+                  new URL(
+                    '/parent',
+                    mobileAccountOrigin(new URL(window.location.origin)),
+                  ).href
+                }
+              />
+            ) : undefined
           }
           previewOrigin={
             import.meta.env.VITE_PREVIEW_ACCESS_ORIGIN || window.location.origin

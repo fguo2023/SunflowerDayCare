@@ -1,11 +1,15 @@
-import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  Timestamp,
+} from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import {
-  defaultSchoolId,
   emulatorBrowser,
   localSchoolId,
-  schoolIdFromUrl,
 } from '../../config/firebaseEmulatorBrowser';
 import { EmulatorAttendance } from '../attendance/EmulatorAttendance';
 import { AttendanceActivity } from '../attendance/AttendanceActivity';
@@ -43,6 +47,7 @@ import {
   useStudentLeaves,
 } from '../attendance/StudentLeavePanel';
 import { useStudentEnrollments } from '../attendance/ProgramDayPanel';
+import { leaveRetentionCutoff } from '../attendance/studentLeaves';
 import { StudentPicker } from './StudentPicker';
 import {
   defaultEnrollment,
@@ -64,7 +69,6 @@ import { AdminManual } from './AdminManual';
 import {
   AdminNavigation,
   AdminToolBack,
-  AdminSchoolSelector,
   AdminTools,
   type AdminTool,
 } from './AdminNavigation';
@@ -87,8 +91,6 @@ import {
 import { emptyCalendar, type SchoolCalendar } from './schoolCalendar';
 import { ClosureDaysSettings, ProgramSettings } from './SchoolCalendarSettings';
 import { SchoolNameSettings } from './SchoolNameSettings';
-import { DeleteSchoolPanel } from './SchoolLifecyclePanels';
-import { loadAdminSchools, type AdminSchool } from './schools';
 import { saveSchoolName, watchSchoolName } from './schoolName';
 import { closureWindow } from './schoolStart';
 import {
@@ -136,18 +138,10 @@ type DailyView =
   | 'linked'
   | 'reports';
 
-/** Opens the admin page on another school, or on none (''). */
-function openSchool(id: string) {
-  const url = new URL(window.location.href);
-  if (id) url.searchParams.set('school', id);
-  else url.searchParams.delete('school');
-  window.location.assign(url.href);
-}
-
 /**
- * The top of the administrator's page: the school selector. With no school chosen it offers Add school.
- * School settings and the daily pages belong to the chosen school, so they
- * appear only once one is chosen.
+ * The top of the administrator's page. There is one school with one
+ * administrator (owner's decision, 2026-12-25): its pages open once this
+ * account is confirmed as the school's active administrator.
  */
 function AdminHome({
   reviewerUid,
@@ -159,26 +153,32 @@ function AdminHome({
   signOutButton: ReactNode;
 }) {
   const { t } = useLocale();
-  const [schools, setSchools] = useState<AdminSchool[] | 'failed'>();
+  const [access, setAccess] = useState<'admin' | 'none' | 'failed'>();
   const [schoolName, setSchoolName] = useState<string | null>();
   const [tool, setTool] = useState<AdminTool>();
   useEffect(() => {
     let current = true;
-    loadAdminSchools(db, reviewerUid, defaultSchoolId).then(
-      (list) => current && setSchools(list),
-      () => current && setSchools('failed'),
+    // The one school's own membership decides: no list, no other schools.
+    getDoc(doc(school, 'members', reviewerUid)).then(
+      (member) => {
+        if (!current) return;
+        const data = member.data();
+        setAccess(
+          data?.role === 'ADMIN' && data.active === true ? 'admin' : 'none',
+        );
+      },
+      // A refused read means this account is no member of the school.
+      (error: { code?: string }) =>
+        current &&
+        setAccess(error.code === 'permission-denied' ? 'none' : 'failed'),
     );
     return () => {
       current = false;
     };
   }, [reviewerUid]);
 
-  const list = Array.isArray(schools) ? schools : [];
-  const urlSchool = schoolIdFromUrl();
-  const selected = list.find(({ id }) => id === urlSchool);
   const manual = tool === 'manual';
-  // Role links open one school; with none chosen the page asks for one.
-  const open = Boolean(selected && !selected.deleting);
+  const open = access === 'admin';
   const accessWithoutSchool = tool === 'access' && !open;
 
   useEffect(() => {
@@ -214,34 +214,24 @@ function AdminHome({
         </p>
         <AdminPasswordChange />
       </div>
-      {schools === undefined ? (
-        <p role="status">{t('Loading schools…', '正在读取园所…')}</p>
-      ) : schools === 'failed' ? (
+      {access === undefined ? (
+        <p role="status">{t('Loading the school…', '正在读取园所…')}</p>
+      ) : access === 'failed' ? (
         <p role="alert">
           {t(
-            'Could not load your schools. Check the connection and reload.',
-            '无法读取园所列表，请检查网络后刷新页面。',
+            'Could not load the school. Check the connection and reload.',
+            '无法读取园所，请检查网络后刷新页面。',
           )}
         </p>
       ) : (
-        <div className="admin-school-bar">
-          <AdminSchoolSelector
-            schools={
-              typeof schoolName === 'string'
-                ? list.map((entry) =>
-                    entry.id === selected?.id
-                      ? { ...entry, name: schoolName }
-                      : entry,
-                  )
-                : list
-            }
-            selected={selected?.id ?? ''}
-            onChange={openSchool}
-            // One school for now: adding schools waits for the multi-school
-            // plan (tasks/13-future-multi-school.md).
-            allowAdd={false}
-          />
-        </div>
+        access === 'none' && (
+          <p role="alert">
+            {t(
+              'This account is not the school administrator.',
+              '此账号不是本园管理员。',
+            )}
+          </p>
+        )
       )}
       {tool && (
         <AdminToolBack
@@ -259,23 +249,13 @@ function AdminHome({
           <h2 id="role-access-heading">{t('Role access', '各端入口')}</h2>
           <p className="pickup-status">
             {t(
-              'Choose a school above first. The teacher, parent and TV links and QR codes open the school you choose.',
-              '请先在上方选择园所。教师端、家长端和显示屏的入口与二维码会打开所选园所。',
+              'Only the school administrator can open the teacher, parent and TV links and QR codes.',
+              '只有本园管理员可以查看教师端、家长端和显示屏的入口与二维码。',
             )}
           </p>
         </section>
       )}
-      {!manual && selected?.deleting && (
-        <DeleteSchoolPanel
-          db={db}
-          uid={reviewerUid}
-          schoolId={selected.id}
-          name={selected.name}
-          unfinished
-          onDeleted={() => openSchool('')}
-        />
-      )}
-      {selected && !selected.deleting && (
+      {open && (
         <div className="admin-school-content" hidden={manual}>
           <Approvals
             reviewerUid={reviewerUid}
@@ -459,6 +439,7 @@ function Approvals({
           adminUid={reviewerUid}
           today={today}
           requests={leaveRequests}
+          students={students.filter(({ active }) => active)}
           studentName={(id) =>
             students.find((student) => student.id === id)?.name ??
             t('Removed student', '已删除的学生')
@@ -525,14 +506,22 @@ function Approvals({
       )}
       <div hidden={view !== 'access'}>
         <RoleAccess
-          initialOrigin={window.location.origin}
-          schoolId={school.id}
+          initialOrigin={
+            import.meta.env.VITE_PREVIEW_ACCESS_ORIGIN ||
+            import.meta.env.VITE_LAN_PREVIEW_ORIGIN ||
+            window.location.origin
+          }
         />
         <p className="pickup-status">
-          {t(
-            'This emulator connects only to services on this computer; links for other devices cannot connect to these local emulators.',
-            '此模拟器仅连接本机服务；其他设备无法通过这些入口连接本机模拟器。',
-          )}
+          {import.meta.env.VITE_LAN_PREVIEW_ORIGIN
+            ? t(
+                'For parent and teacher sign-in, start the account site (npm run dev:lan:accounts) and use the same Wi-Fi. The display uses port 5175. Use synthetic accounts only.',
+                '手机与电脑需连接同一 Wi-Fi。家长和教师登录请先运行 npm run dev:lan:accounts（5176），显示屏使用 5175。仅限合成测试账号。',
+              )
+            : t(
+                'This emulator connects only to services on this computer; links for other devices cannot connect to these local emulators.',
+                '此模拟器仅连接本机服务；其他设备无法通过这些入口连接本机模拟器。',
+              )}
         </p>
       </div>
       <div className="admin-school-settings" hidden={view !== 'settings'}>
@@ -694,24 +683,10 @@ function SchoolNamePanel({
   reviewerUid: string;
   name: string;
 }) {
-  const [deleting, setDeleting] = useState(false);
   return (
     <SchoolNameSettings
       name={name}
       onSave={(value) => saveSchoolName(school, reviewerUid, value)}
-      onDelete={name.trim() ? () => setDeleting(true) : undefined}
-      deleteConfirmation={
-        deleting && (
-          <DeleteSchoolPanel
-            db={db}
-            uid={reviewerUid}
-            schoolId={school.id}
-            name={name}
-            onCancel={() => setDeleting(false)}
-            onDeleted={() => openSchool('')}
-          />
-        )
-      }
     />
   );
 }
@@ -901,7 +876,8 @@ function StudentRoster({
   const [action, setAction] = useState<RosterAction>('');
   const [actionStudentId, setActionStudentId] = useState('');
   const today = useSchoolDay();
-  const leaves = useStudentLeaves(school);
+  // A year back, so the administrator can correct or delete past leave.
+  const leaves = useStudentLeaves(school, leaveRetentionCutoff(today));
   const programs = useStudentEnrollments(school);
   const [classFilter, setClassFilter] = useState<ClassFilter>('regular');
   // Unset until the admin picks a program for the new student.
@@ -1264,6 +1240,7 @@ function StudentRoster({
             students={studentGroups[0].students}
             studentId={actionStudentId}
             leaves={leaves}
+            admin
             onClose={() => chooseAction('', '')}
           />
         )}
