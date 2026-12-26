@@ -538,10 +538,30 @@ service cloud.firestore {
         && day < get(/databases/$(database)/documents/schools/$(schoolId)).data.get('resetBefore', '');
     }
 
+    // Restoring from a term archive (owner, 2026-12-26): once a clearing
+    // is finished, the administrator may create (never overwrite) the dated
+    // records from restoredFrom to the clearing's day, in the collections a
+    // clearing deletes. The archive file is not signed: the rules bound the
+    // paths and days, not the content.
+    function restoreDay(schoolId, day) {
+      let data = get(/databases/$(database)/documents/schools/$(schoolId)).data;
+      return schoolAdmin(schoolId) && day is string
+        && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.get('resetBefore', '') == data.get('resetCompletedBefore', '')
+        && day >= data.get('restoredFrom', '9999-12-31')
+        && day < data.get('resetCompletedBefore', '');
+    }
+
     match /schools/{schoolId}/{parent}/{day}/{child}/{recordId} {
       allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
           'displayClockOutDays', 'pickupEstimateDays', 'managementActivityDays']
         && resetDay(schoolId, day);
+      allow create: if recordId.matches('^[A-Za-z0-9_-]{1,120}$')
+        && ((parent in ['attendanceDays', 'displayAttendanceDays', 'displayClockOutDays'] && child == 'records')
+          || (parent == 'pickupEstimateDays' && child in ['records', 'owners'])
+          || (parent == 'managementActivityDays' && child == 'events')
+          || (parent == 'attendanceArchives' && child in ['records', 'corrections', 'scheduledRecords', 'makeups']))
+        && restoreDay(schoolId, day);
     }
 
     match /schools/{schoolId}/{parent}/{recordId} {
@@ -549,6 +569,11 @@ service cloud.firestore {
       allow list, delete: if parent in ['studentLeaves', 'displayLeaves', 'leaveRequests']
         && resetDay(schoolId, resource.data.endDate);
       allow list, delete: if parent == 'programEnrollments' && resetDay(schoolId, resource.data.day);
+      allow create: if recordId.matches('^[A-Za-z0-9_-]{1,120}$')
+        && ((parent in ['attendanceDays', 'attendanceArchives'] && restoreDay(schoolId, recordId))
+          || (parent in ['studentLeaves', 'displayLeaves', 'leaveRequests']
+            && restoreDay(schoolId, request.resource.data.get('endDate', null)))
+          || (parent == 'programEnrollments' && restoreDay(schoolId, request.resource.data.get('day', null))));
     }
     function validPickupCoordinates(coordinates) {
       return coordinates is map
@@ -671,7 +696,8 @@ service cloud.firestore {
     // The activity entry names the new and the previous value of the field.
     function schoolTermEvent(schoolId, event) {
       let path = /databases/$(database)/documents/schools/$(schoolId);
-      let field = event.kind == 'term-start-saved' ? 'termStart' : 'resetBefore';
+      let field = event.kind == 'term-start-saved' ? 'termStart'
+        : event.kind == 'term-data-restored' ? 'restoredFrom' : 'resetBefore';
       return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'previousName', 'relatedName'])
         && event.subjectId == 'school'
         && event.name == getAfter(path).data.get(field, '')
@@ -835,10 +861,24 @@ service cloud.firestore {
         && request.resource.data.resetBefore == termClearingCutoff(resource.data.get('termStart', ''), resource.data.get('termEnd', ''))
         && request.resource.data.resetBefore > resource.data.get('resetBefore', '')
         && recordsManagementActivity(schoolId, ['term-data-cleared'], 'school');
-      // Marks the clearing finished once every dated record before it is gone.
+      // Marks the clearing finished once every dated record before it is
+      // gone; restored records were among them, so restoredFrom goes too.
       allow update: if schoolAdmin(schoolId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resetCompletedBefore'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resetCompletedBefore', 'restoredFrom'])
+        && !('restoredFrom' in request.resource.data)
         && request.resource.data.resetCompletedBefore == resource.data.get('resetBefore', null);
+      // Restoring from a term archive opens the days from restoredFrom to
+      // the finished clearing's day for creates (see restoreDay). It only
+      // moves back, within the days kept readable.
+      allow update: if schoolAdmin(schoolId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['restoredFrom'])
+        && request.resource.data.restoredFrom is string
+        && isRetainedSchoolDay(request.resource.data.restoredFrom)
+        && resource.data.get('resetCompletedBefore', '') != ''
+        && resource.data.get('resetBefore', '') == resource.data.get('resetCompletedBefore', '')
+        && request.resource.data.restoredFrom < resource.data.resetCompletedBefore
+        && request.resource.data.restoredFrom < resource.data.get('restoredFrom', '9999-12-31')
+        && recordsManagementActivity(schoolId, ['term-data-restored'], 'school');
       // Only the name may change, and only by this school's administrator.
       allow update: if schoolAdmin(schoolId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
@@ -885,7 +925,7 @@ service cloud.firestore {
               && settingManagementEvent(schoolId, request.resource.data))
             || (request.resource.data.kind == 'school-renamed'
               && schoolNameEvent(schoolId, request.resource.data))
-            || (request.resource.data.kind in ['term-start-saved', 'term-data-cleared']
+            || (request.resource.data.kind in ['term-start-saved', 'term-data-cleared', 'term-data-restored']
               && schoolTermEvent(schoolId, request.resource.data)));
       }
 

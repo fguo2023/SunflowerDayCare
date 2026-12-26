@@ -5,14 +5,21 @@ import { PdfDownload } from '../attendance/AttendancePdfExport';
 import type { SchoolStudent } from '../attendance/useStudentRoster';
 import { SettingsHeading } from './SettingsHeading';
 import { yearBefore } from './schoolStart';
+import type { StudentPeriodSummary } from '../attendance/periodReport';
 import {
+  archiveRestoreInput,
+  archivedDocumentDay,
   createTermArchive,
   maxArchiveBytes,
   parseTermArchive,
+  type TermArchive,
 } from './termArchive';
 import {
-  clearBeforeTerm,
   daysToTermEnd,
+  deleteTermDocuments,
+  prepareTermClearing,
+  restoreProblem,
+  restoreTermDocuments,
   saveTerm,
   schoolTermStatus,
   shiftDay,
@@ -22,6 +29,8 @@ import {
   yearAfter,
   type ClearProgress,
   type Period,
+  type RestoreProgress,
+  type TermDocument,
   type SchoolTermState,
   type SchoolTermStatus,
 } from './schoolTerm';
@@ -373,7 +382,6 @@ export function SchoolTermDataPanel({
   state,
   schoolName,
   students,
-  openRequest = 0,
 }: {
   school: DocumentReference;
   uid: string;
@@ -381,18 +389,12 @@ export function SchoolTermDataPanel({
   state: SchoolTermState;
   schoolName: string;
   students: readonly SchoolStudent[];
-  /** Raised by the reminder to open the export and clearing again. */
+  /** Raised by the reminder, which scrolls to this panel. */
   openRequest?: number;
 }) {
   const { t } = useLocale();
   const id = useId();
   const status = schoolTermStatus(state, today);
-  const [endOpen, setEndOpen] = useState(true);
-  const [seenRequest, setSeenRequest] = useState(openRequest);
-  if (seenRequest !== openRequest) {
-    setSeenRequest(openRequest);
-    setEndOpen(true);
-  }
   return (
     <section
       id="school-term-data"
@@ -406,55 +408,65 @@ export function SchoolTermDataPanel({
       >
         <p>
           {t(
-            'Export again before each clearing. The PDF shows a school summary and monthly attendance, absences and leave for each student. Download both the PDF and the archive file. The app keeps neither file.',
-            '每次清除前请重新导出，下载并妥善保存 PDF 和周期存档文件。PDF 包含园所汇总和每名学员的月度出勤、缺席与请假记录。应用不保存这两个文件。',
+            'Step 1 makes the attendance PDF: a school summary and monthly attendance, absences and leave for each student. Export it again before each clearing.',
+            '第 1 步生成出勤 PDF，包含园所汇总和每名学员的月度出勤、缺席与请假记录。每次清除前请重新导出。',
           )}
         </p>
         <p>
           {t(
-            'Clearing permanently removes attendance and archives, leave and requests, daily lists, pickup estimates and activity logs before the date shown. Student profiles, accounts, parent links, teachers, closure days and settings stay.',
-            '清除会永久删除所示日期以前的出勤及归档、请假及申请、当日名单、接领预估和操作记录。学员档案、账号、家长关联、教师、闭园日和园所设置都会保留。',
+            'Step 2 first makes the term archive file, holding every record it is about to delete and the PDF’s summary, then deletes once you have downloaded it. It removes attendance and archives, leave and requests, daily lists, pickup estimates and activity logs before today. Student profiles, accounts, parent links, teachers, closure days and settings stay. Clearing is available at any time; the days left until the term’s end day are shown first.',
+            '第 2 步先生成周期存档文件（含即将删除的全部记录和 PDF 的汇总），下载后再删除。删除今天以前的出勤及归档、请假及申请、当日名单、接领预估和操作记录；学员档案、账号、家长关联、教师、闭园日和园所设置都会保留。随时可以清除，清除前会提示距周期结束日还有几天。',
           )}
         </p>
         <p>
           {t(
-            'Clearing is available at any time and removes the records before today; today’s and later records stay. Before clearing, the days left until the term’s end day are shown. Set the new dates under New term in School settings.',
-            '随时可以清除，删除今天以前的记录，今天及以后的记录保留。清除前会提示距周期结束日还有几天。设置新周期请到园所设置的「新学期开园」。',
+            'Step 3 opens a term archive file on this device: it recreates that term’s PDF, or writes its records back (never over existing ones). The app does not keep the PDF or the archive file. Set the new dates under New term in School settings.',
+            '第 3 步在本机打开周期存档文件：重新生成该周期的 PDF，或把记录写回（不覆盖已有记录）。应用不保存 PDF 和存档文件。设置新周期请到园所设置的「新学期开园」。',
           )}
         </p>
       </SettingsHeading>
-      {status.kind === 'none' ? (
-        <p role="status" className="pickup-status">
-          {state.termStart
-            ? t(
-                'No earlier records to export or clear.',
-                '暂无可导出或清除的历史记录。',
-              )
-            : t('No term set.', '尚未设置周期。')}
-        </p>
-      ) : endOpen ? (
-        <TermEnd
+      <div className="school-term-end">
+        {status.kind === 'none' ? (
+          <p role="status" className="pickup-status">
+            {state.termStart
+              ? t(
+                  'No earlier records to export or clear.',
+                  '暂无可导出或清除的历史记录。',
+                )
+              : t('No term set.', '尚未设置周期。')}
+          </p>
+        ) : (
+          <TermEnd
+            school={school}
+            uid={uid}
+            today={today}
+            status={status}
+            schoolName={schoolName}
+            students={students}
+          />
+        )}
+        <TermArchiveStep
           school={school}
           uid={uid}
           today={today}
-          status={status}
-          schoolName={schoolName}
-          students={students}
-          onClose={() => setEndOpen(false)}
+          state={state}
         />
-      ) : (
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => setEndOpen(true)}
-        >
-          {t('Open export and clearing', '打开导出与清除')}
-        </button>
-      )}
-      <TermArchivePdf />
+      </div>
     </section>
   );
 }
+
+type Clearing =
+  | { phase: 'summarizing' }
+  | ClearProgress
+  | {
+      phase: 'backup';
+      resetBefore: string;
+      documents: TermDocument[];
+      file: File;
+    }
+  | { phase: 'done'; deleted: number }
+  | { phase: 'failed' };
 
 function TermEnd({
   school,
@@ -463,7 +475,6 @@ function TermEnd({
   status,
   schoolName,
   students,
-  onClose,
 }: {
   school: DocumentReference;
   uid: string;
@@ -471,22 +482,21 @@ function TermEnd({
   status: Exclude<SchoolTermStatus, { kind: 'none' }>;
   schoolName: string;
   students: readonly SchoolStudent[];
-  onClose: () => void;
 }) {
   const { locale, t } = useLocale();
   const { day, range } = useTermWords();
   const [file, setFile] = useState<File>();
-  // The term archive file, made from the same summaries as the PDF.
-  const [archive, setArchive] = useState<File>();
+  // The PDF's summaries, kept for the archive file made before clearing.
+  const [summaries, setSummaries] = useState<StudentPeriodSummary[]>();
   const [exporting, setExporting] = useState<
     { done: number; total: number } | 'building' | 'failed'
   >();
   const [downloaded, setDownloaded] = useState(false);
   // The clear button first asks whether the data was exported and saved.
+  const confirmTitle = useId();
   const [confirming, setConfirming] = useState(false);
-  const [clearing, setClearing] = useState<
-    ClearProgress | { phase: 'done'; deleted: number } | { phase: 'failed' }
-  >();
+  const [clearing, setClearing] = useState<Clearing>();
+  const [backupSaved, setBackupSaved] = useState(false);
   const period = status.kind === 'resetting' ? undefined : status.period;
   // Clearing deletes the data before today (owner, 2026-12-26); undefined
   // once today's clearing is done.
@@ -498,28 +508,32 @@ function TermEnd({
     termEnd === undefined ? undefined : daysToTermEnd(termEnd, today);
   const running =
     clearing !== undefined &&
-    (clearing.phase === 'scanning' || clearing.phase === 'deleting');
+    ['summarizing', 'scanning', 'deleting'].includes(clearing.phase);
+
+  async function summarize(target: Period) {
+    const { loadPeriodSummary } = await import('./schoolTermExport');
+    return loadPeriodSummary(
+      school,
+      target,
+      today,
+      students,
+      locale,
+      (done, total) => setExporting({ done, total }),
+    );
+  }
 
   async function exportPeriod() {
     if (!period) return;
     setExporting({ done: 0, total: 1 });
     setFile(undefined);
-    setArchive(undefined);
     setDownloaded(false);
     try {
-      const { loadPeriodSummary } = await import('./schoolTermExport');
-      const summaries = await loadPeriodSummary(
-        school,
-        period,
-        today,
-        students,
-        locale,
-        (done, total) => setExporting({ done, total }),
-      );
+      const loaded = await summarize(period);
+      setSummaries(loaded);
       setExporting('building');
       const { buildPeriodPdf } = await import('../attendance/attendancePdf');
       const pdf = await buildPeriodPdf(
-        summaries,
+        loaded,
         { schoolName, startDate: period.startDate, endDate: period.endDate },
         locale,
       );
@@ -530,23 +544,66 @@ function TermEnd({
           { type: pdf.type },
         ),
       );
-      setArchive(
-        createTermArchive(
-          { schoolName, startDate: period.startDate, endDate: period.endDate },
-          summaries,
-        ),
-      );
       setExporting(undefined);
     } catch {
       setExporting('failed');
     }
   }
 
-  async function clear() {
+  // Finds the records, then offers them as the archive file before deleting.
+  async function prepare() {
     setConfirming(false);
-    setClearing({ phase: 'scanning', checked: 0, total: 1 });
+    setBackupSaved(false);
     try {
-      const deleted = await clearBeforeTerm(school, uid, today, setClearing);
+      let summary = summaries;
+      if (!summary && period) {
+        setClearing({ phase: 'summarizing' });
+        summary = await summarize(period);
+        setExporting(undefined);
+      }
+      setClearing({ phase: 'scanning', checked: 0, total: 1 });
+      const { resetBefore, documents } = await prepareTermClearing(
+        school,
+        uid,
+        today,
+        setClearing,
+      );
+      const records = documents.map(({ ref, data }) => ({
+        path: ref.path.slice(school.path.length + 1),
+        data: data as Record<string, unknown>,
+      }));
+      const days = records.flatMap(
+        (record) => archivedDocumentDay(record) ?? [],
+      );
+      const span = period ?? {
+        startDate: days.reduce((a, b) => (a < b ? a : b), resetBefore),
+        endDate: shiftDay(resetBefore, -1),
+      };
+      const archive = createTermArchive(
+        { schoolName, startDate: span.startDate, endDate: span.endDate },
+        summary ?? [],
+        new Date(),
+        {
+          schoolId: school.id,
+          clearedBefore: resetBefore,
+          documents: records,
+        },
+      );
+      setClearing({ phase: 'backup', resetBefore, documents, file: archive });
+    } catch {
+      setClearing({ phase: 'failed' });
+    }
+  }
+
+  async function remove(resetBefore: string, documents: TermDocument[]) {
+    setClearing({ phase: 'deleting', deleted: 0, total: documents.length });
+    try {
+      const deleted = await deleteTermDocuments(
+        school,
+        resetBefore,
+        documents,
+        setClearing,
+      );
       setClearing({ phase: 'done', deleted });
     } catch {
       setClearing({ phase: 'failed' });
@@ -561,52 +618,42 @@ function TermEnd({
       : t('Clear the history before today', '清除今天以前的历史数据');
 
   return (
-    <div className="school-term-end">
+    <>
       {period && (
-        <>
-          <div className="school-term-step">
-            <div>
-              <h3>{t('1. Export', '第 1 步 导出')}</h3>
-              <p className="pickup-status">{range(period)}</p>
-            </div>
-            <div className="attendance-export-actions">
-              {file ? (
-                <>
-                  <PdfDownload
-                    file={file}
-                    label={t('Download PDF', '下载 PDF')}
-                    onClick={() => setDownloaded(true)}
-                  />
-                  {archive && (
-                    <PdfDownload
-                      file={archive}
-                      label={t(
-                        'Download term archive file',
-                        '下载周期存档文件',
-                      )}
-                    />
-                  )}
-                </>
-              ) : (
-                <button
-                  className="primary-button"
-                  type="button"
-                  disabled={running || generating}
-                  onClick={() => void exportPeriod()}
-                >
-                  {exporting === 'building'
-                    ? t('Generating…', '生成中…')
-                    : exporting && exporting !== 'failed'
-                      ? t(
-                          `Reading month ${exporting.done} of ${exporting.total}…`,
-                          `正在读取第 ${exporting.done} / ${exporting.total} 个月…`,
-                        )
-                      : exporting === 'failed'
-                        ? t('Retry the export', '重新导出')
-                        : t('Export attendance PDF', '导出出勤 PDF')}
-                </button>
-              )}
-            </div>
+        <div className="school-term-step" data-step="export">
+          <div>
+            <h3>
+              <span className="term-step-number">1</span>
+              {t('Export attendance', '导出出勤')}
+            </h3>
+            <p className="pickup-status">{range(period)}</p>
+          </div>
+          <div className="attendance-export-actions">
+            {file ? (
+              <PdfDownload
+                file={file}
+                label={t('Download PDF', '下载 PDF')}
+                onClick={() => setDownloaded(true)}
+              />
+            ) : (
+              <button
+                className="primary-button"
+                type="button"
+                disabled={running || generating}
+                onClick={() => void exportPeriod()}
+              >
+                {exporting === 'building'
+                  ? t('Generating…', '生成中…')
+                  : exporting && exporting !== 'failed'
+                    ? t(
+                        `Reading month ${exporting.done} of ${exporting.total}…`,
+                        `正在读取第 ${exporting.done} / ${exporting.total} 个月…`,
+                      )
+                    : exporting === 'failed'
+                      ? t('Retry the export', '重新导出')
+                      : t('Export attendance PDF', '导出出勤 PDF')}
+              </button>
+            )}
           </div>
           {exporting === 'failed' && (
             <p role="alert">
@@ -616,46 +663,111 @@ function TermEnd({
               )}
             </p>
           )}
-        </>
+        </div>
       )}
-      <div className="school-term-step">
+      <div className="school-term-step" data-step="clear">
         <div>
           <h3>
+            <span className="term-step-number">2</span>
             {status.kind === 'resetting'
               ? t('Finish clearing', '完成清除')
-              : t('2. Clear', '第 2 步 清除')}
+              : t('Archive and clear', '存档并清除')}
           </h3>
-          {before !== undefined && (
-            <p className="pickup-status">
-              {t(`Before ${day(before)}`, `${day(before)}以前`)}
-            </p>
-          )}
+          <p className="pickup-status">
+            {before !== undefined
+              ? t(`Before ${day(before)}`, `${day(before)}以前`)
+              : t('Cleared through yesterday', '已清除至昨天')}
+          </p>
         </div>
-        {/* Keep the action visible after today’s clearing. */}
-        {!confirming && (
-          <button
-            className="primary-button delete-school-button"
-            type="button"
-            disabled={before === undefined || running || generating}
-            onClick={() =>
-              status.kind === 'resetting' ? void clear() : setConfirming(true)
-            }
-          >
-            {clearLabel}
-          </button>
+        {clearing?.phase === 'backup' ? (
+          <div className="school-term-backup">
+            <p role="status">
+              {t(
+                `Found ${clearing.documents.length} records. Download the term archive file and keep it safe before deleting.`,
+                `找到 ${clearing.documents.length} 条记录。请先下载周期存档文件并妥善保存，再删除。`,
+              )}
+            </p>
+            <div className="attendance-export-actions">
+              <PdfDownload
+                file={clearing.file}
+                label={t('Download term archive file', '下载周期存档文件')}
+                onClick={() => setBackupSaved(true)}
+              />
+              <button
+                className="secondary-button delete-school-button"
+                type="button"
+                disabled={!backupSaved}
+                onClick={() =>
+                  void remove(clearing.resetBefore, clearing.documents)
+                }
+              >
+                {t('Saved — delete now', '已保存，开始删除')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          !confirming && (
+            <button
+              className="secondary-button delete-school-button"
+              type="button"
+              disabled={before === undefined || running || generating}
+              onClick={() =>
+                status.kind === 'resetting'
+                  ? void prepare()
+                  : setConfirming(true)
+              }
+            >
+              {clearLabel}
+            </button>
+          )
         )}
-        {before === undefined && clearing?.phase !== 'done' && (
-          <span role="status">
-            {t('Cleared through yesterday', '已清除至昨天')}
-          </span>
+        {clearing?.phase === 'summarizing' && (
+          <p role="status">
+            {t('Reading the attendance…', '正在读取出勤记录…')}
+          </p>
+        )}
+        {clearing?.phase === 'scanning' && (
+          <p role="status">
+            {t(
+              `Finding records… ${clearing.checked} / ${clearing.total}`,
+              `正在查找记录… ${clearing.checked} / ${clearing.total}`,
+            )}
+          </p>
+        )}
+        {clearing?.phase === 'deleting' && (
+          <p role="status">
+            {t(
+              `Deleting… ${clearing.deleted} / ${clearing.total}`,
+              `正在删除… ${clearing.deleted} / ${clearing.total}`,
+            )}
+          </p>
+        )}
+        {clearing?.phase === 'done' && (
+          <p role="status">
+            {t(
+              `Cleared: ${clearing.deleted} records deleted.`,
+              `清除完成，共删除 ${clearing.deleted} 条记录。`,
+            )}
+          </p>
+        )}
+        {clearing?.phase === 'failed' && (
+          <p role="alert">
+            {t(
+              'Clearing stopped. Continue later to delete the rest.',
+              '清除中断，可稍后继续删除剩余的数据。',
+            )}
+          </p>
         )}
       </div>
       {before !== undefined && confirming && (
         <div
           className="school-term-confirm"
           role="alertdialog"
-          aria-label={t('Confirm permanent deletion', '确认永久清除')}
+          aria-labelledby={confirmTitle}
         >
+          <h3 id={confirmTitle}>
+            {t('Confirm permanent deletion', '确认永久清除')}
+          </h3>
           {endsIn !== undefined && termEnd !== undefined && (
             <p className="school-term-ends-in" role="alert">
               <strong>
@@ -697,29 +809,26 @@ function TermEnd({
               : t(
                   'No PDF was downloaded on this page. If it was not exported earlier, cancel and export it first.',
                   '本页尚未下载 PDF。如果之前也没有导出，请取消并先导出。',
-                )}{' '}
-            {t(
-              `Data before ${day(before)} will be deleted permanently and cannot be recovered.`,
-              `${day(before)}以前的数据将被永久删除，无法恢复。`,
-            )}
+                )}
           </p>
           <p>
             {t(
-              'Keep the term archive file too. It can recreate the PDF only, not restore daily records.',
-              '请同时保存周期存档文件。存档只能重新生成 PDF，无法恢复每日明细。',
+              `Next, the records before ${day(before)} are gathered into a term archive file. Download it, then delete. Without that file the records cannot be recovered.`,
+              `接下来会把${day(before)}以前的记录生成周期存档文件，下载后再删除。没有这个文件，记录将无法恢复。`,
             )}
           </p>
           <div className="school-settings-actions">
             <button
               className="primary-button delete-school-button"
               type="button"
-              onClick={() => void clear()}
+              onClick={() => void prepare()}
             >
-              {t('Exported and saved — clear', '已导出并保存，确认清除')}
+              {t('Make the archive file', '生成存档文件')}
             </button>
             <button
               className="secondary-button"
               type="button"
+              autoFocus
               onClick={() => setConfirming(false)}
             >
               {t('Cancel', '取消')}
@@ -727,128 +836,190 @@ function TermEnd({
           </div>
         </div>
       )}
-      {clearing?.phase === 'scanning' && (
-        <p role="status">
-          {t(
-            `Finding records… ${clearing.checked} / ${clearing.total}`,
-            `正在查找记录… ${clearing.checked} / ${clearing.total}`,
-          )}
-        </p>
-      )}
-      {clearing?.phase === 'deleting' && (
-        <p role="status">
-          {t(
-            `Deleting… ${clearing.deleted} / ${clearing.total}`,
-            `正在删除… ${clearing.deleted} / ${clearing.total}`,
-          )}
-        </p>
-      )}
-      {clearing?.phase === 'done' && (
-        <p role="status">
-          {t(
-            `Cleared: ${clearing.deleted} records deleted.`,
-            `清除完成，共删除 ${clearing.deleted} 条记录。`,
-          )}
-        </p>
-      )}
-      {clearing?.phase === 'failed' && (
-        <p role="alert">
-          {t(
-            'Clearing stopped. Continue later to delete the rest.',
-            '清除中断，可稍后继续删除剩余的数据。',
-          )}
-        </p>
-      )}
-      <button
-        className="secondary-button"
-        type="button"
-        disabled={running || generating}
-        onClick={onClose}
-      >
-        {t('Close export and clearing', '关闭导出与清除')}
-      </button>
-    </div>
+    </>
   );
 }
 
 /**
- * Redraws an earlier term's PDF from its archive file (owner, 2026-12-26).
- * The file is read on this device only; nothing is uploaded or saved.
+ * Opens an earlier term's archive file (owner, 2026-12-26): redraws its PDF,
+ * or writes its records back. The file is read on this device only.
  */
-function TermArchivePdf() {
+function TermArchiveStep({
+  school,
+  uid,
+  today,
+  state,
+}: {
+  school: DocumentReference;
+  uid: string;
+  today: string;
+  state: SchoolTermState;
+}) {
   const { locale, t } = useLocale();
   const id = useId();
-  const [state, setState] = useState<
-    | { kind: 'reading' }
-    | { kind: 'invalid' }
-    | { kind: 'failed' }
-    | { kind: 'ready'; file: File; range: string }
+  const { day, range } = useTermWords();
+  const [archive, setArchive] = useState<TermArchive>();
+  const [reading, setReading] = useState<
+    'reading' | 'invalid' | 'building' | 'failed'
   >();
-  const { range } = useTermWords();
+  const [pdf, setPdf] = useState<File>();
+  const [fileName, setFileName] = useState<string>();
+  const [dragging, setDragging] = useState(false);
+  const [restoring, setRestoring] = useState<
+    | 'confirm'
+    | RestoreProgress
+    | { phase: 'done'; written: number }
+    | { phase: 'failed' }
+  >();
+  const restore = archive && archiveRestoreInput(archive);
+  const firstDay = restore?.documents
+    .map(({ day: dated }) => dated)
+    .reduce((a, b) => (a < b ? a : b));
+  const problem =
+    restore && firstDay
+      ? restore.schoolId !== school.id
+        ? 'school'
+        : restoreProblem(
+            state,
+            { clearedBefore: restore.clearedBefore, firstDay },
+            today,
+          )
+      : undefined;
+  const busy =
+    reading === 'reading' ||
+    reading === 'building' ||
+    (typeof restoring === 'object' &&
+      (restoring.phase === 'checking' || restoring.phase === 'writing'));
 
   async function open(file: File | undefined) {
-    if (!file) return;
-    if (file.size > maxArchiveBytes) {
-      setState({ kind: 'invalid' });
-      return;
-    }
-    setState({ kind: 'reading' });
-    const archive = parseTermArchive(await file.text());
-    if (!archive) {
-      setState({ kind: 'invalid' });
-      return;
-    }
+    setFileName(file?.name);
+    setArchive(undefined);
+    setPdf(undefined);
+    setRestoring(undefined);
+    if (!file) return setReading(undefined);
+    if (file.size > maxArchiveBytes) return setReading('invalid');
+    setReading('reading');
+    const parsed = parseTermArchive(await file.text());
+    setReading(parsed ? undefined : 'invalid');
+    setArchive(parsed);
+  }
+
+  async function makePdf(source: TermArchive) {
+    setReading('building');
     try {
       const { buildPeriodPdf } = await import('../attendance/attendancePdf');
-      const pdf = await buildPeriodPdf(
-        archive.students,
+      const made = await buildPeriodPdf(
+        source.students,
         {
-          schoolName: archive.schoolName,
-          startDate: archive.startDate,
-          endDate: archive.endDate,
+          schoolName: source.schoolName,
+          startDate: source.startDate,
+          endDate: source.endDate,
         },
         locale,
       );
-      setState({
-        kind: 'ready',
-        range: range({
-          startDate: archive.startDate,
-          endDate: archive.endDate,
-        }),
-        file: new File(
-          [pdf],
-          `sunflower-attendance-${archive.startDate}-${archive.endDate}.pdf`,
-          { type: pdf.type },
+      setPdf(
+        new File(
+          [made],
+          `sunflower-attendance-${source.startDate}-${source.endDate}.pdf`,
+          { type: made.type },
         ),
-      });
+      );
+      setReading(undefined);
     } catch {
-      setState({ kind: 'failed' });
+      setReading('failed');
     }
   }
 
+  async function write() {
+    if (!restore) return;
+    setRestoring({ phase: 'checking', checked: 0, total: 1 });
+    try {
+      const written = await restoreTermDocuments(
+        school,
+        uid,
+        today,
+        restore,
+        setRestoring,
+      );
+      setRestoring({ phase: 'done', written });
+    } catch {
+      setRestoring({ phase: 'failed' });
+    }
+  }
+
+  const problems = {
+    school: t(
+      'This archive is from another school.',
+      '这个存档属于其他园所，不能恢复到本园。',
+    ),
+    clearing: t(
+      'Finish the clearing in progress first.',
+      '请先完成正在进行的清除。',
+    ),
+    'not-cleared': t(
+      'These records have not been cleared here yet, so there is nothing to restore.',
+      '这些记录在本园尚未清除，无需恢复。',
+    ),
+    'too-old': t(
+      'Records older than about two years cannot be restored.',
+      '约两年以前的记录无法恢复。',
+    ),
+  };
+
   return (
-    <details className="school-term-archive">
-      <summary>{t('Earlier term PDFs', '以前周期的 PDF')}</summary>
-      <p className="pickup-status">
-        {t(
-          'Choose a term archive to recreate its attendance PDF on this device. The file stays on this device.',
-          '选择周期存档文件，在本机重新生成出勤 PDF。文件不会上传。',
-        )}
-      </p>
-      <label className="family-field" htmlFor={`${id}-archive`}>
-        {t('Term archive file', '周期存档文件')}
+    <div className="school-term-step" data-step="archive">
+      <h3>
+        <span className="term-step-number">3</span>
+        {t('Earlier terms', '以前周期')}
+      </h3>
+      <label
+        className="school-term-file"
+        htmlFor={`${id}-archive`}
+        data-chosen={fileName ? '' : undefined}
+        data-dragging={dragging ? '' : undefined}
+        onDragOver={(event) => {
+          if (busy) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          if (!busy) void open(event.dataTransfer.files[0]);
+        }}
+      >
+        <svg
+          className="school-term-file-icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" />
+        </svg>
+        <span className="school-term-file-text">
+          <strong>
+            {fileName ?? t('Choose a term archive file', '选择周期存档文件')}
+          </strong>
+          <span>
+            {fileName
+              ? t('Change file', '更换文件')
+              : t(
+                  'Or drop the .json file here. It is read on this device only.',
+                  '或把 .json 文件拖到这里，只在本机读取，不会上传',
+                )}
+          </span>
+        </span>
         <input
           id={`${id}-archive`}
           type="file"
           accept=".json,application/json"
-          disabled={state?.kind === 'reading'}
+          disabled={busy}
           onChange={(event) => void open(event.currentTarget.files?.[0])}
         />
       </label>
-      {state?.kind === 'reading' && (
-        <p role="status">{t('Generating…', '生成中…')}</p>
-      )}
-      {state?.kind === 'invalid' && (
+      {reading === 'reading' && <p role="status">{t('Reading…', '读取中…')}</p>}
+      {reading === 'invalid' && (
         <p role="alert">
           {t(
             'This is not a term archive file from this app.',
@@ -856,22 +1027,125 @@ function TermArchivePdf() {
           )}
         </p>
       )}
-      {state?.kind === 'failed' && (
-        <p role="alert">
-          {t('Could not make the PDF. Try again.', '未能生成 PDF，请重试。')}
-        </p>
-      )}
-      {state?.kind === 'ready' && (
-        <div className="attendance-export-actions">
-          <PdfDownload
-            file={state.file}
-            label={t(
-              `Download PDF (${state.range})`,
-              `下载 PDF（${state.range}）`,
+      {archive && (
+        <>
+          <p className="pickup-status">
+            {range({ startDate: archive.startDate, endDate: archive.endDate })}
+            {restore &&
+              t(
+                ` · ${restore.documents.length} records`,
+                ` · ${restore.documents.length} 条记录`,
+              )}
+          </p>
+          <div className="attendance-export-actions">
+            {archive.students.length > 0 &&
+              (pdf ? (
+                <PdfDownload file={pdf} label={t('Download PDF', '下载 PDF')} />
+              ) : (
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void makePdf(archive)}
+                >
+                  {reading === 'building'
+                    ? t('Generating…', '生成中…')
+                    : t('Recreate the PDF', '重新生成 PDF')}
+                </button>
+              ))}
+            {restore && restoring === undefined && (
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={busy || problem !== undefined}
+                onClick={() => setRestoring('confirm')}
+              >
+                {t('Restore the records', '恢复数据')}
+              </button>
             )}
-          />
+          </div>
+          {reading === 'failed' && (
+            <p role="alert">
+              {t(
+                'Could not make the PDF. Try again.',
+                '未能生成 PDF，请重试。',
+              )}
+            </p>
+          )}
+          {restore && problem && <p role="status">{problems[problem]}</p>}
+          {!restore && (
+            <p className="pickup-status">
+              {t(
+                'This older archive holds the PDF summary only; it cannot restore records.',
+                '这是旧版存档，只含 PDF 汇总，不能恢复记录。',
+              )}
+            </p>
+          )}
+        </>
+      )}
+      {restore && firstDay && restoring === 'confirm' && (
+        <div
+          className="school-term-confirm"
+          role="alertdialog"
+          aria-label={t('Confirm restore', '确认恢复数据')}
+        >
+          <h3>{t('Restore the records?', '确认恢复数据？')}</h3>
+          <p>
+            {t(
+              `${restore.documents.length} records from ${day(firstDay)} to before ${day(restore.clearedBefore)} are written back. Records that are there stay as they are. The next clearing deletes the restored records again.`,
+              `将把 ${restore.documents.length} 条记录写回（${day(firstDay)}至${day(restore.clearedBefore)}以前）。已有的记录保持不变。下次清除时，恢复的记录会再次删除。`,
+            )}
+          </p>
+          <div className="school-settings-actions">
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => void write()}
+            >
+              {t('Restore', '确认恢复')}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setRestoring(undefined)}
+            >
+              {t('Cancel', '取消')}
+            </button>
+          </div>
         </div>
       )}
-    </details>
+      {typeof restoring === 'object' && restoring.phase === 'checking' && (
+        <p role="status">
+          {t(
+            `Checking existing records… ${restoring.checked} / ${restoring.total}`,
+            `正在检查已有记录… ${restoring.checked} / ${restoring.total}`,
+          )}
+        </p>
+      )}
+      {typeof restoring === 'object' && restoring.phase === 'writing' && (
+        <p role="status">
+          {t(
+            `Writing… ${restoring.written} / ${restoring.total}`,
+            `正在写回… ${restoring.written} / ${restoring.total}`,
+          )}
+        </p>
+      )}
+      {typeof restoring === 'object' && restoring.phase === 'done' && (
+        <p role="status">
+          {t(
+            `Restored: ${restoring.written} records written back.`,
+            `恢复完成，共写回 ${restoring.written} 条记录。`,
+          )}
+        </p>
+      )}
+      {typeof restoring === 'object' && restoring.phase === 'failed' && (
+        <p role="alert">
+          {t(
+            'Restoring stopped. Open the file again later to write the rest.',
+            '恢复中断，可稍后重新打开文件继续写回剩余记录。',
+          )}
+        </p>
+      )}
+    </div>
   );
 }

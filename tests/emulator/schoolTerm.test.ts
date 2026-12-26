@@ -19,7 +19,15 @@ import {
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { writeManagementActivity } from '../../src/features/admin/managementActivity';
 import {
+  archiveRestoreInput,
+  createTermArchive,
+  parseTermArchive,
+} from '../../src/features/admin/termArchive';
+import {
   clearBeforeTerm,
+  deleteTermDocuments,
+  prepareTermClearing,
+  restoreTermDocuments,
   saveTerm,
   shiftDay,
   watchSchoolTerm,
@@ -107,7 +115,7 @@ afterAll(async () => {
 
 function withActivity(
   uid: string,
-  kind: 'term-start-saved' | 'term-data-cleared',
+  kind: 'term-start-saved' | 'term-data-cleared' | 'term-data-restored',
   change: Record<string, string>,
   name: string,
   previousName: string,
@@ -492,6 +500,152 @@ test('with a term set, only the history before today can be cleared, at any time
       yearAfter(shiftDay(today, 10)),
       today,
     ),
+  );
+});
+
+/** Clears as the page does, returning the archive file's restore input. */
+async function clearWithArchive() {
+  const school = schoolFor('ADMIN');
+  const { resetBefore, documents } = await prepareTermClearing(
+    school,
+    'ADMIN',
+    today,
+  );
+  const file = createTermArchive(
+    { schoolName: 'Sample School', startDate: old, endDate: old },
+    [],
+    new Date(),
+    {
+      schoolId,
+      clearedBefore: resetBefore,
+      documents: documents.map(({ ref, data }) => ({
+        path: ref.path.slice(school.path.length + 1),
+        data,
+      })),
+    },
+  );
+  await deleteTermDocuments(school, resetBefore, documents);
+  const archive = parseTermArchive(await file.text());
+  return archiveRestoreInput(archive!)!;
+}
+
+test('the archive file restores the cleared records, without overwriting, and the next clearing removes them', async () => {
+  await openToday();
+  const restore = await clearWithArchive();
+  expect(restore.documents).toHaveLength(9);
+  // A teacher cannot open the days or write the records back.
+  await assertFails(updateDoc(schoolFor('TEACHER'), { restoredFrom: old }));
+  await expect(
+    restoreTermDocuments(schoolFor('TEACHER'), 'TEACHER', today, restore),
+  ).rejects.toThrow();
+  // Nor can the administrator write before the days are opened.
+  await assertFails(
+    setDoc(doc(schoolFor('ADMIN'), 'attendanceArchives', old), { day: old }),
+  );
+  // One record is back already: it stays as it is.
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(doc(school, 'studentLeaves', `leave-${old}`), {
+      studentId: 'kid-a',
+      startDate: old,
+      endDate: old,
+      kept: true,
+    });
+  });
+  const written = await restoreTermDocuments(
+    schoolFor('ADMIN'),
+    'ADMIN',
+    today,
+    restore,
+  );
+  expect(written).toBe(8);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const data = (await getDoc(school)).data();
+    expect(data?.restoredFrom).toBe(old);
+    expect(
+      (
+        await getDoc(
+          doc(school, 'attendanceArchives', old, 'records', 'g0_kid-a'),
+        )
+      ).data(),
+    ).toEqual({ studentId: 'kid-a' });
+    expect(
+      (await getDoc(doc(school, 'studentLeaves', `leave-${old}`))).data()?.kept,
+    ).toBe(true);
+    const kinds = (
+      await getDocs(
+        collection(school, 'managementActivityDays', today, 'events'),
+      )
+    ).docs.map((event) => event.data().kind);
+    expect(kinds).toContain('term-data-restored');
+  });
+  // Running it again writes nothing more.
+  expect(
+    await restoreTermDocuments(schoolFor('ADMIN'), 'ADMIN', today, restore),
+  ).toBe(0);
+
+  // Only the clearable collections, only the opened days, never today on.
+  const admin = schoolFor('ADMIN');
+  await assertFails(
+    setDoc(doc(admin, 'attendanceArchives', old, 'other', 'x'), {}),
+  );
+  await assertFails(
+    setDoc(doc(admin, 'attendanceArchives', shiftDay(old, -3)), {}),
+  );
+  await assertFails(
+    setDoc(doc(admin, 'attendanceDays', today, 'records', 'x'), {}),
+  );
+  await assertFails(
+    setDoc(doc(admin, 'leaveRequests', 'fake'), { endDate: today }),
+  );
+  await assertFails(setDoc(doc(admin, 'leaveRequests', 'fake'), {}));
+  // restoredFrom only moves back, before the cleared day, with its entry.
+  await assertFails(updateDoc(admin, { restoredFrom: today }));
+  await assertFails(updateDoc(admin, { restoredFrom: shiftDay(old, -3) }));
+  await assertFails(
+    withActivity(
+      'ADMIN',
+      'term-data-cleared',
+      { restoredFrom: shiftDay(old, -3) },
+      shiftDay(old, -3),
+      old,
+    ),
+  );
+
+  // The next clearing deletes the restored records again.
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'schools', schoolId), {
+      resetBefore: old,
+      resetCompletedBefore: old,
+      restoredFrom: shiftDay(old, -1),
+    });
+  });
+  expect(await clearBeforeTerm(schoolFor('ADMIN'), 'ADMIN', today)).toBe(9);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const data = (await getDoc(school)).data();
+    expect(data?.resetCompletedBefore).toBe(today);
+    expect(data && 'restoredFrom' in data).toBe(false);
+    expect(
+      (await getDoc(doc(school, 'attendanceArchives', old))).exists(),
+    ).toBe(false);
+  });
+});
+
+test('no restore while a clearing is unfinished', async () => {
+  await openToday();
+  const restore = await clearWithArchive();
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'schools', schoolId), {
+      resetBefore: shiftDay(today, 1),
+    });
+  });
+  await expect(
+    restoreTermDocuments(schoolFor('ADMIN'), 'ADMIN', today, restore),
+  ).rejects.toThrow();
+  await assertFails(
+    withActivity('ADMIN', 'term-data-restored', { restoredFrom: old }, old, ''),
   );
 });
 

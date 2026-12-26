@@ -890,7 +890,7 @@ a.secondary-button:hover {
   gap: 0.4rem;
 }
 
-.admin-shell .settings-heading > button {
+.settings-heading > button.secondary-button {
   min-height: 2.75rem;
   padding: 0.35rem 0.75rem;
   border-radius: 2rem;
@@ -5551,20 +5551,17 @@ div.school-term-reminder {
 }
 
 .school-term,
-.school-term-end,
 .school-term-confirm {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
 
-.school-term > :is(h2, p),
-.school-term-end > :is(h3, p) {
+.school-term > :is(h2, p) {
   margin: 0;
 }
 
-.school-term > .secondary-button,
-.school-term-end > :is(.primary-button, .secondary-button) {
+.school-term > .secondary-button {
   align-self: flex-start;
 }
 
@@ -5579,59 +5576,91 @@ div.school-term-reminder {
   margin: 0;
 }
 
-/* In the column of the term card the export button keeps its own size. */
-.school-term .attendance-export-actions {
-  flex: none;
-  justify-content: flex-start;
+/* The three actions use the card width, including when Reports is narrow. */
+.school-term-data {
+  container: term-data / inline-size;
+  scroll-margin-block-start: 0.75rem;
+}
+
+.school-term-end {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.school-term-end > :not(.school-term-step),
+.school-term-step:has(.school-term-backup),
+.school-term-step[data-step='archive']:has(
+    .attendance-export-actions,
+    [role='alert'],
+    [role='status']
+  ) {
+  grid-column: 1 / -1;
+}
+
+.school-term-end > p {
+  margin: 0;
 }
 
 .school-term-step {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.6rem;
   justify-content: space-between;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--border);
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
 }
 
-.school-term-step > div:first-child {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 0.8rem;
-  align-items: baseline;
+.school-term-step[data-step='export'] {
+  background: var(--leaf-light);
+  border-color: var(--leaf-border);
 }
 
 .school-term-step h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
   font-size: var(--text-card-title);
 }
 
+.term-step-number {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  background: var(--neutral-surface);
+  color: var(--neutral-ink);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.school-term-step[data-step='export'] .term-step-number {
+  background: var(--green);
+  color: var(--surface);
+}
+
 .school-term-step .pickup-status {
-  margin: 0.2rem 0 0;
+  margin: 0.3rem 0 0;
   color: var(--muted);
+  font-size: var(--text-small);
 }
 
-.school-term-archive {
-  border-top: 1px solid var(--border);
-  min-width: 0;
-}
-
-.school-term-archive summary {
-  min-height: 2.75rem;
-  cursor: pointer;
-  padding: 0.75rem 0 0.25rem;
-  font-weight: var(--weight-semibold);
-  color: var(--green);
-}
-
-.school-term-archive > :not(summary) {
-  margin-block-start: 0.5rem;
+.school-term-step > :is([role='alert'], [role='status']) {
+  margin: 0;
+  font-size: var(--text-small);
 }
 
 .school-term-data .attendance-export-actions {
+  flex: none;
   flex-wrap: wrap;
   max-width: 100%;
+  justify-content: flex-start;
 }
 
 .school-term-data :is(button, a, input) {
@@ -5641,20 +5670,226 @@ div.school-term-reminder {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 41.99rem) {
-  .school-term-step > :is(button, .attendance-export-actions),
+.school-term-step > button,
+.school-term-step .attendance-export-actions > :is(button, a) {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+
+.school-term-data {
+  --clear-ink: #993622;
+  --clear-tint: #fff1eb;
+  --clear-border: #dc9d8c;
+}
+
+:root[data-app-theme='dark'] .school-term-data {
+  --clear-ink: #ffb4a6;
+  --clear-tint: #3a1d17;
+  --clear-border: #a95b4c;
+}
+
+.school-term-step .delete-school-button:enabled {
+  color: var(--clear-ink);
+  background: transparent;
+  border-color: var(--clear-border);
+}
+
+.school-term-step .delete-school-button:hover:enabled {
+  background: var(--clear-tint);
+}
+
+.school-term-step[data-step='clear'] {
+  border-color: var(--clear-border);
+}
+
+.school-term-step[data-step='clear'] .term-step-number {
+  background: var(--clear-tint);
+  color: var(--clear-ink);
+}
+
+.school-term-backup {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.school-term-backup > p {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.school-term-step[data-step='archive'] button:disabled {
+  color: var(--neutral-ink);
+  background: var(--neutral-surface);
+  border-color: var(--border);
+}
+
+.school-term-step[data-step='archive'] > p {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.school-term-step .delete-school-button:disabled {
+  color: var(--neutral-ink);
+  background: var(--neutral-surface);
+  border-color: var(--border);
+}
+
+.school-term-data .school-term-confirm {
+  border: 1px solid var(--clear-border);
+  border-radius: 0.85rem;
+  padding: 0.85rem;
+  font-size: var(--text-small);
+}
+
+.school-term-confirm h3 {
+  margin: 0;
+  color: var(--clear-ink);
+}
+
+.school-term-confirm .delete-school-button:enabled {
+  background: #9b3525;
+  border-color: #9b3525;
+  color: white;
+}
+
+.school-term-confirm .delete-school-button:hover:enabled {
+  background: #7e271a;
+}
+
+.school-term-data .school-term-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  min-height: 4rem;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px dashed var(--leaf-border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: start;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.school-term-file:hover,
+.school-term-file[data-dragging] {
+  border-color: var(--green);
+  background: var(--leaf-light);
+}
+
+.school-term-file[data-chosen] {
+  border-style: solid;
+  background: var(--leaf-light);
+}
+
+.school-term-file-icon {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.school-term-file-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.school-term-file-text strong {
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-semibold);
+}
+
+.school-term-file-text > span {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.school-term-file[data-chosen] .school-term-file-text > span {
+  color: var(--green);
+  font-weight: var(--weight-semibold);
+}
+
+/* The input covers the whole area, so a tap anywhere opens the picker. */
+.school-term-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.school-term-file:focus-within {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+}
+
+.school-term-file:has(:disabled) {
+  border-color: var(--border);
+  background: var(--neutral-surface);
+  color: var(--muted);
+  cursor: default;
+}
+
+.school-term-file:has(:disabled) .school-term-file-icon {
+  stroke: var(--muted);
+}
+
+.school-term-backup .attendance-export-actions > :is(a, button) {
+  flex: 1 1 13rem;
+}
+
+@container term-data (max-width: 55rem) {
+  .school-term-end {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .school-term-step[data-step='archive'] {
+    grid-column: 1 / -1;
+  }
+}
+
+@container term-data (max-width: 36rem) {
+  .school-term-end {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .school-term-step {
+    padding: 0.65rem;
+  }
+
+  .school-term-step > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.18rem 0.5rem;
+    align-items: center;
+  }
+
+  .school-term-step .pickup-status {
+    margin: 0;
+  }
+
   .school-term-data .attendance-export-actions > :is(button, a),
   .school-term-confirm button {
     width: 100%;
     justify-content: center;
   }
+}
 
-  .school-term-end > button {
-    width: 100%;
-  }
-
+@media (max-width: 41.99rem) {
   .school-term-controls > button {
-    flex: 1 1 auto;
+    width: 100%;
+    justify-content: center;
     overflow-wrap: anywhere;
   }
 }
@@ -5694,27 +5929,8 @@ div.school-term-reminder {
   gap: 0.6rem;
 }
 
-.school-term-confirm {
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-}
-
 .school-term-confirm p {
   margin: 0;
-}
-
-.school-term-end {
-  margin-block-start: 0.6rem;
-  border-block-start: 1px solid var(--border);
-  padding-block-start: 0.9rem;
-}
-
-/* In its own card the export and clearing need no divider. */
-.school-term-data > .school-term-end {
-  margin-block-start: 0;
-  border-block-start: 0;
-  padding-block-start: 0;
 }
 
 /* Relationship on estimates and arrivals. Only staff see arrival names. */
@@ -6276,7 +6492,7 @@ div.school-term-reminder {
 }
 
 /* Teacher: today's attendance opens from one button (owner, 2026-12-25). */
-.attendance-save-reset[data-collapsible] > h2 {
+.attendance-save-reset[data-collapsible] h2 {
   margin: 0;
   font-size: inherit;
 }
@@ -6300,9 +6516,37 @@ div.school-term-reminder {
   margin-block: 0.25rem 0;
 }
 
+.attendance-save-reset .settings-heading h2 {
+  min-width: 0;
+  margin: 0;
+}
+
+.attendance-save-reset[data-collapsible]
+  .settings-heading:not(:has(> button))
+  h2 {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 28rem) {
+  .attendance-save-reset .settings-heading h2,
+  .attendance-save-reset .attendance-save-toggle {
+    font-size: var(--text-card-title);
+    line-height: 1.2;
+  }
+
+  .attendance-save-reset .settings-heading > button {
+    padding-inline: 0.55rem;
+  }
+}
+
 .attendance-save-body {
   display: grid;
   gap: inherit;
+}
+
+.attendance-save-body > :is(p, .attendance-clock-out-reminder) {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .attendance-save-body[hidden] {

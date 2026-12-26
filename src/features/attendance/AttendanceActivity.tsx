@@ -52,9 +52,10 @@ const labels: Record<AttendanceActivityEvent['kind'], LocalizedText> = {
   ],
   'school-renamed': ['School name updated', '修改园所名称'],
   'term-start-saved': ['Term set', '设置周期'],
-  'term-data-cleared': [
-    'Data before the opening day cleared',
-    '清除开园日以前的数据',
+  'term-data-cleared': ['Data before the day cleared', '清除该日以前的数据'],
+  'term-data-restored': [
+    'Data restored from a term archive, from the day',
+    '从周期存档恢复数据（自该日起）',
   ],
 };
 

@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDocFromServer,
   getDocsFromServer,
@@ -8,6 +9,7 @@ import {
   runTransaction,
   where,
   writeBatch,
+  type DocumentData,
   type DocumentReference,
   type Transaction,
 } from 'firebase/firestore';
@@ -41,6 +43,11 @@ export type SchoolTermState = {
   /** Dated records before this day are being or have been deleted. */
   resetBefore?: string;
   resetCompletedBefore?: string;
+  /**
+   * Records from this day to resetCompletedBefore were written back from a
+   * term archive (owner, 2026-12-26); the next clearing deletes them again.
+   */
+  restoredFrom?: string;
 };
 
 export type Period = { startDate: string; endDate: string };
@@ -174,7 +181,10 @@ export type SchoolTermStatus =
  */
 function exportFrom(state: SchoolTermState, today: string, termStart: string) {
   return [
-    state.resetCompletedBefore ?? state.startDay ?? yearBefore(termStart),
+    state.restoredFrom ??
+      state.resetCompletedBefore ??
+      state.startDay ??
+      yearBefore(termStart),
     shiftDay(today, -readableDays),
   ].sort()[1];
 }
@@ -273,6 +283,7 @@ export function parseSchoolTermState(
     'termEnd',
     'resetBefore',
     'resetCompletedBefore',
+    'restoredFrom',
   ] as const;
   return {
     ...(startDay && { startDay }),
@@ -373,7 +384,84 @@ const dayCollections = [
   ['attendanceArchives', 'records'],
   ['attendanceArchives', 'corrections'],
   ['attendanceArchives', 'scheduledRecords'],
+  // Make-ups were left behind by earlier clearings (fixed 2026-12-26).
+  ['attendanceArchives', 'makeups'],
 ] as const;
+
+/** The day collections a clearing deletes and a restore writes back. */
+export const termDayCollections = dayCollections;
+/** Collections of dated entries (by endDate, or day for day lists). */
+export const termRangeCollections = [
+  'studentLeaves',
+  'displayLeaves',
+  'leaveRequests',
+] as const;
+
+export type TermDocument = { ref: DocumentReference; data: DocumentData };
+
+/**
+ * Every dated document before `before`, from `first` on: what a clearing
+ * deletes, read from the server with its data so an export can archive it.
+ */
+export async function scanTermDocuments(
+  school: DocumentReference,
+  first: string,
+  before: string,
+  onProgress: (checked: number, total: number) => void = () => {},
+) {
+  const db = school.firestore;
+  const lists: string[][] = [];
+  const parents: DocumentReference[] = [];
+  for (let day = first; day < before; day = shiftDay(day, 1)) {
+    parents.push(doc(school, 'attendanceDays', day));
+    parents.push(doc(school, 'attendanceArchives', day));
+    for (const [parent, child] of dayCollections)
+      lists.push([parent, day, child]);
+  }
+  const found = new Map<string, TermDocument>();
+  const add = (snapshots: { ref: DocumentReference; data(): unknown }[]) =>
+    snapshots.forEach((snapshot) =>
+      found.set(snapshot.ref.path, {
+        ref: snapshot.ref,
+        data: snapshot.data() as DocumentData,
+      }),
+    );
+  const total = lists.length + parents.length + 4;
+  let checked = 0;
+  const tick = () => {
+    checked += 1;
+    if (checked % 50 === 0 || checked === total) onProgress(checked, total);
+  };
+  onProgress(checked, total);
+  await inPool(lists, 20, async (path) => {
+    add((await getDocsFromServer(collection(db, school.path, ...path))).docs);
+    tick();
+  });
+  await inPool(parents, 20, async (ref) => {
+    const snapshot = await getDocFromServer(ref);
+    if (snapshot.exists()) add([snapshot]);
+    tick();
+  });
+  for (const name of termRangeCollections) {
+    const snapshot = await getDocsFromServer(
+      query(collection(school, name), where('endDate', '<', before)),
+    );
+    add(snapshot.docs);
+    tick();
+  }
+  const listed = await getDocsFromServer(
+    query(collection(school, 'programEnrollments'), where('day', '<', before)),
+  );
+  add(listed.docs);
+  tick();
+  return [...found.values()];
+}
+
+/** Where a clearing or an export of the data before `before` starts. */
+export function termScanStart(previous: string | undefined, before: string) {
+  // Days from the end of the last clearing, or about two years back.
+  return previous ?? shiftDay(before, -(readableDays + 10));
+}
 
 export type ClearProgress =
   | { phase: 'scanning'; checked: number; total: number }
@@ -394,18 +482,20 @@ async function inPool<T>(
 
 /**
  * The administrator deletes the daily records dated before the clearing
- * cutoff (the opening day, or today before it comes): marks the cutoff as
- * resetBefore (with an activity entry), then deletes. Runs again from where it stopped if interrupted (for example
- * by the daily free-plan write limit).
+ * cutoff (today; owner, 2026-12-26): marks the cutoff as resetBefore (with
+ * an activity entry), then finds every record before it. The page offers
+ * those records as a restorable archive file before deleteTermDocuments
+ * removes them. Runs again from where it stopped if interrupted (for
+ * example by the daily free-plan write limit).
  */
-export async function clearBeforeTerm(
+export async function prepareTermClearing(
   school: DocumentReference,
   adminUid: string,
   today: string,
   onProgress: (progress: ClearProgress) => void = () => {},
 ) {
   const db = school.firestore;
-  const { resetBefore, previous } = await runTransaction(
+  const { resetBefore, first } = await runTransaction(
     db,
     async (transaction) => {
       const state = parseSchoolTermState(
@@ -425,62 +515,34 @@ export async function clearBeforeTerm(
           previousName: state.resetBefore ?? '',
         });
       }
-      return { resetBefore: target, previous: state.resetCompletedBefore };
+      // Restored records come before the last clearing's day.
+      return {
+        resetBefore: target,
+        first: state.restoredFrom ?? state.resetCompletedBefore,
+      };
     },
   );
-
-  // Days from the end of the last clearing, or about two years back.
-  const first = previous ?? shiftDay(resetBefore, -(readableDays + 10));
-  const lists: string[][] = [];
-  const parents: DocumentReference[] = [];
-  for (let day = first; day < resetBefore; day = shiftDay(day, 1)) {
-    parents.push(doc(school, 'attendanceDays', day));
-    parents.push(doc(school, 'attendanceArchives', day));
-    for (const [parent, child] of dayCollections)
-      lists.push([parent, day, child]);
-  }
-  const found = new Map<string, DocumentReference>();
-  const add = (refs: DocumentReference[]) =>
-    refs.forEach((ref) => found.set(ref.path, ref));
-  const total = lists.length + parents.length + 4;
-  let checked = 0;
-  const tick = () => {
-    checked += 1;
-    if (checked % 50 === 0 || checked === total)
-      onProgress({ phase: 'scanning', checked, total });
-  };
-  onProgress({ phase: 'scanning', checked, total });
-  await inPool(lists, 20, async (path) => {
-    const snapshot = await getDocsFromServer(
-      collection(db, school.path, ...path),
-    );
-    add(snapshot.docs.map(({ ref }) => ref));
-    tick();
-  });
-  await inPool(parents, 20, async (ref) => {
-    if ((await getDocFromServer(ref)).exists()) add([ref]);
-    tick();
-  });
-  for (const name of ['studentLeaves', 'displayLeaves', 'leaveRequests']) {
-    const snapshot = await getDocsFromServer(
-      query(collection(school, name), where('endDate', '<', resetBefore)),
-    );
-    add(snapshot.docs.map(({ ref }) => ref));
-    tick();
-  }
-  const listed = await getDocsFromServer(
-    query(
-      collection(school, 'programEnrollments'),
-      where('day', '<', resetBefore),
-    ),
+  const documents = await scanTermDocuments(
+    school,
+    termScanStart(first, resetBefore),
+    resetBefore,
+    (checked, total) => onProgress({ phase: 'scanning', checked, total }),
   );
-  add(listed.docs.map(({ ref }) => ref));
-  tick();
+  return { resetBefore, documents };
+}
 
+/** Deletes the records prepareTermClearing found, then marks it done. */
+export async function deleteTermDocuments(
+  school: DocumentReference,
+  resetBefore: string,
+  documents: readonly TermDocument[],
+  onProgress: (progress: ClearProgress) => void = () => {},
+) {
+  const db = school.firestore;
   // Records before their parent day, so an interrupted run finds them again.
-  const refs = [...found.values()].sort(
-    (a, b) => b.path.split('/').length - a.path.split('/').length,
-  );
+  const refs = documents
+    .map(({ ref }) => ref)
+    .sort((a, b) => b.path.split('/').length - a.path.split('/').length);
   let deleted = 0;
   onProgress({ phase: 'deleting', deleted, total: refs.length });
   for (let index = 0; index < refs.length; index += 200) {
@@ -493,7 +555,115 @@ export async function clearBeforeTerm(
   await runTransaction(db, async (transaction) => {
     const data = (await transaction.get(school)).data();
     if (data?.resetBefore === resetBefore)
-      transaction.update(school, { resetCompletedBefore: resetBefore });
+      transaction.update(school, {
+        resetCompletedBefore: resetBefore,
+        // The restored records were before resetBefore: deleted again.
+        ...(data.restoredFrom !== undefined && { restoredFrom: deleteField() }),
+      });
   });
   return refs.length;
+}
+
+/** Clears without stopping to offer the archive (tests and scripts). */
+export async function clearBeforeTerm(
+  school: DocumentReference,
+  adminUid: string,
+  today: string,
+  onProgress: (progress: ClearProgress) => void = () => {},
+) {
+  const { resetBefore, documents } = await prepareTermClearing(
+    school,
+    adminUid,
+    today,
+    onProgress,
+  );
+  return deleteTermDocuments(school, resetBefore, documents, onProgress);
+}
+
+export type RestoreProgress =
+  | { phase: 'checking'; checked: number; total: number }
+  | { phase: 'writing'; written: number; total: number };
+
+/** Why an archive's records cannot be written back now. */
+export function restoreProblem(
+  state: SchoolTermState,
+  archive: { clearedBefore: string; firstDay: string },
+  today: string,
+) {
+  if (state.resetBefore !== state.resetCompletedBefore) return 'clearing';
+  if (!state.resetCompletedBefore) return 'not-cleared';
+  if (archive.clearedBefore > state.resetCompletedBefore) return 'not-cleared';
+  if (archive.firstDay < shiftDay(today, -readableDays)) return 'too-old';
+  return undefined;
+}
+
+/**
+ * Writes an archive's records back (owner, 2026-12-26): only to days the
+ * school has cleared, never over a record that is there. First marks the
+ * earliest day as restoredFrom (with an activity entry), so the rules allow
+ * the writes and the next clearing deletes them again. Writes in batches;
+ * running it again skips what was written, for example after the daily
+ * free-plan write limit.
+ */
+export async function restoreTermDocuments(
+  school: DocumentReference,
+  adminUid: string,
+  today: string,
+  archive: {
+    clearedBefore: string;
+    documents: readonly { path: string; day: string; data: DocumentData }[];
+  },
+  onProgress: (progress: RestoreProgress) => void = () => {},
+) {
+  const db = school.firestore;
+  if (archive.documents.length === 0) return 0;
+  const firstDay = archive.documents
+    .map(({ day }) => day)
+    .reduce((a, b) => (a < b ? a : b));
+  await runTransaction(db, async (transaction) => {
+    const state = parseSchoolTermState((await transaction.get(school)).data());
+    const problem = restoreProblem(
+      state,
+      { clearedBefore: archive.clearedBefore, firstDay },
+      today,
+    );
+    if (problem) throw new Error(`Cannot restore: ${problem}.`);
+    if (state.restoredFrom && state.restoredFrom <= firstDay) return;
+    transaction.update(school, { restoredFrom: firstDay });
+    writeManagementActivity(transaction, school, adminUid, {
+      kind: 'term-data-restored',
+      subjectId: 'school',
+      name: firstDay,
+      previousName: state.restoredFrom ?? '',
+    });
+  });
+  // What is there already stays as it is.
+  const present = new Set(
+    (
+      await scanTermDocuments(
+        school,
+        firstDay,
+        archive.clearedBefore,
+        (checked, total) => onProgress({ phase: 'checking', checked, total }),
+      )
+    ).map(({ ref }) => ref.path),
+  );
+  // Parent days before their records.
+  const missing = archive.documents
+    .map(({ path, data }) => ({ ref: doc(school, path), data }))
+    .filter(({ ref }) => !present.has(ref.path))
+    .sort(
+      (a, b) => a.ref.path.split('/').length - b.ref.path.split('/').length,
+    );
+  let written = 0;
+  onProgress({ phase: 'writing', written, total: missing.length });
+  for (let index = 0; index < missing.length; index += 200) {
+    const batch = writeBatch(db);
+    for (const { ref, data } of missing.slice(index, index + 200))
+      batch.set(ref, data);
+    await batch.commit();
+    written += Math.min(200, missing.length - index);
+    onProgress({ phase: 'writing', written, total: missing.length });
+  }
+  return missing.length;
 }
