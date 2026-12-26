@@ -1201,6 +1201,15 @@
   break-inside: avoid-page;
 }
 
+.admin-manual-bilingual {
+  display: grid;
+  gap: 0.08em;
+}
+
+.admin-manual-bilingual span {
+  display: block;
+}
+
 .admin-manual-section :is(ol, ul) {
   display: grid;
   gap: 0.45rem;

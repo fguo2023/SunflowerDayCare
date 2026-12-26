@@ -730,6 +730,8 @@ test('a clock-out records the staff account and name, and cannot forge them', as
     firstClockInAt: out.firstClockInAt,
     clockInAt: serverTimestamp(),
     clockOutAt: null,
+    clockInBy: 'TEACHER',
+    clockInByName: 'Sample TEACHER',
     clockOutBy: 'TEACHER',
     clockOutByName: 'Sample TEACHER',
   });
@@ -763,4 +765,138 @@ test('a clock-out records the staff account and name, and cannot forge them', as
   ).toEqual(['Sample TEACHER', 'Sample TEACHER', 'Sample TEACHER']);
   await assertSucceeds(undoTodayAttendanceSave(schoolFor('ADMIN'), day));
   expect((await liveRecords())['kid-c'].clockOutByName).toBe('Sample TEACHER');
+});
+
+// Who checked the child in (owner, 2026-12-26): the account and its member
+// name, set at every check-in, kept through clock-out, the save and undo.
+test('a check-in records the staff account and name, and cannot forge or change them', async () => {
+  const before = await liveRecords();
+  for (const kid of ['kid-a', 'kid-b']) {
+    expect(before[kid].clockInBy).toBe('TEACHER');
+    expect(before[kid].clockInByName).toBe('Sample TEACHER');
+  }
+  await setClosing('23:59');
+
+  async function writeDirect(
+    uid: string,
+    record: Record<string, unknown>,
+    status: 'checkedIn' | 'pickedUp',
+    create: boolean,
+  ) {
+    const control = await asOwner(async (school) =>
+      (await getDoc(doc(school, 'attendanceDays', day))).data(),
+    );
+    const school = schoolFor(uid);
+    const batch = writeBatch(school.firestore);
+    const path = doc(school, 'attendanceDays', day, 'records', 'kid-c');
+    if (create) batch.set(path, record);
+    else batch.update(path, record);
+    batch.set(doc(school, 'displayAttendanceDays', day, 'records', 'kid-c'), {
+      status,
+    });
+    batch.set(
+      doc(school, 'displayClockOutDays', day, 'records', 'kid-c'),
+      status === 'checkedIn'
+        ? { clockInAt: serverTimestamp() }
+        : { clockInAt: record.clockInAt, clockOutAt: serverTimestamp() },
+      { merge: true },
+    );
+    batch.update(doc(school, 'attendanceDays', day), {
+      revision: (control?.revision ?? 0) + 1,
+    });
+    return batch.commit();
+  }
+  const checkIn = (fields: Record<string, unknown>) =>
+    writeDirect(
+      'TEACHER',
+      {
+        firstClockInAt: serverTimestamp(),
+        clockInAt: serverTimestamp(),
+        clockOutAt: null,
+        ...fields,
+      },
+      'checkedIn',
+      true,
+    );
+  await assertFails(checkIn({}));
+  await assertFails(
+    checkIn({ clockInBy: 'ADMIN', clockInByName: 'Sample ADMIN' }),
+  );
+  await assertFails(
+    checkIn({ clockInBy: 'TEACHER', clockInByName: 'Sample ADMIN' }),
+  );
+  await assertSucceeds(
+    checkIn({ clockInBy: 'TEACHER', clockInByName: 'Sample TEACHER' }),
+  );
+
+  // Clocking out cannot rewrite who checked the child in.
+  const live = (await liveRecords())['kid-c'];
+  await assertFails(
+    writeDirect(
+      'ADMIN',
+      {
+        clockInAt: live.clockInAt,
+        clockOutAt: serverTimestamp(),
+        clockOutBy: 'ADMIN',
+        clockOutByName: 'Sample ADMIN',
+        clockInBy: 'ADMIN',
+        clockInByName: 'Sample ADMIN',
+      },
+      'pickedUp',
+      false,
+    ),
+  );
+  const expected = {
+    firstClockInAt: live.firstClockInAt.toMillis(),
+    clockInAt: live.clockInAt.toMillis(),
+  };
+  await saveAttendance(
+    schoolFor('ADMIN'),
+    day,
+    'kid-c',
+    'out',
+    expected,
+    'ADMIN',
+  );
+  const out = (await liveRecords())['kid-c'];
+  expect(out).toMatchObject({
+    clockInBy: 'TEACHER',
+    clockInByName: 'Sample TEACHER',
+    clockOutBy: 'ADMIN',
+    clockOutByName: 'Sample ADMIN',
+  });
+
+  // Checking in again names the new account.
+  await saveAttendance(
+    schoolFor('ADMIN'),
+    day,
+    'kid-c',
+    'in',
+    {
+      firstClockInAt: out.firstClockInAt.toMillis(),
+      clockInAt: out.clockInAt.toMillis(),
+      clockOut: { at: out.clockOutAt.toMillis(), method: 'manual' },
+    },
+    'ADMIN',
+  );
+  await clockOut('kid-c');
+  expect((await liveRecords())['kid-c']).toMatchObject({
+    clockInBy: 'ADMIN',
+    clockInByName: 'Sample ADMIN',
+    clockOutBy: 'TEACHER',
+  });
+
+  // The save and its undo keep both names.
+  await saveTodayAttendance(schoolFor('ADMIN'), day, 'ADMIN');
+  const archived = await asOwner(async (owner) =>
+    getDocs(collection(owner, 'attendanceArchives', day, 'records')),
+  );
+  expect(
+    archived.docs.map((record) => record.data().clockInByName).sort(),
+  ).toEqual(['Sample ADMIN', 'Sample TEACHER', 'Sample TEACHER']);
+  await assertSucceeds(undoTodayAttendanceSave(schoolFor('ADMIN'), day));
+  expect((await liveRecords())['kid-c']).toMatchObject({
+    clockInBy: 'ADMIN',
+    clockInByName: 'Sample ADMIN',
+  });
 });

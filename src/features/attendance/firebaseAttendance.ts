@@ -272,12 +272,22 @@ export function watchAttendance(
               {
                 firstClockInAt: data.firstClockInAt.toMillis(),
                 clockInAt: data.clockInAt.toMillis(),
+                ...(typeof data.clockInBy === 'string' &&
+                  typeof data.clockInByName === 'string' && {
+                    clockInBy: {
+                      uid: data.clockInBy,
+                      name: data.clockInByName,
+                    },
+                  }),
                 clockOut: data.clockOutAt
                   ? {
                       at: data.clockOutAt.toMillis(),
                       method: 'manual',
                       ...(typeof data.clockOutByName === 'string' && {
                         byName: data.clockOutByName,
+                      }),
+                      ...(typeof data.clockOutBy === 'string' && {
+                        byUid: data.clockOutBy,
                       }),
                     }
                   : undefined,
@@ -316,9 +326,8 @@ export async function saveAttendance(
       transaction.get(record),
       transaction.get(activePickup),
       transaction.get(displayRecord),
-      action === 'out'
-        ? transaction.get(doc(school, 'members', actorUid))
-        : undefined,
+      // The member name is saved with each check-in and clock-out.
+      transaction.get(doc(school, 'members', actorUid)),
     ]);
     const current = currentSnapshot.data();
     if (
@@ -335,6 +344,10 @@ export async function saveAttendance(
       throw new Error('The attendance display status is out of sync.');
     }
 
+    // The rules check the name against the member record, so a teacher
+    // reissued under the same name reads the same in records.
+    const memberName: unknown = memberSnapshot.data()?.displayName;
+    const staffName = typeof memberName === 'string' ? memberName : '';
     if (action === 'out' && current && !current.clockOutAt) {
       const pickupData = pickupSnapshot.data();
       const pickupRequest =
@@ -345,13 +358,10 @@ export async function saveAttendance(
           : undefined;
       if (pickupData?.day === day && !pickupRequest)
         throw new Error('The active pickup request is inconsistent.');
-      // The rules check the name against the member record, so a teacher
-      // reissued under the same name reads the same in records.
-      const memberName: unknown = memberSnapshot?.data()?.displayName;
       transaction.update(record, {
         clockOutAt: serverTimestamp(),
         clockOutBy: actorUid,
-        clockOutByName: typeof memberName === 'string' ? memberName : '',
+        clockOutByName: staffName,
       });
       transaction.set(displayRecord, { status: 'pickedUp' });
       transaction.set(displayClockOut, {
@@ -374,6 +384,8 @@ export async function saveAttendance(
         firstClockInAt: current?.firstClockInAt ?? serverTimestamp(),
         clockInAt: serverTimestamp(),
         clockOutAt: null,
+        clockInBy: actorUid,
+        clockInByName: staffName,
       });
       transaction.set(displayRecord, { status: 'checkedIn' });
       transaction.set(
@@ -702,10 +714,21 @@ export async function undoTodayAttendanceSave(
   });
 }
 
-/** Who clocked the child out, as saved on the record; absent on old records. */
+/**
+ * Who checked the child in and clocked them out, as saved on the record;
+ * absent on old records.
+ */
 export function clockOutStaff(data: Record<string, unknown>) {
-  return typeof data.clockOutBy === 'string' &&
-    typeof data.clockOutByName === 'string'
-    ? { clockOutBy: data.clockOutBy, clockOutByName: data.clockOutByName }
-    : {};
+  return {
+    ...(typeof data.clockInBy === 'string' &&
+      typeof data.clockInByName === 'string' && {
+        clockInBy: data.clockInBy,
+        clockInByName: data.clockInByName,
+      }),
+    ...(typeof data.clockOutBy === 'string' &&
+      typeof data.clockOutByName === 'string' && {
+        clockOutBy: data.clockOutBy,
+        clockOutByName: data.clockOutByName,
+      }),
+  };
 }

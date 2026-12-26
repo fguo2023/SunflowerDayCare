@@ -88,8 +88,8 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
         </button>
         <p className="pickup-status">
           {t(
-            'Print separate parent and teacher guides with the QR codes and instructions in the current language. Choose your printer or Save as PDF in the print dialog.',
-            '打印当前语言的家长、教师使用说明（各一页，含二维码）。在打印窗口选择打印机或保存为 PDF。',
+            'Print separate parent and teacher guides with QR codes and bilingual English-Chinese instructions. Choose your printer or Save as PDF in the print dialog.',
+            '打印家长、教师双语使用说明（各一页，含二维码，中英文并列）。在打印窗口选择打印机或保存为 PDF。',
           )}
         </p>
         {printFailed && (

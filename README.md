@@ -33,7 +33,7 @@ On another computer, use your own project path and Node.js installation. If depe
 
 Run `npm run build` followed by `npm run preview`, then open `http://localhost:4173/admin` on the computer running Vite. The local admin preview has the teacher, parent and student directories, role access, and the screen gallery at `/preview`.
 
-Select **中文** or **English** in the header to switch the interface on any page. The browser remembers your language choice.
+Select **中文** or **English** in the header to switch the interface on any page. The browser remembers your language choice. The administrator manual always shows both languages; each printed role guide shows English and Chinese side by side.
 
 In **Role access**, enter an address reachable by the phones and TV to generate the teacher and parent QR codes and the TV link. With the loopback preview still running for admin access, start the synthetic Wi-Fi preview with `npm run preview -- --host <Wi-Fi IPv4 address> --port 4173 --strictPort --bypass-lock` and use `http://<Wi-Fi IPv4 address>:4173` in the form. The shared preview exposes standalone teacher and parent views and a read-only TV view. Firebase sign-in, role enforcement and cross-device data sync are planned for later phases.
 
@@ -100,7 +100,7 @@ npm run dev -- --host 127.0.0.1
 
 依次运行 `npm run build` 和 `npm run preview`，然后在运行 Vite 的电脑上打开 `http://localhost:4173/admin`。本机管理预览有教师、家长、学生名册和各端入口，也可进入 `/preview` 浏览页面模板。
 
-任意页面的顶部都可以点击 **中文** 或 **English** 切换界面语言。浏览器会记住语言选择。
+任意页面的顶部都可以点击 **中文** 或 **English** 切换界面语言。浏览器会记住语言选择。管理员使用手册始终同时展示中英文；打印各端入口时，家长和教师指南各一页，中英文并列显示。
 
 在 **各端入口** 填写手机和电视能访问的预览地址，即可生成教师与家长各自的二维码及 TV 链接。保持本机管理预览运行，另开终端执行 `npm run preview -- --host <Wi-Fi IPv4 地址> --port 4173 --strictPort --bypass-lock`，再在表单填入 `http://<Wi-Fi IPv4 地址>:4173`。共享地址上的教师和家长各有独立页面，TV 页面只读。Firebase 登录、角色授权和跨设备数据同步留待后续阶段。
 

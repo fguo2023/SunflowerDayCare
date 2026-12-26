@@ -1,4 +1,4 @@
-import { clockOutStaffLabel } from './clockOutStaff';
+import { attendanceStaffLabel } from './clockOutStaff';
 import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
@@ -80,9 +80,12 @@ export function AttendancePanel({
   onClockInAll,
   initialFilter = 'all',
   showClockOutStaff = false,
+  adminUid,
 }: {
+  /** The administrator's account, whose check-ins read "Administrator". */
+  adminUid?: string;
   initialFilter?: 'all' | RosterStatus;
-  /** Shows who clocked each child out; administrators only. */
+  /** Shows who checked each child in and out; administrators only. */
   showClockOutStaff?: boolean;
   /** Checks in a list of students one by one; offered in the awaiting view. */
   onClockInAll?: (ids: string[]) => Promise<void>;
@@ -189,6 +192,16 @@ export function AttendancePanel({
                   <p>
                     {t('Clocked in at ', '签到时间 ')}
                     <SchoolTime at={entry.clockInAt} />
+                    {showClockOutStaff && entry.clockInBy && (
+                      <span className="attendance-staff">
+                        {attendanceStaffLabel(
+                          'in',
+                          entry.clockInBy,
+                          adminUid,
+                          t,
+                        )}
+                      </span>
+                    )}
                   </p>
                 ) : leave ? null : (
                   // The leave details below already read "On leave".
@@ -227,8 +240,19 @@ export function AttendancePanel({
                       : t('Clocked out at ', '签退时间 ')}
                     <SchoolTime at={entry.clockOut.at} />
                     {showClockOutStaff &&
-                      entry.clockOut.byName !== undefined &&
-                      ` · ${clockOutStaffLabel(entry.clockOut.byName, t)}`}
+                      entry.clockOut.byName !== undefined && (
+                        <span className="attendance-staff">
+                          {attendanceStaffLabel(
+                            'out',
+                            {
+                              name: entry.clockOut.byName,
+                              uid: entry.clockOut.byUid,
+                            },
+                            adminUid,
+                            t,
+                          )}
+                        </span>
+                      )}
                   </p>
                 )}
               </div>

@@ -1005,6 +1005,11 @@ a.secondary-button:hover {
   grid-column: 1 / -1;
 }
 
+/* A city typed by hand takes its own row under the selects. */
+.school-address-fields > .school-address-city {
+  grid-column: 1 / -1;
+}
+
 .school-settings-actions {
   display: flex;
   align-items: center;
@@ -2959,6 +2964,43 @@ button.teacher-student-action:hover {
   font-weight: var(--weight-bold);
 }
 
+/* Who checked in or out: its own line under the time, so a name is not
+   split across lines beside it. */
+.attendance-staff {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+/* Phones: the five filters in one row, the count under each label. */
+@media (max-width: 41.99rem) {
+  .attendance-panel > .attendance-filters {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .attendance-panel > .attendance-filters button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.05rem;
+    padding: 0.3rem 0.15rem;
+    font-size: var(--text-caption);
+    line-height: 1.15;
+  }
+
+  .attendance-panel > .attendance-filters button strong {
+    font-size: var(--text-body);
+  }
+
+  .attendance-row {
+    gap: 0.35rem 0.75rem;
+  }
+}
+
 .tv-attendance {
   display: grid;
   gap: clamp(0.25rem, 1vh, 0.85rem);
@@ -3688,8 +3730,14 @@ button.teacher-student-action:hover {
     grid-column: auto;
   }
 
+  /* Fixed shares and a fixed action column, so the times of every row,
+     regular or weekend, start at the same place (owner, 2026-12-26). */
   .attendance-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 11rem;
+  }
+
+  .attendance-row > button {
+    justify-self: end;
   }
 
   .attendance-child {

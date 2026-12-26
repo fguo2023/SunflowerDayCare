@@ -1,6 +1,8 @@
 type AttendanceEntry = {
   clockInAt?: number;
   firstClockInAt?: number;
+  /** Who checked the child in, saved since 2026-12-26; administrators see it. */
+  clockInBy?: { uid: string; name: string };
   parentCollectedAt?: number;
   handoffAt?: number;
   lastClockOutAt?: number;
@@ -9,6 +11,7 @@ type AttendanceEntry = {
     method: 'manual' | 'automatic';
     /** The staff name saved at clock-out; administrators see it. */
     byName?: string;
+    byUid?: string;
   };
   /** Made up by an administrator after the day was saved. */
   madeUp?: boolean;

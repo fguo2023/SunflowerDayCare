@@ -142,6 +142,10 @@ export async function loadAttendanceMonth(
             firstClockInAt.toMillis(),
           ),
           clockInAt: clockInAt.toMillis(),
+          ...(typeof data.clockInBy === 'string' &&
+            typeof data.clockInByName === 'string' && {
+              clockInBy: { uid: data.clockInBy, name: data.clockInByName },
+            }),
           ...(verifiedClockOut && {
             clockOut: {
               at: verifiedClockOut.toMillis(),
@@ -150,6 +154,9 @@ export async function loadAttendanceMonth(
               ...(clockOutAt !== null &&
                 typeof data.clockOutByName === 'string' && {
                   byName: data.clockOutByName,
+                  ...(typeof data.clockOutBy === 'string' && {
+                    byUid: data.clockOutBy,
+                  }),
                 }),
             },
           }),

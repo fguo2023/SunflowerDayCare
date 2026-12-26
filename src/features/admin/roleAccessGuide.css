@@ -46,6 +46,15 @@ body {
   border-top: 5px solid #f7ca4d;
 }
 
+.guide-bilingual {
+  display: grid;
+  gap: 0.04em;
+}
+
+.guide-bilingual span {
+  display: block;
+}
+
 .guide-brand {
   margin: 0 0 0.12in;
   color: #315b37;

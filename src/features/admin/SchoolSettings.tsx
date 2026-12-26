@@ -9,6 +9,30 @@ import {
   type PickupAddressFields,
   type PickupLocation,
 } from '../pickup/pickupLocation';
+import {
+  listedCity,
+  usStateCities,
+  usStateCode,
+  usStates,
+} from '../pickup/usPlaces';
+
+/**
+ * A saved address in the form's terms: a state code where the saved state
+ * is one (any case, or the full name), and the listed spelling of a listed
+ * city. Anything else stays exactly as saved.
+ */
+export function editableFields(location: PickupLocation): PickupAddressFields {
+  const fields = pickupAddressFields(location);
+  const state = usStateCode(fields.state) ?? fields.state;
+  return {
+    ...fields,
+    state,
+    city: listedCity(state, fields.city) ?? fields.city,
+  };
+}
+
+// The city select's value for a city typed by hand.
+const otherCity = '__other';
 
 export function SchoolSettings({
   location,
@@ -25,7 +49,11 @@ export function SchoolSettings({
   const [editing, setEditing] = useState(!location.address);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingSave, setConfirmingSave] = useState(false);
-  const [draft, setDraft] = useState(() => pickupAddressFields(location));
+  const [draft, setDraft] = useState(() => editableFields(location));
+  // A city the state's list does not have is typed in (saved ones too).
+  const [cityTyped, setCityTyped] = useState(
+    () => !listedCity(draft.state, draft.city) && draft.city !== '',
+  );
   const [latitude, setLatitude] = useState(
     () => location.coordinates?.latitude.toString() ?? '',
   );
@@ -75,6 +103,16 @@ export function SchoolSettings({
     autoComplete: string;
   }>;
 
+  // Any change to the address clears coordinates checked for the old one.
+  function change(next: Partial<PickupAddressFields>) {
+    setDraft((current) => ({ ...current, ...next }));
+    setLatitude('');
+    setLongitude('');
+    setMapConfirmed(false);
+    setConfirmingSave(false);
+    setFeedback(null);
+  }
+
   return (
     <section
       className="panel school-settings school-address-card"
@@ -90,7 +128,11 @@ export function SchoolSettings({
               type="button"
               disabled={saving || confirmingDelete}
               onClick={() => {
-                setDraft(pickupAddressFields(location));
+                const fields = editableFields(location);
+                setDraft(fields);
+                setCityTyped(
+                  !listedCity(fields.state, fields.city) && fields.city !== '',
+                );
                 setLatitude(location.coordinates?.latitude.toString() ?? '');
                 setLongitude(location.coordinates?.longitude.toString() ?? '');
                 setMapConfirmed(location.mapConfirmed === true);
@@ -169,28 +211,118 @@ export function SchoolSettings({
           }}
         >
           <div className="school-address-fields">
-            {fields.map(({ field, label, autoComplete }) => (
-              <label key={field} className="family-field">
-                {label}
+            {fields
+              .filter(({ field }) => field === 'street')
+              .map(({ field, label, autoComplete }) => (
+                <label key={field} className="family-field">
+                  {label}
+                  <input
+                    name={field}
+                    type="text"
+                    autoComplete={`section-daycare ${autoComplete}`}
+                    maxLength={300}
+                    value={draft[field]}
+                    disabled={saving}
+                    onChange={(event) =>
+                      change({ street: event.currentTarget.value })
+                    }
+                  />
+                </label>
+              ))}
+            {/* State first: it decides the city list (owner, 2026-12-26). */}
+            <label className="family-field">
+              {t('State', '州')}
+              <select
+                name="state"
+                autoComplete="section-daycare address-level1"
+                value={draft.state}
+                disabled={saving}
+                onChange={(event) => {
+                  const state = event.currentTarget.value;
+                  // Keep a city the new state also lists, or one typed in.
+                  const city = cityTyped
+                    ? draft.city
+                    : (listedCity(state, draft.city) ?? '');
+                  change({ state, city });
+                }}
+              >
+                <option value="">{t('Choose a state', '选择州')}</option>
+                {draft.state && !usStateCode(draft.state) && (
+                  <option value={draft.state}>
+                    {t(`${draft.state} (as saved)`, `${draft.state}（已保存）`)}
+                  </option>
+                )}
+                {usStates.map(({ code, name }) => (
+                  <option key={code} value={code}>
+                    {code} · {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="family-field">
+              {t('City', '城市')}
+              <select
+                name="city-choice"
+                value={cityTyped ? otherCity : draft.city}
+                disabled={saving || !draft.state}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  const typed = value === otherCity;
+                  setCityTyped(typed);
+                  change({ city: typed ? '' : value });
+                }}
+              >
+                <option value="">
+                  {draft.state
+                    ? t('Choose a city', '选择城市')
+                    : t('Choose the state first', '请先选择州')}
+                </option>
+                {usStateCities(draft.state).map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+                <option value={otherCity}>
+                  {t('Other (type it)', '其他（手动填写）')}
+                </option>
+              </select>
+            </label>
+            {fields
+              .filter(({ field }) => field === 'postalCode')
+              .map(({ field, label, autoComplete }) => (
+                <label key={field} className="family-field">
+                  {label}
+                  <input
+                    name={field}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete={`section-daycare ${autoComplete}`}
+                    maxLength={10}
+                    value={draft[field]}
+                    disabled={saving}
+                    onChange={(event) =>
+                      change({ postalCode: event.currentTarget.value })
+                    }
+                  />
+                </label>
+              ))}
+            {cityTyped && (
+              <label className="family-field school-address-city">
+                {t('City name', '城市名称')}
                 <input
-                  name={field}
+                  name="city"
                   type="text"
-                  autoComplete={`section-daycare ${autoComplete}`}
-                  maxLength={300}
-                  value={draft[field]}
+                  autoComplete="section-daycare address-level2"
+                  maxLength={100}
+                  value={draft.city}
                   disabled={saving}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    setDraft((current) => ({ ...current, [field]: value }));
-                    setLatitude('');
-                    setLongitude('');
-                    setMapConfirmed(false);
-                    setConfirmingSave(false);
-                    setFeedback(null);
-                  }}
+                  autoFocus={draft.city === ''}
+                  onChange={(event) =>
+                    change({ city: event.currentTarget.value })
+                  }
                 />
               </label>
-            ))}
+            )}
           </div>
           {address && (
             <div className="school-address-map">

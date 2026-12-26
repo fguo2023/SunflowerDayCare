@@ -301,7 +301,7 @@ test('teacher leave lists current students once for the school day, with read-on
   expect(render(otherDays)).toContain('今天没有学员请假');
 });
 
-test('administrators see who clocked a child out; others and old records do not', () => {
+test('administrators see who checked a child in and out; others and old records do not', () => {
   const records = {
     'sample-a': {
       clockInAt: Date.parse('2026-12-24T16:00:00Z'),
@@ -309,10 +309,13 @@ test('administrators see who clocked a child out; others and old records do not'
         at: Date.parse('2026-12-25T00:30:00Z'),
         method: 'manual' as const,
         byName: 'Sample Teacher',
+        byUid: 'teacher-uid',
       },
+      clockInBy: { uid: 'admin-uid', name: 'Sample Admin' },
     },
     'sample-b': {
       clockInAt: Date.parse('2026-12-24T16:00:00Z'),
+      clockInBy: { uid: 'teacher-uid', name: 'Sample Teacher' },
       clockOut: {
         at: Date.parse('2026-12-25T00:40:00Z'),
         method: 'manual' as const,
@@ -332,11 +335,17 @@ test('administrators see who clocked a child out; others and old records do not'
           onClockIn={() => undefined}
           onClockOut={() => undefined}
           showClockOutStaff={showClockOutStaff}
+          adminUid="admin-uid"
         />
       </LocaleProvider>,
     );
   const admin = render(true);
   expect(admin.match(/签退人：/g)).toHaveLength(1);
   expect(admin).toContain('签退人：Sample Teacher');
+  // The administrator's own check-in reads 管理员, not their name.
+  expect(admin).toContain('签到人：管理员');
+  expect(admin).not.toContain('Sample Admin');
+  expect(admin).toContain('签到人：Sample Teacher');
   expect(render(false)).not.toContain('签退人');
+  expect(render(false)).not.toContain('签到人');
 });

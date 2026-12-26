@@ -85,13 +85,18 @@ export function RoleAccessGuide({
   locale: Locale;
   onPrint: () => void;
 }) {
-  const localize = (value: LocalizedText) => value[locale === 'en' ? 0 : 1];
+  const bilingual = (value: LocalizedText) => (
+    <span className="guide-bilingual">
+      <span lang="en">{value[0]}</span>
+      <span lang="zh-CN">{value[1]}</span>
+    </span>
+  );
   const loopback = isLoopbackHost(origin.hostname);
   return (
     <main className="role-guide" lang={locale}>
       <div className="guide-print-toolbar">
         <button type="button" onClick={onPrint}>
-          {localize(['Print / Save as PDF', '打印 / 保存为 PDF'])}
+          {bilingual(['Print / Save as PDF', '打印 / 保存为 PDF'])}
         </button>
       </div>
       {guides.map(({ path, title, steps, reminder }) => {
@@ -100,19 +105,19 @@ export function RoleAccessGuide({
           <article className="guide-sheet" key={path}>
             <header className="guide-header">
               <p className="guide-brand">Sunflower Connect</p>
-              <h1>{localize(title)}</h1>
+              <h1>{bilingual(title)}</h1>
             </header>
             <div className="guide-access">
               <img
                 src={roleQrSource(url)}
                 width={160}
                 height={160}
-                alt={localize(['Scan to open the page', '扫码打开对应页面'])}
+                alt="Scan to open / 扫码打开对应页面"
               />
               <div>
-                <h2>{localize(['Scan to get started', '扫码进入'])}</h2>
+                <h2>{bilingual(['Scan to get started', '扫码进入'])}</h2>
                 <p>
-                  {localize([
+                  {bilingual([
                     'Or open this address in your browser:',
                     '或在浏览器中打开此地址：',
                   ])}
@@ -120,7 +125,7 @@ export function RoleAccessGuide({
                 <a href={url}>{url}</a>
                 {loopback && (
                   <p className="guide-address-warning">
-                    {localize([
+                    {bilingual([
                       'This is a local computer address. Ask the school for an address your device can reach.',
                       '此地址仅供本机使用，请向园方索取您的设备能够访问的地址。',
                     ])}
@@ -128,24 +133,24 @@ export function RoleAccessGuide({
                 )}
               </div>
             </div>
-            <h2>{localize(['How to use', '使用步骤'])}</h2>
+            <h2>{bilingual(['How to use', '使用步骤'])}</h2>
             <ol className="guide-steps">
               {steps.map((step) => (
-                <li key={step[0]}>{localize(step)}</li>
+                <li key={step[0]}>{bilingual(step)}</li>
               ))}
             </ol>
             <aside className="guide-reminder">
-              <h2>{localize(['Pickup safety', '接领安全'])}</h2>
-              <p>{localize(reminder)}</p>
+              <h2>{bilingual(['Pickup safety', '接领安全'])}</h2>
+              <p>{bilingual(reminder)}</p>
               {path === '/teacher' && (
                 <p className="guide-voice-note">
                   <strong>
-                    {localize([
+                    {bilingual([
                       'Display voice announcements',
                       '显示屏语音播报',
                     ])}
                   </strong>
-                  {localize([
+                  {bilingual([
                     'Enable voice on a staff-only display. People nearby may hear the abbreviated names. Only voices the device reports as local in the selected language are used. Check the device voice settings and volume if needed. The display remembers whether sound and voice were on; after a reload, tap the screen once to bring them back.',
                     '请在仅供工作人员使用的显示屏上开启语音。附近人员可能听到姓名简写。系统仅选择设备标记为本机、与界面语言相符的语音；必要时请检查设备语音设置和音量。显示屏会记住提示音和语音是否开启；刷新后点击屏幕一次即可恢复。',
                   ])}
@@ -153,7 +158,7 @@ export function RoleAccessGuide({
               )}
             </aside>
             <p className="guide-demo-note">
-              {localize([
+              {bilingual([
                 'Use fictional data in preview mode. Enter real information only after the school confirms the service is ready for use.',
                 '演示模式请使用虚构数据。园方正式通知启用后，再填写真实资料。',
               ])}

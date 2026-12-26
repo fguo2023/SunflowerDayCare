@@ -170,7 +170,22 @@ service cloud.firestore {
     }
 
     function attendanceFields() {
-      return request.resource.data.keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt', 'clockOutBy', 'clockOutByName']);
+      return request.resource.data.keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt',
+        'clockInBy', 'clockInByName', 'clockOutBy', 'clockOutByName']);
+    }
+
+    // Who checked the child in (owner, 2026-12-26), like the clock-out:
+    // the account and its member name at that moment. Absent on records
+    // from before this change.
+    function checkInStaff(schoolId) {
+      return request.resource.data.clockInBy == request.auth.uid
+        && request.resource.data.clockInByName
+          == get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.get('displayName', '');
+    }
+
+    function sameCheckInStaff(saved, source) {
+      return saved.get('clockInBy', null) == source.get('clockInBy', null)
+        && saved.get('clockInByName', null) == source.get('clockInByName', null);
     }
 
     // Who clocked the child out (owner, 2026-12-25): the account and its
@@ -180,9 +195,11 @@ service cloud.firestore {
       return !request.resource.data.keys().hasAny(['clockOutBy', 'clockOutByName']);
     }
 
+    // Archives and restores carry both, unchanged.
     function sameClockOutStaff(saved, source) {
       return saved.get('clockOutBy', null) == source.get('clockOutBy', null)
-        && saved.get('clockOutByName', null) == source.get('clockOutByName', null);
+        && saved.get('clockOutByName', null) == source.get('clockOutByName', null)
+        && sameCheckInStaff(saved, source);
     }
 
     function attendanceControlPath(schoolId, day) {
@@ -246,7 +263,7 @@ service cloud.firestore {
         && !existsAfter(attendance)
         && request.resource.data.keys().hasOnly([
           'studentId', 'generation', 'firstClockInAt', 'clockInAt',
-          'clockOutAt', 'clockOutBy', 'clockOutByName', 'archivedAt',
+          'clockOutAt', 'clockInBy', 'clockInByName', 'clockOutBy', 'clockOutByName', 'archivedAt',
           'archiveSource', 'capturedRevision'
         ])
         && request.resource.data.studentId == studentId
@@ -1403,6 +1420,7 @@ service cloud.firestore {
               && request.resource.data.clockInAt == request.time
               && request.resource.data.clockOutAt == null
               && noClockOutStaff()
+              && checkInStaff(schoolId)
               && activeStudent(schoolId, studentId)
               && teacherCheckInAllowed(schoolId, studentId)
               && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn'))
@@ -1419,6 +1437,7 @@ service cloud.firestore {
             (resource.data.clockOutAt == null
               && (schoolTeacher(schoolId) || schoolAdmin(schoolId))
               && request.resource.data.clockInAt == resource.data.clockInAt
+              && sameCheckInStaff(request.resource.data, resource.data)
               && request.resource.data.clockOutAt == request.time
               && request.resource.data.clockOutBy == request.auth.uid
               && request.resource.data.clockOutByName
@@ -1435,6 +1454,7 @@ service cloud.firestore {
               && request.resource.data.clockInAt == request.time
               && request.resource.data.clockOutAt == null
               && noClockOutStaff()
+              && checkInStaff(schoolId)
               && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn')
               && request.time >= resource.data.clockOutAt)
           );
@@ -1528,7 +1548,7 @@ service cloud.firestore {
             && resource.data.archivedAt == get(attendanceControlPath(schoolId, day)).data.resetAt
             && existsAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId))
             && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data
-              .keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt', 'clockOutBy', 'clockOutByName'])
+              .keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt', 'clockInBy', 'clockInByName', 'clockOutBy', 'clockOutByName'])
             && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data.firstClockInAt == resource.data.firstClockInAt
             && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data.clockInAt == resource.data.clockInAt
             && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data.clockOutAt == resource.data.clockOutAt

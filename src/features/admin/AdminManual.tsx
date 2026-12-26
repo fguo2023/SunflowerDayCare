@@ -1,4 +1,5 @@
 import { useLocale } from '../../app/locale';
+import type { ReactNode } from 'react';
 
 type Text = readonly [en: string, zh: string];
 type Section = {
@@ -82,8 +83,8 @@ const adminSections: readonly Section[] = [
         '孩子到园时点击签到；只有在孩子交给授权接领人之后才点击签退。',
       ],
       [
-        'Who clocked a child out: Attendance and the daily records in Reports show the staff name after the clock-out time, for example “Clocked out at 4:30 PM · by Ms. Wang”. The name is saved at clock-out, so a teacher reissued under the same name reads the same, and a later rename does not change past records. Clock-outs from before this feature show no name. Only administrators see it.',
-        '谁签退的：「出勤」和「出勤报表」的每日记录在签退时间后显示签退人，例如「签退时间 4:30 PM · 签退人：王老师」。姓名在签退时记录，重新开通的同名教师显示相同姓名，之后改名也不会改变以前的记录。此功能启用前的签退不显示姓名。只有管理员端显示。',
+        'Who checked a child in and out: in Attendance, the staff name shows under the check-in time (“checked in by Ms. Wang”) and under the clock-out time (“by Ms. Wang”); the daily records in Reports show who clocked out. Check-ins and clock-outs made with the administrator account read “Administrator”. Names are saved at that moment, so a teacher reissued under the same name reads the same, and a later rename does not change past records. Records from before this feature show no name. Only administrators see it.',
+        '谁签到、谁签退：「出勤」中签到时间下显示「签到人：王老师」，签退时间下显示「签退人：王老师」；「出勤报表」的每日记录显示签退人。管理员账号操作的显示「管理员」。姓名在操作时记录，重新开通的同名教师显示相同姓名，之后改名也不会改变以前的记录。此功能启用前的记录不显示姓名。只有管理员端显示。',
       ],
       [
         'Clock out all remaining students: use it when every remaining family has picked up together. Check each child in person first; the dialog lists their names.',
@@ -404,8 +405,8 @@ const adminSections: readonly Section[] = [
         '假期（闭园日）：在顶部选择年份。设置范围为「新学期开园」中设置的周期，从开园日到结束日（例如 2026 年 12 月 28 日至 2027 年 12 月 28 日）；开园日尚未到来时，今天到开园日之间的日子也包括在内。不显示园所开始使用本应用以前或已清除的日期。未设置周期时不能设置假期。常见假日、添加日期和年份都只在这个范围内，范围外已保存的闭园日仍保存，只是不列出；要设置更晚的假期，请先设置新的周期。勾选常见假日，或在「其他闭园日」填写从、至日期和名称；起止日期相同时添加一天。「常见假日」到当天开园时间或上午 8:30（以洛杉矶时间较早者为准）就会隐藏今天的选项。可在日期范围卡片上更改或移除整段日期。「添加常见假日」可保存每年重复的固定月日选项，在需要闭园的年份勾选它。「保存闭园日」在年份旁和底部各有一个。假期要开园时，点击卡片上的「设置开园」，选择常规班时间、周末班时间或自定义时间，卡片随即显示开园时间；选常规班或周末班时间时，以后更改该班型的时间也会跟着更新。保持闭园的假期学员不显示缺席，教师不能签到（出勤名单中为当天添加的学员除外，按常规班时间）；开园的假期按设置的时间，只有当天出勤名单中的学员算应到。假期家长都不会收到关园提醒。范围内已过的闭园日继续列出并标「已过」，可在顶部选择以前的年份查看。已过的日期只能查看，不能修改，也不能新增从今天以前开始的闭园日，以免改变过去的出勤报表。已过的常见假日只在当时设为闭园日时显示。',
       ],
       [
-        'Edit or delete the address at the top of the School address card. Opening Google Maps sends the address or confirmed coordinates to Google. The map link helps parents find the entrance.',
-        '在「园所地址」卡片上方可更改或删除地址。点击 Google Maps 链接会向 Google 发送地址或已核对的坐标，帮助家长找到入口。',
+        'Edit or delete the address at the top of the School address card. Choose the state first, then the city from its list; if the city is not listed, choose Other and type it. Opening Google Maps sends the address or confirmed coordinates to Google. The map link helps parents find the entrance.',
+        '在「园所地址」卡片上方可更改或删除地址。先选择州，再从该州的城市列表中选择城市；列表中没有时选「其他（手动填写）」并输入城市名。点击 Google Maps 链接会向 Google 发送地址或已核对的坐标，帮助家长找到入口。',
       ],
       [
         'The TV display is read-only. It shows the total number of students and how many are checked in, picked up, not checked in or absent.',
@@ -776,8 +777,13 @@ const manuals: readonly {
 ];
 
 export function AdminManual() {
-  const { t } = useLocale();
-  const pick = ([en, zh]: Text) => t(en, zh);
+  const { t, locale } = useLocale();
+  const bilingual = ([en, zh]: Text): ReactNode => (
+    <span className="admin-manual-bilingual">
+      <span lang="en">{en}</span>
+      <span lang="zh-CN">{zh}</span>
+    </span>
+  );
 
   return (
     <article
@@ -804,7 +810,7 @@ export function AdminManual() {
         <ol className="admin-manual-contents">
           {manuals.map((manual) => (
             <li key={manual.id}>
-              <a href={`#manual-${manual.id}`}>{pick(manual.title)}</a>
+              <a href={`#manual-${manual.id}`}>{bilingual(manual.title)}</a>
             </li>
           ))}
         </ol>
@@ -816,12 +822,12 @@ export function AdminManual() {
           id={`manual-${manual.id}`}
           aria-labelledby={`manual-${manual.id}-title`}
         >
-          <h3 id={`manual-${manual.id}-title`}>{pick(manual.title)}</h3>
-          <nav aria-label={pick(manual.title)}>
+          <h3 id={`manual-${manual.id}-title`}>{bilingual(manual.title)}</h3>
+          <nav aria-label={locale === 'en' ? manual.title[0] : manual.title[1]}>
             <ol className="admin-manual-contents">
               {manual.sections.map(({ id, title }) => (
                 <li key={id}>
-                  <a href={`#manual-${manual.id}-${id}`}>{pick(title)}</a>
+                  <a href={`#manual-${manual.id}-${id}`}>{bilingual(title)}</a>
                 </li>
               ))}
             </ol>
@@ -834,26 +840,28 @@ export function AdminManual() {
                 id={`manual-${manual.id}-${id}`}
                 aria-labelledby={`manual-${manual.id}-${id}-title`}
               >
-                <h4 id={`manual-${manual.id}-${id}-title`}>{pick(title)}</h4>
-                {intro && <p>{pick(intro)}</p>}
+                <h4 id={`manual-${manual.id}-${id}-title`}>
+                  {bilingual(title)}
+                </h4>
+                {intro && <p>{bilingual(intro)}</p>}
                 {steps && (
                   <ol>
                     {steps.map((step) => (
-                      <li key={step[0]}>{pick(step)}</li>
+                      <li key={step[0]}>{bilingual(step)}</li>
                     ))}
                   </ol>
                 )}
                 {points && (
                   <ul>
                     {points.map((point) => (
-                      <li key={point[0]}>{pick(point)}</li>
+                      <li key={point[0]}>{bilingual(point)}</li>
                     ))}
                   </ul>
                 )}
                 {warning && (
                   <p className="admin-manual-warning">
                     <strong>{t('Important: ', '注意：')}</strong>
-                    {pick(warning)}
+                    {bilingual(warning)}
                   </p>
                 )}
               </section>

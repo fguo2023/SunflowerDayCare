@@ -7,10 +7,15 @@ import { LocaleProvider, type Locale } from '../../src/app/locale';
 import { isLoopbackHost, readPreviewOrigin } from '../../src/app/previewAccess';
 import { createEmulatorClient } from '../../src/config/firebaseEmulator';
 import { OpeningTimeSettings } from '../../src/features/admin/OpeningTimeSettings';
-import { SchoolSettings } from '../../src/features/admin/SchoolSettings';
+import {
+  editableFields,
+  SchoolSettings,
+} from '../../src/features/admin/SchoolSettings';
+import { listedCity, usStateCities } from '../../src/features/pickup/usPlaces';
 import { StudentAddedTime } from '../../src/features/admin/StudentAddedTime';
 import { TeacherRoster } from '../../src/features/admin/TeacherRoster';
 import { RoleAccessGuide } from '../../src/features/admin/RoleAccessGuide';
+import { AdminManual } from '../../src/features/admin/AdminManual';
 import {
   isValidOpeningTime,
   isSchoolClosingSoon,
@@ -436,14 +441,58 @@ test('pickup address editing has four optional fields and a skip action', () => 
       />
     </LocaleProvider>,
   );
-  for (const field of ['street', 'city', 'state', 'postalCode']) {
+  for (const field of ['street', 'state', 'city-choice', 'postalCode']) {
     expect(markup).toContain(`name="${field}"`);
   }
   expect(markup).toContain('稍后填写');
   expect(markup).toContain('纬度');
   expect(markup).toContain('经度');
-  expect(markup.match(/<input\b/g)).toHaveLength(6);
+  // State and city are linked selects; the city waits for the state.
+  expect(markup.match(/<input\b/g)).toHaveLength(4);
+  expect(markup.match(/<select\b/g)).toHaveLength(2);
+  expect(markup).toContain('WA · Washington');
+  expect(markup).toMatch(/<select name="city-choice"[^>]*disabled=""/);
+  expect(markup).toContain('请先选择州');
+  expect(markup).toContain('其他（手动填写）');
   expect(markup).not.toContain('required');
+});
+
+test('saved addresses open in the linked selects without losing what was saved', () => {
+  const fields = (state: string, city: string) =>
+    editableFields({
+      address: '',
+      addressFields: {
+        street: '1 Sample Lane',
+        city,
+        state,
+        postalCode: '98004',
+      },
+    });
+  // A listed city and a state code, in any case or as the full name.
+  expect(fields('WA', 'Bellevue')).toMatchObject({
+    state: 'WA',
+    city: 'Bellevue',
+  });
+  expect(fields('wa', 'bellevue')).toMatchObject({
+    state: 'WA',
+    city: 'Bellevue',
+  });
+  expect(fields('Washington', 'Seattle')).toMatchObject({
+    state: 'WA',
+    city: 'Seattle',
+  });
+  // An unlisted city or an unknown state stays exactly as saved.
+  expect(fields('WA', 'Medina')).toMatchObject({ state: 'WA', city: 'Medina' });
+  expect(fields('Ontario', 'Toronto')).toMatchObject({
+    state: 'Ontario',
+    city: 'Toronto',
+  });
+  // Legacy addresses without fields parse as before.
+  expect(
+    editableFields({ address: '1 Sample Lane, Example City, CA 90000' }),
+  ).toMatchObject({ state: 'CA', city: 'Example City' });
+  expect(usStateCities('WA')).toContain('Bellevue');
+  expect(listedCity('CA', 'example city')).toBeUndefined();
 });
 
 test('pickup address checks identify missing fields and invalid ZIP without rejecting input', () => {
@@ -1167,7 +1216,7 @@ test('the admin panel provides separate role codes and an address for the TV', (
   }
 });
 
-test('the printed role guides contain separate parent and teacher instructions and current addresses', () => {
+test('the printed role guides contain separate bilingual parent and teacher instructions and current addresses', () => {
   const origin = new URL('https://daycare.example.test:8443');
   for (const locale of ['en', 'zh-CN'] as const) {
     const markup = renderToStaticMarkup(
@@ -1182,24 +1231,32 @@ test('the printed role guides contain separate parent and teacher instructions a
     expect(markup).not.toContain(
       'href="https://daycare.example.test:8443/display"',
     );
-    expect(markup).toContain(
-      locale === 'en' ? 'Parent pickup guide' : '家长接领使用说明',
-    );
-    expect(markup).toContain(
-      locale === 'en'
-        ? 'Teacher pickup and attendance guide'
-        : '教师接领与出勤使用说明',
-    );
-    expect(markup).toContain(
-      locale === 'en'
-        ? 'verify the pickup person in person'
-        : '当面核验接领人的身份',
-    );
+    expect(markup).toContain('Parent pickup guide');
+    expect(markup).toContain('家长接领使用说明');
+    expect(markup).toContain('Teacher pickup and attendance guide');
+    expect(markup).toContain('教师接领与出勤使用说明');
+    expect(markup).toContain('verify the pickup person in person');
+    expect(markup).toContain('当面核验接领人的身份');
     const [, parent, teacher] = markup.split('class="guide-sheet"');
-    const voiceNotice =
-      locale === 'en' ? 'Display voice announcements' : '显示屏语音播报';
-    expect(parent).not.toContain(voiceNotice);
-    expect(teacher).toContain(voiceNotice);
+    expect(parent).not.toContain('Display voice announcements');
+    expect(teacher).toContain('Display voice announcements');
+    expect(teacher).toContain('显示屏语音播报');
+  }
+});
+
+test('the administrator manual renders English and Chinese together', () => {
+  for (const locale of ['en', 'zh-CN'] as const) {
+    const markup = renderToStaticMarkup(
+      <LocaleProvider initialLocale={locale}>
+        <AdminManual />
+      </LocaleProvider>,
+    );
+    expect(markup).toContain('Administrator guide');
+    expect(markup).toContain('管理员使用手册');
+    expect(markup).toContain('Parent guide');
+    expect(markup).toContain('家长使用手册');
+    expect(markup).toContain('Teacher guide');
+    expect(markup).toContain('教师使用手册');
   }
 });
 
