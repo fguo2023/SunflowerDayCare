@@ -202,6 +202,26 @@ test('changing an account password requires the current password', async () => {
   await deleteApp(applicant.app);
 });
 
+test('a parent account changes its own password with the current one', async () => {
+  const parent = createEmulatorClient('parent-password-integration');
+  const email = `sample-parent-${crypto.randomUUID().slice(0, 8)}@example.test`;
+  await createUserWithEmailAndPassword(parent.auth, email, 'first-password');
+  await expect(
+    changeAccountPassword(parent.auth, 'wrong-password', 'second-password'),
+  ).rejects.toThrow();
+  await expect(
+    changeAccountPassword(parent.auth, 'first-password', 'short'),
+  ).rejects.toThrow();
+  await changeAccountPassword(parent.auth, 'first-password', 'second-password');
+  await signOut(parent.auth);
+  await expect(
+    signInWithEmailAndPassword(parent.auth, email, 'first-password'),
+  ).rejects.toThrow();
+  await signInWithEmailAndPassword(parent.auth, email, 'second-password');
+  await signOut(parent.auth);
+  await deleteApp(parent.app);
+});
+
 test('teacher recovery requires administrator verification, disabled access, and approval', async () => {
   const [ownSchool, anotherSchool] = sampleSchools;
   await signOut(webClient.auth);

@@ -43,7 +43,7 @@ import {
 } from '../pickup/guardianRelationship';
 import { RelationshipFields } from '../pickup/RelationshipFields';
 import {
-  updateParentPhone,
+  updateParentContact,
   watchParentContact,
   type ParentContact,
 } from '../pickup/parentContact';
@@ -120,6 +120,8 @@ type Application = {
   status: 'pending' | 'linked';
   /** As the parent stated it when applying; absent on older applications. */
   relationship?: RelationshipChoice;
+  /** Children's names as the parent wrote them; the school confirms links. */
+  childNames?: string;
 };
 
 export default function EmulatorParentApprovals() {
@@ -339,6 +341,9 @@ function Approvals({
                   status,
                   ...('relationship' in data && {
                     relationship: parseRelationship(data),
+                  }),
+                  ...(typeof data.childNames === 'string' && {
+                    childNames: data.childNames,
                   }),
                 };
               }),
@@ -1894,6 +1899,9 @@ function ApplicationCard({
   const { t, localize } = useLocale();
   const detailsId = useId();
   const [linkOpen, setLinkOpen] = useState(false);
+  // A linked parent may have several children: the link fields open only
+  // for "Add a linked student" (owner, 2026-12-25).
+  const [adding, setAdding] = useState(false);
   const [linkedIds, setLinkedIds] = useState<string[]>();
   // Each linked child's relationship, read from its grant.
   const [relationships, setRelationships] =
@@ -1915,10 +1923,13 @@ function ApplicationCard({
   const [loadFailed, setLoadFailed] = useState(false);
   const [contact, setContact] = useState<ParentContact | null>();
   const [contactFailed, setContactFailed] = useState(false);
-  const [editingPhone, setEditingPhone] = useState(false);
-  const [phoneStatus, setPhoneStatus] = useState<
-    'saving' | 'failed' | 'saved'
-  >();
+  // Which contact field the administrator is editing, if any.
+  const [editingContact, setEditingContact] = useState<keyof ParentContact>();
+  const [contactStatus, setContactStatus] = useState<{
+    field: keyof ParentContact;
+    state: 'saving' | 'failed' | 'saved';
+  }>();
+  const contactSaving = contactStatus?.state === 'saving';
   const { uid, displayName, email } = application;
 
   useEffect(
@@ -1976,14 +1987,50 @@ function ApplicationCard({
     ({ id, active }) => active && !linkedIds?.includes(id),
   );
   const pending = application.status === 'pending';
+  const detailsShown = pending || linkOpen;
   const replacing = edit?.kind === 'replace';
   const saving = status === 'saving';
   const formattedPhone = contact
     ? formatUsPhoneForDisplay(contact.phone)
     : undefined;
 
+  function contactEditButton(field: keyof ParentContact) {
+    if (
+      application.status !== 'linked' ||
+      contactFailed ||
+      contact === undefined ||
+      editingContact ||
+      relationshipEdit
+    ) {
+      return null;
+    }
+    const present = Boolean(contact?.[field]);
+    return (
+      <button
+        className="parent-card-inline"
+        type="button"
+        aria-label={
+          field === 'phone'
+            ? present
+              ? t('Edit phone', '修改联系电话')
+              : t('Add phone', '补填联系电话')
+            : present
+              ? t('Edit contact email', '修改联系邮箱')
+              : t('Add contact email', '补填联系邮箱')
+        }
+        onClick={() => {
+          setEditingContact(field);
+          setContactStatus(undefined);
+        }}
+      >
+        {present ? t('Edit', '修改') : t('Add', '补填')}
+      </button>
+    );
+  }
+
   function openEdit(next?: typeof edit) {
     setEdit(next);
+    setAdding(false);
     setStatus(undefined);
   }
 
@@ -2002,447 +2049,546 @@ function ApplicationCard({
     }
   }
 
-  return (
-    <article className="panel family-panel" aria-label={displayName}>
-      <div className="parent-child-heading">
-        <div>
-          <h3>{displayName}</h3>
-          {contact && (
-            <p>
-              {t('Phone', '联系电话')}: {formattedPhone ?? contact.phone}
-              {formattedPhone === undefined && (
-                <span role="alert">
-                  {' '}
-                  {t('Check phone format.', '请检查电话号码格式。')}
-                </span>
+  const linkedNames = linked.map((student) => student.name).join(t(', ', '、'));
+  const canLink = !loadFailed && linkedIds !== undefined && options.length > 0;
+
+  // One form links, or replaces one child; it opens where it applies.
+  const linkForm = (
+    <form
+      key={edit?.student.id ?? 'link'}
+      className="family-form parent-card-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const fields = new FormData(form);
+        const studentId = String(fields.get('student') ?? '');
+        if (!studentId || !fields.has('confirmed') || saving) return;
+        if (
+          !replacing &&
+          (!linkRelationship || !relationshipComplete(linkRelationship))
+        )
+          return;
+        if (replacing) {
+          void updateLinks(
+            () =>
+              changeParentStudent(
+                school,
+                reviewerUid,
+                uid,
+                edit.student.id,
+                studentId,
+              ),
+            'replaced',
+          );
+          return;
+        }
+        void updateLinks(async () => {
+          await linkParentStudent(
+            school,
+            uid,
+            studentId,
+            reviewerUid,
+            linkRelationship,
+          );
+          form.reset();
+          setAdding(false);
+        }, 'linked');
+      }}
+    >
+      <label className="family-field">
+        {replacing
+          ? t(
+              `Replace ${edit.student.name} with`,
+              `将 ${edit.student.name} 更换为`,
+            )
+          : t('Student', '学生')}
+        <select name="student" defaultValue="" required disabled={saving}>
+          <option value="">{t('Choose a student', '选择学生')}</option>
+          {options.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!replacing && (
+        <RelationshipFields
+          value={linkRelationship}
+          onChange={setLinkRelationship}
+          disabled={saving}
+          label={
+            application.relationship
+              ? t(
+                  `Relationship to the child (parent stated: ${relationshipLabel(application.relationship, localize)})`,
+                  `与孩子的关系（家长填写：${relationshipLabel(application.relationship, localize)}）`,
+                )
+              : t('Relationship to the child', '与孩子的关系')
+          }
+        />
+      )}
+      <label className="parent-card-check">
+        <input type="checkbox" name="confirmed" required disabled={saving} />
+        <span>
+          {pending
+            ? t(
+                'I verified the caregiver’s identity, matched their application number, and confirmed they may pick up this student.',
+                '我已核验接领人身份、核对申请编号，并确认此人有权接领该学生。',
+              )
+            : t(
+                'I verified that this caregiver may pick up this student.',
+                '我已核验此人有权接领该学生。',
               )}
-            </p>
-          )}
-          {contact === null && (
-            <p>{t('Phone not provided', '未提供联系电话')}</p>
-          )}
-          {contactFailed && (
-            <p role="alert">
-              {t('Could not load contact details.', '无法读取联系方式。')}
-            </p>
-          )}
-          {application.status === 'linked' &&
-            linkedIds &&
-            linked.length > 0 && (
-              <p>
-                {t('Linked students', '已关联学生')}:{' '}
-                {linked.map((student) => student.name).join(', ')}
-              </p>
-            )}
-          {application.status === 'linked' && loadFailed && !linkOpen && (
-            <p role="alert">
-              {t('Could not load linked students.', '无法读取已关联学生。')}
-            </p>
-          )}
-        </div>
-        {application.status === 'linked' && (
+        </span>
+      </label>
+      <div className="parent-card-actions">
+        <button className="primary-button" type="submit" disabled={saving}>
+          {saving
+            ? t('Saving…', '正在保存…')
+            : replacing
+              ? t('Confirm replacement', '确认更换')
+              : pending
+                ? t('Approve and link', '批准并关联')
+                : t('Link student', '关联学生')}
+        </button>
+        {!pending && (
           <button
             className="secondary-button"
             type="button"
-            aria-expanded={linkOpen}
-            aria-controls={linkOpen ? detailsId : undefined}
             disabled={saving}
-            onClick={() => {
-              setLinkOpen(!linkOpen);
-              openEdit();
-            }}
+            onClick={() => openEdit()}
           >
-            {linkOpen
-              ? t('Close link form', '收起')
-              : t('Link student', '关联学生')}
+            {t('Cancel', '取消')}
           </button>
         )}
       </div>
-      {(application.status === 'pending' || linkOpen) && (
-        <div id={detailsId} className="family-panel">
-          <p>
-            {t('Login email', '登录邮箱')}: {email}
-          </p>
-          {contact?.email && (
-            <p>
-              {t('Contact email', '联系邮箱')}: {contact.email}
-            </p>
-          )}
-          {application.status === 'linked' &&
-            !contactFailed &&
-            contact !== undefined &&
-            (editingPhone ? (
-              <form
-                className="family-form"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  if (phoneStatus === 'saving') return;
-                  const phone = String(
-                    new FormData(event.currentTarget).get('phone') ?? '',
-                  ).trim();
-                  setPhoneStatus('saving');
-                  try {
-                    await updateParentPhone(school, uid, phone);
-                    setEditingPhone(false);
-                    setPhoneStatus('saved');
-                  } catch {
-                    setPhoneStatus('failed');
-                  }
-                }}
-              >
-                <label className="family-field">
-                  {t('Phone number (required)', '联系电话（必填）')}
-                  <PhoneInput
-                    required
-                    defaultValue={contact?.phone}
-                    disabled={phoneStatus === 'saving'}
-                  />
-                </label>
-                <div className="board-links">
-                  <button
-                    className="primary-button"
-                    type="submit"
-                    disabled={phoneStatus === 'saving'}
-                  >
-                    {t('Save phone', '保存电话')}
-                  </button>
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    disabled={phoneStatus === 'saving'}
-                    onClick={() => {
-                      setEditingPhone(false);
-                      setPhoneStatus(undefined);
-                    }}
-                  >
-                    {t('Cancel', '取消')}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => {
-                  setEditingPhone(true);
-                  setPhoneStatus(undefined);
-                }}
-              >
-                {t('Edit phone', '编辑电话')}
-              </button>
-            ))}
-          {phoneStatus === 'saved' && (
-            <p role="status">{t('Phone saved.', '电话已保存。')}</p>
-          )}
-          {phoneStatus === 'failed' && (
-            <p role="alert">{t('Could not save phone.', '无法保存电话。')}</p>
-          )}
-          {application.status === 'pending' && (
-            <p className="application-number">
-              {t('Application number', '申请编号')} <strong>{uid}</strong>
-            </p>
-          )}
-          {!pending && linked.length > 0 && (
-            <ul className="profile-children">
-              {linked.map((student) => (
-                <li key={student.id}>
-                  <strong>{student.name}</strong>
-                  {relationOf(student.id) && (
-                    <span className="parent-relationship">
-                      {t('Relationship', '关系')}: {relationOf(student.id)}
+    </form>
+  );
+
+  return (
+    <article
+      className="panel parent-card"
+      aria-label={displayName}
+      data-open={detailsShown || undefined}
+    >
+      {application.status === 'linked' ? (
+        <button
+          className="parent-card-toggle"
+          type="button"
+          aria-expanded={linkOpen}
+          aria-controls={detailsId}
+          disabled={saving}
+          onClick={() => {
+            setLinkOpen(!linkOpen);
+            openEdit();
+          }}
+        >
+          <span className="parent-card-title">
+            <strong>
+              {displayName}
+              {linked.length > 0 && t(':', '：')}
+            </strong>
+            {linked.length > 0 && (
+              <span className="parent-card-children">
+                {t(`Linked: ${linkedNames}`, `关联学员：${linkedNames}`)}
+              </span>
+            )}
+          </span>
+          <span className="parent-card-toggle-label">
+            {linkOpen ? t('Close', '收起') : t('Manage', '管理')}
+          </span>
+          <span aria-hidden="true" className="leave-review-chevron" />
+        </button>
+      ) : (
+        <div className="parent-card-toggle" data-static="true">
+          <span className="parent-card-title">
+            <strong>{displayName}</strong>
+            <span className="parent-card-children">
+              {t('Waiting for a child link', '待关联孩子')}
+            </span>
+          </span>
+        </div>
+      )}
+      {application.status === 'linked' && loadFailed && !linkOpen && (
+        <p role="alert">
+          {t('Could not load linked students.', '无法读取已关联学生。')}
+        </p>
+      )}
+      {detailsShown && (
+        <div id={detailsId} className="parent-card-body">
+          {/* The same rows, in the same order, for every parent. */}
+          <dl className="parent-card-facts">
+            <div>
+              <dt>{t('Login email', '登录邮箱')}</dt>
+              <dd>{email}</dd>
+            </div>
+            <div>
+              <dt>{t('Phone', '联系电话')}</dt>
+              <dd>
+                <span>
+                  {contactFailed
+                    ? t('Could not load', '无法读取')
+                    : contact === undefined
+                      ? '…'
+                      : contact?.phone
+                        ? (formattedPhone ?? contact.phone)
+                        : t('Not provided', '未提供')}
+                </span>
+                {contactEditButton('phone')}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('Contact email', '联系邮箱')}</dt>
+              <dd>
+                <span>
+                  {contactFailed
+                    ? t('Could not load', '无法读取')
+                    : contact === undefined
+                      ? '…'
+                      : contact?.email || t('Not provided', '未提供')}
+                </span>
+                {contactEditButton('email')}
+              </dd>
+            </div>
+            {/* Once linked, the relationship the administrator confirmed
+                replaces what the parent wrote (owner, 2026-12-25). */}
+            {!pending &&
+              linked.map((student) => (
+                <div key={student.id}>
+                  <dt>{t('Relationship', '关联学生关系')}</dt>
+                  <dd>
+                    <span>
+                      {linked.length > 1 &&
+                        t(`${student.name}: `, `${student.name}：`)}
+                      {relationships
+                        ? (relationOf(student.id) ?? t('Parent', '家长'))
+                        : '…'}
                     </span>
-                  )}
-                  {relationshipEdit?.studentId === student.id && (
-                    <form
-                      className="family-form parent-relationship-edit"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        if (!relationshipComplete(relationshipEdit.value))
-                          return;
-                        void updateLinks(async () => {
-                          await updateGuardianRelationship(
-                            school,
-                            uid,
-                            student.id,
-                            relationshipEdit.value,
-                          );
-                          setRelationshipEdit(undefined);
-                        }, 'relationship');
-                      }}
-                    >
-                      <RelationshipFields
-                        value={relationshipEdit.value}
-                        onChange={(value) =>
-                          setRelationshipEdit({ studentId: student.id, value })
-                        }
-                        disabled={saving}
-                      />
-                      <div className="board-links">
+                    {!editingContact &&
+                      !relationshipEdit &&
+                      !edit &&
+                      !adding && (
                         <button
-                          className="primary-button"
-                          type="submit"
-                          disabled={saving}
-                        >
-                          {t('Save relationship', '保存关系')}
-                        </button>
-                        <button
-                          className="secondary-button"
+                          className="parent-card-inline"
                           type="button"
-                          disabled={saving}
-                          onClick={() => setRelationshipEdit(undefined)}
-                        >
-                          {t('Cancel', '取消')}
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                  <div className="board-links">
-                    {relationships &&
-                      relationshipEdit?.studentId !== student.id && (
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          disabled={saving}
+                          disabled={saving || !relationships}
                           aria-label={t(
                             `Edit relationship to ${student.name}`,
                             `修改与 ${student.name} 的关系`,
                           )}
                           onClick={() => {
-                            setStatus(undefined);
+                            openEdit();
+                            setEditingContact(undefined);
                             setRelationshipEdit({
                               studentId: student.id,
-                              value: relationships.get(student.id) ?? {
+                              value: relationships?.get(student.id) ?? {
                                 relationship: 'guardian',
                                 relationshipNote: '',
                               },
                             });
                           }}
                         >
-                          {t('Edit relationship', '修改关系')}
+                          {t('Edit', '修改')}
                         </button>
                       )}
-                    {options.length > 0 && (
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={saving}
-                        aria-label={t(
-                          `Replace ${student.name}`,
-                          `更换 ${student.name}`,
-                        )}
-                        onClick={() => openEdit({ kind: 'replace', student })}
-                      >
-                        {t('Replace', '更换')}
-                      </button>
-                    )}
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={saving}
-                      aria-label={t(
-                        `Unlink ${student.name}`,
-                        `解除关联 ${student.name}`,
-                      )}
-                      onClick={() => openEdit({ kind: 'remove', student })}
-                    >
-                      {t('Unlink', '解除关联')}
-                    </button>
-                  </div>
-                </li>
+                  </dd>
+                </div>
               ))}
-            </ul>
-          )}
-          {loadFailed && (
-            <p role="alert">
-              {t(
-                'Could not verify existing links.',
-                '无法读取现有的学生关联。',
-              )}
-            </p>
-          )}
-          {!loadFailed &&
-            linkedIds &&
-            options.length === 0 &&
-            edit?.kind !== 'remove' && (
-              <p className="pickup-status">
-                {t(
-                  'No additional active students to link.',
-                  '暂无其他可关联的在园学生。',
-                )}
-              </p>
+            {pending && (
+              <div>
+                <dt>{t('Children named', '家长填写的孩子')}</dt>
+                <dd>{application.childNames || t('Not provided', '未填写')}</dd>
+              </div>
             )}
-          {!loadFailed && linkedIds && edit?.kind === 'remove' && (
-            <div className="family-form">
-              <p>
-                {t(
-                  `Unlink ${edit.student.name} from ${displayName}?`,
-                  `确定解除 ${displayName} 与 ${edit.student.name} 的关联吗？`,
+            {pending && application.relationship && (
+              <div>
+                <dt>{t('Relationship stated', '家长填写的关系')}</dt>
+                <dd>{relationshipLabel(application.relationship, localize)}</dd>
+              </div>
+            )}
+            {pending && (
+              <div>
+                <dt>{t('Application number', '申请编号')}</dt>
+                <dd className="application-number">
+                  <strong>{uid}</strong>
+                </dd>
+              </div>
+            )}
+          </dl>
+          {relationshipEdit && (
+            <form
+              className="family-form parent-card-form parent-relationship-edit"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!relationshipComplete(relationshipEdit.value)) return;
+                const { studentId, value } = relationshipEdit;
+                void updateLinks(async () => {
+                  await updateGuardianRelationship(
+                    school,
+                    uid,
+                    studentId,
+                    value,
+                  );
+                  setRelationshipEdit(undefined);
+                }, 'relationship');
+              }}
+            >
+              <RelationshipFields
+                value={relationshipEdit.value}
+                onChange={(value) =>
+                  setRelationshipEdit({
+                    studentId: relationshipEdit.studentId,
+                    value,
+                  })
+                }
+                disabled={saving}
+                label={t(
+                  `Relationship to ${byId.get(relationshipEdit.studentId)?.name ?? ''}`,
+                  `与 ${byId.get(relationshipEdit.studentId)?.name ?? ''} 的关系`,
                 )}
-              </p>
-              <div className="confirm-actions">
+              />
+              <div className="parent-card-actions">
                 <button
                   className="primary-button"
-                  type="button"
+                  type="submit"
                   disabled={saving}
-                  onClick={() =>
-                    void updateLinks(
-                      () =>
-                        changeParentStudent(
-                          school,
-                          reviewerUid,
-                          uid,
-                          edit.student.id,
-                        ),
-                      'removed',
-                    )
-                  }
                 >
-                  {saving
-                    ? t('Saving…', '正在保存…')
-                    : t('Confirm unlink', '确认解除')}
+                  {t('Save relationship', '保存关系')}
                 </button>
                 <button
                   className="secondary-button"
                   type="button"
                   disabled={saving}
-                  onClick={() => openEdit()}
+                  onClick={() => setRelationshipEdit(undefined)}
                 >
                   {t('Cancel', '取消')}
                 </button>
               </div>
-            </div>
+            </form>
           )}
-          {!loadFailed &&
-            linkedIds &&
-            options.length > 0 &&
-            edit?.kind !== 'remove' && (
-              <form
-                key={edit?.student.id ?? 'link'}
-                className="family-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const form = event.currentTarget;
-                  const fields = new FormData(form);
-                  const studentId = String(fields.get('student') ?? '');
-                  if (!studentId || !fields.has('confirmed') || saving) return;
-                  if (
-                    !replacing &&
-                    (!linkRelationship ||
-                      !relationshipComplete(linkRelationship))
-                  )
-                    return;
-                  if (replacing) {
-                    void updateLinks(
-                      () =>
-                        changeParentStudent(
-                          school,
-                          reviewerUid,
-                          uid,
-                          edit.student.id,
-                          studentId,
-                        ),
-                      'replaced',
-                    );
-                    return;
-                  }
-                  void updateLinks(async () => {
-                    await linkParentStudent(
-                      school,
-                      uid,
-                      studentId,
-                      reviewerUid,
-                      linkRelationship,
-                    );
-                    form.reset();
-                  }, 'linked');
-                }}
-              >
-                {replacing && (
-                  <h4>
-                    {t(
-                      `Replace ${edit.student.name}`,
-                      `更换 ${edit.student.name}`,
-                    )}
-                  </h4>
-                )}
+          {editingContact && (
+            <form
+              className="family-form parent-card-form"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (contactSaving) return;
+                const field = editingContact;
+                const value = String(
+                  new FormData(event.currentTarget).get(field) ?? '',
+                ).trim();
+                setContactStatus({ field, state: 'saving' });
+                try {
+                  await updateParentContact(school, uid, field, value);
+                  setEditingContact(undefined);
+                  setContactStatus({ field, state: 'saved' });
+                } catch {
+                  setContactStatus({ field, state: 'failed' });
+                }
+              }}
+            >
+              {editingContact === 'phone' ? (
                 <label className="family-field">
-                  {replacing
-                    ? t('New student', '更换为')
-                    : t('Student', '学生')}
-                  <select
-                    name="student"
-                    defaultValue=""
+                  {t('Phone number', '联系电话')}
+                  <PhoneInput
                     required
-                    disabled={status === 'saving'}
-                  >
-                    <option value="">
-                      {t('Choose a student', '选择学生')}
-                    </option>
-                    {options.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {!replacing && (
-                  <RelationshipFields
-                    value={linkRelationship}
-                    onChange={setLinkRelationship}
-                    disabled={status === 'saving'}
-                    label={
-                      application.relationship
-                        ? t(
-                            `Relationship to the child (parent stated: ${relationshipLabel(application.relationship, localize)})`,
-                            `与孩子的关系（家长填写：${relationshipLabel(application.relationship, localize)}）`,
-                          )
-                        : t('Relationship to the child', '与孩子的关系')
-                    }
+                    defaultValue={contact?.phone}
+                    disabled={contactSaving}
                   />
-                )}
-                <label>
-                  <input
-                    type="checkbox"
-                    name="confirmed"
-                    required
-                    disabled={status === 'saving'}
-                  />{' '}
-                  {application.status === 'pending'
-                    ? t(
-                        'I verified the caregiver’s identity, matched their application number, and confirmed they may pick up this student.',
-                        '我已核验接领人身份、核对申请编号，并确认此人有权接领该学生。',
-                      )
-                    : t(
-                        'I verified that this caregiver may pick up this student.',
-                        '我已核验此人有权接领该学生。',
-                      )}
                 </label>
+              ) : (
+                <label className="family-field">
+                  {t('Contact email', '联系邮箱')}
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="off"
+                    maxLength={254}
+                    defaultValue={contact?.email}
+                    disabled={contactSaving}
+                  />
+                  <small>
+                    {t(
+                      'For the school to contact the parent; it is not used to sign in. Leave it empty to remove it.',
+                      '仅供园方联系家长，不用于登录。留空即删除。',
+                    )}
+                  </small>
+                </label>
+              )}
+              <div className="parent-card-actions">
                 <button
                   className="primary-button"
                   type="submit"
-                  disabled={status === 'saving'}
+                  disabled={contactSaving}
                 >
-                  {saving
-                    ? t('Linking…', '正在关联…')
-                    : replacing
-                      ? t('Confirm replacement', '确认更换')
-                      : pending
-                        ? t('Approve and link student', '批准并关联学生')
-                        : t('Link student', '关联学生')}
+                  {t('Save', '保存')}
                 </button>
-              </form>
-            )}
-          {edit && edit.kind !== 'remove' && (
-            <div className="board-links">
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={saving}
-                onClick={() => openEdit()}
-              >
-                {t('Cancel', '取消')}
-              </button>
-            </div>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={contactSaving}
+                  onClick={() => {
+                    setEditingContact(undefined);
+                    setContactStatus(undefined);
+                  }}
+                >
+                  {t('Cancel', '取消')}
+                </button>
+              </div>
+            </form>
+          )}
+          {contactStatus?.state === 'saved' && (
+            <p role="status">
+              {contactStatus.field === 'phone'
+                ? t('Phone saved.', '电话已保存。')
+                : t('Contact email saved.', '联系邮箱已保存。')}
+            </p>
+          )}
+          {contactStatus?.state === 'failed' && (
+            <p role="alert">
+              {contactStatus.field === 'phone'
+                ? t('Could not save phone.', '无法保存电话。')
+                : t('Could not save contact email.', '无法保存联系邮箱。')}
+            </p>
+          )}
+          {!pending && (
+            <section
+              className="parent-card-section"
+              aria-label={t('Linked students', '已关联学生')}
+            >
+              {loadFailed && (
+                <p role="alert">
+                  {t(
+                    'Could not verify existing links.',
+                    '无法读取现有的学生关联。',
+                  )}
+                </p>
+              )}
+              {linked.length > 0 && (
+                <ul className="parent-card-students">
+                  {linked.map((student) => {
+                    const editing = edit?.student.id === student.id;
+                    return (
+                      <li key={student.id} data-editing={editing || undefined}>
+                        <div className="parent-card-student">
+                          <span>{t('Linked student:', '已关联学生：')}</span>
+                          <strong>{student.name}</strong>
+                        </div>
+                        {!editing && (
+                          <div className="parent-card-actions">
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              disabled={saving || options.length === 0}
+                              aria-label={t(
+                                `Replace ${student.name}`,
+                                `更换关联学生 ${student.name}`,
+                              )}
+                              onClick={() => {
+                                setRelationshipEdit(undefined);
+                                openEdit({ kind: 'replace', student });
+                              }}
+                            >
+                              {t('Replace student', '更换关联学生')}
+                            </button>
+                            <button
+                              className="secondary-button parent-card-danger"
+                              type="button"
+                              disabled={saving}
+                              aria-label={t(
+                                `Unlink ${student.name}`,
+                                `解除关联 ${student.name}`,
+                              )}
+                              onClick={() => {
+                                setRelationshipEdit(undefined);
+                                openEdit({ kind: 'remove', student });
+                              }}
+                            >
+                              {t('Unlink', '解除关联')}
+                            </button>
+                          </div>
+                        )}
+                        {replacing &&
+                          edit.student.id === student.id &&
+                          canLink &&
+                          linkForm}
+                        {edit?.kind === 'remove' &&
+                          edit.student.id === student.id && (
+                            <div className="family-form parent-card-form">
+                              <p>
+                                {t(
+                                  `Unlink ${student.name} from ${displayName}?`,
+                                  `确定解除 ${displayName} 与 ${student.name} 的关联吗？`,
+                                )}
+                              </p>
+                              <div className="parent-card-actions">
+                                <button
+                                  className="primary-button"
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() =>
+                                    void updateLinks(
+                                      () =>
+                                        changeParentStudent(
+                                          school,
+                                          reviewerUid,
+                                          uid,
+                                          student.id,
+                                        ),
+                                      'removed',
+                                    )
+                                  }
+                                >
+                                  {saving
+                                    ? t('Saving…', '正在保存…')
+                                    : t('Confirm unlink', '确认解除')}
+                                </button>
+                                <button
+                                  className="secondary-button"
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => openEdit()}
+                                >
+                                  {t('Cancel', '取消')}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {canLink && adding && linkForm}
+              {canLink && !adding && !edit && !relationshipEdit && (
+                <div className="parent-card-actions">
+                  <button
+                    className="secondary-button parent-card-add"
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      setLinkRelationship(application.relationship);
+                      setAdding(true);
+                      setStatus(undefined);
+                    }}
+                  >
+                    {t('Add student', '添加关联学生')}
+                  </button>
+                </div>
+              )}
+              {!loadFailed && linkedIds && options.length === 0 && (
+                <p className="pickup-status">
+                  {t(
+                    'No additional active students to link.',
+                    '暂无其他可关联的在园学生。',
+                  )}
+                </p>
+              )}
+            </section>
+          )}
+          {pending && canLink && linkForm}
+          {pending && !loadFailed && linkedIds && options.length === 0 && (
+            <p className="pickup-status">
+              {t('No active students to link.', '暂无可关联的在园学生。')}
+            </p>
           )}
           {status === 'linked' && (
             <p role="status">{t('Student linked.', '学生已关联。')}</p>

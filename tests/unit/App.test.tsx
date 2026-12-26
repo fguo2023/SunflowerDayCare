@@ -655,9 +655,13 @@ test.each([
   expect(chineseMarkup).toContain('lang="en" aria-label="Switch to English"');
 });
 
-test.each(['/teacher', '/parent'])(
-  '%s pairs the clock with the brand and reserves the toolbar for the three settings',
-  (path) => {
+test.each([
+  ['/teacher', 4],
+  ['/parent', 4],
+  ['/admin', 4],
+])(
+  '%s pairs the clock with the brand and keeps the toolbar for the settings',
+  (path, buttons) => {
     const header = renderRoute(path)
       .split('<header class="site-header">')[1]
       .split('</header>')[0];
@@ -665,10 +669,16 @@ test.each(['/teacher', '/parent'])(
     expect(brand).toContain('class="header-brand-row"');
     expect(brand).toMatch(/Sunflower Connect[\s\S]*class="device-clock"/);
     expect(tools).not.toContain('class="device-clock"');
-    expect(tools.match(/<button /g)).toHaveLength(3);
+    expect(tools.match(/<button /g)).toHaveLength(buttons);
+    // All three choose a text size and a theme.
     expect(tools).toContain('font-size-toggle');
+    expect(tools).toMatch(/theme-toggle" aria-label="Switch to dark theme"/);
   },
 );
+
+test('the display has no app theme button', () => {
+  expect(renderRoute('/display')).not.toContain('theme-toggle');
+});
 
 test('localizes the parent profile, TV roster and school settings', () => {
   expect(renderRoute('/parent', 'zh-CN')).not.toContain('添加孩子');
@@ -1321,6 +1331,48 @@ test('moves a normally checked-in student out of the absent section and updates 
   expect(markup).toContain(
     'class="tv-absent-student" data-status="notArrived">Casey R.',
   );
+});
+
+test('the TV shows the expected pickup relationship and switches to the actual arrival', () => {
+  const child = { id: 'test-plan', displayName: 'Avery L.' };
+  const now = Date.now();
+  const render = (arrived: boolean, locale: Locale = 'zh-CN') =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale={locale}>
+        <AttendanceDisplay
+          roster={[child]}
+          records={{ [child.id]: { clockInAt: now - 300000 } }}
+          arrivals={
+            arrived
+              ? [
+                  {
+                    child,
+                    arrivedAt: new Date(now),
+                    relationship: {
+                      relationship: 'mother',
+                      relationshipNote: '',
+                    },
+                  },
+                ]
+              : []
+          }
+          upcoming={[
+            {
+              child,
+              expectedAt: new Date(now + 300000),
+              relationship: { relationship: 'father', relationshipNote: '' },
+            },
+          ]}
+        />
+      </LocaleProvider>,
+    );
+  expect(render(false)).toContain('预计接领人：爸爸');
+  expect(render(false, 'en')).toContain('Pickup: Father');
+  expect(render(false)).toContain('role="timer"');
+  const arrival = render(true);
+  expect(arrival).toContain('妈妈已到园');
+  expect(arrival).not.toContain('预计接领人');
+  expect(arrival).not.toContain('role="timer"');
 });
 
 test('the compact absent group preserves full detail for children who need pickup attention', () => {

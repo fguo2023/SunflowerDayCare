@@ -1,5 +1,6 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { daysBetween } from '../admin/schoolCalendar';
 import { StudentPicker } from '../admin/StudentPicker';
 import { formatClockTime } from '../../app/clockFormat';
 import { useLocale } from '../../app/locale';
@@ -491,30 +492,36 @@ export function AdminLeaveRequests({
                       className="leave-request"
                       data-status={request.status}
                     >
-                      <RequestSummary
+                      <LeaveRequestFold
                         request={request}
                         studentName={studentName(request.studentId)}
-                        parentName={parentName(request.parentUid)}
-                        programs={programs}
-                      />
-                      {request.reply && (
-                        <p className="leave-request-reply">
-                          {t(
-                            `Reply: ${request.reply}`,
-                            `回复：${request.reply}`,
-                          )}
-                        </p>
-                      )}
-                      {recorded && (
-                        <RecordedLeave
-                          school={school}
-                          adminUid={adminUid}
-                          leave={recorded}
+                        showStatus
+                      >
+                        <RequestSummary
                           request={request}
                           studentName={studentName(request.studentId)}
-                          onDeleted={() => setDeleted(true)}
+                          parentName={parentName(request.parentUid)}
+                          programs={programs}
                         />
-                      )}
+                        {request.reply && (
+                          <p className="leave-request-reply">
+                            {t(
+                              `Reply: ${request.reply}`,
+                              `回复：${request.reply}`,
+                            )}
+                          </p>
+                        )}
+                        {recorded && (
+                          <RecordedLeave
+                            school={school}
+                            adminUid={adminUid}
+                            leave={recorded}
+                            request={request}
+                            studentName={studentName(request.studentId)}
+                            onDeleted={() => setDeleted(true)}
+                          />
+                        )}
+                      </LeaveRequestFold>
                     </li>
                   );
                 })}
@@ -586,7 +593,7 @@ function RecordedLeave({
       {changed && (
         <p className="pickup-status">
           {t('Now recorded: ', '现登记为：')}
-          {leaveDates(locale, leave)}
+          {leaveDates(locale, leave, 'full')}
           {' · '}
           {reason
             ? t(`Reason: ${reason}`, `原因：${reason}`)
@@ -601,6 +608,50 @@ function RecordedLeave({
         onDeleted={onDeleted}
       />
     </div>
+  );
+}
+
+/** Calendar days a request covers, first and last day included. */
+export function leaveRequestDays(request: {
+  startDate: string;
+  endDate: string;
+}) {
+  return daysBetween(request.startDate, request.endDate).length;
+}
+
+/**
+ * One line per request, "name - days" (owner, 2026-12-25); the dates,
+ * reason and actions open underneath.
+ */
+function LeaveRequestFold({
+  request,
+  studentName,
+  showStatus = false,
+  children,
+}: {
+  request: LeaveRequest;
+  studentName: string;
+  showStatus?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useLocale();
+  const days = leaveRequestDays(request);
+  return (
+    <details className="leave-request-fold">
+      <summary>
+        <span className="leave-request-fold-title">
+          {studentName}
+          {' · '}
+          {t(
+            `${days} ${days === 1 ? 'day' : 'days'} of leave`,
+            `请假 ${days} 天`,
+          )}
+        </span>
+        {showStatus && <LeaveRequestStatus status={request.status} />}
+        <span className="leave-review-chevron" aria-hidden="true" />
+      </summary>
+      <div className="leave-request-fold-body">{children}</div>
+    </details>
   );
 }
 
@@ -633,7 +684,7 @@ function RequestSummary({
         <strong>{studentName}</strong>
         <ProgramBadge programs={programs} studentId={request.studentId} />
         <span className="leave-request-dates">
-          {leaveDates(locale, request)}
+          {leaveDates(locale, request, 'full')}
         </span>
         <LeaveRequestStatus status={request.status} />
         {expired && (
@@ -704,66 +755,68 @@ function PendingRequest({
       data-status={request.status}
       data-expired={expired}
     >
-      <RequestSummary
-        request={request}
-        studentName={studentName}
-        parentName={parentName}
-        programs={programs}
-        expired={expired}
-      />
-      {/* One compact row, so several requests can be answered in a row. */}
-      <div className="leave-request-actions">
-        <input
-          id={`${id}-reply`}
-          value={reply}
-          maxLength={maxLeaveReplyLength}
-          disabled={saving}
-          placeholder={t('Reply (optional)', '回复（选填）')}
-          aria-label={t('Reply (optional)', '回复（选填）')}
-          onChange={(event) => setReply(event.currentTarget.value)}
+      <LeaveRequestFold request={request} studentName={studentName}>
+        <RequestSummary
+          request={request}
+          studentName={studentName}
+          parentName={parentName}
+          programs={programs}
+          expired={expired}
         />
-        <button
-          className="primary-button"
-          type="button"
-          disabled={saving || tooOldToApprove}
-          onClick={() => void decide('approved')}
-        >
-          {t('Approve', '同意')}
-        </button>
-        <button
-          className="secondary-button"
-          type="button"
-          disabled={saving}
-          onClick={() => void decide('declined')}
-        >
-          {t('Decline', '不同意')}
-        </button>
-      </div>
-      {tooOldToApprove && (
-        <p className="pickup-status">
-          {t(
-            `The start date is more than ${leavePastDays} days ago. Only Decline is available.`,
-            `请假开始日已超过 ${leavePastDays} 天，无法补登记，只能选择「不同意」。`,
-          )}
-        </p>
-      )}
-      {saving && <p role="status">{t('Saving…', '正在保存…')}</p>}
-      {state === 'failed' && (
-        <p role="alert">
-          {t(
-            'Not saved. Check the connection and try again.',
-            '未保存，请检查网络后重试。',
-          )}
-        </p>
-      )}
-      {state === 'answered' && (
-        <p role="alert">
-          {t(
-            'This request was already answered or withdrawn.',
-            '该申请已被处理或已撤回。',
-          )}
-        </p>
-      )}
+        {/* One compact row, so several requests can be answered in a row. */}
+        <div className="leave-request-actions">
+          <input
+            id={`${id}-reply`}
+            value={reply}
+            maxLength={maxLeaveReplyLength}
+            disabled={saving}
+            placeholder={t('Reply (optional)', '回复（选填）')}
+            aria-label={t('Reply (optional)', '回复（选填）')}
+            onChange={(event) => setReply(event.currentTarget.value)}
+          />
+          <button
+            className="primary-button"
+            type="button"
+            disabled={saving || tooOldToApprove}
+            onClick={() => void decide('approved')}
+          >
+            {t('Approve', '同意')}
+          </button>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={saving}
+            onClick={() => void decide('declined')}
+          >
+            {t('Decline', '不同意')}
+          </button>
+        </div>
+        {tooOldToApprove && (
+          <p className="pickup-status">
+            {t(
+              `The start date is more than ${leavePastDays} days ago. Only Decline is available.`,
+              `请假开始日已超过 ${leavePastDays} 天，无法补登记，只能选择「不同意」。`,
+            )}
+          </p>
+        )}
+        {saving && <p role="status">{t('Saving…', '正在保存…')}</p>}
+        {state === 'failed' && (
+          <p role="alert">
+            {t(
+              'Not saved. Check the connection and try again.',
+              '未保存，请检查网络后重试。',
+            )}
+          </p>
+        )}
+        {state === 'answered' && (
+          <p role="alert">
+            {t(
+              'This request was already answered or withdrawn.',
+              '该申请已被处理或已撤回。',
+            )}
+          </p>
+        )}
+      </LeaveRequestFold>
     </li>
   );
 }
@@ -864,12 +917,18 @@ function RequestsPastRetention({
                   className="leave-request"
                   data-status={request.status}
                 >
-                  <RequestSummary
+                  <LeaveRequestFold
                     request={request}
                     studentName={studentName(request.studentId)}
-                    parentName={parentName(request.parentUid)}
-                    programs={programs}
-                  />
+                    showStatus
+                  >
+                    <RequestSummary
+                      request={request}
+                      studentName={studentName(request.studentId)}
+                      parentName={parentName(request.parentUid)}
+                      programs={programs}
+                    />
+                  </LeaveRequestFold>
                 </li>
               ))}
             </ul>

@@ -7,52 +7,61 @@ const valid = {
   emailTypeMismatch: false,
   contactEmail: '',
   contactEmailTypeMismatch: false,
-  phone: '123-456-7890',
+  phone: '',
+  childNames: '',
   password: 'abcdef',
 };
 
-test('reports every missing registration field, including whitespace-only names', () => {
+test('reports every missing required field, including whitespace-only names', () => {
   expect(
     validateParentRegistration({
       ...valid,
       displayName: '   ',
-      email: '',
-      phone: '',
+      email: ' ',
       password: '',
     }),
   ).toEqual({
     displayName: 'required',
     email: 'required',
-    phone: 'required',
     password: 'required',
   });
 });
 
-test('identifies malformed emails, incomplete phones and short passwords', () => {
+test('identifies bad emails, incomplete phones and short passwords', () => {
   expect(
     validateParentRegistration({
       ...valid,
-      email: 'bad',
+      email: 'not-an-email',
       emailTypeMismatch: true,
       contactEmail: 'bad',
       contactEmailTypeMismatch: true,
       phone: '123-45',
+      childNames: 'x'.repeat(101),
       password: '12345',
     }),
   ).toEqual({
     email: 'invalid',
     contactEmail: 'invalid',
     phone: 'invalid',
+    childNames: 'invalid',
     password: 'invalid',
   });
+  expect(
+    validateParentRegistration({
+      ...valid,
+      email: `${'x'.repeat(250)}@example.test`,
+    }),
+  ).toEqual({ email: 'invalid' });
 });
 
-test('accepts valid details and an optional contact email', () => {
+test('phone, contact email and children are optional', () => {
   expect(validateParentRegistration(valid)).toEqual({});
   expect(
     validateParentRegistration({
       ...valid,
       contactEmail: 'contact@example.test',
+      phone: '123-456-7890',
+      childNames: 'Sample Kid A, Sample Kid B',
     }),
   ).toEqual({});
 });

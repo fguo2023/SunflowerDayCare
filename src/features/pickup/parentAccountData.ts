@@ -165,9 +165,12 @@ export async function submitParentApplication(
   email: string,
   contact: ParentContact,
   relationship?: RelationshipChoice,
+  /** The children the parent names; the school confirms each link. */
+  details: { childNames?: string } = {},
 ) {
   const db = school.firestore;
   const application = doc(school, 'parentApplications', uid);
+  const childNames = details.childNames?.trim() ?? '';
   const profile = doc(db, 'users', uid);
   const contactRef = parentContactDocument(school, uid);
   await runTransaction(db, async (transaction) => {
@@ -181,6 +184,7 @@ export async function submitParentApplication(
       displayName: name,
       email,
       ...(relationship && relationshipFields(relationship)),
+      ...(childNames && { childNames }),
       status: 'pending',
       submittedAt: serverTimestamp(),
     });

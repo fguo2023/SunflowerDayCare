@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
 import type { LeaveRequest } from '../../src/features/attendance/leaveRequests';
 import {
+  leaveDates,
   ParentLeaveRequestItem,
   ParentLeaveRequests,
 } from '../../src/features/pickup/ParentLeaveRequests';
@@ -35,6 +36,15 @@ const render = (request: LeaveRequest, withdrawn = false) =>
       />
     </LocaleProvider>,
   );
+
+test('compact dates omit the weekday in both languages for leave requests and withdrawal', () => {
+  const range = { startDate: '2026-12-24', endDate: '2026-12-26' };
+  expect(leaveDates('zh-CN', range)).toBe('12月24日 – 12月26日');
+  expect(leaveDates('en', range)).toBe('Dec 24 – Dec 26');
+  expect(leaveDates('zh-CN', { ...range, endDate: range.startDate })).toBe(
+    '12月24日',
+  );
+});
 
 test('a pending request can have its reason edited or be withdrawn', () => {
   const markup = render(base);

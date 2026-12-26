@@ -23,6 +23,10 @@ export function ClockInAction({
       : mode === 'makeup'
         ? t('Make up check-in', '补签到')
         : t('Clock in', '签到');
+  // On a name card the line reads as a status (owner, 2026-12-25): the
+  // child is waiting to be clocked in; tapping the card does it.
+  const cardStatus =
+    mode === 'normal' ? t('Waiting to clock in', '待签到') : action;
   return (
     <AttendanceConfirmationAction
       className={showName ? 'teacher-student-action' : undefined}
@@ -57,7 +61,7 @@ export function ClockInAction({
         <>
           <strong>{child.name}</strong>
           {note && <span className="teacher-student-note">{note}</span>}
-          <span>{action}</span>
+          <span>{cardStatus}</span>
         </>
       ) : (
         action

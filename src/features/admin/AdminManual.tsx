@@ -104,16 +104,16 @@ const sections: readonly Section[] = [
     ],
     points: [
       [
-        'Waiting shows every pending request through the last day of leave. Use Filter to narrow the list. The next day, unanswered requests move to View overdue requests. Open View answered leave requests for past decisions. Both sections start closed. Open either to see its full list, then search by name or select a student and optionally choose a month. Filters apply only to that section. Select Show all to reset both filters in that section, or select × beside the name to keep only the month filter.',
-        '「待审批」默认列出全部待审批申请，需要时点「筛选」。请假结束日当天仍在「待审批」，次日仍未审批的申请移入「查看到期申请」。点「查看已处理请假」可查阅审批结果。后两栏默认收起，点开即可查看列表。点击搜索框可直接选择学员，也可输入姓名查找后选择，还可按月份筛选。各栏独立筛选，点「显示全部」恢复该栏全部申请。点姓名旁的「×」可取消学员筛选，保留已选月份。',
+        'Waiting shows every pending request through the last day of leave. Open a name and day count to review dates, the reason and actions. Use Filter to narrow the list. The next day, unanswered requests move to View overdue requests. Open View answered leave requests for past decisions. Both sections start closed. Open either to see its full list, then search by name or select a student and optionally choose a month. Filters apply only to that section. Select Show all to reset both filters in that section, or select × beside the name to keep only the month filter.',
+        '「待审批」默认列出全部待审批申请。每行显示姓名和请假总天数，点开查看起止日期、原因和审批操作。需要时点「筛选」。请假结束日当天仍在「待审批」，次日仍未审批的申请移入「查看到期申请」。点「查看已处理请假」可查阅审批结果。后两栏默认收起，点开即可查看列表。点击搜索框可直接选择学员，也可输入姓名查找后选择，还可按月份筛选。各栏独立筛选，点「显示全部」恢复该栏全部申请。点姓名旁的「×」可取消学员筛选，保留已选月份。',
       ],
       [
         'Each request shows the child, dates, reason (optional), the parent and when it was sent. Check it with the family, add a reply if you like, then choose Approve or Decline. Approving records the leave at once, exactly as if staff had entered it under Leave; declining changes nothing in attendance. The parent sees Approved or Not approved and your reply.',
         '每条申请显示孩子、日期、原因（选填）、家长和提交时间。与家长核对后，可填写回复（选填），再点「同意」或「不同意」。同意后系统自动登记这次请假，与在「请假」中手动登记相同；不同意不改变出勤。家长端会看到「已同意」或「未同意」以及回复。',
       ],
       [
-        'Only administrators can answer. While a request is waiting, the parent can edit its reason or withdraw it (withdrawing deletes it); once answered it cannot be changed. On the parent page the leave area is one Ask for leave button (with the number waiting); it opens the form and the list, where requests are grouped as waiting, approved, not approved and withdrawn (withdrawn ones show only until the page reloads). To change approved leave, use Leave in Student roster (edit the reason, end it early or delete it). Deleting approved leave also deletes the parent’s request, so it disappears from the parent page; teachers’ lists update at once. Parents can ask for leave from 30 days back to a year ahead (test version; before launch this becomes today to 30 days ahead).',
-        '只有管理员可以审批。家长在处理前可以修改原因或撤回申请（撤回即删除）；处理后不可更改。家长端请假区默认只有一个「申请请假」按钮（有待审批时显示条数），点开后才显示表单和申请列表；列表按「等待审批」「已同意」「未同意」「已撤回」分组列出自己的申请，已撤回的只在本次打开页面期间显示。已同意的请假在「查看已处理请假」中有「修改原因」和「删除」两个小按钮；请假日期或原因被改过时，还会显示「现登记为」的当前日期和原因。过了请假日期仍未处理的申请标为「已过期」，仍可同意（补登记请假）或不同意（按缺席统计）。也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
+        'Only administrators can answer. While a request is waiting, the parent can edit its reason or withdraw it (withdrawing deletes it); once answered it cannot be changed. On the parent page, Ask for leave opens the form and request history. Collapse beside Send request keeps the draft. The form closes once the school receives the request and stays open if delivery fails. Requests are grouped by status. Withdrawn ones disappear on reload. To change approved leave, use Leave in Student roster (edit the reason, end it early or delete it). Deleting approved leave also deletes the parent’s request, so it disappears from the parent page; teachers’ lists update at once. Parents can ask for leave from 30 days back to a year ahead (test version; before launch this becomes today to 30 days ahead).',
+        '只有管理员可以审批。家长在处理前可以修改原因或撤回申请（撤回即删除）；处理后不可更改。家长点「申请请假」打开表单和申请记录。点「发送申请」旁的「收起」可保留本次填写的内容。园所收到申请后自动收起并显示送达提示，发送失败可直接重试。列表按「等待审批」「已同意」「未同意」「已撤回」分组列出自己的申请，已撤回的只在本次打开页面期间显示。已同意的请假在「查看已处理请假」中有「修改原因」和「删除」两个小按钮；请假日期或原因被改过时，还会显示「现登记为」的当前日期和原因。过了请假日期仍未处理的申请标为「已过期」，仍可同意（补登记请假）或不同意（按缺席统计）。也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
       ],
       [
         'Requests are sent and answered only when the server confirms them; nothing is queued offline. The reason and reply are visible to administrators and that parent only; the TV never shows them.',
@@ -176,8 +176,8 @@ const sections: readonly Section[] = [
         '保存今日出勤后才会出现「重置」。如需修改，点击「重置」：每位学员保存时的签到、签退状态恢复到出勤页面和显示屏，修改后可再次保存。',
       ],
       [
-        'Teachers can save too, from the card under the attendance list on the teacher page. Select Go to clock-out to return to the clock-out button. Only an administrator can reset a saved day.',
-        '老师也可以在老师端「出勤」页签到列表下方的卡片保存今日出勤。若有学员未签退，点「前往签退」可回到签退按钮。只有管理员可以重置已保存的当天。',
+        'Teachers can expand Today’s attendance below the attendance list to save the day. Select Go to clock-out to return to the clock-out button. Only an administrator can reset a saved day.',
+        '教师在「出勤」名单下方点「今日出勤」可展开保存区，再点一次收起。若有学员未签退，点「前往签退」可回到签退按钮。只有管理员可以重置已保存的当天。',
       ],
     ],
     warning: [
@@ -320,8 +320,34 @@ const sections: readonly Section[] = [
         '已关联家长：查看每位家长可见的孩子，更新联系电话。',
       ],
       [
-        'Relationship to the child: parents choose it when registering (mother, father, grandparents or Other with a short note). Confirm or change it when linking each child; Edit relationship changes it later. Older links read Parent until you set it. When that account taps I’m here, teachers and the admin pickup queue show the relationship and the parent’s name; the classroom display shows the relationship only. It is never proof of a handoff: verify the adult in person.',
-        '与孩子的关系：家长注册时选择（妈妈、爸爸、奶奶、爷爷、外婆、外公，或「其他」并填写）。关联每个孩子时核对或修改，之后可点「修改关系」更改。以前的关联显示为「家长」，需要时请补填。该账号点「我到了」后，教师端和管理员的接领队列显示「关系 · 家长姓名」，教室显示屏只显示关系（如「妈妈已到园」）。这只是提示，不能作为交接依据，仍须当面核验接领人身份。',
+        'Relationship to the child: parents choose it when registering (mother, father, grandparents or Other with a short note). Confirm or change it when linking each child; later, open the parent and use Edit beside Relationship. Older links read Parent until you set it. When that account taps I’m here, teachers and the admin pickup queue show the relationship and the parent’s name; the classroom display shows the relationship only. It is never proof of a handoff: verify the adult in person.',
+        '与孩子的关系：家长注册时选择（妈妈、爸爸、奶奶、爷爷、外婆、外公，或「其他」并填写）。关联每个孩子时核对或修改，之后可展开该家长，点「关联学生关系」旁的「修改」更改。以前的关联显示为「家长」，需要时请补填。该账号点「我到了」后，教师端和管理员的接领队列显示「关系 · 家长姓名」，教室显示屏只显示关系（如「妈妈已到园」）。这只是提示，不能作为交接依据，仍须当面核验接领人身份。',
+      ],
+      [
+        'Login and passwords: parents sign in with their email. A parent who forgets the password chooses Forgot password? on the sign-in page, and a reset link is sent to that email; the school does not need to step in. Parents can also change their password under Profile, the same way teachers do: current password, then the new one twice. To use a different login email, the parent registers a new account; after you verify them in person, link their children to it and unlink the old account.',
+        '登录与密码：家长用邮箱登录。忘记密码时，家长在登录页点「忘记密码？」并输入登录邮箱，系统会把重置密码链接发到该邮箱，无需园方处理。家长也可在「个人资料」中点「更改密码」，方法与教师相同：输入当前密码和两次新密码。需要更换登录邮箱时，请家长重新注册一个账号；管理员当面核验身份后，把孩子关联到新账号，再解除旧账号的关联。',
+      ],
+    ],
+  },
+  {
+    id: 'account-rules',
+    title: ['Account and profile rules', '账号与资料规则'],
+    intro: [
+      'What each side can do with accounts and contact details.',
+      '各端在账号和联系方式方面的规则。',
+    ],
+    points: [
+      [
+        'Admin: verify each parent in person before linking a child. Under Linked parents you can add or correct a parent’s phone, contact email and relationship to each child. You cannot see or change a parent’s login email or password. A parent who wants a different login email registers a new account; verify them, link their children to it and unlink the old one. The children’s names and relationship a parent writes are hints only.',
+        '管理员端：关联孩子前须当面核验家长身份。在「已关联家长」中可补填或修改家长的联系电话、联系邮箱和关联学生关系。管理员看不到也不能修改家长的登录邮箱和密码。家长要更换登录邮箱时，请其重新注册新账号，管理员核验后把孩子关联到新账号，再解除旧账号的关联。家长填写的孩子姓名和关系只是核对线索。',
+      ],
+      [
+        'Parents: registering needs a name, a login email and a password (at least 6 characters), all required, and a relationship to the child. The login email is used to sign in and to reset a forgotten password. Contact email, phone and children’s names are optional. Under Profile, parents edit their name, phone and contact email (both optional); the panel closes after saving. Change password needs the current password. Forgot password? on the sign-in page sends a reset link to the login email.',
+        '家长端：注册时姓名、登录邮箱、密码（至少 6 个字符）为必填，并须选择与孩子的关系。登录邮箱用于登录和找回密码。联系邮箱、联系电话和孩子姓名为选填。家长可在「个人资料」中修改姓名、联系电话和联系邮箱（电话和邮箱均为选填），保存后自动收起。「更改密码」须输入当前密码。忘记密码时，在登录页点「忘记密码？」，系统会向登录邮箱发送重置链接。',
+      ],
+      [
+        'Teachers: sign in with the username and password the school assigned, and change the password from the account card. A teacher who forgets them uses Forgot username or password? and an administrator verifies the request. Teachers cannot see or change parents’ contact details or accounts: pass any change to an administrator. Students not yet clocked in show Waiting to clock in.',
+        '教师端：使用园方分配的登录名和密码登录，可在账号卡片中「更改密码」。忘记时点「忘记用户名或密码？」提交找回申请，由管理员核验。教师看不到也不能修改家长的联系方式和账号，如需修改请转交管理员。尚未签到的学员显示「待签到」。',
       ],
     ],
   },

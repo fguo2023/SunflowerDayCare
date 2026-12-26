@@ -11,6 +11,7 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import EmulatorAccountAccess from './EmulatorAccountAccess';
+import { maxChildNamesLength } from './parentRegistration';
 import { ParentConnectionStatus } from './ParentConnectionStatus';
 import {
   canConfirmPickup,
@@ -49,6 +50,7 @@ import { ParentView, createFamilyChild } from './PickupDemo';
 import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
 import { ParentLeaveRequests } from './ParentLeaveRequests';
+import { ParentPasswordChange } from './ParentPasswordChange';
 import {
   relationshipComplete,
   type RelationshipChoice,
@@ -283,6 +285,7 @@ function ParentApplication({
                 phone: String(fields.get('phone') ?? '').trim(),
               },
               relationship,
+              { childNames: String(fields.get('childNames') ?? '') },
             );
           } catch {
             setStatus('failed');
@@ -319,8 +322,16 @@ function ParentApplication({
           />
         </label>
         <label className="family-field">
-          {t('Phone number (required)', '联系电话（必填）')}
-          <PhoneInput required />
+          {t('Phone number (optional)', '联系电话（选填）')}
+          <PhoneInput />
+        </label>
+        <label className="family-field">
+          {t('Your children’s names (optional)', '孩子姓名（选填）')}
+          <input
+            name="childNames"
+            maxLength={maxChildNamesLength}
+            autoComplete="off"
+          />
         </label>
         <button
           className="primary-button"
@@ -686,6 +697,9 @@ function ParentChildren({
         schoolHours={schoolHours}
         accountActions={signOutButton}
         signedInEmail={email}
+        passwordChange={(onSaved) => (
+          <ParentPasswordChange onSaved={onSaved} auth={emulatorBrowser.auth} />
+        )}
         profile={
           !contactFailed && profile
             ? {

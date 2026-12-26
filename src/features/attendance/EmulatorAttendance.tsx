@@ -505,6 +505,7 @@ function DayAttendance({
                   onLeave={(id) => absenceWindow?.onLeave?.has(id) === true}
                   onChanged={() => setSaveRevision((value) => value + 1)}
                   canReset={false}
+                  collapsible
                   onReviewClockOuts={() =>
                     focusClockOuts(attendanceRef.current)
                   }

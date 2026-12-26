@@ -59,6 +59,7 @@ import { useDemoPickups } from '../features/pickup/useDemoPickups';
 import { FontSizeToggle, useFontSize } from './fontSize';
 import { ClockFormatToggle, LanguageToggle, useLocale } from './locale';
 import { DeviceClock } from './DeviceClock';
+import { AppThemeToggle, useAppTheme } from './appTheme';
 import {
   ProfilePreview,
   ScreenPreviews,
@@ -111,10 +112,12 @@ function DemoApp({
   const isTeacher = useMatch('/teacher') !== null;
   const page = useMatch('/:page')?.params.page?.toLowerCase();
   const isParent = page === 'parent' || page === 'login' || page === 'profile';
-  // Parents and teachers choose their own text size (owner, 2026-12-25).
+  // Parents, teachers and admins choose their own text size (owner, 2026-12-25).
   const [fontSize, selectFontSize] = useFontSize();
-  const showFontSize = isTeacher || isParent;
+  const showFontSize = isTeacher || isParent || isAdmin;
   const sizedText = showFontSize && fontSize !== 'normal';
+  // Every page but the display can switch to dark colours (owner, 2026-12-25).
+  const [appTheme, selectAppTheme] = useAppTheme(!isDisplay);
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
   const { version: resetVersion, resetToday } = useDemoDayReset(
@@ -719,7 +722,7 @@ function DemoApp({
       {!isDisplay && (
         <header className="site-header">
           <div className="site-header-inner">
-            {/* When there are three controls, keep the clock beside the brand. */}
+            {/* The clock sits beside the brand so the controls get a full row. */}
             <div className="header-brand-row">
               <span className="brand">
                 <img
@@ -731,15 +734,15 @@ function DemoApp({
                 />
                 Sunflower Connect
               </span>
-              {showFontSize && <DeviceClock />}
+              <DeviceClock />
             </div>
             <div className="header-tools">
-              {!showFontSize && <DeviceClock />}
               <ClockFormatToggle />
               <LanguageToggle />
               {showFontSize && (
                 <FontSizeToggle fontSize={fontSize} onChange={selectFontSize} />
               )}
+              <AppThemeToggle theme={appTheme} onChange={selectAppTheme} />
             </div>
           </div>
         </header>
@@ -756,7 +759,9 @@ function DemoApp({
       >
         <main className="content" id="main-content" tabIndex={-1}>
           {lanAccountTest && (
-            <p className="panel pickup-status" role="status">
+            // Kept tiny so the pages look as they will once released
+            // (owner, 2026-12-25).
+            <p className="lan-test-note" role="status">
               {t(
                 'LAN emulator test only. Use synthetic data and accounts; this connection is not encrypted.',
                 '仅供局域网模拟器测试。请使用合成数据和账号；此连接未加密。',

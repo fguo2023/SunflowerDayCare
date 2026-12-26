@@ -6,7 +6,7 @@ import {
   Timestamp,
   type DocumentReference,
 } from 'firebase/firestore';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
   attendanceArchiveEnabled,
@@ -374,6 +374,7 @@ export function AttendanceDaySave({
   onLeave,
   onChanged,
   canReset = true,
+  collapsible = false,
 }: {
   school: DocumentReference;
   day: string;
@@ -387,8 +388,12 @@ export function AttendanceDaySave({
   onReviewClockOuts: () => void;
   /** False for teachers: the saved state shows, without Reset. */
   canReset?: boolean;
+  /** Teachers open the panel with one button (owner, 2026-12-25). */
+  collapsible?: boolean;
 }) {
   const { t } = useLocale();
+  const bodyId = useId();
+  const [open, setOpen] = useState(false);
   const [state, setState] = useState<AttendanceSaveState | 'error'>();
   const [outcome, setOutcome] = useState<
     | 'saving'
@@ -526,200 +531,230 @@ export function AttendanceDaySave({
   }
 
   return (
-    <section className="panel attendance-save-reset" aria-live="polite">
-      <h2>{t('Today’s attendance', '今日出勤')}</h2>
-      {state === undefined && (
-        <p className="pickup-status">{t('Checking…', '正在读取…')}</p>
+    <section
+      className="panel attendance-save-reset"
+      data-collapsible={collapsible || undefined}
+      aria-live="polite"
+    >
+      {collapsible ? (
+        <h2>
+          <button
+            type="button"
+            className="secondary-button attendance-save-toggle"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen(!open)}
+          >
+            <span>{t('Today’s attendance', '今日出勤')}</span>
+            <span aria-hidden="true" className="leave-review-chevron" />
+          </button>
+        </h2>
+      ) : (
+        <h2>{t('Today’s attendance', '今日出勤')}</h2>
       )}
-      {state === 'error' && (
-        <p className="pickup-status" role="alert">
-          {t(
-            'The save status could not be loaded. Refresh and try again.',
-            '无法读取保存状态，请刷新后重试。',
-          )}
-        </p>
-      )}
-      {state !== undefined && state !== 'error' && !state.saved && (
-        <>
-          <p className="pickup-status">
+      <div
+        id={bodyId}
+        className="attendance-save-body"
+        hidden={collapsible && !open}
+      >
+        {state === undefined && (
+          <p className="pickup-status">{t('Checking…', '正在读取…')}</p>
+        )}
+        {state === 'error' && (
+          <p className="pickup-status" role="alert">
             {t(
-              'Once every student has clocked out or is absent, you can save today’s attendance. If families pick up early, confirm the early save when prompted.',
-              '所有学员都已签退或缺席后，即可保存今日出勤。若家长提前接走所有学员，可在关园前确认保存。',
+              'The save status could not be loaded. Refresh and try again.',
+              '无法读取保存状态，请刷新后重试。',
             )}
           </p>
-          {stillInIds === undefined && (
-            <p className="pickup-status" role="status">
-              {t('Checking clock-outs…', '正在读取学员签退状态…')}
-            </p>
-          )}
-          {hours?.closed && (
-            <p className="pickup-status" role="status">
-              {t(
-                `Today is a closure day (${hours.closed}). There is usually nothing to save.`,
-                `今天是闭园日（${hours.closed}），通常无需保存出勤。`,
-              )}
-            </p>
-          )}
-          {hours?.programName && (
-            <p className="pickup-status" role="status">
-              {t(
-                `Today runs the holiday program ${hours.programName} (${hours.openingTime}–${hours.closingTime} PT).`,
-                `今天按假期班「${hours.programName}」运行（${hours.openingTime}–${hours.closingTime} PT）。`,
-              )}
-            </p>
-          )}
-          {hours !== undefined && !closingTime && (
-            <p className="pickup-status" role="alert">
-              {t(
-                'Set the closing time in School settings before saving today’s attendance.',
-                '请先在学校设置中设定关园时间，才能保存今日出勤。',
-              )}
-            </p>
-          )}
-          {(stillInNames.length > 0 || outcome === 'stillIn') && stillInMessage}
-          {notCheckedInText && (
-            <p className="pickup-status attendance-save-unchecked" role="alert">
-              {notCheckedInText}
-            </p>
-          )}
-          <AttendanceConfirmationAction
-            className="primary-button"
-            label={t('Save today’s attendance', '保存今日出勤')}
-            key={closingTime}
-            onOpen={() =>
-              setEarlyClosing(
-                closingTime && !isAfterClosing(closingTime)
-                  ? closingTime
-                  : undefined,
-              )
-            }
-            question={
-              earlyClosing
-                ? t(
-                    `Closing time is ${earlyClosing} PT. Save today’s attendance early?`,
-                    `还没到关园时间（${earlyClosing} PT），是否现在保存今日出勤？`,
-                  )
-                : t('Save today’s attendance?', '保存今日出勤？')
-            }
-            instruction={`${notCheckedInText ? `${notCheckedInText} ` : ''}${t(
-              'Check that every child has left. Saving records today’s check-in and clock-out times in the report and returns the board and TV to “Not checked in”. Pickup requests and history are kept. You can reset this save today only.',
-              '请确认所有孩子都已离园。保存后，今日签到和签退时间将记入报表，出勤页和显示屏会恢复为“未签到”。接领请求和历史记录会保留，仅当天可以重置。',
-            )}`}
-            confirmLabel={
-              earlyClosing ? t('Save now', '现在保存') : t('Save', '保存')
-            }
-            confirmDisabled={saveDisabled}
-            disabled={saveDisabled}
-            onConfirm={() =>
-              run(
-                () => saveTodayAttendance(school, day, actorUid, earlyClosing),
-                'saved',
-              )
-            }
-          >
-            {t('Save today’s attendance', '保存今日出勤')}
-          </AttendanceConfirmationAction>
-        </>
-      )}
-      {state !== undefined && state !== 'error' && state.saved && (
-        <>
-          <p className="pickup-status attendance-saved-status" role="status">
-            {state.manual
-              ? t('Today’s attendance is saved (', '今日出勤状态已保存（')
-              : t(
-                  'Today’s attendance was saved automatically (',
-                  '今日出勤状态已自动保存（',
-                )}
-            <SchoolTime at={state.savedAt} shortZone />
-            {t(').', '）。')}
-          </p>
-          {state.manual && !canReset ? (
+        )}
+        {state !== undefined && state !== 'error' && !state.saved && (
+          <>
             <p className="pickup-status">
               {t(
-                'If something needs correcting today, ask an administrator to reset the save.',
-                '如当天需要修改，请联系管理员重置保存。',
+                'Once every student has clocked out or is absent, you can save today’s attendance. If families pick up early, confirm the early save when prompted.',
+                '所有学员都已签退或缺席后，即可保存今日出勤。若家长提前接走所有学员，可在关园前确认保存。',
               )}
             </p>
-          ) : state.manual ? (
-            <>
-              <p className="pickup-status">
+            {stillInIds === undefined && (
+              <p className="pickup-status" role="status">
+                {t('Checking clock-outs…', '正在读取学员签退状态…')}
+              </p>
+            )}
+            {hours?.closed && (
+              <p className="pickup-status" role="status">
                 {t(
-                  'Select Reset to restore today’s attendance: the saved check-ins and clock-outs return to the attendance screens so they can be changed and saved again. Only today’s save can be reset; once the day is over it cannot be restored.',
-                  '点击“重置”可恢复学员今日的出勤状态：保存时的签到、签退记录回到出勤页面，可修改后再保存。只能重置今天的保存，过了当天就无法恢复。',
+                  `Today is a closure day (${hours.closed}). There is usually nothing to save.`,
+                  `今天是闭园日（${hours.closed}），通常无需保存出勤。`,
                 )}
               </p>
-              <AttendanceConfirmationAction
-                className="secondary-button"
-                label={t('Reset', '重置')}
-                question={t(
-                  'Reset today’s save and restore attendance?',
-                  '重置今日保存并恢复出勤状态？',
+            )}
+            {hours?.programName && (
+              <p className="pickup-status" role="status">
+                {t(
+                  `Today runs the holiday program ${hours.programName} (${hours.openingTime}–${hours.closingTime} PT).`,
+                  `今天按假期班「${hours.programName}」运行（${hours.openingTime}–${hours.closingTime} PT）。`,
                 )}
-                instruction={t(
-                  'Today’s report goes back to unsaved, and the saved check-ins and clock-outs return to the attendance screens and TV. A child checked in again since the save keeps the new check-in.',
-                  '今日报表恢复为“未保存”，保存时的签到和签退记录回到出勤页面和显示屏。保存后又签到的学员保留新的签到记录。',
+              </p>
+            )}
+            {hours !== undefined && !closingTime && (
+              <p className="pickup-status" role="alert">
+                {t(
+                  'Set the closing time in School settings before saving today’s attendance.',
+                  '请先在学校设置中设定关园时间，才能保存今日出勤。',
                 )}
-                confirmLabel={t('Reset', '重置')}
-                disabled={busy}
-                onConfirm={() =>
-                  run(() => undoTodayAttendanceSave(school, day), 'undone')
-                }
+              </p>
+            )}
+            {(stillInNames.length > 0 || outcome === 'stillIn') &&
+              stillInMessage}
+            {notCheckedInText && (
+              <p
+                className="pickup-status attendance-save-unchecked"
+                role="alert"
               >
-                {t('Reset', '重置')}
-              </AttendanceConfirmationAction>
-            </>
-          ) : (
-            <p className="pickup-status">
-              {t(
-                'The 20:50 automatic save cannot be reset here.',
-                '20:50 自动保存不能在此重置。',
-              )}
+                {notCheckedInText}
+              </p>
+            )}
+            <AttendanceConfirmationAction
+              className="primary-button"
+              label={t('Save today’s attendance', '保存今日出勤')}
+              key={closingTime}
+              onOpen={() =>
+                setEarlyClosing(
+                  closingTime && !isAfterClosing(closingTime)
+                    ? closingTime
+                    : undefined,
+                )
+              }
+              question={
+                earlyClosing
+                  ? t(
+                      `Closing time is ${earlyClosing} PT. Save today’s attendance early?`,
+                      `还没到关园时间（${earlyClosing} PT），是否现在保存今日出勤？`,
+                    )
+                  : t('Save today’s attendance?', '保存今日出勤？')
+              }
+              instruction={`${notCheckedInText ? `${notCheckedInText} ` : ''}${t(
+                'Check that every child has left. Saving records today’s check-in and clock-out times in the report and returns the board and TV to “Not checked in”. Pickup requests and history are kept. You can reset this save today only.',
+                '请确认所有孩子都已离园。保存后，今日签到和签退时间将记入报表，出勤页和显示屏会恢复为“未签到”。接领请求和历史记录会保留，仅当天可以重置。',
+              )}`}
+              confirmLabel={
+                earlyClosing ? t('Save now', '现在保存') : t('Save', '保存')
+              }
+              confirmDisabled={saveDisabled}
+              disabled={saveDisabled}
+              onConfirm={() =>
+                run(
+                  () =>
+                    saveTodayAttendance(school, day, actorUid, earlyClosing),
+                  'saved',
+                )
+              }
+            >
+              {t('Save today’s attendance', '保存今日出勤')}
+            </AttendanceConfirmationAction>
+          </>
+        )}
+        {state !== undefined && state !== 'error' && state.saved && (
+          <>
+            <p className="pickup-status attendance-saved-status" role="status">
+              {state.manual
+                ? t('Today’s attendance is saved (', '今日出勤状态已保存（')
+                : t(
+                    'Today’s attendance was saved automatically (',
+                    '今日出勤状态已自动保存（',
+                  )}
+              <SchoolTime at={state.savedAt} shortZone />
+              {t(').', '）。')}
             </p>
-          )}
-        </>
-      )}
-      {outcome === 'saving' && (
-        <p className="pickup-status" role="status">
-          {t('Saving…', '正在保存…')}
-        </p>
-      )}
-      {outcome === 'undoing' && (
-        <p className="pickup-status" role="status">
-          {t('Resetting…', '正在重置…')}
-        </p>
-      )}
-      {outcome === 'saved' && (
-        <p className="pickup-status" role="status">
-          {t(
-            'Saved. All students now show as not checked in.',
-            '已保存，所有学员现在显示为“未签到”。',
-          )}
-        </p>
-      )}
-      {outcome === 'undone' && (
-        <p className="pickup-status" role="status">
-          {t(
-            'Reset done. Today’s attendance is restored on the attendance screens.',
-            '已重置，学员今日的出勤状态已恢复到出勤页面。',
-          )}
-        </p>
-      )}
-      {outcome === 'beforeClosing' && (
-        <p className="pickup-status" role="alert">
-          {t(
-            'The closing time could not be confirmed. Check today’s hours and try again.',
-            '未能确认关园时间，请核对今天的开关园时间后重新保存。',
-          )}
-        </p>
-      )}
-      {outcome === 'failure' && (
-        <p className="pickup-status" role="alert">
-          {t(
-            'This did not complete. A save can be reset only on the same day. Refresh and try again.',
-            '操作未完成。只能在当天重置保存，请刷新后重试。',
-          )}
-        </p>
-      )}
+            {state.manual && !canReset ? (
+              <p className="pickup-status">
+                {t(
+                  'If something needs correcting today, ask an administrator to reset the save.',
+                  '如当天需要修改，请联系管理员重置保存。',
+                )}
+              </p>
+            ) : state.manual ? (
+              <>
+                <p className="pickup-status">
+                  {t(
+                    'Select Reset to restore today’s attendance: the saved check-ins and clock-outs return to the attendance screens so they can be changed and saved again. Only today’s save can be reset; once the day is over it cannot be restored.',
+                    '点击“重置”可恢复学员今日的出勤状态：保存时的签到、签退记录回到出勤页面，可修改后再保存。只能重置今天的保存，过了当天就无法恢复。',
+                  )}
+                </p>
+                <AttendanceConfirmationAction
+                  className="secondary-button"
+                  label={t('Reset', '重置')}
+                  question={t(
+                    'Reset today’s save and restore attendance?',
+                    '重置今日保存并恢复出勤状态？',
+                  )}
+                  instruction={t(
+                    'Today’s report goes back to unsaved, and the saved check-ins and clock-outs return to the attendance screens and TV. A child checked in again since the save keeps the new check-in.',
+                    '今日报表恢复为“未保存”，保存时的签到和签退记录回到出勤页面和显示屏。保存后又签到的学员保留新的签到记录。',
+                  )}
+                  confirmLabel={t('Reset', '重置')}
+                  disabled={busy}
+                  onConfirm={() =>
+                    run(() => undoTodayAttendanceSave(school, day), 'undone')
+                  }
+                >
+                  {t('Reset', '重置')}
+                </AttendanceConfirmationAction>
+              </>
+            ) : (
+              <p className="pickup-status">
+                {t(
+                  'The 20:50 automatic save cannot be reset here.',
+                  '20:50 自动保存不能在此重置。',
+                )}
+              </p>
+            )}
+          </>
+        )}
+        {outcome === 'saving' && (
+          <p className="pickup-status" role="status">
+            {t('Saving…', '正在保存…')}
+          </p>
+        )}
+        {outcome === 'undoing' && (
+          <p className="pickup-status" role="status">
+            {t('Resetting…', '正在重置…')}
+          </p>
+        )}
+        {outcome === 'saved' && (
+          <p className="pickup-status" role="status">
+            {t(
+              'Saved. All students now show as not checked in.',
+              '已保存，所有学员现在显示为“未签到”。',
+            )}
+          </p>
+        )}
+        {outcome === 'undone' && (
+          <p className="pickup-status" role="status">
+            {t(
+              'Reset done. Today’s attendance is restored on the attendance screens.',
+              '已重置，学员今日的出勤状态已恢复到出勤页面。',
+            )}
+          </p>
+        )}
+        {outcome === 'beforeClosing' && (
+          <p className="pickup-status" role="alert">
+            {t(
+              'The closing time could not be confirmed. Check today’s hours and try again.',
+              '未能确认关园时间，请核对今天的开关园时间后重新保存。',
+            )}
+          </p>
+        )}
+        {outcome === 'failure' && (
+          <p className="pickup-status" role="alert">
+            {t(
+              'This did not complete. A save can be reset only on the same day. Refresh and try again.',
+              '操作未完成。只能在当天重置保存，请刷新后重试。',
+            )}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

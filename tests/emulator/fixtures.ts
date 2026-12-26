@@ -25,15 +25,15 @@ import { studentDisplayLabel } from '../../src/features/attendance/studentDispla
 import { studentName as preferredStudentName } from '../../src/features/attendance/studentName';
 
 export const sampleSchools = [
-  { id: 'school-01', name: 'Demo Sunflower', studentName: 'Sample Avery' },
-  { id: 'school-02', name: 'Demo Clover', studentName: 'Sample Robin' },
+  { id: 'school-01', name: 'Demo Sunflower', studentName: 'Avery Lin' },
+  { id: 'school-02', name: 'Demo Clover', studentName: 'Robin Li' },
 ] as const;
 export const sampleStudentId = 'student-01';
 export const extraStudents = [
-  { id: 'student-02', displayName: 'Sample Blair' },
-  { id: 'student-03', displayName: 'Sample Finley' },
-  { id: 'student-04', displayName: 'Sample Harper' },
-  { id: 'student-05', displayName: 'Sample River' },
+  { id: 'student-02', displayName: 'Blair Chen' },
+  { id: 'student-03', displayName: 'Finley Huang' },
+  { id: 'student-04', displayName: 'Harper Liu' },
+  { id: 'student-05', displayName: 'River Chou' },
 ] as const;
 // Synthetic former students so the inactive and graduated roster lists have
 // something to show. They are kept apart from extraStudents, which tests use
@@ -41,12 +41,12 @@ export const extraStudents = [
 export const archivedStudents = [
   {
     id: 'student-06',
-    displayName: 'Sample Morgan',
+    displayName: 'Morgan Huang',
     deactivatedAt: '2026-11-14T17:20:00Z',
   },
   {
     id: 'student-07',
-    displayName: 'Sample Rowan',
+    displayName: 'Rowan Yang',
     graduatedAt: '2026-06-12T23:30:00Z',
   },
 ] as const;
@@ -66,6 +66,21 @@ export const schoolRoles = ['PARENT', 'TEACHER', 'DISPLAY', 'ADMIN'] as const;
 
 type School = (typeof sampleSchools)[number];
 type Role = (typeof schoolRoles)[number];
+const sampleStaffNames: Record<School['id'], Record<Role, string>> = {
+  'school-01': {
+    PARENT: 'Olivia Lin',
+    TEACHER: 'Helen Hayes',
+    DISPLAY: 'Theo Young',
+    ADMIN: 'Sophie Yang',
+  },
+  'school-02': {
+    PARENT: 'Clara Li',
+    TEACHER: 'Claire Walker',
+    DISPLAY: 'Julian Park',
+    ADMIN: 'Irene Chen',
+  },
+};
+
 type SampleAccount = {
   schoolId: School['id'];
   role: Role;
@@ -131,7 +146,7 @@ export async function seedEmulatorFixtures(
         schoolId: school.id,
         role,
         uid: user.uid,
-        displayName: `Sample ${role.toLowerCase()} for ${school.name}`,
+        displayName: sampleStaffNames[school.id][role],
       });
     }
   }

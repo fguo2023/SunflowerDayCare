@@ -405,6 +405,7 @@ export function ParentView({
   schoolHours,
   accountActions,
   signedInEmail,
+  passwordChange,
 }: {
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
@@ -422,6 +423,8 @@ export function ParentView({
   schoolHours?: SchoolHours;
   accountActions?: ReactNode;
   signedInEmail?: string;
+  /** Shown in the profile panel; call onSaved once the password changed. */
+  passwordChange?: (onSaved: () => void) => ReactNode;
 }) {
   const { t } = useLocale();
   const Heading = testParentName ? 'h2' : 'h1';
@@ -430,6 +433,14 @@ export function ParentView({
   const profileHeadingId = useId();
   const profileButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(showProfileInitially);
+  // Saving the profile or the password closes the panel (owner,
+  // 2026-12-25); this says what was saved.
+  const [profileNotice, setProfileNotice] = useState<'profile' | 'password'>();
+  const closeProfileAfter = (saved: 'profile' | 'password') => {
+    setProfileOpen(false);
+    setProfileNotice(saved);
+    profileButton.current?.focus();
+  };
   const now = usePickupClock();
   // A closure day has no reminder; a holiday-program day uses its own hours.
   const todayHours = hoursOnDay(schoolHours, schoolDayAt(now));
@@ -469,13 +480,28 @@ export function ParentView({
               type="button"
               aria-expanded={profileOpen}
               aria-controls={profileOpen ? profilePanelId : undefined}
-              onClick={() => setProfileOpen(!profileOpen)}
+              onClick={() => {
+                setProfileOpen(!profileOpen);
+                setProfileNotice(undefined);
+              }}
             >
               {t('Profile', '个人资料')}
             </button>
           )}
           {accountActions}
         </div>
+        {profileNotice && !profileOpen && (
+          <p className="pickup-status" role="status">
+            {profileNotice === 'password'
+              ? t('Password updated.', '密码已更新。')
+              : profileServerBacked
+                ? t('Profile saved.', '资料已保存。')
+                : t(
+                    'Profile saved for this preview.',
+                    '资料已保存到本次预览。',
+                  )}
+          </p>
+        )}
         {showIllustration && (
           <img
             className="parent-pickup-illustration"
@@ -503,11 +529,13 @@ export function ParentView({
             profile={profile}
             serverBacked={profileServerBacked}
             onSave={onSaveProfile}
+            onSaved={() => closeProfileAfter('profile')}
             onCancel={() => {
               setProfileOpen(false);
               profileButton.current?.focus();
             }}
           />
+          {passwordChange?.(() => closeProfileAfter('password'))}
         </section>
       )}
 

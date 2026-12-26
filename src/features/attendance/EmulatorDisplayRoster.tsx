@@ -127,10 +127,13 @@ function DayDisplayRoster({
   day: string;
   chimeStatus: ArrivalChimeStatus;
   onToggleChime: () => void;
-  playChime: () => void;
+  playChime: () => number;
   speechStatus: ArrivalSpeechStatus;
   onToggleSpeech: () => void;
-  announceArrivals: (arrivals: readonly ArrivalAnnouncement[]) => void;
+  announceArrivals: (
+    arrivals: readonly ArrivalAnnouncement[],
+    afterMs?: number,
+  ) => void;
   stopSpeech: () => void;
 }) {
   const { t, displayTheme } = useLocale();
@@ -227,11 +230,13 @@ function DayDisplayRoster({
             setPickups(active);
             const fresh = new Set(tracker.update(active));
             if (fresh.size > 0) {
-              playChime();
+              // The announcement starts once the tune has played.
+              const tuneSeconds = playChime();
               announceArrivals(
                 active
                   .filter(({ requestId }) => fresh.has(requestId))
                   .map(({ label, relationship }) => ({ label, relationship })),
+                tuneSeconds * 1000,
               );
             }
           },
@@ -395,10 +400,10 @@ function DayDisplayRoster({
   });
   const activeIds = new Set(active.map(({ studentId }) => studentId));
   const availableEstimates = estimates && pickups ? estimates : [];
-  const upcoming = [...availableEstimates].flatMap(([id, { expectedAt }]) => {
+  const upcoming = [...availableEstimates].flatMap(([id, estimate]) => {
     const child = childById.get(id);
     return child && !activeIds.has(id) && !attendanceRecords[id]?.clockOut
-      ? [{ child, expectedAt }]
+      ? [{ child, ...estimate }]
       : [];
   });
   const loading =

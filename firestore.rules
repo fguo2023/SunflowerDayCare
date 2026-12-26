@@ -913,10 +913,9 @@ service cloud.firestore {
         );
         allow create, update: if (
           canManageParentContact(schoolId, uid)
-          || (schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
-            && ((request.method == 'create' && request.resource.data.email == '')
-              || (request.method == 'update'
-                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone']))))
+          // The administrator may add or correct a linked parent's phone
+          // and contact email (owner, 2026-12-25), nothing else.
+          || (schoolAdmin(schoolId) && linkedApplicant(schoolId, uid))
         )
           && request.resource.data.keys().hasOnly(['email', 'phone'])
           && request.resource.data.email is string
@@ -924,7 +923,10 @@ service cloud.firestore {
           && (request.resource.data.email == ''
             || request.resource.data.email.matches('[^@\\s]+@[^@\\s]+'))
           && request.resource.data.phone is string
-          && request.resource.data.phone.matches('^[0-9]{3}-[0-9]{3}-[0-9]{4}$');
+          // Optional at registration (owner, 2026-12-25); the administrator
+          // can add it once the parent is linked.
+          && (request.resource.data.phone == ''
+            || request.resource.data.phone.matches('^[0-9]{3}-[0-9]{3}-[0-9]{4}$'));
       }
 
       match /parentApplications/{uid} {
@@ -934,8 +936,14 @@ service cloud.firestore {
         allow create: if accountOwner(uid) && activeSchool(schoolId)
           && get(/databases/$(database)/documents/schools/$(schoolId)).data.parentEnrollmentOpen == true
           && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid))
-          && request.resource.data.keys().hasOnly(['displayName', 'email', 'status', 'submittedAt', 'relationship', 'relationshipNote'])
+          && request.resource.data.keys().hasOnly(['displayName', 'email', 'status', 'submittedAt', 'relationship', 'relationshipNote', 'childNames'])
           && validName(request.resource.data.displayName)
+          // Children's names as the parent writes them; links stay the
+          // administrator's decision.
+          && (!('childNames' in request.resource.data)
+            || (request.resource.data.childNames is string
+              && request.resource.data.childNames.size() <= 100
+              && request.resource.data.childNames.matches('.*\\S.*')))
           && (('relationship' in request.resource.data && validRelationship(request.resource.data, false))
             || !request.resource.data.keys().hasAny(['relationship', 'relationshipNote']))
           && request.resource.data.email is string && request.resource.data.email.size() <= 254

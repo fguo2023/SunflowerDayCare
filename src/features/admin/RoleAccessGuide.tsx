@@ -15,8 +15,12 @@ const guides = [
         '用手机相机扫描二维码，在 Safari 或 Chrome 中打开链接。',
       ],
       [
-        'Register a parent account with your login email, name and phone number. Wait for the school to verify your identity and link your children.',
-        '使用登录邮箱、姓名和联系电话注册家长账号，等待园方核验身份并关联孩子。',
+        'Register a parent account: your name, login email and password are required (the login email is how you sign in and reset your password); contact email, phone number and children’s names are optional. Wait for the school to verify your identity and link your children.',
+        '注册家长账号：姓名、登录邮箱和密码为必填（登录邮箱用于登录和找回密码）；联系邮箱、联系电话和孩子姓名为选填。等待园方核验身份并关联孩子。',
+      ],
+      [
+        'Change your password under Profile with your current password. If you forget it, choose Forgot password? on the sign-in page and a reset link is sent to your login email.',
+        '可在「个人资料」中用当前密码更改密码。忘记密码时，在登录页点「忘记密码？」，输入登录邮箱，系统会发送重置密码链接。',
       ],
       [
         'Sign in and select the number of minutes until you arrive. Confirm the time to start the countdown. You can update your estimate as needed.',
@@ -45,8 +49,8 @@ const guides = [
         '用手机或平板相机扫描二维码，在 Safari 或 Chrome 中打开链接。',
       ],
       [
-        'Sign in with the username and password assigned by the school. If you need an account, apply for teacher access and ask the administrator to approve it.',
-        '使用园方分配的教师登录名和密码登录。如需账号，可申请教师账号并联系管理员审批。',
+        'Sign in with the username and password assigned by the school. If you need an account, apply for teacher access and ask the administrator to approve it. Teachers cannot change parents’ contact details or accounts; pass such requests to the administrator.',
+        '使用园方分配的教师登录名和密码登录。如需账号，可申请教师账号并联系管理员审批。教师不能修改家长的联系方式或账号，相关请求请转交管理员。',
       ],
       [
         'In Attendance, select All then Clock in remaining students. Verify every child listed is present before confirming. Open Leave and tap a name for today’s leave details. Ask an administrator to make changes.',
@@ -142,8 +146,8 @@ export function RoleAccessGuide({
                     ])}
                   </strong>
                   {localize([
-                    'Enable voice on a staff-only display. People nearby may hear the abbreviated names. Only voices the device reports as local in the selected language are used. Check the device voice settings and volume if needed.',
-                    '请在仅供工作人员使用的显示屏上开启语音。附近人员可能听到姓名简写。系统仅选择设备标记为本机、与界面语言相符的语音；必要时请检查设备语音设置和音量。',
+                    'Enable voice on a staff-only display. People nearby may hear the abbreviated names. Only voices the device reports as local in the selected language are used. Check the device voice settings and volume if needed. The display remembers whether sound and voice were on; after a reload, tap the screen once to bring them back.',
+                    '请在仅供工作人员使用的显示屏上开启语音。附近人员可能听到姓名简写。系统仅选择设备标记为本机、与界面语言相符的语音；必要时请检查设备语音设置和音量。显示屏会记住提示音和语音是否开启；刷新后点击屏幕一次即可恢复。',
                   ])}
                 </p>
               )}

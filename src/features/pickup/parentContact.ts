@@ -16,13 +16,24 @@ export async function updateParentPhone(
   uid: string,
   phone: string,
 ) {
+  await updateParentContact(school, uid, 'phone', phone);
+}
+
+// An administrator corrects one contact field of a linked parent.
+export async function updateParentContact(
+  school: DocumentReference,
+  uid: string,
+  field: keyof ParentContact,
+  value: string,
+) {
   const reference = parentContactDocument(school, uid);
+  const trimmed = value.trim();
   await runTransaction(school.firestore, async (transaction) => {
     const snapshot = await transaction.get(reference);
     if (snapshot.exists()) {
-      transaction.update(reference, { phone: phone.trim() });
+      transaction.update(reference, { [field]: trimmed });
     } else {
-      transaction.set(reference, { email: '', phone: phone.trim() });
+      transaction.set(reference, { email: '', phone: '', [field]: trimmed });
     }
   });
 }

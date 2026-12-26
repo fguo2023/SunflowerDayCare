@@ -58,7 +58,11 @@ export function AttendanceDisplay({
     /** The display names the relationship only, never the parent. */
     relationship?: RelationshipChoice;
   }[];
-  upcoming: { child: DisplayChild; expectedAt: Date }[];
+  upcoming: {
+    child: DisplayChild;
+    expectedAt: Date;
+    relationship?: RelationshipChoice;
+  }[];
   embedded?: boolean;
   attendanceTimes?: ReadonlyMap<string, DisplayAttendanceTimes>;
   confirmedAttendance?: ReadonlySet<string>;
@@ -97,6 +101,14 @@ export function AttendanceDisplay({
         ? [[child.id, relationshipLabel(relationship, localize)]]
         : [],
     ),
+  );
+  const expectedGuardian = new Map(
+    upcoming.map(({ child, relationship }) => [
+      child.id,
+      relationship
+        ? relationshipLabel(relationship, localize)
+        : t('Parent', '家长'),
+    ]),
   );
   const { rows, byStatus, arrivalsByChild, estimatesByChild } =
     buildAttendanceRoster(
@@ -212,6 +224,7 @@ export function AttendanceDisplay({
                 type="button"
                 className="secondary-button language-toggle tv-sound-toggle"
                 data-active={chime.status === 'on'}
+                data-display-sound="chime"
                 disabled={chime.status === 'unsupported'}
                 onClick={chime.onToggle}
               >
@@ -228,6 +241,7 @@ export function AttendanceDisplay({
                 type="button"
                 className="secondary-button language-toggle tv-sound-toggle"
                 data-active={speech.status === 'on'}
+                data-display-sound="voice"
                 onClick={speech.onToggle}
               >
                 {speech.status === 'on'
@@ -242,6 +256,14 @@ export function AttendanceDisplay({
           </div>
         )}
       </header>
+      {(chime?.status === 'waiting' || speech?.status === 'waiting') && (
+        <p className="tv-sync-notice" role="status">
+          {t(
+            'Sound and voice settings are remembered. Tap anywhere on the screen to turn them back on (the browser requires a tap after reloading).',
+            '已记住提示音和语音设置。请点击屏幕任意处恢复（浏览器要求刷新后先点击一次）。',
+          )}
+        </p>
+      )}
       {chime?.status === 'blocked' && (
         <p className="tv-sync-notice" role="alert">
           {t(
@@ -364,9 +386,15 @@ export function AttendanceDisplay({
                           <span>
                             {remaining === 0
                               ? t('Time reached', '时间已到')
-                              : t('Expected', '预计到园')}
+                              : t('Expected', '预计到园')}{' '}
+                            <SchoolTime at={expectedAt} shortZone />
                           </span>
-                          <SchoolTime at={expectedAt} shortZone />
+                          <span className="tv-expected-guardian">
+                            {t(
+                              `Pickup: ${expectedGuardian.get(id)}`,
+                              `预计接领人：${expectedGuardian.get(id)}`,
+                            )}
+                          </span>
                         </span>
                         <strong
                           className="tv-countdown"

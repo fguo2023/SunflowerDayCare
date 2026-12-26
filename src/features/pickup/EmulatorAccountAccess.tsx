@@ -39,6 +39,7 @@ import {
   teacherCredentials,
   teacherLoginEmail,
 } from '../admin/teacherAccess';
+import { maxChildNamesLength } from './parentRegistration';
 
 const accessIllustrations = {
   parent: { src: parentIllustration, width: 280, height: 250 },
@@ -62,6 +63,7 @@ function registrationErrors(form: HTMLFormElement) {
     contactEmail: contactEmail.value,
     contactEmailTypeMismatch: contactEmail.validity.typeMismatch,
     phone: registrationInput(form, 'phone').value,
+    childNames: registrationInput(form, 'childNames').value,
     password: registrationInput(form, 'password').value,
   });
 }
@@ -350,9 +352,17 @@ export default function EmulatorAccountAccess({
       required: t('Enter your login email.', '请输入登录邮箱。'),
       invalid: t('Enter a valid login email.', '请输入格式正确的登录邮箱。'),
       server: t(
-        'The account service rejected this email. Check its format.',
-        '账号服务不接受此登录邮箱，请检查邮箱格式。',
+        'This email cannot be used: it may already be registered. Sign in, or use Forgot password.',
+        '无法使用此邮箱，可能已经注册过。请直接登录，或点「忘记密码？」。',
       ),
+    },
+    childNames: {
+      required: '',
+      invalid: t(
+        'Use at most 100 characters.',
+        '孩子姓名不能超过 100 个字符。',
+      ),
+      server: '',
     },
     contactEmail: {
       required: '',
@@ -363,7 +373,7 @@ export default function EmulatorAccountAccess({
       server: '',
     },
     phone: {
-      required: t('Enter your phone number.', '请输入联系电话。'),
+      required: '',
       invalid: t(
         'Enter a 10-digit US phone number.',
         '请输入 10 位美国电话号码。',
@@ -527,6 +537,7 @@ export default function EmulatorAccountAccess({
               ).trim();
               const enteredPassword = String(fields.get('password') ?? '');
               const username = String(fields.get('teacherUsername') ?? '');
+              const childNames = String(fields.get('childNames') ?? '').trim();
               const legacyCredentials =
                 role === 'teacher' && !adminTeacherLogin && legacyTeacherLogin
                   ? teacherCredentials(enteredPassword)
@@ -553,12 +564,13 @@ export default function EmulatorAccountAccess({
                       email,
                       password,
                     ).catch((error: unknown) => {
+                      const code =
+                        error instanceof FirebaseError ? error.code : '';
                       const field =
-                        error instanceof FirebaseError &&
-                        error.code === 'auth/invalid-email'
+                        code === 'auth/invalid-email' ||
+                        code === 'auth/email-already-in-use'
                           ? 'email'
-                          : error instanceof FirebaseError &&
-                              error.code === 'auth/weak-password'
+                          : code === 'auth/weak-password'
                             ? 'password'
                             : undefined;
                       if (
@@ -601,6 +613,7 @@ export default function EmulatorAccountAccess({
                           email,
                           contact,
                           relationship,
+                          { childNames },
                         );
                       }
                     } catch {
@@ -647,7 +660,11 @@ export default function EmulatorAccountAccess({
             )}
             {(role !== 'teacher' || adminTeacherLogin) && (
               <label className="family-field">
-                {t('Login email', '登录邮箱')}
+                {/* Required at registration; the contact email below is
+                    optional (owner, 2026-12-25). */}
+                {parentRegistration
+                  ? t('Login email (required)', '登录邮箱（必填）')
+                  : t('Login email', '登录邮箱')}
                 <input
                   name="email"
                   type="email"
@@ -690,9 +707,8 @@ export default function EmulatorAccountAccess({
                   {fieldError('contactEmail')}
                 </label>
                 <label className="family-field">
-                  {t('Phone number (required)', '联系电话（必填）')}
+                  {t('Phone number (optional)', '联系电话（选填）')}
                   <PhoneInput
-                    required
                     ariaInvalid={errorAttributes('phone')['aria-invalid']}
                     ariaDescribedBy={
                       errorAttributes('phone')['aria-describedby']
@@ -700,12 +716,30 @@ export default function EmulatorAccountAccess({
                   />
                   {fieldError('phone')}
                 </label>
+                <label className="family-field">
+                  {t('Your children’s names (optional)', '孩子姓名（选填）')}
+                  <input
+                    name="childNames"
+                    maxLength={maxChildNamesLength}
+                    autoComplete="off"
+                    {...errorAttributes('childNames')}
+                  />
+                  <small className="relationship-note-hint">
+                    {t(
+                      'Separate several names with commas. The school confirms each link.',
+                      '多个孩子请用逗号分开。最终由园方核对后关联。',
+                    )}
+                  </small>
+                  {fieldError('childNames')}
+                </label>
               </>
             )}
             <label className="family-field">
               {role === 'teacher' && !adminTeacherLogin && legacyTeacherLogin
                 ? t('Teacher access code', '教师访问码')
-                : t('Password', '密码')}
+                : parentRegistration
+                  ? t('Password (required)', '密码（必填）')
+                  : t('Password', '密码')}
               <input
                 name="password"
                 type={
@@ -738,8 +772,8 @@ export default function EmulatorAccountAccess({
                       '密码至少 6 个字符。园方须核验您的身份和申请编号后才会授权。',
                     )
                   : t(
-                      'The school will review your name and login email before linking any children.',
-                      '注册后，园方会核验您的身份及登录账号，再为您关联孩子。',
+                      'The school will verify your identity and login email before linking any children. The phone number can be added by the school later.',
+                      '注册后，园方会核验您的身份及登录邮箱，再为您关联孩子。联系电话也可由园方之后补充。',
                     )}
               </p>
             )}
@@ -854,11 +888,17 @@ export default function EmulatorAccountAccess({
         ))}
       {account === null && role === 'parent' && resettingPassword && (
         <section className="panel family-panel account-access-panel">
-          <h2>{t('Reset password', '重置密码')}</h2>
+          <h2>{t('Forgot password', '忘记密码')}</h2>
           <p>
             {t(
-              'Enter your login email. The Auth emulator does not send real email; if the account exists, find the reset link in the emulator terminal.',
-              '请输入登录邮箱。Auth 模拟器不会发送真实邮件；如果账号存在，请在模拟器终端查看重置链接。',
+              'Enter your login email and submit. A link to reset your password is sent to that email.',
+              '请输入登录邮箱并提交，系统会向该邮箱发送重置密码链接。',
+            )}
+          </p>
+          <p className="pickup-status">
+            {t(
+              'Test version: the emulator sends no real email; the link appears in the emulator terminal.',
+              '测试版：模拟器不会发送真实邮件，链接显示在模拟器终端。',
             )}
           </p>
           <form
@@ -887,7 +927,7 @@ export default function EmulatorAccountAccess({
             </label>
             <div className="board-links">
               <button className="primary-button" disabled={busy} type="submit">
-                {t('Request reset link', '获取重置链接')}
+                {t('Send reset link', '发送重置链接')}
               </button>
               <button
                 className="secondary-button"
@@ -989,8 +1029,8 @@ export default function EmulatorAccountAccess({
         resettingPassword && (
           <p role="status">
             {t(
-              'If this email belongs to an account, a reset link can be obtained. Check the emulator terminal.',
-              '如果该邮箱对应账号，可以获取重置链接。请检查模拟器终端。',
+              'If this email is registered, a reset link has been sent to it. Check your inbox, then sign in with the new password.',
+              '如果该邮箱已注册，重置密码链接已发送到该邮箱。请查收邮件，设置新密码后重新登录。',
             )}
           </p>
         )}

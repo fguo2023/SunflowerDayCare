@@ -25,6 +25,81 @@
   --weight-semibold: 650;
   --weight-bold: 750;
   --weight-display: 850;
+  /* Light theme: the sunflower palette. Dark is Apple-style (below). */
+  --ink: #422b19;
+  --muted: #684f32;
+  --paper: #fff8e7;
+  --surface: #fffdf5;
+  --surface-soft: #fff4d6;
+  --field: #fffaf0;
+  --border: #e9d6ae;
+  --border-warm: #d4b362;
+  --green: #315b37;
+  --leaf: #5c824c;
+  --attendance-plan-regular: #5c824c;
+  --attendance-plan-weekend: #3f63a6;
+  --attendance-plan-holiday: #c4512d;
+  /* Monthly chart fills on a neutral track. Calendar badge colours above
+     are also used for small text, so keep those slightly darker. */
+  --attendance-bar-regular: #0d8552;
+  --attendance-bar-weekend: #2463dc;
+  --attendance-bar-holiday: #d45f07;
+  --attendance-bar-leave: #993ec1;
+  --attendance-bar-track: #efece5;
+  --leaf-light: #edf2e3;
+  --leaf-border: #c5d5b9;
+  --yellow: #f7ca4d;
+  --yellow-hover: #efb934;
+  --yellow-edge: #ba8221;
+  --pollen: #ffedb2;
+  --sunlight: #ffe28b;
+  --sunset: #ffd487;
+  --warm-shadow: #84622712;
+  --illustration-shadow: #72451025;
+  --modal-scrim: #422b1973;
+  --neutral-surface: #eeeae0;
+  --neutral-ink: #59574d;
+  --gold-hero-background:
+    linear-gradient(115deg, #fff8dc91, #f8d77f19),
+    #f8d77f url('../assets/access-golden-watercolor.jpg') center 60% / cover
+      no-repeat;
+  --on-yellow: #422b19;
+  --link: #315b37;
+  --header-background: linear-gradient(100deg, #fffdf5, #fff4d6);
+
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font-interface);
+  line-height: 1.5;
+  accent-color: var(--green);
+}
+
+:root:lang(zh-CN) {
+  --font-display: var(--font-display-chinese);
+}
+
+.parent-shell,
+.admin-shell,
+.teacher-shell {
+  --font-display: var(--font-interface);
+  --text-page-title: clamp(1.5rem, 2.6vw, 2rem);
+  --text-section-title: 1.125rem;
+  --text-card-title: 1.0625rem;
+  --text-caption: 0.8125rem;
+  --weight-display: 650;
+  --weight-bold: 600;
+  --weight-semibold: 550;
+  line-height: 1.55;
+}
+
+:is(.parent-shell, .admin-shell, .teacher-shell):lang(zh-CN) {
+  --weight-display: 500;
+  --weight-bold: 500;
+  --weight-semibold: 500;
+}
+
+.tv-attendance {
+  /* The display keeps the sunflower palette. */
   --ink: #422b19;
   --muted: #684f32;
   --paper: #fff8e7;
@@ -63,38 +138,8 @@
     #f8d77f url('../assets/access-golden-watercolor.jpg') center 60% / cover
       no-repeat;
 
-  color: var(--ink);
-  background: var(--paper);
-  font-family: var(--font-interface);
-  line-height: 1.5;
-  accent-color: var(--green);
-}
-
-:root:lang(zh-CN) {
-  --font-display: var(--font-display-chinese);
-}
-
-.parent-shell,
-.admin-shell,
-.teacher-shell {
-  --font-display: var(--font-interface);
-  --text-page-title: clamp(1.5rem, 2.6vw, 2rem);
-  --text-section-title: 1.125rem;
-  --text-card-title: 1.0625rem;
-  --text-caption: 0.8125rem;
-  --weight-display: 650;
-  --weight-bold: 600;
-  --weight-semibold: 550;
-  line-height: 1.55;
-}
-
-:is(.parent-shell, .admin-shell, .teacher-shell):lang(zh-CN) {
-  --weight-display: 500;
-  --weight-bold: 500;
-  --weight-semibold: 500;
-}
-
-.tv-attendance {
+  --on-yellow: #422b19;
+  --link: var(--green);
   --font-display: var(--font-interface);
   --weight-display: 600;
   --weight-bold: 600;
@@ -114,17 +159,17 @@
   color: var(--ink);
 }
 
-/* Parents and teachers choose a larger text size for their own device
+/* Parents, teachers and admins choose a larger text size for their device
    (owner, 2026-12-25). Only the type scale grows; spacing stays. */
-:is(.parent-shell, .teacher-shell)[data-font-size='large'] {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size='large'] {
   --font-scale: 1.15;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size='larger'] {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size='larger'] {
   --font-scale: 1.3;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size] {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size] {
   --text-caption: calc(0.8125rem * var(--font-scale));
   --text-small: calc(0.875rem * var(--font-scale));
   --text-body: calc(1rem * var(--font-scale));
@@ -133,4 +178,42 @@
   --text-page-title: calc(clamp(1.5rem, 2.6vw, 2rem) * var(--font-scale));
   --text-countdown: calc(clamp(1.25rem, 4vw, 1.75rem) * var(--font-scale));
   font-size: var(--text-body);
+}
+
+/* Dark colours for the parent, teacher and admin pages, Apple-style
+   (owner, 2026-12-25). --yellow is the blue accent here.
+   The display keeps its own theme; this attribute is never set there. */
+:root[data-app-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f5f5f7;
+  --muted: #a1a1a6;
+  --paper: #000000;
+  --surface: #1d1d1f;
+  --surface-soft: #2c2c2e;
+  --field: #1c1c1e;
+  --border: #38383a;
+  --border-warm: #48484a;
+  --link: #2997ff;
+  --green: #30d158;
+  --leaf: #30d158;
+  --leaf-light: #12301b;
+  --leaf-border: #1f5a30;
+  --attendance-plan-regular: #30d158;
+  --attendance-plan-weekend: #64a8ff;
+  --attendance-plan-holiday: #ff9f7a;
+  --attendance-bar-track: #2c2c2e;
+  --yellow: #0071e3;
+  --yellow-hover: #0077ed;
+  --yellow-edge: #0071e3;
+  --on-yellow: #ffffff;
+  --pollen: #3a3a3c;
+  --sunlight: #0b3560;
+  --sunset: #4a3418;
+  --warm-shadow: #00000080;
+  --illustration-shadow: #00000080;
+  --modal-scrim: #000000b3;
+  --neutral-surface: #3a3a3c;
+  --neutral-ink: #c7c7cc;
+  --header-background: #161617eb;
+  --gold-hero-background: linear-gradient(180deg, #1d1d1f, #161617);
 }

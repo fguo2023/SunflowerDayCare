@@ -7,6 +7,7 @@ import {
   AdminLeaveRequests,
   filterLeaveRequests,
   groupLeaveRequests,
+  leaveRequestDays,
   pendingLeaveRequestCount,
   requestMonths,
 } from '../../src/features/attendance/AdminLeaveRequests';
@@ -58,6 +59,8 @@ test('waiting requests show at once with the two review sections closed', () => 
     '待审批</span><span class="leave-review-count">1</span>',
   );
   expect(markup).toContain('原因：家庭旅行');
+  expect(markup).toContain('Sample A · 请假 2 天');
+  expect(markup).not.toMatch(/周[一二三四五六日]|星期/);
   expect(markup).toContain('Parent A');
   expect(markup).toContain('回复（选填）');
   expect(markup.match(/>同意</g)).toHaveLength(1);
@@ -201,4 +204,13 @@ test('all waiting students and months appear before opening any filters', () => 
     'class="leave-review-filter-button" aria-expanded="false"',
   );
   expect(markup).not.toContain('<select');
+});
+
+test('a request line counts its calendar days, first and last included', () => {
+  expect(
+    leaveRequestDays({ startDate: '2026-12-28', endDate: '2026-12-28' }),
+  ).toBe(1);
+  expect(
+    leaveRequestDays({ startDate: '2026-12-29', endDate: '2027-01-02' }),
+  ).toBe(5);
 });

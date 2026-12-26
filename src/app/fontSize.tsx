@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocale } from './locale';
 
 /**
- * Text size for the parent and teacher pages, chosen by each reader
+ * Text size for the parent, teacher and admin pages, chosen by each reader
  * (owner, 2026-12-25). Kept on this device only; it holds no private data.
  */
 export type FontSize = 'normal' | 'large' | 'larger';

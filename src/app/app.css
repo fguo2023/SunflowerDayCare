@@ -10,7 +10,7 @@ body {
 }
 
 a {
-  color: var(--green);
+  color: var(--link);
 }
 
 button,
@@ -81,7 +81,7 @@ h4 {
 }
 
 .site-header {
-  background: linear-gradient(100deg, var(--surface), var(--surface-soft));
+  background: var(--header-background);
   border-block-end: 2px solid var(--border);
 }
 
@@ -578,7 +578,7 @@ h4 {
   border-radius: 0.85rem;
   padding: 0.55rem 1rem;
   background: var(--yellow);
-  color: var(--ink);
+  color: var(--on-yellow);
   font-size: var(--text-body);
   cursor: pointer;
 }
@@ -621,7 +621,7 @@ a.secondary-button:hover {
   padding: 0.1rem 0.4rem;
   border-radius: 0.45rem;
   background: var(--yellow);
-  color: var(--ink);
+  color: var(--on-yellow);
   font-size: var(--text-countdown);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
@@ -2676,7 +2676,12 @@ button.history-day-chip:disabled {
 .admin-views [aria-pressed='true'] {
   border-color: var(--yellow-edge);
   background: var(--yellow);
-  color: var(--ink);
+  color: var(--on-yellow);
+}
+
+/* The chosen view keeps its colour under the pointer. */
+:is(.teacher-views, .admin-views) .secondary-button[aria-pressed='true']:hover {
+  background: var(--yellow-hover);
 }
 
 .admin-setup-notice {
@@ -3071,7 +3076,40 @@ button.teacher-student-action:hover {
 }
 
 .tv-student-name {
-  font-size: clamp(1rem, 4.25vh, 2.85rem);
+  font-size: clamp(1rem, 3.55vh, 2.4rem);
+}
+
+/* Keep handoffs most prominent, then estimates, then ordinary check-ins. */
+.tv-student[data-status='awaitingClockOut'] {
+  min-height: clamp(3.75rem, 8.2vh, 6.5rem);
+}
+
+.tv-student[data-status='awaitingClockOut'] .tv-student-name {
+  font-size: clamp(1.35rem, 5.2vh, 3.75rem);
+}
+
+.tv-student[data-status='awaitingClockOut'] .tv-student-status,
+.tv-student[data-status='awaitingClockOut'] .tv-pickup-arrival {
+  font-size: clamp(0.95rem, 2.85vh, 2rem);
+  font-weight: var(--weight-bold);
+}
+
+.tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail)) {
+  min-height: clamp(1.8rem, 4.65vh, 3.3rem);
+  padding-block: 0.18rem;
+}
+
+.tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
+  .tv-student-name {
+  font-size: clamp(0.95rem, 2.8vh, 1.9rem);
+}
+
+.tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
+  .tv-attendance-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1rem;
 }
 
 .tv-roster-only .tv-student {
@@ -3145,6 +3183,10 @@ button.teacher-student-action:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.tv-expected-guardian {
+  font-weight: var(--weight-semibold);
+}
+
 .tv-countdown,
 .tv-pickup-arrival strong {
   border-radius: 0.3rem;
@@ -3155,7 +3197,7 @@ button.teacher-student-action:hover {
 
 .tv-countdown {
   min-inline-size: 3.3em;
-  font-size: clamp(1rem, 4.35vh, 3rem);
+  font-size: clamp(1rem, 3.65vh, 2.55rem);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
@@ -3233,7 +3275,16 @@ button.teacher-student-action:hover {
 
   .tv-student-name {
     grid-column: 1;
-    font-size: clamp(1rem, 5vw, 2rem);
+    font-size: clamp(1.05rem, 5vw, 2rem);
+  }
+
+  .tv-student[data-status='awaitingClockOut'] .tv-student-name {
+    font-size: clamp(1.3rem, 6.2vw, 2.5rem);
+  }
+
+  .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
+    .tv-student-name {
+    font-size: clamp(0.95rem, 4.25vw, 1.7rem);
   }
 
   .tv-student .tv-attendance-info,
@@ -3249,6 +3300,14 @@ button.teacher-student-action:hover {
   .tv-pickup-detail {
     grid-column: 2;
     grid-row: 1 / 3;
+  }
+
+  .tv-expected-time {
+    font-size: clamp(0.75rem, 3.5vw, 1rem);
+  }
+
+  .tv-countdown {
+    font-size: clamp(1.1rem, 5.4vw, 2rem);
   }
 }
 
@@ -4668,8 +4727,18 @@ button.teacher-student-action:hover {
   gap: 0.6rem;
 }
 
-.parent-leave-form .primary-button {
-  align-self: flex-start;
+.parent-leave-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.parent-leave-form-actions .primary-button {
+  flex: 1 1 auto;
+}
+
+.parent-leave-form-actions .secondary-button {
+  flex: 0 1 auto;
 }
 
 .parent-leave-dates {
@@ -5364,7 +5433,7 @@ div.school-term-reminder {
 .secondary-button.parent-info-tab[aria-expanded='true'] {
   border-color: var(--yellow-edge);
   background: var(--yellow);
-  color: var(--ink);
+  color: var(--on-yellow);
 }
 
 .parent-info-tab-panel > :is(p, address) {
@@ -5382,22 +5451,23 @@ div.school-term-reminder {
 
 /* Larger text on the parent and teacher pages: buttons and cards grow with
    the text instead of squeezing it (owner, 2026-12-25). */
-:is(.parent-shell, .teacher-shell)[data-font-size] .teacher-grid {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size] .teacher-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5em), 1fr));
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size]
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
   :is(.primary-button, .secondary-button) {
   min-height: max(3rem, 2.5em);
   padding: 0.45em 0.9em;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size] .teacher-student-action {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
+  .teacher-student-action {
   min-height: max(3.25rem, 2.8em);
   padding: 0.45em 0.55em;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size]
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
   :is(.leave-action-button, .leave-return > .leave-action-button) {
   min-height: max(2.25rem, 2em);
   max-width: 100%;
@@ -5406,33 +5476,37 @@ div.school-term-reminder {
   text-align: center;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size] .pickup-card {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size] .pickup-card {
   padding: 0.55em;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size] .pickup-minute-options {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
+  .pickup-minute-options {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.6em), 1fr));
   /* A fixed max width would make this grid's minimum that wide. */
   max-width: none;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size]
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
   .pickup-minute-options
   button {
   padding-inline: 0.2em;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size] .pickup-time-question {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
+  .pickup-time-question {
   flex-wrap: wrap;
 }
 
-:is(.parent-shell, .teacher-shell)[data-font-size] .pickup-time-question > * {
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
+  .pickup-time-question
+  > * {
   min-width: 0;
   white-space: normal;
 }
 
-/* Parent and teacher headers pair the clock with the brand to give the
-   three controls a full row on phones. */
+/* Parent, teacher and admin headers pair the clock with the brand to give
+   the controls a full row on phones. */
 .header-brand-row {
   display: flex;
   align-items: center;
@@ -5441,53 +5515,117 @@ div.school-term-reminder {
   min-width: 0;
 }
 
-:is(.parent-shell, .teacher-shell) .site-header-inner {
+/* The brand and clock grow with the reader's text size, but never past a
+   share of the screen width, so the brand stays on one line. */
+.header-brand-row .brand {
+  flex: none;
+  font-size: min(calc(1.0625rem * var(--font-scale, 1)), 5.4vw);
+  white-space: nowrap;
+}
+
+.header-brand-row .device-clock {
+  min-width: 0;
+  font-size: min(calc(0.8125rem * var(--font-scale, 1)), 3.6vw);
+}
+
+.header-brand-row .device-clock strong {
+  font-size: min(calc(1rem * var(--font-scale, 1)), 4.4vw);
+}
+
+:is(.parent-shell, .teacher-shell, .admin-shell) .site-header-inner {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
 }
 
-:is(.parent-shell, .teacher-shell) .header-brand-row .device-clock {
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  .header-brand-row
+  .device-clock {
   justify-items: end;
   text-align: end;
 }
 
-:is(.parent-shell, .teacher-shell) .header-tools {
+:is(.parent-shell, .teacher-shell, .admin-shell) .header-tools {
   display: grid;
   align-items: stretch;
-  /* Three equal buttons; at larger text a label wraps and the row grows. */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Equal text buttons, then the theme icon; at larger text a label wraps
+     and the row grows. */
+  grid-template-columns:
+    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
+    auto;
   gap: 0.5rem;
 }
 
-:is(.parent-shell, .teacher-shell) .header-tools .language-toggle {
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  .header-tools
+  .language-toggle {
   width: 100%;
   min-width: 0;
   padding-inline: 0.4rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-wrap: balance;
   line-height: 1.2;
 }
 
+.header-tools .theme-toggle,
+:is(.parent-shell, .teacher-shell, .admin-shell) .header-tools .theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: max(2.75rem, 2.4em);
+  padding: 0;
+}
+
+.theme-toggle svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+
 @media (max-width: 23.99rem) {
   /* Keep the full date beside the logo at the largest text size. */
-  :is(.parent-shell, .teacher-shell) .header-brand-row {
+  :is(.parent-shell, .teacher-shell, .admin-shell) .header-brand-row {
     column-gap: 0.4rem;
+  }
+
+  .header-brand-row .brand {
+    gap: 0.45rem;
+    font-size: min(calc(1rem * var(--font-scale, 1)), 5vw);
+  }
+
+  .header-brand-row .brand-mark {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  /* Narrow phones at large text: room for "English" on one line. */
+  :is(.parent-shell, .teacher-shell, .admin-shell) .header-tools {
+    gap: 0.35rem;
+  }
+
+  :is(.parent-shell, .teacher-shell, .admin-shell)
+    .header-tools
+    .language-toggle:not(.theme-toggle) {
+    padding-inline: 0.15rem;
+  }
+
+  :is(.parent-shell, .teacher-shell, .admin-shell) .header-tools .theme-toggle {
+    width: 2.75rem;
   }
 }
 
 @media (min-width: 42rem) {
   /* Wide screens: one line again, with the buttons at their natural size. */
-  :is(.parent-shell, .teacher-shell) .site-header-inner {
+  :is(.parent-shell, .teacher-shell, .admin-shell) .site-header-inner {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
   }
 
-  :is(.parent-shell, .teacher-shell) .header-tools {
+  :is(.parent-shell, .teacher-shell, .admin-shell) .header-tools {
     display: flex;
   }
 
-  :is(.parent-shell, .teacher-shell) .header-tools .language-toggle {
+  :is(.parent-shell, .teacher-shell, .admin-shell)
+    .header-tools
+    .language-toggle:not(.theme-toggle) {
     width: auto;
     padding-inline: 0.8rem;
   }
@@ -5502,4 +5640,722 @@ div.school-term-reminder {
 .relationship-note-hint[data-invalid] {
   color: var(--attendance-plan-holiday);
   font-weight: var(--weight-bold);
+}
+
+/* Dark theme (owner, 2026-12-25): the tokens in theme.css cover most
+   surfaces; these rules cover colours written directly in this file. */
+:root[data-app-theme='dark'] .skip-link {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* The joined month and export control is not yellow. */
+:root[data-app-theme='dark']
+  .attendance-export-actions[data-joined='true']
+  .primary-button {
+  color: var(--ink);
+}
+
+:root[data-app-theme='dark']
+  .leave-review[data-review='overdue']
+  .leave-review-toggle {
+  color: #f2a183;
+  background: #3a2419;
+}
+
+/* Status cards and filters: neutral greys with a tinted accent. */
+:root[data-app-theme='dark'] :is(.teacher-student, .attendance-filters button) {
+  --status-background: #2c2c2e;
+  --status-border: #48484a;
+  --status-accent: #8e8e93;
+  --status-text: #f5f5f7;
+}
+
+:root[data-app-theme='dark']
+  :is(.teacher-student, .attendance-filters button)[data-status='checkedIn'],
+:root[data-app-theme='dark'] .student-roster-filters [data-roster='current'] {
+  --status-background: #1d392d;
+  --status-border: #416550;
+  --status-accent: #76cf97;
+  --status-text: #e0f8e9;
+}
+
+:root[data-app-theme='dark']
+  :is(.teacher-student, .attendance-filters button)[data-status='needsCheckIn'],
+:root[data-app-theme='dark'] .student-roster-filters [data-roster='graduated'] {
+  --status-background: #24364e;
+  --status-border: #4c6386;
+  --status-accent: #91b8ff;
+  --status-text: #e2edff;
+}
+
+:root[data-app-theme='dark']
+  :is(
+    .teacher-student,
+    .attendance-filters button
+  )[data-status='awaitingClockOut'],
+:root[data-app-theme='dark'] .student-roster-filters [data-roster='inactive'] {
+  --status-background: #47371f;
+  --status-border: #816336;
+  --status-accent: #f5c96f;
+  --status-text: #fff1cf;
+}
+
+:root[data-app-theme='dark']
+  :is(.teacher-student, .attendance-filters button):is(
+    [data-status='pickedUp'],
+    [data-status='clockedOut']
+  ) {
+  --status-background: #352b43;
+  --status-border: #625074;
+  --status-accent: #c6a4ef;
+  --status-text: #f4e8ff;
+}
+
+:root[data-app-theme='dark'] .attendance-filters button[data-status='onLeave'] {
+  --status-background: #1f3735;
+  --status-border: #3f6763;
+  --status-accent: #7fd0c7;
+  --status-text: #dff5f2;
+}
+
+/* White cards and buttons become dark surfaces. */
+:root[data-app-theme='dark'] .leave-request {
+  border-color: var(--border);
+  background: var(--surface-soft);
+}
+
+:root[data-app-theme='dark'] .leave-action-button {
+  border-color: var(--border-warm);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+:root[data-app-theme='dark'] .leave-action-button.leave-action-danger {
+  color: var(--attendance-plan-holiday);
+}
+
+/* Small pale badges stay light, so they keep the light theme's text. */
+:root[data-app-theme='dark']
+  :is(
+    .student-tenure,
+    .student-leave-badge,
+    .student-program-badge,
+    .leave-request-status,
+    .leave-review-count:not(.leave-review-toggle *),
+    .attendance-leave,
+    .attendance-calendar-day:is(
+      [data-mark='weekend'],
+      [data-mark='holiday'],
+      [data-mark='closed']
+    ),
+    .school-calendar-hours,
+    .school-calendar-past,
+    .teacher-fold-count
+  ) {
+  --ink: #422b19;
+  --muted: #684f32;
+  --green: #315b37;
+  --attendance-plan-holiday: #c4512d;
+  --surface: #fffdf5;
+  --surface-soft: #fff4d6;
+}
+
+:root[data-app-theme='dark'] .student-leave-badge[data-today='false'] {
+  background: #e3f2f1;
+}
+
+/* Teacher page layout (owner, 2026-12-25): a compact account row, a
+   segmented view switch and roomier cards. */
+:root {
+  --segment-track: #f6e7bd;
+  --segment-hover: #f0dca4;
+  --segment-selected: var(--yellow);
+}
+
+:root[data-app-theme='dark'] {
+  --segment-track: #2c2c2e;
+  --segment-hover: #3a3a3c;
+  --segment-selected: #636366;
+}
+
+.teacher-shell .panel.teacher-account-controls {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name art'
+    'actions actions';
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+/* The buttons and picture join the card's grid: the school name and
+   picture share the first row, the buttons get a full row below. */
+.teacher-shell .teacher-account-heading {
+  display: contents;
+}
+
+.teacher-shell .teacher-account-controls .school-name-heading {
+  grid-area: name;
+  min-width: 0;
+  font-size: var(--text-card-title);
+  overflow-wrap: break-word;
+}
+
+.teacher-shell .teacher-account-illustration {
+  grid-area: art;
+  width: 2.4rem;
+  height: 2.6rem;
+}
+
+.teacher-shell .teacher-account-heading .board-links {
+  grid-area: actions;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.teacher-shell .teacher-account-heading .secondary-button {
+  width: 100%;
+  min-width: 0;
+  min-height: max(2.75rem, 2.3em);
+  padding: 0.3rem 0.6rem;
+  font-size: var(--text-small);
+  line-height: 1.2;
+}
+
+/* Notes and the password form use the full width under the buttons. */
+.teacher-shell
+  .teacher-account-controls
+  > :not(.school-name-heading, .teacher-account-heading) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 42rem) {
+  /* Wide screens: name, buttons and picture on one line. */
+  .teacher-shell .panel.teacher-account-controls {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'name actions art';
+  }
+
+  .teacher-shell .teacher-account-heading .board-links {
+    grid-auto-columns: auto;
+  }
+
+  .teacher-shell .teacher-account-heading .secondary-button {
+    width: auto;
+    padding-inline: 0.9rem;
+  }
+}
+
+.teacher-shell .teacher-views {
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.9rem;
+  background: var(--segment-track);
+}
+
+.teacher-shell .teacher-views button {
+  min-height: max(2.6rem, 2.2em);
+  border-color: transparent;
+  border-radius: 0.7rem;
+  background: transparent;
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+.teacher-shell .teacher-views button:hover:enabled {
+  background: var(--segment-hover);
+}
+
+.teacher-shell .teacher-views .secondary-button[aria-pressed='true'],
+.teacher-shell .teacher-views .secondary-button[aria-pressed='true']:hover {
+  border-color: transparent;
+  background: var(--segment-selected);
+  color: var(--ink);
+  box-shadow:
+    0 1px 3px #0000001f,
+    0 1px 1px #0000000a;
+}
+
+.teacher-shell .teacher-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.6rem;
+}
+
+.teacher-shell .teacher-student {
+  border-radius: 0.9rem;
+}
+
+.teacher-shell .teacher-student-action {
+  gap: 0.2rem;
+  min-height: 3.75rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.teacher-shell .pickup-card {
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border-radius: 0.9rem;
+  box-shadow: 0 1px 2px var(--warm-shadow);
+}
+
+.teacher-shell .attendance-filters button {
+  border-radius: 999px;
+  padding-inline: 0.85rem;
+}
+
+/* Leave requests: one line each, "name - days"; details open below
+   (owner, 2026-12-25). */
+.leave-request:has(> .leave-request-fold) {
+  padding: 0;
+}
+
+.leave-request-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: max(2.75rem, 2.4em);
+  padding: 0.35rem 0.75rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.leave-request-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.leave-request-fold-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.leave-request-fold[open] > summary > .leave-review-chevron {
+  transform: rotate(225deg);
+  margin-block: 0.25rem 0;
+}
+
+.leave-request-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.1rem 0.75rem 0.6rem;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.5rem;
+}
+
+:root[data-app-theme='dark'] .site-header {
+  border-block-end-width: 1px;
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Teacher: today's attendance opens from one button (owner, 2026-12-25). */
+.attendance-save-reset[data-collapsible] > h2 {
+  margin: 0;
+  font-size: inherit;
+}
+
+.attendance-save-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: max(3rem, 2.6em);
+  text-align: start;
+  font-size: var(--text-card-title);
+}
+
+.attendance-save-toggle > span:first-child {
+  flex: 1;
+}
+
+.attendance-save-toggle[aria-expanded='true'] > .leave-review-chevron {
+  transform: rotate(225deg);
+  margin-block: 0.25rem 0;
+}
+
+.attendance-save-body {
+  display: grid;
+  gap: inherit;
+}
+
+.attendance-save-body[hidden] {
+  display: none;
+}
+
+/* Admin parent cards (owner, 2026-12-25): one tap target with the parent
+   and their children, short fact rows, and one block per child whose
+   buttons share a size. */
+.parent-card.panel {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.parent-card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: max(3.5rem, 3em);
+  padding: 0.6rem 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+
+button.parent-card-toggle {
+  cursor: pointer;
+}
+
+button.parent-card-toggle:hover:enabled {
+  background: var(--surface-soft);
+}
+
+.parent-card-title {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+  min-width: 0;
+}
+
+.parent-card-title strong {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.parent-card-children {
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.parent-card-toggle-label {
+  flex: none;
+  color: var(--green);
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+}
+
+.parent-card-toggle[aria-expanded='true'] > .leave-review-chevron {
+  transform: rotate(225deg);
+  margin-block: 0.25rem 0;
+}
+
+.parent-card-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 1rem;
+  border-block-start: 1px solid var(--border);
+}
+
+/* Facts: label and value on one line, to keep phones short. */
+.parent-card-facts {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-soft);
+}
+
+.parent-card-facts > div {
+  display: grid;
+  grid-template-columns: minmax(6.5em, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.6rem;
+  padding: 0.35rem 0.75rem;
+}
+
+.parent-card-facts > div + div {
+  border-block-start: 1px solid var(--border);
+}
+
+.parent-card-facts dt {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.parent-card-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.parent-card-inline {
+  min-height: 2.25rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.parent-card-section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.parent-card-section h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.parent-card-count {
+  min-width: 1.6rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--sunlight);
+  text-align: center;
+  font-size: var(--text-small);
+}
+
+.parent-card-students {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parent-card-students > li {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-inline-start: 0.25rem solid var(--leaf);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.parent-card-students > li[data-editing] {
+  border-inline-start-color: var(--yellow-edge);
+}
+
+.parent-card-student {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+
+.parent-card-student .parent-relationship {
+  display: inline;
+}
+
+/* Every action button has the same size: three to a row on phones. */
+.parent-card-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.parent-card .parent-card-actions > button {
+  width: 100%;
+  min-width: 0;
+  min-height: max(2.75rem, 2.4em);
+  padding: 0.35rem 0.2rem;
+  font-size: var(--text-small);
+  line-height: 1.2;
+}
+
+.parent-card-danger.secondary-button {
+  color: var(--attendance-plan-holiday);
+}
+
+.parent-card-form {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--border-warm);
+  border-radius: 0.75rem;
+  background: var(--surface-soft);
+}
+
+.parent-card-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: var(--text-small);
+}
+
+.parent-card-check input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: 0.1rem;
+}
+
+@media (min-width: 42rem) {
+  /* Wide screens: the child's name and its buttons share one line. */
+  .parent-card-students > li:not([data-editing]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .parent-card-actions {
+    grid-template-columns: repeat(3, 8rem);
+  }
+}
+
+/* The add button sits outside a child block: pad it like one so all four
+   buttons stay the same width. */
+.parent-card-section > .parent-card-actions {
+  padding-inline: calc(0.75rem + 0.25rem) calc(0.75rem + 1px);
+}
+
+/* On narrow phones the longest label can take two lines: give every
+   button room for two, so the four stay the same height. */
+@media (max-width: 26rem) {
+  .parent-card .parent-card-actions > button {
+    min-height: max(2.75rem, calc(2.4em + 1rem));
+  }
+}
+
+/* Teacher page, owner 2026-12-25: the header buttons and the account card
+   keep one fixed size whatever text size is chosen, and are smaller than
+   before. Text size changes only the content below them. */
+.teacher-shell .header-tools .language-toggle {
+  min-height: 2.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.15;
+}
+
+.teacher-shell .header-tools .language-toggle.theme-toggle {
+  width: 2.25rem;
+}
+
+.teacher-shell .header-tools .theme-toggle svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* Account card: a larger picture on the left, the school name and the
+   buttons stacked beside it. */
+.teacher-shell .panel.teacher-account-controls {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'art name'
+    'art actions';
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+  padding: 0.6rem 0.9rem;
+}
+
+.teacher-shell .teacher-account-illustration {
+  width: 4.25rem;
+  height: 4.65rem;
+}
+
+.teacher-shell .teacher-account-controls .school-name-heading {
+  align-self: end;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+
+.teacher-shell .teacher-account-heading .board-links {
+  align-self: start;
+  grid-auto-columns: minmax(0, 7.5rem);
+  justify-content: start;
+}
+
+.teacher-shell .teacher-account-heading .secondary-button {
+  min-height: 2.25rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.15;
+}
+
+@media (min-width: 42rem) {
+  .teacher-shell .panel.teacher-account-controls {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'art name actions';
+  }
+
+  .teacher-shell .teacher-account-controls .school-name-heading,
+  .teacher-shell .teacher-account-heading .board-links {
+    align-self: center;
+  }
+}
+
+/* The LAN test reminder: one small line, so the page looks as released. */
+.lan-test-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* Parent card, owner 2026-12-25: each child row has two buttons (replace,
+   unlink); the add button takes its own row, as wide as that pair. */
+.parent-card .parent-card-students .parent-card-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.parent-card .parent-card-section > .parent-card-actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.parent-card-student > span {
+  color: var(--muted);
+}
+
+@media (min-width: 42rem) {
+  .parent-card .parent-card-students .parent-card-actions {
+    grid-template-columns: repeat(2, 8rem);
+  }
+
+  .parent-card .parent-card-section > .parent-card-actions {
+    grid-template-columns: calc(16rem + 0.5rem);
+    justify-content: end;
+  }
+}
+
+/* No blue tap flash on phones and tablets, on any page (owner,
+   2026-12-25). Buttons keep their own pressed and focus styles. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+*,
+*::before,
+*::after {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Parent profile: password change under the profile form. */
+.parent-password-change {
+  display: grid;
+  gap: 0.6rem;
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.parent-password-change > .secondary-button {
+  justify-self: start;
+}
+
+.parent-password-change .parent-password-note {
+  margin: 0;
+  font-size: var(--text-small);
 }

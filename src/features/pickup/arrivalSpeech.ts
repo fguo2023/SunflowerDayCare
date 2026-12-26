@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Locale } from '../../app/locale';
 import {
+  restoreAtFirstGesture,
+  saveDisplaySound,
+  savedDisplaySoundOn,
+} from './displaySoundSetting';
+import {
   legacyRelationship,
   relationshipLabel,
   type RelationshipChoice,
 } from './guardianRelationship';
 
-export type ArrivalSpeechStatus = 'off' | 'on' | 'unavailable' | 'failed';
+export type ArrivalSpeechStatus =
+  | 'off'
+  | 'on'
+  /** Saved as on; waits for the first tap after a reload. */
+  | 'waiting'
+  | 'unavailable'
+  | 'failed';
 
 /**
  * Select only voices the browser reports as local, with no remote voice fallback.
@@ -105,7 +116,7 @@ export function useArrivalSpeech(locale: Locale) {
   );
 
   const speak = useCallback(
-    (text: string) => {
+    (text: string, delayMs = 0) => {
       const synth = speechSynthesisOrUndefined();
       if (!synth) {
         disable('unavailable');
@@ -113,6 +124,10 @@ export function useArrivalSpeech(locale: Locale) {
       }
       const speechGeneration = generation.current;
       queue.current = queue.current.then(async () => {
+        // Waits for the arrival tune to finish; stop() cancels it all.
+        if (delayMs > 0)
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        if (!enabled.current || generation.current !== speechGeneration) return;
         const voices = await waitForVoices(synth);
         if (!enabled.current || generation.current !== speechGeneration) return;
         const voice = localArrivalVoice(voices, currentLocale.current);
@@ -140,38 +155,63 @@ export function useArrivalSpeech(locale: Locale) {
     [disable],
   );
 
+  // Turns voice on; confirm says so aloud.
+  const enable = useCallback(
+    (confirm: boolean) => {
+      const synth = speechSynthesisOrUndefined();
+      if (!synth) {
+        setStatus('unavailable');
+        return;
+      }
+      // iPad only allows speech that starts inside a tap; an empty utterance
+      // unlocks it without sending or saying anything.
+      try {
+        synth.speak(new SpeechSynthesisUtterance(''));
+      } catch {
+        // The real check below reports a failure if speech is blocked.
+      }
+      enabled.current = true;
+      setStatus('on');
+      if (confirm)
+        speak(
+          currentLocale.current === 'zh-CN'
+            ? '语音播报已开启'
+            : 'Voice announcements are on',
+        );
+    },
+    [speak],
+  );
+
   const toggle = useCallback(() => {
     if (enabled.current) {
+      saveDisplaySound('voice', false);
       disable('off');
       return;
     }
-    const synth = speechSynthesisOrUndefined();
-    if (!synth) {
-      setStatus('unavailable');
-      return;
-    }
-    // iPad only allows speech that starts inside a tap; an empty utterance
-    // unlocks it without sending or saying anything.
-    try {
-      synth.speak(new SpeechSynthesisUtterance(''));
-    } catch {
-      // The real check below reports a failure if speech is blocked.
-    }
-    enabled.current = true;
-    setStatus('on');
-    speak(
-      currentLocale.current === 'zh-CN'
-        ? '语音播报已开启'
-        : 'Voice announcements are on',
-    );
-  }, [disable, speak]);
+    saveDisplaySound('voice', true);
+    enable(true);
+  }, [disable, enable]);
+
+  // Brings back voice that was on before the reload, at the first tap.
+  useEffect(() => {
+    if (enabled.current || !savedDisplaySoundOn('voice')) return;
+    if (!speechSynthesisOrUndefined()) return;
+    setStatus('waiting');
+    return restoreAtFirstGesture('voice', () => {
+      if (!enabled.current) enable(false);
+    });
+  }, [enable]);
 
   const announce = useCallback(
-    (arrivals: readonly ArrivalAnnouncement[]) => {
+    (arrivals: readonly ArrivalAnnouncement[], afterMs = 0) => {
       if (!enabled.current) return;
-      // Several arrivals are read one after another.
-      for (const arrival of arrivals)
-        speak(arrivalAnnouncement(arrival, currentLocale.current));
+      // Several arrivals are read one after another, after the tune.
+      arrivals.forEach((arrival, index) =>
+        speak(
+          arrivalAnnouncement(arrival, currentLocale.current),
+          index === 0 ? afterMs : 0,
+        ),
+      );
     },
     [speak],
   );
@@ -180,6 +220,12 @@ export function useArrivalSpeech(locale: Locale) {
     () => () => {
       enabled.current = false;
       stop();
+      // Show the button as off whenever speech was switched off here (for
+      // example by a hot reload during development), so it never looks on
+      // while staying silent.
+      setStatus((current) =>
+        current === 'on' || current === 'waiting' ? 'off' : current,
+      );
     },
     [stop],
   );

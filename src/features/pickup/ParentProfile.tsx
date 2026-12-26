@@ -12,11 +12,14 @@ export function ParentProfileForm({
   profile,
   onSave,
   onCancel,
+  onSaved,
   serverBacked = false,
 }: {
   profile: ParentProfileDetails;
   onSave: (profile: ParentProfileDetails) => void | Promise<void>;
   onCancel?: () => void;
+  /** Called once the save is confirmed; the page closes the profile. */
+  onSaved?: () => void;
   serverBacked?: boolean;
 }) {
   const { t } = useLocale();
@@ -45,6 +48,7 @@ export function ParentProfileForm({
             phone: String(fields.get('phone') ?? '').trim(),
           });
           setStatus('saved');
+          onSaved?.();
         } catch {
           setStatus('failed');
         }
@@ -62,11 +66,9 @@ export function ParentProfileForm({
         />
       </label>
       <label className="family-field">
-        {serverBacked
-          ? t('Phone number (required)', '联系电话（必填）')
-          : t('Phone number (optional)', '联系电话（选填）')}
+        {/* Optional, as at registration (owner, 2026-12-25). */}
+        {t('Phone number (optional)', '联系电话（选填）')}
         <PhoneInput
-          required={serverBacked}
           disabled={status === 'saving'}
           defaultValue={profile.phone}
         />

@@ -1,5 +1,5 @@
 import type { DocumentReference } from 'firebase/firestore';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmationAction';
 import {
@@ -22,13 +22,28 @@ const dayFormats = {
   en: new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
-    weekday: 'short',
     timeZone: 'UTC',
   }),
   'zh-CN': new Intl.DateTimeFormat('zh-CN', {
     month: 'short',
     day: 'numeric',
-    weekday: 'short',
+    timeZone: 'UTC',
+  }),
+};
+
+// The school's lists show the year and leave out the weekday (owner,
+// 2026-12-25).
+const fullDateFormats = {
+  en: new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }),
+  'zh-CN': new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
     timeZone: 'UTC',
   }),
 };
@@ -36,9 +51,11 @@ const dayFormats = {
 export function leaveDates(
   locale: keyof typeof dayFormats,
   request: { startDate: string; endDate: string },
+  style: 'short' | 'full' = 'short',
 ) {
+  const formats = style === 'full' ? fullDateFormats : dayFormats;
   const day = (value: string) =>
-    dayFormats[locale].format(new Date(`${value}T00:00:00Z`));
+    formats[locale].format(new Date(`${value}T00:00:00Z`));
   return request.startDate === request.endDate
     ? day(request.startDate)
     : `${day(request.startDate)} – ${day(request.endDate)}`;
@@ -275,6 +292,7 @@ export function ParentLeaveRequests({
   // Withdrawn requests are deleted; they stay listed until the page reloads.
   const [withdrawn, setWithdrawn] = useState<LeaveRequest[]>([]);
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [studentId, setStudentId] = useState('');
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
@@ -298,8 +316,14 @@ export function ParentLeaveRequests({
   );
   const sending = status === 'sending';
 
+  function collapse() {
+    setOpen(false);
+    toggle.current?.focus({ preventScroll: true });
+    toggle.current?.scrollIntoView({ block: 'nearest' });
+  }
+
   async function send() {
-    if (!chosen || problem) return;
+    if (sending || !chosen || problem) return;
     setStatus('sending');
     try {
       await submitLeaveRequest(school, uid, {
@@ -310,6 +334,7 @@ export function ParentLeaveRequests({
       });
       setStatus('sent');
       setReason('');
+      collapse();
     } catch {
       setStatus('failed');
     }
@@ -334,11 +359,14 @@ export function ParentLeaveRequests({
       {/* One button opens the whole leave area: the form and the list. */}
       <h2 id={`${id}-heading`}>
         <button
+          ref={toggle}
           className="leave-review-toggle parent-leave-toggle"
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-body`}
+          aria-disabled={sending || undefined}
           onClick={() => {
+            if (sending) return;
             setOpen(!open);
             setStatus(undefined);
           }}
@@ -352,15 +380,15 @@ export function ParentLeaveRequests({
           <span aria-hidden="true" className="leave-review-chevron" />
         </button>
       </h2>
+      {status === 'sent' && (
+        <p className="pickup-status" role="status">
+          {t(
+            'Request sent. The school will review it.',
+            '申请已送达，等待园所审批。',
+          )}
+        </p>
+      )}
       <div id={`${id}-body`} className="parent-leave-body" hidden={!open}>
-        {status === 'sent' && (
-          <p className="pickup-status" role="status">
-            {t(
-              'Request sent. The school will review it.',
-              '申请已送达，等待园所审批。',
-            )}
-          </p>
-        )}
         {open && (
           <form
             className="parent-leave-form"
@@ -451,15 +479,25 @@ export function ParentLeaveRequests({
                 )}
               </p>
             )}
-            <button
-              className="primary-button"
-              type="submit"
-              disabled={sending || !chosen || problem !== undefined}
-            >
-              {sending
-                ? t('Sending…', '正在发送…')
-                : t('Send request', '发送申请')}
-            </button>
+            <div className="parent-leave-form-actions">
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={sending || !chosen || problem !== undefined}
+              >
+                {sending
+                  ? t('Sending…', '正在发送…')
+                  : t('Send request', '发送申请')}
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={sending}
+                onClick={collapse}
+              >
+                {t('Collapse', '收起')}
+              </button>
+            </div>
             {status === 'failed' && (
               <p role="alert">
                 {t(
