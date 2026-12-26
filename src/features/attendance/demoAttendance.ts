@@ -4,7 +4,12 @@ type AttendanceEntry = {
   parentCollectedAt?: number;
   handoffAt?: number;
   lastClockOutAt?: number;
-  clockOut?: { at: number; method: 'manual' | 'automatic' };
+  clockOut?: {
+    at: number;
+    method: 'manual' | 'automatic';
+    /** The staff name saved at clock-out; administrators see it. */
+    byName?: string;
+  };
   /** Made up by an administrator after the day was saved. */
   madeUp?: boolean;
 };

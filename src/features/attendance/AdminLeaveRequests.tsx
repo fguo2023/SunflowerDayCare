@@ -20,6 +20,7 @@ import {
 import type { EnrollmentMap } from './studentPrograms';
 import {
   decideLeaveRequest,
+  deleteDeclinedLeaveRequest,
   deleteExpiredLeaveRequest,
   LeaveRequestAnsweredError,
   loadRequestsPastRetention,
@@ -366,6 +367,11 @@ export function AdminLeaveRequests({
     (Array.isArray(leaves) ? leaves : []).map((leave) => [leave.id, leave]),
   );
   const [deleted, setDeleted] = useState(false);
+  const [declinedDeleted, setDeclinedDeleted] = useState(false);
+  // Approved or declined only, within the answered list (owner, 2026-12-25).
+  const [answeredStatus, setAnsweredStatus] = useState<
+    'all' | 'approved' | 'declined'
+  >('all');
   // Requests a year past their last day, read once from the server; they
   // are listed only once a filter is chosen.
   const [expired, setExpired] = useState<LeaveRequest[] | 'failed'>();
@@ -473,88 +479,152 @@ export function AdminLeaveRequests({
         requests={groups.answered}
         filterRequests={[...groups.answered, ...expiredList]}
       >
-        {(answered, filter) => (
-          <>
-            {answered.length === 0 ? (
-              <p className="pickup-status">
-                {t('No answered requests.', '暂无已处理的申请。')}
-              </p>
-            ) : (
-              <ul className="leave-request-list" role="list">
-                {answered.map((request) => {
-                  const recorded =
-                    request.leaveId === undefined
-                      ? undefined
-                      : leaveById.get(request.leaveId);
-                  return (
-                    <li
-                      key={request.id}
-                      className="leave-request"
-                      data-status={request.status}
+        {(answeredAll, filter) => {
+          const answered =
+            answeredStatus === 'all'
+              ? answeredAll
+              : answeredAll.filter(
+                  (request) => request.status === answeredStatus,
+                );
+          const statusCount = (status: 'approved' | 'declined') =>
+            answeredAll.filter((request) => request.status === status).length;
+          return (
+            <>
+              {answeredAll.length > 0 && (
+                <div
+                  className="leave-status-filter"
+                  role="group"
+                  aria-label={t('Decision', '审批结果')}
+                >
+                  {(
+                    [
+                      ['all', t('All', '全部'), answeredAll.length],
+                      [
+                        'approved',
+                        t('Approved', '已同意'),
+                        statusCount('approved'),
+                      ],
+                      [
+                        'declined',
+                        t('Not approved', '未同意'),
+                        statusCount('declined'),
+                      ],
+                    ] as const
+                  ).map(([value, label, count]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="leave-status-filter-button"
+                      aria-pressed={answeredStatus === value}
+                      onClick={() => setAnsweredStatus(value)}
                     >
-                      <LeaveRequestFold
-                        request={request}
-                        studentName={studentName(request.studentId)}
-                        showStatus
+                      {label} {count}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {answered.length === 0 ? (
+                <p className="pickup-status">
+                  {answeredAll.length === 0
+                    ? t('No answered requests.', '暂无已处理的申请。')
+                    : answeredStatus === 'approved'
+                      ? t('No approved requests.', '暂无已同意的申请。')
+                      : t('No declined requests.', '暂无未同意的申请。')}
+                </p>
+              ) : (
+                <ul className="leave-request-list" role="list">
+                  {answered.map((request) => {
+                    const recorded =
+                      request.leaveId === undefined
+                        ? undefined
+                        : leaveById.get(request.leaveId);
+                    return (
+                      <li
+                        key={request.id}
+                        className="leave-request"
+                        data-status={request.status}
                       >
-                        <RequestSummary
+                        <LeaveRequestFold
                           request={request}
                           studentName={studentName(request.studentId)}
-                          parentName={parentName(request.parentUid)}
-                          programs={programs}
-                        />
-                        {request.reply && (
-                          <p className="leave-request-reply">
-                            {t(
-                              `Reply: ${request.reply}`,
-                              `回复：${request.reply}`,
-                            )}
-                          </p>
-                        )}
-                        {recorded && (
-                          <RecordedLeave
-                            school={school}
-                            adminUid={adminUid}
-                            leave={recorded}
+                          showStatus
+                        >
+                          <RequestSummary
                             request={request}
                             studentName={studentName(request.studentId)}
-                            onDeleted={() => setDeleted(true)}
+                            parentName={parentName(request.parentUid)}
+                            programs={programs}
                           />
-                        )}
-                      </LeaveRequestFold>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {deleted && (
-              <p role="status">
-                {t(
-                  'Leave deleted, with the parent’s request.',
-                  '请假已删除，家长端的请假消息也已删除。',
-                )}
-              </p>
-            )}
-            <RequestsPastRetention
-              school={school}
-              adminUid={adminUid}
-              expired={expired}
-              shown={
-                isFiltered(filter)
-                  ? filterLeaveRequests(
-                      expiredList,
-                      filter.month,
-                      filter.studentId,
-                    )
-                  : undefined
-              }
-              studentName={studentName}
-              parentName={parentName}
-              programs={programs}
-              onChanged={() => setExpiredRead((value) => value + 1)}
-            />
-          </>
-        )}
+                          {request.reply && (
+                            <p className="leave-request-reply">
+                              {t(
+                                `Reply: ${request.reply}`,
+                                `回复：${request.reply}`,
+                              )}
+                            </p>
+                          )}
+                          {recorded && (
+                            <RecordedLeave
+                              school={school}
+                              adminUid={adminUid}
+                              leave={recorded}
+                              request={request}
+                              studentName={studentName(request.studentId)}
+                              onDeleted={() => setDeleted(true)}
+                            />
+                          )}
+                          {request.status === 'declined' && (
+                            <DeclinedRequestDelete
+                              school={school}
+                              adminUid={adminUid}
+                              request={request}
+                              studentName={studentName(request.studentId)}
+                              onDeleted={() => setDeclinedDeleted(true)}
+                            />
+                          )}
+                        </LeaveRequestFold>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {deleted && (
+                <p role="status">
+                  {t(
+                    'Leave deleted, with the parent’s request.',
+                    '请假已删除，家长端的请假消息也已删除。',
+                  )}
+                </p>
+              )}
+              {declinedDeleted && (
+                <p role="status">
+                  {t(
+                    'Declined request deleted; it no longer shows on the parent page.',
+                    '未同意的申请已删除，家长端也不再显示。',
+                  )}
+                </p>
+              )}
+              <RequestsPastRetention
+                school={school}
+                adminUid={adminUid}
+                expired={expired}
+                shown={
+                  isFiltered(filter)
+                    ? filterLeaveRequests(
+                        expiredList,
+                        filter.month,
+                        filter.studentId,
+                      )
+                    : undefined
+                }
+                studentName={studentName}
+                parentName={parentName}
+                programs={programs}
+                onChanged={() => setExpiredRead((value) => value + 1)}
+              />
+            </>
+          );
+        }}
       </LeaveRequestSection>
     </section>
   );
@@ -605,8 +675,66 @@ function RecordedLeave({
         actorUid={adminUid}
         leave={leave}
         studentName={studentName}
+        editDates
         onDeleted={onDeleted}
       />
+    </div>
+  );
+}
+
+/**
+ * A declined request recorded no leave, so the administrator may delete it
+ * at any time (owner, 2026-12-25). The parent's list drops it; one activity
+ * entry is written.
+ */
+function DeclinedRequestDelete({
+  school,
+  adminUid,
+  request,
+  studentName,
+  onDeleted,
+}: {
+  school: DocumentReference;
+  adminUid: string;
+  request: LeaveRequest;
+  studentName: string;
+  onDeleted: () => void;
+}) {
+  const { locale, t } = useLocale();
+  const [failed, setFailed] = useState(false);
+  const dates = leaveDates(locale, request, 'full');
+  return (
+    <div className="admin-leave-actions">
+      <AttendanceConfirmationAction
+        className="leave-action-button leave-action-danger"
+        label={t(
+          `Delete the declined request ${dates} for ${studentName}`,
+          `删除 ${studentName} ${dates} 未同意的请假申请`,
+        )}
+        question={t('Delete this declined request?', '删除这条未同意的申请？')}
+        instruction={t(
+          'It disappears from the parent page too. Attendance does not change. This is recorded in the activity log and cannot be undone.',
+          '删除后家长端也不再显示，出勤不受影响。此操作记入操作记录，无法恢复。',
+        )}
+        confirmLabel={t('Delete request', '删除申请')}
+        onConfirm={() => {
+          setFailed(false);
+          deleteDeclinedLeaveRequest(school, adminUid, request.id).then(
+            onDeleted,
+            () => setFailed(true),
+          );
+        }}
+      >
+        {t('Delete', '删除')}
+      </AttendanceConfirmationAction>
+      {failed && (
+        <span role="alert">
+          {t(
+            'Could not delete the request. Please try again.',
+            '无法删除申请，请重试。',
+          )}
+        </span>
+      )}
     </div>
   );
 }

@@ -423,6 +423,48 @@ export async function deleteLeave(
   });
 }
 
+/**
+ * Administrator only (owner, 2026-12-25): changes the dates of a leave, with
+ * its display copy and an activity entry naming the new and previous range.
+ * The parent's request keeps the dates it asked for. Never queued offline.
+ */
+export async function updateLeaveDates(
+  school: DocumentReference,
+  actorUid: string,
+  leaveId: string,
+  startDate: string,
+  endDate: string,
+) {
+  if (!dayPattern.test(startDate) || !dayPattern.test(endDate))
+    throw new Error('Invalid dates.');
+  if (startDate > endDate) throw new Error('The leave ends before it starts.');
+  const leaveRef = doc(school, 'studentLeaves', leaveId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const data = (await transaction.get(leaveRef)).data();
+    const leave = data && parseRange(leaveId, data);
+    if (!leave) throw new Error('The leave is missing.');
+    if (leave.startDate === startDate && leave.endDate === endDate) return;
+    const named = await activityStudentName(
+      transaction,
+      school,
+      leave.studentId,
+    );
+    transaction.update(leaveRef, { startDate, endDate });
+    transaction.update(doc(school, 'displayLeaves', leaveId), {
+      startDate,
+      endDate,
+    });
+    writeManagementActivity(transaction, school, actorUid, {
+      kind: 'student-leave-dates-changed',
+      subjectId: leaveId,
+      name: `${startDate} – ${endDate}`,
+      previousName: `${leave.startDate} – ${leave.endDate}`,
+      relatedId: leave.studentId,
+      ...named,
+    });
+  });
+}
+
 /** Staff only: leave whose retention year has passed, read from the server. */
 export async function loadExpiredLeaves(
   school: DocumentReference,

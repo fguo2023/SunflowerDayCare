@@ -35,11 +35,13 @@ service cloud.firestore {
       let member = get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid));
       return request.auth != null && activeSchool(schoolId)
         && member.data.active == true && member.data.role == 'TEACHER'
-        && (request.auth.token.email_verified == true
+        && ((request.auth.token.email_verified == true
+            && member.data.get('accessAccount', false) == false)
           || (member.data.get('accessAccount', false) == true
             && request.auth.token.email is string
-            && request.auth.token.email.matches('^[a-f0-9]{16}([a-f0-9]{48})?@teacher\\.sunflower\\.invalid$')
-            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.auth.uid)).data.accessAccount == true));
+            && request.auth.token.email.matches('^[a-f0-9]{64}@teacher\\.sunflower\\.invalid$')
+            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.auth.uid)).data.accessAccount == true
+            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.auth.uid)).data.username is string));
     }
 
     function schoolStaff(schoolId) {
@@ -170,7 +172,19 @@ service cloud.firestore {
     }
 
     function attendanceFields() {
-      return request.resource.data.keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt']);
+      return request.resource.data.keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt', 'clockOutBy', 'clockOutByName']);
+    }
+
+    // Who clocked the child out (owner, 2026-12-25): the account and its
+    // member name at that moment, so a reissued teacher with the same name
+    // reads the same in records. Absent on records from before this change.
+    function noClockOutStaff() {
+      return !request.resource.data.keys().hasAny(['clockOutBy', 'clockOutByName']);
+    }
+
+    function sameClockOutStaff(saved, source) {
+      return saved.get('clockOutBy', null) == source.get('clockOutBy', null)
+        && saved.get('clockOutByName', null) == source.get('clockOutByName', null);
     }
 
     function attendanceControlPath(schoolId, day) {
@@ -221,6 +235,7 @@ service cloud.firestore {
         && saved.firstClockInAt == source.firstClockInAt
         && saved.clockInAt == source.clockInAt
         && saved.clockOutAt == source.clockOutAt
+        && sameClockOutStaff(saved, source)
         && saved.archivedAt == request.time
         && saved.archiveSource == 'manual-reset';
     }
@@ -233,13 +248,15 @@ service cloud.firestore {
         && !existsAfter(attendance)
         && request.resource.data.keys().hasOnly([
           'studentId', 'generation', 'firstClockInAt', 'clockInAt',
-          'clockOutAt', 'archivedAt', 'archiveSource', 'capturedRevision'
+          'clockOutAt', 'clockOutBy', 'clockOutByName', 'archivedAt',
+          'archiveSource', 'capturedRevision'
         ])
         && request.resource.data.studentId == studentId
         && request.resource.data.generation == control.generation
         && request.resource.data.firstClockInAt == source.firstClockInAt
         && request.resource.data.clockInAt == source.clockInAt
         && request.resource.data.clockOutAt == source.clockOutAt
+        && sameClockOutStaff(request.resource.data, source)
         && request.resource.data.archivedAt == request.time
         && request.resource.data.archiveSource == 'manual-reset'
         && request.resource.data.capturedRevision == control.revision;
@@ -296,7 +313,8 @@ service cloud.firestore {
         && saved.archivedAt == control.resetAt
         && saved.firstClockInAt == source.firstClockInAt
         && saved.clockInAt == source.clockInAt
-        && saved.clockOutAt == source.clockOutAt;
+        && saved.clockOutAt == source.clockOutAt
+        && sameClockOutStaff(saved, source);
     }
 
     function studentLabel(name) {
@@ -609,6 +627,22 @@ service cloud.firestore {
           || (exists(student) && event.relatedName == get(student).data.displayName));
     }
 
+    // The administrator changed an approved or recorded leave's dates
+    // (owner, 2026-12-25): the entry names the new and the previous range.
+    function leaveDatesChangedEvent(schoolId, event) {
+      let path = /databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(event.subjectId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      let student = /databases/$(database)/documents/schools/$(schoolId)/students/$(before.studentId);
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'previousName', 'relatedId', 'relatedName'])
+        && exists(path) && existsAfter(path)
+        && event.name == after.startDate + ' – ' + after.endDate
+        && event.previousName == before.startDate + ' – ' + before.endDate
+        && event.relatedId == before.studentId
+        && (!('relatedName' in event)
+          || (exists(student) && event.relatedName == get(student).data.displayName));
+    }
+
     // Attendance made up by an administrator for a saved day (owner,
     // 2026-12-25): the entry names the day and the student as recorded.
     function attendanceMakeupEvent(schoolId, event) {
@@ -843,6 +877,8 @@ service cloud.firestore {
               && leaveDeletedEvent(schoolId, request.resource.data))
             || (request.resource.data.kind == 'leave-request-deleted'
               && leaveRequestDeletedEvent(schoolId, request.resource.data))
+            || (request.resource.data.kind == 'student-leave-dates-changed'
+              && leaveDatesChangedEvent(schoolId, request.resource.data))
             || (request.resource.data.kind == 'student-attendance-made-up'
               && attendanceMakeupEvent(schoolId, request.resource.data))
             || (request.resource.data.kind in ['teacher-added', 'teacher-deleted', 'teacher-deactivated', 'teacher-restored', 'teacher-renamed']
@@ -963,6 +999,55 @@ service cloud.firestore {
           && studentRefAfter(schoolId, request.resource.data.firstStudentId, uid);
       }
 
+      match /teacherRecoveryRequests/{requestId} {
+        // The public form may only leave a message. It cannot name a target
+        // account, verify a teacher, or see whether a matching account exists.
+        allow create: if request.auth == null && activeSchool(schoolId)
+          && requestId.matches('^[a-zA-Z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(['displayName', 'message', 'status', 'submittedAt'])
+          && validName(request.resource.data.displayName)
+          && request.resource.data.message is string
+          && request.resource.data.message.size() <= 240
+          && request.resource.data.status == 'pending'
+          && request.resource.data.submittedAt == request.time;
+        allow get, list: if schoolAdmin(schoolId);
+        allow update: if schoolAdmin(schoolId) && (
+          (resource.data.status == 'pending'
+            && request.resource.data.status == 'issued'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'teacherUid', 'newUid', 'issuedAt', 'issuedBy'])
+            && request.resource.data.issuedAt == request.time
+            && request.resource.data.issuedBy == request.auth.uid
+            && validReplacement(request.resource.data.teacherUid, request.resource.data.newUid))
+          || (request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'closedBy', 'closedAt'])
+            && request.resource.data.closedBy == request.auth.uid
+            && request.resource.data.closedAt == request.time
+            && ((resource.data.status == 'pending' && request.resource.data.status == 'dismissed')
+              || (resource.data.status == 'issued' && request.resource.data.status == 'completed'
+                && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(resource.data.teacherUid)).data.active == false
+                && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(resource.data.teacherUid)).data.active == false)))
+        );
+
+        function validReplacement(previousUid, newUid) {
+          let previous = /databases/$(database)/documents/schools/$(schoolId)/members/$(previousUid);
+          let next = /databases/$(database)/documents/schools/$(schoolId)/members/$(newUid);
+          let before = get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(previousUid)).data;
+          let after = getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(newUid)).data;
+          return previousUid is string && newUid is string && previousUid != newUid
+            && before.get('active',true) == true && before.accessAccount == true
+            && before.displayName == after.displayName
+            && before.get('note','') == after.get('note','')
+            && get(previous).data.role == 'TEACHER'
+            && get(previous).data.accessAccount == true && get(previous).data.active == true
+            && !exists(next) && getAfter(next).data.role == 'TEACHER'
+            && getAfter(next).data.active == true
+            && getAfter(next).data.displayName == get(previous).data.displayName
+            && after.username is string
+            && recordsManagementActivity(schoolId, ['teacher-added'], newUid);
+        }
+      }
+
       match /teacherApplications/{uid} {
         allow get: if (accountOwner(uid) && activeSchool(schoolId))
           || schoolAdmin(schoolId);
@@ -991,41 +1076,6 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)).data.displayName == resource.data.displayName;
       }
 
-      match /teacherRecoveryRequests/{requestId} {
-        allow get, list: if schoolAdmin(schoolId);
-        allow create: if activeSchool(schoolId)
-          && requestId.matches('^[A-Za-z0-9]{20}$')
-          && request.resource.data.keys().hasOnly(['displayName', 'status', 'submittedAt'])
-          && validName(request.resource.data.displayName)
-          && request.resource.data.status == 'pending'
-          && request.resource.data.submittedAt == request.time;
-        allow update: if schoolAdmin(schoolId) && (
-          (resource.data.status == 'pending'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'teacherUid', 'verifiedAt', 'verifiedBy'])
-            && request.resource.data.status == 'verified'
-            && request.resource.data.teacherUid is string
-            && request.resource.data.verifiedAt == request.time
-            && request.resource.data.verifiedBy == request.auth.uid
-            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.role == 'TEACHER'
-            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.active == true
-            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.accessAccount == true
-            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.resource.data.teacherUid)).data.username is string
-            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.resource.data.teacherUid)).data.get('active', true) == true
-            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.resource.data.teacherUid)).data.active == false
-            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(request.resource.data.teacherUid)).data.active == false)
-          || (resource.data.status == 'verified'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedAt', 'completedBy'])
-            && request.resource.data.status == 'completed'
-            && request.resource.data.completedAt == request.time
-            && request.resource.data.completedBy == request.auth.uid
-            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(resource.data.teacherUid)).data.role == 'TEACHER'
-            && get(/databases/$(database)/documents/schools/$(schoolId)/members/$(resource.data.teacherUid)).data.active == false
-            && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(resource.data.teacherUid)).data.active == false
-            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(resource.data.teacherUid)).data.active == true
-            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(resource.data.teacherUid)).data.active == true)
-        );
-      }
-
       match /members/{uid} {
         allow get: if schoolAdmin(schoolId) || (accountOwner(uid) && activeSchool(schoolId));
         allow create: if schoolAdmin(schoolId) && applicant(schoolId, uid)
@@ -1048,15 +1098,22 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid)).data.status == 'approved'
               && get(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid)).data.displayName == request.resource.data.displayName
               && get(/databases/$(database)/documents/schools/$(schoolId)/teacherApplications/$(uid)).data.username == getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.username));
+        // Administrators enable or disable a teacher; only the teacher
+        // changes their own name (owner, 2026-12-25).
         allow update: if schoolAdmin(schoolId)
           && resource.data.role == 'TEACHER' && resource.data.active is bool
           && resource.data.get('accessAccount', false) == true
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'active'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
           && validName(request.resource.data.displayName)
           && request.resource.data.active is bool
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.get('accessAccount', false) == true
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.displayName == request.resource.data.displayName
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.get('active', true) == request.resource.data.active;
+        allow update: if accountOwner(uid) && schoolTeacher(schoolId)
+          && resource.data.get('accessAccount', false) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && validName(request.resource.data.displayName)
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.displayName == request.resource.data.displayName;
         allow delete: if schoolAdmin(schoolId) && resource.data.role == 'TEACHER'
           && resource.data.get('accessAccount', false) == true
           && get(/databases/$(database)/documents/schools/$(schoolId)/teacherRoster/$(uid)).data.get('accessAccount', false) == true
@@ -1085,21 +1142,38 @@ service cloud.firestore {
           && validName(request.resource.data.displayName)
           && (
             request.resource.data.keys().hasOnly(['displayName'])
-            || (request.resource.data.keys().hasOnly(['displayName', 'accessAccount', 'username'])
+            || (request.resource.data.keys().hasOnly(['displayName', 'accessAccount', 'username', 'note'])
+              && validTeacherNote(request.resource.data)
               && request.resource.data.accessAccount == true
-              && (!('username' in request.resource.data)
-                || (request.resource.data.username is string
-                  && request.resource.data.username.matches('^[a-z0-9][a-z0-9_-]{2,31}$')))
+              && request.resource.data.username is string
+              && request.resource.data.username.matches('^[a-z0-9][a-z0-9_-]{2,31}$')
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.role == 'TEACHER'
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.active == true
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.accessAccount == true
               && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.displayName == request.resource.data.displayName)
           );
+        // The administrator's private note about a teacher; teachers cannot
+        // read the roster. A reissued account may carry the note over.
+        function validTeacherNote(data) {
+          return !data.keys().hasAny(['note'])
+            || (data.note is string && data.note.size() <= 50);
+        }
+
+        allow update: if schoolAdmin(schoolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note'])
+          && validTeacherNote(request.resource.data);
+        // The teacher renames themself; the member record changes with it.
+        allow update: if teacherId == request.auth.uid && schoolTeacher(schoolId)
+          && resource.data.get('accessAccount', false) == true
+          && resource.data.get('active', true) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && validName(request.resource.data.displayName)
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(teacherId)).data.displayName == request.resource.data.displayName;
         allow update: if schoolAdmin(schoolId)
           && (request.resource.data == resource.data
-            || recordsManagementActivity(schoolId, ['teacher-renamed', 'teacher-deactivated', 'teacher-restored'], teacherId))
+            || recordsManagementActivity(schoolId, ['teacher-deactivated', 'teacher-restored'], teacherId))
           && resource.data.get('active', true) is bool
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'active'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
           && validName(request.resource.data.displayName)
           && request.resource.data.get('active', true) is bool
           && (resource.data.get('accessAccount', false) == false
@@ -1284,6 +1358,7 @@ service cloud.firestore {
             (request.resource.data.firstClockInAt == request.time
               && request.resource.data.clockInAt == request.time
               && request.resource.data.clockOutAt == null
+              && noClockOutStaff()
               && activeStudent(schoolId, studentId)
               && teacherCheckInAllowed(schoolId, studentId)
               && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn'))
@@ -1301,6 +1376,9 @@ service cloud.firestore {
               && (schoolTeacher(schoolId) || schoolAdmin(schoolId))
               && request.resource.data.clockInAt == resource.data.clockInAt
               && request.resource.data.clockOutAt == request.time
+              && request.resource.data.clockOutBy == request.auth.uid
+              && request.resource.data.clockOutByName
+                == get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.get('displayName', '')
               && displayAttendanceAfter(schoolId, day, studentId, 'pickedUp')
               && displayClockOutAfter(schoolId, day, studentId)
               && pickupClosedAfter(schoolId, day, studentId)
@@ -1312,6 +1390,7 @@ service cloud.firestore {
               && teacherCheckInAllowed(schoolId, studentId)
               && request.resource.data.clockInAt == request.time
               && request.resource.data.clockOutAt == null
+              && noClockOutStaff()
               && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn')
               && request.time >= resource.data.clockOutAt)
           );
@@ -1405,11 +1484,13 @@ service cloud.firestore {
             && resource.data.archivedAt == get(attendanceControlPath(schoolId, day)).data.resetAt
             && existsAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId))
             && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data
-              == {
-                'firstClockInAt': resource.data.firstClockInAt,
-                'clockInAt': resource.data.clockInAt,
-                'clockOutAt': resource.data.clockOutAt
-              };
+              .keys().hasOnly(['firstClockInAt', 'clockInAt', 'clockOutAt', 'clockOutBy', 'clockOutByName'])
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data.firstClockInAt == resource.data.firstClockInAt
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data.clockInAt == resource.data.clockInAt
+            && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data.clockOutAt == resource.data.clockOutAt
+            && sameClockOutStaff(
+              getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(resource.data.studentId)).data,
+              resource.data);
         }
 
         match /corrections/{archiveRecordId} {
@@ -1729,6 +1810,22 @@ service cloud.firestore {
             };
         }
 
+        // The administrator changes the dates of any leave still kept
+        // (owner, 2026-12-25), within the same window as new leave, with
+        // the display copy and an activity entry naming both ranges.
+        allow update: if schoolAdmin(schoolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['startDate', 'endDate'])
+          && leaveDay(request.resource.data.startDate)
+          && leaveDay(request.resource.data.endDate)
+          && request.resource.data.startDate <= request.resource.data.endDate
+          && request.resource.data.startDate >= schoolDate(schoolLocalTimeAt(request.time) - duration.value(60, 'd'))
+          && request.resource.data.endDate <= schoolDate(schoolLocalTimeAt(request.time) + duration.value(365, 'd'))
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/displayLeaves/$(leaveId)).data == {
+            'studentId': resource.data.studentId,
+            'startDate': request.resource.data.startDate,
+            'endDate': request.resource.data.endDate
+          }
+          && recordsManagementActivity(schoolId, ['student-leave-dates-changed'], leaveId);
         // The administrator corrects the reason of any leave still kept,
         // past ones included (owner's request, 2026-12-25).
         allow update: if schoolAdmin(schoolId)
@@ -1827,6 +1924,11 @@ service cloud.firestore {
           || (schoolAdmin(schoolId)
             && resource.data.status != 'pending'
             && resource.data.endDate <= leaveRetentionCutoff()
+            && recordsManagementActivity(schoolId, ['leave-request-deleted'], requestId))
+          // A declined request recorded no leave; the administrator may
+          // delete it at any time (owner, 2026-12-25), with an activity entry.
+          || (schoolAdmin(schoolId)
+            && resource.data.status == 'declined'
             && recordsManagementActivity(schoolId, ['leave-request-deleted'], requestId));
       }
 
@@ -1842,6 +1944,11 @@ service cloud.firestore {
         allow update: if schoolStaff(schoolId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endDate'])
           && request.resource.data.endDate < resource.data.endDate
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(leaveId)).data.endDate == request.resource.data.endDate;
+        // Follows the administrator's date change on the leave itself.
+        allow update: if schoolAdmin(schoolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['startDate', 'endDate'])
+          && getAfter(/databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(leaveId)).data.startDate == request.resource.data.startDate
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/studentLeaves/$(leaveId)).data.endDate == request.resource.data.endDate;
         allow create: if schoolStaff(schoolId)
           && request.resource.data.keys().hasOnly(['studentId', 'startDate', 'endDate'])

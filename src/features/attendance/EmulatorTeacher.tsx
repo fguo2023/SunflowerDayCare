@@ -9,8 +9,8 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulator';
 import {
+  changeOwnTeacherName,
   changeTeacherPassword,
-  isTeacherAccessEmail,
   isTeacherUsernameEmail,
   submitTeacherApplication,
   teacherLoginEmail,
@@ -78,19 +78,21 @@ function TeacherRoster({
           setMembership(
             !snapshot.exists()
               ? 'missing'
-              : member?.role === 'TEACHER' && member.active === false
-                ? 'inactive'
-                : (member?.role === 'TEACHER' || member?.role === 'ADMIN') &&
-                    member.active === true &&
-                    typeof member.displayName === 'string' &&
-                    member.displayName.trim()
-                  ? { name: member.displayName }
-                  : 'denied',
+              : member?.role === 'TEACHER' && !isTeacherUsernameEmail(email)
+                ? 'denied'
+                : member?.role === 'TEACHER' && member.active === false
+                  ? 'inactive'
+                  : (member?.role === 'TEACHER' || member?.role === 'ADMIN') &&
+                      member.active === true &&
+                      typeof member.displayName === 'string' &&
+                      member.displayName.trim()
+                    ? { name: member.displayName }
+                    : 'denied',
           );
         },
         () => setMembership('denied'),
       ),
-    [uid],
+    [uid, email],
   );
   let content: ReactNode;
   if (membership === 'missing' && isTeacherUsernameEmail(email))
@@ -134,8 +136,9 @@ function TeacherRoster({
   return (
     <>
       <TeacherAccountControls
+        uid={uid}
         email={email}
-        canChangePassword={typeof membership === 'object'}
+        name={typeof membership === 'object' ? membership.name : undefined}
         signOutButton={signOutButton}
       />
       {content}
@@ -321,23 +324,34 @@ function TeacherApplicationStatus({
   );
 }
 
+// The teacher's own profile (owner, 2026-12-25): the teacher changes their
+// name and password here; administrators no longer rename teachers.
 function TeacherAccountControls({
+  uid,
   email,
-  canChangePassword,
+  name,
   signOutButton,
 }: {
+  uid: string;
   email: string;
-  canChangePassword: boolean;
+  /** The teacher's current name; undefined until access is confirmed. */
+  name: string | undefined;
   signOutButton: ReactNode;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<
-    'saving' | 'mismatch' | 'failed' | 'saved'
+    | 'saving'
+    | 'mismatch'
+    | 'failed'
+    | 'saved'
+    | 'name-saving'
+    | 'name-failed'
+    | 'name-saved'
   >();
   const formId = useId();
-  const canEdit = canChangePassword && isTeacherUsernameEmail(email);
-  const busy = status === 'saving';
+  const canEdit = name !== undefined && isTeacherUsernameEmail(email);
+  const busy = status === 'saving' || status === 'name-saving';
   return (
     <section className="panel teacher-account-controls">
       <SchoolNameHeading school={school} />
@@ -355,7 +369,7 @@ function TeacherAccountControls({
                 setStatus(undefined);
               }}
             >
-              {open ? t('Close', '关闭') : t('Change password', '更改密码')}
+              {open ? t('Close', '关闭') : t('Edit profile', '更改资料')}
             </button>
           )}
           {signOutButton}
@@ -368,108 +382,165 @@ function TeacherAccountControls({
           height={512}
         />
       </div>
-      {canChangePassword &&
-        isTeacherAccessEmail(email) &&
-        !isTeacherUsernameEmail(email) && (
-          <p className="pickup-status">
-            {t(
-              'Older access-code accounts cannot change their password here.',
-              '旧访问码账号暂不支持在此更改密码。',
-            )}
-          </p>
-        )}
       {canEdit && open && (
-        <form
-          id={formId}
-          className="family-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (busy) return;
-            const form = event.currentTarget;
-            const fields = new FormData(form);
-            const current = String(fields.get('current') ?? '');
-            const password = String(fields.get('password') ?? '');
-            if (password !== fields.get('confirm')) {
-              setStatus('mismatch');
-              return;
-            }
-            setStatus('saving');
-            void changeTeacherPassword(teacherClient.auth, current, password)
-              .then(() => {
-                form.reset();
-                setOpen(false);
-                setStatus('saved');
-              })
-              .catch(() => setStatus('failed'));
-          }}
-        >
-          <label className="family-field">
-            {t('Current password', '当前密码')}
-            <input
-              name="current"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          <label className="family-field">
-            {t(
-              'New password (at least 6 characters)',
-              '新密码（至少 6 个字符）',
-            )}
-            <input
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-            />
-          </label>
-          <label className="family-field">
-            {t('Confirm new password', '确认新密码')}
-            <input
-              name="confirm"
-              type="password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-            />
-          </label>
-          <div className="board-links">
-            <button className="primary-button" type="submit" disabled={busy}>
-              {busy
-                ? t('Saving…', '正在保存…')
-                : t('Save password', '保存密码')}
-            </button>
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={busy}
-              onClick={() => {
+        <div id={formId} className="teacher-profile-forms">
+          <form
+            key={name}
+            className="family-form"
+            aria-label={t('Name', '姓名')}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const value = String(
+                new FormData(event.currentTarget).get('displayName') ?? '',
+              ).trim();
+              if (value === name) {
                 setOpen(false);
                 setStatus(undefined);
-              }}
-            >
-              {t('Cancel', '取消')}
-            </button>
-          </div>
-          {status === 'mismatch' && (
-            <p role="alert">
-              {t('The new passwords do not match.', '两次输入的新密码不一致。')}
-            </p>
-          )}
-          {status === 'failed' && (
-            <p role="alert">
+                return;
+              }
+              setStatus('name-saving');
+              void changeOwnTeacherName(school, uid, value)
+                .then(() => {
+                  setOpen(false);
+                  setStatus('name-saved');
+                })
+                .catch(() => setStatus('name-failed'));
+            }}
+          >
+            <h3>{t('Name', '姓名')}</h3>
+            <label className="family-field">
+              {t('Teacher name', '教师姓名')}
+              <input
+                name="displayName"
+                defaultValue={name}
+                autoComplete="name"
+                maxLength={100}
+                required
+                pattern=".*\S.*"
+              />
+            </label>
+            <p className="pickup-status">
               {t(
-                'Could not change the password. Check the current password and connection.',
-                '无法更改密码，请检查当前密码和网络连接。',
+                'Records show this name. Other teachers may have the same name.',
+                '记录中显示此姓名，可与其他教师同名。',
               )}
             </p>
-          )}
-        </form>
+            <div className="board-links">
+              <button className="primary-button" type="submit" disabled={busy}>
+                {status === 'name-saving'
+                  ? t('Saving…', '正在保存…')
+                  : t('Save name', '保存姓名')}
+              </button>
+            </div>
+            {status === 'name-failed' && (
+              <p role="alert">
+                {t(
+                  'Could not save the name. Check the connection and try again.',
+                  '无法保存姓名，请检查网络后重试。',
+                )}
+              </p>
+            )}
+          </form>
+          <form
+            className="family-form"
+            aria-label={t('Password', '密码')}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const form = event.currentTarget;
+              const fields = new FormData(form);
+              const current = String(fields.get('current') ?? '');
+              const password = String(fields.get('password') ?? '');
+              if (password !== fields.get('confirm')) {
+                setStatus('mismatch');
+                return;
+              }
+              setStatus('saving');
+              void changeTeacherPassword(teacherClient.auth, current, password)
+                .then(() => {
+                  form.reset();
+                  setOpen(false);
+                  setStatus('saved');
+                })
+                .catch(() => setStatus('failed'));
+            }}
+          >
+            <h3>{t('Password', '密码')}</h3>
+            <label className="family-field">
+              {t('Current password', '当前密码')}
+              <input
+                name="current"
+                type="password"
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            <label className="family-field">
+              {t(
+                'New password (at least 6 characters)',
+                '新密码（至少 6 个字符）',
+              )}
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+              />
+            </label>
+            <label className="family-field">
+              {t('Confirm new password', '确认新密码')}
+              <input
+                name="confirm"
+                type="password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+              />
+            </label>
+            <div className="board-links">
+              <button className="primary-button" type="submit" disabled={busy}>
+                {busy
+                  ? t('Saving…', '正在保存…')
+                  : t('Save password', '保存密码')}
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setOpen(false);
+                  setStatus(undefined);
+                }}
+              >
+                {t('Cancel', '取消')}
+              </button>
+            </div>
+            {status === 'mismatch' && (
+              <p role="alert">
+                {t(
+                  'The new passwords do not match.',
+                  '两次输入的新密码不一致。',
+                )}
+              </p>
+            )}
+            {status === 'failed' && (
+              <p role="alert">
+                {t(
+                  'Could not change the password. Check the current password and connection.',
+                  '无法更改密码，请检查当前密码和网络连接。',
+                )}
+              </p>
+            )}
+          </form>
+        </div>
       )}
       {canEdit && status === 'saved' && (
         <p role="status">{t('Password updated.', '密码已更新。')}</p>
+      )}
+      {canEdit && status === 'name-saved' && (
+        <p role="status">{t('Name updated.', '姓名已更新。')}</p>
       )}
     </section>
   );

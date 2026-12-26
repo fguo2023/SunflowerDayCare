@@ -143,6 +143,11 @@ export async function loadAttendanceMonth(
             clockOut: {
               at: verifiedClockOut.toMillis(),
               method: 'manual' as const,
+              // A correction recorded later has no clock-out staff.
+              ...(clockOutAt !== null &&
+                typeof data.clockOutByName === 'string' && {
+                  byName: data.clockOutByName,
+                }),
             },
           }),
         };

@@ -1,100 +1,99 @@
 import {
+  collection,
   doc,
   runTransaction,
   serverTimestamp,
   type DocumentReference,
+  type Transaction,
 } from 'firebase/firestore';
-import { writeManagementActivity } from './managementActivity';
+
+export type RecoveryTarget = {
+  requestId?: string;
+  teacherId: string;
+};
+
+export function newTeacherRecoveryRequest(school: DocumentReference) {
+  return doc(collection(school, 'teacherRecoveryRequests'));
+}
 
 export async function submitTeacherRecoveryRequest(
   request: DocumentReference,
-  displayName: string,
+  name: string,
+  message: string,
 ) {
-  const name = displayName.trim();
-  if (!name || name.length > 100) throw new Error('Invalid teacher name.');
+  const displayName = name.trim();
+  const text = message.trim();
+  if (!displayName || displayName.length > 100 || text.length > 240)
+    throw new Error('Invalid request.');
+  // A transaction never queues an offline message. The sender cannot read the inbox.
   await runTransaction(request.firestore, async (transaction) => {
     transaction.set(request, {
-      displayName: name,
+      displayName,
+      message: text,
       status: 'pending',
       submittedAt: serverTimestamp(),
     });
   });
 }
 
-export async function verifyTeacherRecovery(
+// Commit the link to the new account in the same transaction that grants access.
+// A second reviewer must never grant another account for the same request.
+export async function linkRecoveryAccount(
+  transaction: Transaction,
   school: DocumentReference,
-  requestId: string,
-  teacherUid: string,
-  reviewerUid: string,
+  actorUid: string,
+  target: RecoveryTarget,
+  newUid: string,
+  name: string,
 ) {
-  const request = doc(school, 'teacherRecoveryRequests', requestId);
-  const roster = doc(school, 'teacherRoster', teacherUid);
-  const member = doc(school, 'members', teacherUid);
-  await runTransaction(school.firestore, async (transaction) => {
-    const [application, teacher, membership] = await Promise.all([
-      transaction.get(request),
-      transaction.get(roster),
-      transaction.get(member),
-    ]);
-    if (
-      application.data()?.status !== 'pending' ||
-      typeof teacher.data()?.username !== 'string' ||
-      teacher.data()?.accessAccount !== true ||
-      teacher.data()?.active === false ||
-      membership.data()?.role !== 'TEACHER' ||
-      membership.data()?.active !== true
-    )
-      throw new Error('Recovery request or teacher is not eligible.');
-    transaction.update(roster, { active: false });
-    transaction.update(member, { active: false });
-    transaction.update(request, {
-      status: 'verified',
-      teacherUid,
-      verifiedBy: reviewerUid,
-      verifiedAt: serverTimestamp(),
-    });
-    writeManagementActivity(transaction, school, reviewerUid, {
-      kind: 'teacher-deactivated',
-      subjectId: teacherUid,
-      name: teacher.data()!.displayName,
-    });
+  const roster = await transaction.get(
+    doc(school, 'teacherRoster', target.teacherId),
+  );
+  const data = roster.data();
+  if (data?.accessAccount !== true || data.displayName !== name)
+    throw new Error('Teacher has changed.');
+  // Carry the current private note across, including concurrent edits and clears.
+  const note = typeof data.note === 'string' ? data.note : undefined;
+  if (!target.requestId) return note;
+  const request = doc(school, 'teacherRecoveryRequests', target.requestId);
+  const [submission, member] = await Promise.all([
+    transaction.get(request),
+    transaction.get(doc(school, 'members', target.teacherId)),
+  ]);
+  if (
+    submission.data()?.status !== 'pending' ||
+    data.active === false ||
+    member.data()?.role !== 'TEACHER' ||
+    member.data()?.active !== true
+  )
+    throw new Error('Request or teacher is no longer available.');
+  transaction.update(request, {
+    status: 'issued',
+    teacherUid: target.teacherId,
+    newUid,
+    issuedAt: serverTimestamp(),
+    issuedBy: actorUid,
   });
+  return note;
 }
 
-export async function completeTeacherRecovery(
+export async function closeRecoveryRequest(
   school: DocumentReference,
-  requestId: string,
-  reviewerUid: string,
+  id: string,
+  actorUid: string,
+  status: 'completed' | 'dismissed',
 ) {
-  const request = doc(school, 'teacherRecoveryRequests', requestId);
+  const request = doc(school, 'teacherRecoveryRequests', id);
   await runTransaction(school.firestore, async (transaction) => {
-    const application = await transaction.get(request);
-    const data = application.data();
-    if (data?.status !== 'verified' || typeof data.teacherUid !== 'string')
-      throw new Error('Recovery request is not verified.');
-    const roster = doc(school, 'teacherRoster', data.teacherUid);
-    const member = doc(school, 'members', data.teacherUid);
-    const [teacher, membership] = await Promise.all([
-      transaction.get(roster),
-      transaction.get(member),
-    ]);
+    const current = await transaction.get(request);
     if (
-      teacher.data()?.active !== false ||
-      membership.data()?.role !== 'TEACHER' ||
-      membership.data()?.active !== false
+      current.data()?.status !== (status === 'completed' ? 'issued' : 'pending')
     )
-      throw new Error('Teacher access is not disabled.');
-    transaction.update(roster, { active: true });
-    transaction.update(member, { active: true });
+      throw new Error('Request has changed.');
     transaction.update(request, {
-      status: 'completed',
-      completedAt: serverTimestamp(),
-      completedBy: reviewerUid,
-    });
-    writeManagementActivity(transaction, school, reviewerUid, {
-      kind: 'teacher-restored',
-      subjectId: data.teacherUid,
-      name: teacher.data()!.displayName,
+      status,
+      closedBy: actorUid,
+      closedAt: serverTimestamp(),
     });
   });
 }

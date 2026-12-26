@@ -18,6 +18,7 @@ import {
   maxLeaveReasonLength,
   onLeaveDay,
   returnFromLeave,
+  updateLeaveDates,
   updateLeaveReason,
   watchStudentLeaves,
   type StudentLeave,
@@ -419,6 +420,7 @@ export function AdminLeaveActions({
   leave,
   studentName,
   editReason = true,
+  editDates = false,
   onDeleted,
 }: {
   school: DocumentReference;
@@ -427,6 +429,8 @@ export function AdminLeaveActions({
   studentName: string;
   /** False where the reason already has its own Edit button. */
   editReason?: boolean;
+  /** The administrator may change an approved leave's dates (owner, 2026-12-25). */
+  editDates?: boolean;
   /** After the server deleted it; the leave then leaves the list. */
   onDeleted?: () => void;
 }) {
@@ -443,6 +447,14 @@ export function AdminLeaveActions({
   }
   return (
     <span className="admin-leave-actions">
+      {editDates && (
+        <LeaveDatesEdit
+          leave={leave}
+          onSave={(startDate, endDate) =>
+            updateLeaveDates(school, actorUid, leave.id, startDate, endDate)
+          }
+        />
+      )}
       {editReason && (
         <LeaveReasonEdit
           reason={leave.reason}
@@ -474,6 +486,130 @@ export function AdminLeaveActions({
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * The administrator changes a leave's first and last day in place, within
+ * the window new leave may use. Saved only once the server confirms.
+ */
+function LeaveDatesEdit({
+  leave,
+  onSave,
+}: {
+  leave: StudentLeave;
+  onSave: (startDate: string, endDate: string) => Promise<void>;
+}) {
+  const { t } = useLocale();
+  const today = useSchoolDay();
+  const { earliest, latest } = leaveWindow(today);
+  const [draft, setDraft] = useState<{ startDate: string; endDate: string }>();
+  const [state, setState] = useState<'saving' | 'failed' | 'invalid'>();
+  if (draft === undefined)
+    return (
+      <button
+        className="leave-action-button"
+        type="button"
+        onClick={() => {
+          setDraft({ startDate: leave.startDate, endDate: leave.endDate });
+          setState(undefined);
+        }}
+      >
+        {t('Edit dates', '修改日期')}
+      </button>
+    );
+  return (
+    <form
+      className="leave-reason-edit leave-dates-edit"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (
+          !draft.startDate ||
+          !draft.endDate ||
+          draft.startDate > draft.endDate ||
+          draft.startDate < earliest ||
+          draft.endDate > latest
+        ) {
+          setState('invalid');
+          return;
+        }
+        setState('saving');
+        try {
+          await onSave(draft.startDate, draft.endDate);
+          setDraft(undefined);
+          setState(undefined);
+        } catch {
+          setState('failed');
+        }
+      }}
+    >
+      <label>
+        {t('From', '开始日期')}
+        <input
+          type="date"
+          required
+          value={draft.startDate}
+          min={earliest}
+          max={latest}
+          disabled={state === 'saving'}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setDraft({
+              startDate: value,
+              endDate: draft.endDate < value ? value : draft.endDate,
+            });
+            setState(undefined);
+          }}
+        />
+      </label>
+      <label>
+        {t('To', '结束日期')}
+        <input
+          type="date"
+          required
+          value={draft.endDate}
+          min={draft.startDate || earliest}
+          max={latest}
+          disabled={state === 'saving'}
+          onChange={(event) => {
+            setDraft({ ...draft, endDate: event.currentTarget.value });
+            setState(undefined);
+          }}
+        />
+      </label>
+      <button
+        className="primary-button"
+        type="submit"
+        disabled={state === 'saving'}
+      >
+        {t('Save', '保存')}
+      </button>
+      <button
+        className="secondary-button"
+        type="button"
+        disabled={state === 'saving'}
+        onClick={() => setDraft(undefined)}
+      >
+        {t('Cancel', '取消')}
+      </button>
+      <p className="pickup-status">
+        {t(
+          'Attendance and the display follow the new dates; days no longer on leave count as absences if the child did not come. The parent’s request keeps the dates asked for. This is recorded in the activity log.',
+          '保存后出勤和显示屏按新日期计算，不再请假的日子如孩子没来按缺席统计。家长的申请仍显示原申请日期。此操作记入操作记录。',
+        )}
+      </p>
+      {state === 'invalid' && (
+        <p role="alert">
+          {t(
+            `Choose a start on or before the end, between ${earliest} and ${latest}.`,
+            `请选择 ${earliest} 至 ${latest} 之间的日期，开始日期不能晚于结束日期。`,
+          )}
+        </p>
+      )}
+      {state === 'failed' && (
+        <p role="alert">{t('Not saved. Try again.', '未保存，请重试。')}</p>
+      )}
+    </form>
   );
 }
 

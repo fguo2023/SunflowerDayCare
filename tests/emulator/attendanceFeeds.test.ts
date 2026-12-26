@@ -40,7 +40,10 @@ import {
   watchOpeningTime,
 } from '../../src/features/admin/schoolOpeningTime';
 import { writeManagementActivity } from '../../src/features/admin/managementActivity';
-import { updateTeacher } from '../../src/features/admin/teacherAccess';
+import {
+  saveTeacherNote,
+  updateTeacher,
+} from '../../src/features/admin/teacherAccess';
 import {
   createStudent,
   renameStudent,
@@ -1745,10 +1748,21 @@ test('only an active school administrator can add and list teacher roster names 
       code: 'permission-denied',
     });
   }
-  await updateTeacher(adminSchool, 'ADMIN', teacher.id, {
-    displayName: 'Changed',
-  });
-  expect((await getDocFromServer(teacher)).data()?.displayName).toBe('Changed');
+  // Administrators no longer rename teachers; they keep a private note.
+  await expect(
+    updateDoc(teacher, { displayName: 'Changed' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await saveTeacherNote(adminSchool, teacher.id, '  Sample note  ');
+  expect((await getDocFromServer(teacher)).data()?.note).toBe('Sample note');
+  await expect(
+    updateDoc(teacher, { note: 'x'.repeat(51) }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await updateDoc(teacher, { note: 'x'.repeat(50) });
+  await expect(
+    updateDoc(teacher, { note: 'Sample', displayName: 'Changed' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
+  await saveTeacherNote(adminSchool, teacher.id, '');
+  expect((await getDocFromServer(teacher)).data()?.note).toBeUndefined();
   await updateTeacher(adminSchool, 'ADMIN', teacher.id, 'delete');
   expect((await getDocFromServer(teacher)).exists()).toBe(false);
   await expect(

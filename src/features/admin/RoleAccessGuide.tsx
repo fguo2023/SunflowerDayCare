@@ -49,8 +49,8 @@ const guides = [
         '用手机或平板相机扫描二维码，在 Safari 或 Chrome 中打开链接。',
       ],
       [
-        'Sign in with the username and password assigned by the school. If you need an account, apply for teacher access and ask the administrator to approve it. Teachers cannot change parents’ contact details or accounts; pass such requests to the administrator.',
-        '使用园方分配的教师登录名和密码登录。如需账号，可申请教师账号并联系管理员审批。教师不能修改家长的联系方式或账号，相关请求请转交管理员。',
+        'Sign in with the username and password assigned by the school. If you need an account, apply for teacher access and ask the administrator to approve it. Use Edit profile on your account card to change your name or password. If you forget your username or password, select Forgot username or password? and send a request. Show the number to the administrator in person. Sign in with the new username and password, then change the password under Edit profile. Teachers cannot change parents’ contact details or accounts; pass such requests to the administrator.',
+        '使用园方分配的教师登录名和密码登录。如需账号，可申请教师账号并联系管理员审批。可在账号卡片的「更改资料」中修改姓名和密码。点「忘记登录名或密码？」填写教师姓名，可留言给管理员。发送后当面出示请求编号，领取新登录名和一次性密码，登录后在「更改资料」中设置自己的密码。教师不能修改家长的联系方式或账号，相关请求请转交管理员。',
       ],
       [
         'In Attendance, select All then Clock in remaining students. Verify every child listed is present before confirming. Open Leave and tap a name for today’s leave details. Ask an administrator to make changes.',

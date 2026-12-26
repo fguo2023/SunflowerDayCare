@@ -8,16 +8,19 @@ import {
 } from 'firebase/auth';
 import { FirebaseError } from 'firebase/app';
 import {
+  deleteField,
   doc,
   runTransaction,
   serverTimestamp,
+  updateDoc,
+  writeBatch,
   type DocumentReference,
 } from 'firebase/firestore';
 import { createEmulatorClient } from '../../config/firebaseEmulator';
+import { linkRecoveryAccount, type RecoveryTarget } from './teacherRecovery';
 import { writeManagementActivity } from './managementActivity';
 
 const domain = 'teacher.sunflower.invalid';
-const codePattern = /^([a-f0-9]{16})-([a-f0-9]{32})$/;
 const usernamePattern = /^[a-z0-9][a-z0-9_-]{2,31}$/;
 
 export class TeacherUsernameTakenError extends Error {}
@@ -52,16 +55,8 @@ export async function teacherLoginEmail(schoolId: string, username: string) {
   return `${identifier}@${domain}`;
 }
 
-export function teacherCredentials(code: string) {
-  const match = codePattern.exec(code.trim().toLowerCase());
-  if (!match) return undefined;
-  return { email: `${match[1]}@${domain}`, password: match[2] };
-}
-
-export function isTeacherAccessEmail(email: string) {
-  return /^(?:[a-f0-9]{16}|[a-f0-9]{64})@teacher\.sunflower\.invalid$/.test(
-    email,
-  );
+export function isInternalTeacherEmail(email: string) {
+  return email.endsWith(`@${domain}`);
 }
 
 export function isTeacherUsernameEmail(email: string) {
@@ -167,12 +162,6 @@ export async function changeAccountPassword(
   await updatePassword(user, newPassword);
 }
 
-function randomHex(bytes: number) {
-  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (value) =>
-    value.toString(16).padStart(2, '0'),
-  ).join('');
-}
-
 function randomPassword() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
   let password = '';
@@ -187,29 +176,20 @@ function randomPassword() {
   return password;
 }
 
-export async function createTeacherAccess(
-  school: DocumentReference,
-  actorUid: string,
-  displayName: string,
-) {
-  const name = displayName.trim();
-  if (!name || name.length > 100) throw new Error('Invalid teacher name.');
-  const code = `${randomHex(8)}-${randomHex(16)}`;
-  const credentials = teacherCredentials(code);
-  if (!credentials) throw new Error('Could not generate teacher credentials.');
-  const result = await provisionTeacher(school, actorUid, name, credentials);
-  return { code, ...result };
-}
-
 export async function createTeacherAccount(
   school: DocumentReference,
   actorUid: string,
   displayName: string,
   username: string,
+  /** Private note on initial creation. Reissues copy the current roster note. */
+  note?: string,
+  recovery?: RecoveryTarget,
 ) {
   const name = displayName.trim();
   if (!name || name.length > 100) throw new Error('Invalid teacher name.');
   const normalized = normalizeTeacherUsername(username);
+  if (note && note.trim().length > teacherNoteLimit)
+    throw new Error('Note is too long.');
   const password = randomPassword();
   const email = await teacherLoginEmail(school.id, normalized);
   const result = await provisionTeacher(
@@ -218,6 +198,8 @@ export async function createTeacherAccount(
     name,
     { email, password },
     normalized,
+    note?.trim() || undefined,
+    recovery,
   );
   return { username: normalized, password, ...result };
 }
@@ -227,7 +209,9 @@ async function provisionTeacher(
   actorUid: string,
   name: string,
   credentials: { email: string; password: string },
-  username?: string,
+  username: string,
+  note?: string,
+  recovery?: RecoveryTarget,
 ) {
   const auth = createEmulatorClient('sunflower-teacher-provisioner').auth;
   let user;
@@ -241,7 +225,6 @@ async function provisionTeacher(
     try {
       await signOut(auth);
       if (
-        username &&
         error instanceof FirebaseError &&
         error.code === 'auth/email-already-in-use'
       )
@@ -265,10 +248,21 @@ async function provisionTeacher(
   let authorizationConfirmed = false;
   try {
     await runTransaction(school.firestore, async (transaction) => {
+      const privateNote = recovery
+        ? await linkRecoveryAccount(
+            transaction,
+            school,
+            actorUid,
+            recovery,
+            user.uid,
+            name,
+          )
+        : note;
       transaction.set(doc(school, 'teacherRoster', user.uid), {
         displayName: name,
         accessAccount: true,
-        ...(username ? { username } : {}),
+        username,
+        ...(privateNote && { note: privateNote }),
       });
       transaction.set(doc(school, 'members', user.uid), {
         displayName: name,
@@ -284,7 +278,7 @@ async function provisionTeacher(
     });
     authorizationConfirmed = true;
   } catch {
-    // The server may have committed despite a lost response; retain the code.
+    // The server may have committed despite a lost response; retain the sign-in details.
   }
 
   try {
@@ -307,13 +301,9 @@ export async function updateTeacher(
   school: DocumentReference,
   actorUid: string,
   teacherId: string,
-  change: { displayName: string } | { active: boolean } | 'delete',
+  change: { active: boolean } | 'delete',
+  recoveryId?: string,
 ) {
-  if (typeof change !== 'string' && 'displayName' in change) {
-    change = { displayName: change.displayName.trim() };
-    if (!change.displayName || change.displayName.length > 100)
-      throw new Error('Invalid teacher name.');
-  }
   const roster = doc(school, 'teacherRoster', teacherId);
   await runTransaction(school.firestore, async (transaction) => {
     const snapshot = await transaction.get(roster);
@@ -329,23 +319,64 @@ export async function updateTeacher(
         name: data.displayName,
       });
     } else {
-      if ('displayName' in change && change.displayName === data.displayName)
-        return;
-      if ('active' in change && change.active === (data.active !== false))
-        return;
+      if (recoveryId) {
+        const request = doc(school, 'teacherRecoveryRequests', recoveryId);
+        const submission = await transaction.get(request);
+        if (
+          change.active ||
+          submission.data()?.status !== 'issued' ||
+          submission.data()?.teacherUid !== teacherId
+        )
+          throw new Error('Recovery request has changed.');
+        transaction.update(request, {
+          status: 'completed',
+          closedAt: serverTimestamp(),
+          closedBy: actorUid,
+        });
+      }
+      if (change.active === (data.active !== false)) return;
       transaction.update(roster, change);
       if (data.accessAccount === true) transaction.update(member, change);
       writeManagementActivity(transaction, school, actorUid, {
-        kind:
-          'displayName' in change
-            ? 'teacher-renamed'
-            : change.active
-              ? 'teacher-restored'
-              : 'teacher-deactivated',
+        kind: change.active ? 'teacher-restored' : 'teacher-deactivated',
         subjectId: teacherId,
-        name: 'displayName' in change ? change.displayName : data.displayName,
-        ...('displayName' in change && { previousName: data.displayName }),
+        name: data.displayName,
       });
     }
   });
+}
+
+export const teacherNoteLimit = 50;
+
+/**
+ * The administrator's private note about a teacher (owner, 2026-12-25).
+ * Teachers cannot read the roster, so they never see it. Empty clears it.
+ */
+export async function saveTeacherNote(
+  school: DocumentReference,
+  teacherId: string,
+  note: string,
+) {
+  const trimmed = note.trim();
+  if (trimmed.length > teacherNoteLimit) throw new Error('Note is too long.');
+  await updateDoc(doc(school, 'teacherRoster', teacherId), {
+    note: trimmed || deleteField(),
+  });
+}
+
+/**
+ * A teacher changes their own name (owner, 2026-12-25); administrators no
+ * longer rename teachers. The roster and member record change together.
+ */
+export async function changeOwnTeacherName(
+  school: DocumentReference,
+  uid: string,
+  displayName: string,
+) {
+  const name = displayName.trim();
+  if (!name || name.length > 100) throw new Error('Invalid teacher name.');
+  const batch = writeBatch(school.firestore);
+  batch.update(doc(school, 'members', uid), { displayName: name });
+  batch.update(doc(school, 'teacherRoster', uid), { displayName: name });
+  await batch.commit();
 }

@@ -127,6 +127,7 @@ export function dailyCheckIns(
             firstClockInAt: entry.firstClockInAt ?? entry.clockInAt,
             clockInAt: entry.clockInAt,
             clockOutAt: entry.clockOut?.at,
+            clockOutByName: entry.clockOut?.byName,
             madeUp: entry.madeUp === true,
           },
         ];

@@ -127,9 +127,10 @@ test('student and teacher operations have immutable, verified historical names a
       name: 'Sample Original Teacher',
     });
   });
-  await updateTeacher(admin, 'ADMIN', teacher.id, {
-    displayName: 'Sample Renamed Teacher',
-  });
+  // Administrators no longer rename teachers (owner, 2026-12-25).
+  await expect(
+    updateDoc(teacher, { displayName: 'Sample Renamed Teacher' }),
+  ).rejects.toMatchObject({ code: 'permission-denied' });
   await updateTeacher(admin, 'ADMIN', teacher.id, 'delete');
 
   const saved = await getDocsFromServer(events);
@@ -141,7 +142,6 @@ test('student and teacher operations have immutable, verified historical names a
       'student-restored',
       'student-graduated',
       'teacher-added',
-      'teacher-renamed',
       'teacher-deleted',
     ].sort(),
   );
@@ -156,7 +156,7 @@ test('student and teacher operations have immutable, verified historical names a
   expect(
     saved.docs.find((event) => event.data().kind === 'teacher-deleted')?.data()
       .name,
-  ).toBe('Sample Renamed Teacher');
+  ).toBe('Sample Original Teacher');
   await expect(
     updateDoc(renamed.ref, { name: 'Changed history' }),
   ).rejects.toMatchObject(denied);
@@ -188,7 +188,7 @@ test('student and teacher operations have immutable, verified historical names a
             expect.objectContaining({
               kind: 'teacher-deleted',
               management: expect.objectContaining({
-                name: 'Sample Renamed Teacher',
+                name: 'Sample Original Teacher',
               }),
             }),
           ]),

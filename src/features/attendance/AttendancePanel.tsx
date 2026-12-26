@@ -1,3 +1,4 @@
+import { clockOutStaffLabel } from './clockOutStaff';
 import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
@@ -78,8 +79,11 @@ export function AttendancePanel({
   onReturnFromLeave,
   onClockInAll,
   initialFilter = 'all',
+  showClockOutStaff = false,
 }: {
   initialFilter?: 'all' | RosterStatus;
+  /** Shows who clocked each child out; administrators only. */
+  showClockOutStaff?: boolean;
   /** Checks in a list of students one by one; offered in the awaiting view. */
   onClockInAll?: (ids: string[]) => Promise<void>;
   onReturnFromLeave?: (studentId: string, returnDay: string) => Promise<void>;
@@ -222,6 +226,9 @@ export function AttendancePanel({
                       ? t('Automatically clocked out at ', '自动签退时间 ')
                       : t('Clocked out at ', '签退时间 ')}
                     <SchoolTime at={entry.clockOut.at} />
+                    {showClockOutStaff &&
+                      entry.clockOut.byName !== undefined &&
+                      ` · ${clockOutStaffLabel(entry.clockOut.byName, t)}`}
                   </p>
                 )}
               </div>

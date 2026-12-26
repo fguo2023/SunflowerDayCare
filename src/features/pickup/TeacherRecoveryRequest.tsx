@@ -1,163 +1,146 @@
-import { confirmPasswordReset, type Auth } from 'firebase/auth';
-import { collection, doc, type DocumentReference } from 'firebase/firestore';
 import { useState } from 'react';
+import type { DocumentReference } from 'firebase/firestore';
 import { useLocale } from '../../app/locale';
-import { firebaseEmulator } from '../../config/firebaseEmulator';
-import { submitTeacherRecoveryRequest } from '../admin/teacherRecovery';
+import {
+  newTeacherRecoveryRequest,
+  submitTeacherRecoveryRequest,
+} from '../admin/teacherRecovery';
 
 export function TeacherRecoveryRequest({
   school,
-  auth,
   onBack,
 }: {
   school: DocumentReference;
-  auth: Auth;
   onBack: () => void;
 }) {
   const { t } = useLocale();
-  const [requestId, setRequestId] = useState<string>();
   const [status, setStatus] = useState<
-    'invalid' | 'saving' | 'sent' | 'unconfirmed'
+    'saving' | 'sent' | 'unconfirmed' | 'invalid'
   >();
-  const [resetStatus, setResetStatus] = useState<
-    'saving' | 'done' | 'failed'
-  >();
+  const [number, setNumber] = useState('');
   return (
-    <section className="panel family-panel account-access-panel">
-      <h2>{t('Recover teacher account', '找回教师账号')}</h2>
-      {!requestId ? (
+    <section
+      className="panel family-panel account-access-panel teacher-recovery"
+      aria-labelledby="teacher-recovery-title"
+    >
+      <h2 id="teacher-recovery-title">
+        {t('Forgot username or password?', '忘记登录名或密码？')}
+      </h2>
+      {!number ? (
         <form
           className="family-form"
           onSubmit={(event) => {
             event.preventDefault();
             if (status === 'saving') return;
-            const name = String(
-              new FormData(event.currentTarget).get('name') ?? '',
-            ).trim();
+            const fields = new FormData(event.currentTarget);
+            const name = String(fields.get('name') ?? '').trim();
+            const message = String(fields.get('message') ?? '').trim();
             if (!name) {
               setStatus('invalid');
               return;
             }
-            const request = doc(collection(school, 'teacherRecoveryRequests'));
-            setRequestId(request.id);
+            const request = newTeacherRecoveryRequest(school);
+            setNumber(request.id);
             setStatus('saving');
-            void submitTeacherRecoveryRequest(request, name)
+            void submitTeacherRecoveryRequest(request, name, message)
               .then(() => setStatus('sent'))
               .catch(() => setStatus('unconfirmed'));
           }}
         >
           <label className="family-field">
             {t('Teacher name', '教师姓名')}
-            <input
-              name="name"
-              required
-              maxLength={100}
-              pattern=".*\S.*"
-              autoComplete="name"
+            <input name="name" autoComplete="name" required maxLength={100} />
+          </label>
+          <label className="family-field">
+            {t(
+              'Message to the administrator (optional)',
+              '给管理员留言（选填）',
+            )}
+            <textarea
+              name="message"
+              maxLength={240}
+              rows={3}
+              placeholder={t(
+                'For example, I forgot my password. I can meet after class.',
+                '例如：我忘记了密码，今天下课后可以当面核验。',
+              )}
             />
           </label>
-          <button type="submit" className="primary-button">
-            {t('Request help', '提交申请')}
-          </button>
+          <p className="pickup-status">
+            {t(
+              'Only your school administrators can read this message. Do not include passwords or child information.',
+              '仅本园管理员可查看留言。请勿填写密码或孩子的信息。',
+            )}
+          </p>
           {status === 'invalid' && (
-            <p role="alert">{t('Enter your name.', '请输入姓名。')}</p>
+            <p role="alert">{t('Enter your name.', '请输入教师姓名。')}</p>
           )}
+          <button className="primary-button" type="submit">
+            {t('Send reset request', '发送重置密码请求')}
+          </button>
         </form>
       ) : (
-        <>
-          <p>
-            {t('Request number', '申请编号')}: <code>{requestId}</code>
-          </p>
-          {status === 'saving' && (
-            <p role="status">{t('Submitting…', '正在提交…')}</p>
-          )}
-          {status === 'sent' && (
+        <div className="teacher-request-receipt">
+          {status === 'saving' ? (
+            <p role="status">{t('Sending…', '正在发送…')}</p>
+          ) : status === 'sent' ? (
             <p role="status">
               {t(
-                'Contact the administrator with this number to verify your identity.',
-                '请将编号提供给管理员核验身份。',
+                'Your request has been sent to the school administrator.',
+                '重置密码请求已发送给本园管理员。',
               )}
             </p>
-          )}
-          {status === 'unconfirmed' && (
+          ) : (
             <p role="alert">
               {t(
-                'Submission could not be confirmed. Ask the administrator to check this number before trying again.',
-                '无法确认申请是否提交，请先让管理员检查此编号。',
+                'Submission could not be confirmed. Ask the administrator to check this number before resubmitting.',
+                '无法确认请求是否送达。请先让管理员核对编号，再决定是否重试。',
               )}
             </p>
           )}
-        </>
+          <p>
+            {t('Request number', '请求编号')}
+            <br />
+            <code>{number}</code>
+          </p>
+        </div>
       )}
-      <form
-        className="family-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (resetStatus === 'saving') return;
-          const form = event.currentTarget;
-          const fields = new FormData(form);
-          const link = String(fields.get('resetLink') ?? '').trim();
-          const password = String(fields.get('newPassword') ?? '');
-          setResetStatus('saving');
-          void (async () => {
-            const url = new URL(link);
-            if (
-              url.origin !==
-                `http://${firebaseEmulator.host}:${firebaseEmulator.authPort}` ||
-              url.pathname !== '/emulator/action' ||
-              url.searchParams.get('mode') !== 'resetPassword'
-            )
-              throw new Error('Invalid emulator reset link.');
-            const code = url.searchParams.get('oobCode');
-            if (!code || password.length < 6)
-              throw new Error('Invalid reset code or password.');
-            await confirmPasswordReset(auth, code, password);
-          })()
-            .then(() => {
-              form.reset();
-              setResetStatus('done');
-            })
-            .catch(() => setResetStatus('failed'));
-        }}
-      >
-        <h3>{t('Reset password', '重置密码')}</h3>
-        <label className="family-field">
-          {t('Reset link from administrator', '管理员提供的重置链接')}
-          <input name="resetLink" type="url" required autoComplete="off" />
-        </label>
-        <label className="family-field">
-          {t('New password', '新密码')}
-          <input
-            name="newPassword"
-            type="password"
-            minLength={6}
-            autoComplete="new-password"
-            required
-          />
-        </label>
-        <button type="submit" disabled={resetStatus === 'saving'}>
-          {t('Reset password', '重置密码')}
-        </button>
-        {resetStatus === 'done' && (
-          <p role="status">
+      <ol className="teacher-recovery-steps">
+        <li>
+          <strong>{t('Verify your identity in person', '当面核验身份')}</strong>
+          <p>
             {t(
-              'Password reset. Sign in and show your account number to the administrator.',
-              '密码已重置，请登录并向管理员出示账号编号。',
+              'Show your request number to the administrator.',
+              '请向管理员出示请求编号，由管理员核验本人。',
             )}
           </p>
-        )}
-        {resetStatus === 'failed' && (
-          <p role="alert">
+        </li>
+        <li>
+          <strong>
+            {t('Collect your new login details', '领取新登录名和一次性密码')}
+          </strong>
+          <p>
             {t(
-              'Could not reset the password. Check the link or ask the administrator for a new one.',
-              '密码重置失败，请检查链接或联系管理员重新获取。',
+              'Your administrator will open a new account and disable the old one.',
+              '管理员会为您开通新账号，并停用旧账号。',
             )}
           </p>
-        )}
-      </form>
+        </li>
+        <li>
+          <strong>
+            {t('Sign in and change your password', '登录后更改密码')}
+          </strong>
+          <p>
+            {t(
+              'Open Edit profile and set your own password.',
+              '用新账号登录后，点「更改资料」设置自己的密码。',
+            )}
+          </p>
+        </li>
+      </ol>
       <button
-        type="button"
         className="secondary-button"
+        type="button"
         disabled={status === 'saving'}
         onClick={onBack}
       >

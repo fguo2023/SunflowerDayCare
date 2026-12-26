@@ -10,9 +10,9 @@ type Section = {
   warning?: Text;
 };
 
-// The administrator's guide. It reads on a phone and prints to PDF from the
-// browser's print dialog; print styles show only this guide.
-const sections: readonly Section[] = [
+// The guides for each side. They read on a phone and print to PDF from the
+// browser's print dialog; print styles show only the guides.
+const adminSections: readonly Section[] = [
   {
     id: 'daily',
     title: ['A school day at a glance', '每日工作流程'],
@@ -80,6 +80,10 @@ const sections: readonly Section[] = [
       [
         'Check in when the child arrives. Clock out only after the child is handed to an authorized caregiver.',
         '孩子到园时点击签到；只有在孩子交给授权接领人之后才点击签退。',
+      ],
+      [
+        'Who clocked a child out: Attendance and the daily records in Reports show the staff name after the clock-out time, for example “Clocked out at 4:30 PM · by Ms. Wang”. The name is saved at clock-out, so a teacher reissued under the same name reads the same, and a later rename does not change past records. Clock-outs from before this feature show no name. Only administrators see it.',
+        '谁签退的：「出勤」和「出勤报表」的每日记录在签退时间后显示签退人，例如「签退时间 4:30 PM · 签退人：王老师」。姓名在签退时记录，重新开通的同名教师显示相同姓名，之后改名也不会改变以前的记录。此功能启用前的签退不显示姓名。只有管理员端显示。',
       ],
       [
         'Clock out all remaining students: use it when every remaining family has picked up together. Check each child in person first; the dialog lists their names.',
@@ -294,12 +298,20 @@ const sections: readonly Section[] = [
         '添加教师时，系统生成的密码只显示一次，请当面交给教师。',
       ],
       [
+        'Teachers may have the same name, whether added by you or approved from an application. Each has a different username; records show the teacher’s name, so a new username does not change how records read.',
+        '教师姓名可以相同，管理员添加或批准申请时都允许。每位教师的登录名不同；记录中显示教师姓名，换登录名不影响记录的显示。',
+      ],
+      [
+        'Names and notes: administrators cannot change a teacher’s name; each teacher changes it under Edit profile on the teacher page. Enter an optional note when adding a teacher or use Manage → Add note or Edit note to keep a note about the teacher (up to 50 characters). Only administrators see the note; it appears under the teacher’s name, and a reissued account keeps it. Empty the note to remove it.',
+        '姓名与备注：管理员不能修改教师姓名，由教师本人在教师端「更改资料」中修改。添加教师时可选填备注，在「管理」中点「添加备注」或「修改备注」也可随时记录或修改（最多 50 字）。备注只有管理员能看到，显示在教师姓名下方，重新开通账号时会一并带到新账号。清空备注即可删除。',
+      ],
+      [
         'Pending teacher applications: approve only people you know work at the school.',
         '待审核教师申请：只批准确认在本园工作的人员。',
       ],
       [
-        'Teacher account recovery: confirm the teacher’s identity before resetting access.',
-        '教师账号找回：先确认教师身份，再重设访问。',
+        'Open Password reset requests, verify the teacher and request number in person, then select the matching teacher by name and current username. Edit the proposed username, confirm identity and issue the new account. For a request made in person, use Manage → Reissue account. The system suggests a new username (for example wang2) and shows a one-time password once; the old account is disabled and attendance history is kept. Ask the teacher to change the password under Edit profile after signing in.',
+        '打开「重置密码请求」，当面核验教师本人和请求编号，按姓名及当前登录名选定教师。可修改系统建议的新登录名，再勾选核验并点「开通新账号」。无线上请求时，可在名单中点「管理」→「重新开通账号」。系统会建议新的登录名（如 wang2），一次性密码只显示一次；旧账号会被停用，历史出勤保留，备注也会带到新账号。请提醒教师登录后点「更改资料」改成自己的密码。',
       ],
       [
         'Each section is folded; select its title to read the details.',
@@ -346,8 +358,8 @@ const sections: readonly Section[] = [
         '家长端：注册时姓名、登录邮箱、密码（至少 6 个字符）为必填，并须选择与孩子的关系。登录邮箱用于登录和找回密码。联系邮箱、联系电话和孩子姓名为选填。家长可在「个人资料」中修改姓名、联系电话和联系邮箱（电话和邮箱均为选填），保存后自动收起。「更改密码」须输入当前密码。忘记密码时，在登录页点「忘记密码？」，系统会向登录邮箱发送重置链接。',
       ],
       [
-        'Teachers: sign in with the username and password the school assigned, and change the password from the account card. A teacher who forgets them uses Forgot username or password? and an administrator verifies the request. Teachers cannot see or change parents’ contact details or accounts: pass any change to an administrator. Students not yet clocked in show Waiting to clock in.',
-        '教师端：使用园方分配的登录名和密码登录，可在账号卡片中「更改密码」。忘记时点「忘记用户名或密码？」提交找回申请，由管理员核验。教师看不到也不能修改家长的联系方式和账号，如需修改请转交管理员。尚未签到的学员显示「待签到」。',
+        'Teachers: sign in with the username and password the school assigned. Under Edit profile on the account card they change their own name and password; administrators cannot change a teacher’s name. A teacher who forgets them contacts an administrator, who verifies them in person and reissues a new username and one-time password. Teachers cannot see or change parents’ contact details or accounts: pass any change to an administrator. Students not yet clocked in show Waiting to clock in.',
+        '教师端：使用园方分配的登录名和密码登录，可在账号卡片的「更改资料」中修改自己的姓名和密码；管理员不能修改教师姓名。忘记登录名或密码时，请联系管理员当面核验，管理员会重新开通新的登录名和一次性密码，登录后请改成自己的密码。教师看不到也不能修改家长的联系方式和账号，如需修改请转交管理员。尚未签到的学员显示「待签到」。',
       ],
     ],
   },
@@ -425,6 +437,252 @@ const sections: readonly Section[] = [
   },
 ];
 
+const teacherSections: readonly Section[] = [
+  {
+    id: 'sign-in',
+    title: ['Sign in and password', '登录与密码'],
+    points: [
+      [
+        'Open the teacher page and sign in with the username and password the school gave you. Do not share your account.',
+        '打开教师端，用园方分配的登录名和密码登录。请勿与他人共用账号。',
+      ],
+      [
+        'No account yet: choose Apply for teacher access, then ask an administrator to verify you and approve it. Teachers may share the same name; the school tells you apart by your username.',
+        '还没有账号：点「申请教师账号」，再请管理员核验身份并批准。教师姓名可以与他人相同，园方按登录名区分。',
+      ],
+      [
+        'Edit profile: on your account card, select Edit profile. Change your name and select Save name; records show this name. To change the password, enter the current password and the new one twice, then select Save password. The panel closes after saving.',
+        '更改资料：在账号卡片中点「更改资料」。修改姓名后点「保存姓名」，记录中显示此姓名；更改密码须输入当前密码和两次新密码，再点「保存密码」。保存后自动收起。',
+      ],
+    ],
+  },
+  {
+    id: 'forgot',
+    title: ['Forgot your username or password', '忘记登录名或密码'],
+    steps: [
+      [
+        'Under Forgot username or password?, enter your name and an optional message. Show the request number to your school administrator in person.',
+        '在「忘记登录名或密码？」中填写姓名和留言（选填），提交后当面向管理员出示请求编号。',
+      ],
+      [
+        'Contact your school administrator. The administrator verifies you in person.',
+        '联系本园管理员，由管理员当面核验本人。',
+      ],
+      [
+        'The administrator reissues your account and gives you a new username (for example wang2) and a one-time password. Your name stays the same.',
+        '管理员为您重新开通账号，给您新的登录名（如 wang2）和一次性密码，教师姓名不变。',
+      ],
+      [
+        'Sign in with the new username, then open Edit profile at once and set your own password.',
+        '用新登录名登录，然后立即点「更改资料」改成自己的密码。',
+      ],
+      [
+        'The old username is disabled and no longer works. Your attendance history is kept.',
+        '旧登录名已停用，不能再登录；以前的出勤记录保留。',
+      ],
+    ],
+  },
+  {
+    id: 'attendance',
+    title: ['Attendance', '出勤'],
+    points: [
+      [
+        'The teacher page has Pickup, Attendance and Leave. Students not yet checked in show Waiting to clock in.',
+        '教师端有「接领」「出勤」「请假」三个标签。尚未签到的学员显示「待签到」。',
+      ],
+      [
+        'In Attendance, select All, then Clock in remaining students. Check that every child listed is here before confirming. Each check-in asks you to confirm the child’s name.',
+        '在「出勤」页点「全部」，再点「签到剩余学员」，逐一核对名单上的孩子都已到园后再确认。单个签到也须确认学员姓名。',
+      ],
+      [
+        'Teachers can check in only during school hours. Ask an administrator if you need to outside them.',
+        '教师只能在开关园时间内签到，其他时间如需签到请联系管理员。',
+      ],
+      [
+        'Students on leave today are listed only under Leave. Tap a name to see the dates and reason. Administrators approve and change leave.',
+        '今日请假的学员只列在「请假」页，点姓名可查看日期和原因。请假审批和更改由管理员处理。',
+      ],
+    ],
+  },
+  {
+    id: 'pickup',
+    title: ['Pickup and clock-out', '接领与签退'],
+    points: [
+      [
+        'Pickup shows each parent’s estimated arrival time and who has arrived, with their relationship to the child.',
+        '「接领」页显示家长预计到园时间和已到园通知，并显示与孩子的关系。',
+      ],
+      [
+        'Verify the pickup person in person. After handing over the child, select Confirm pickup and clock out.',
+        '当面核验接领人身份，交接孩子后再点「确认接领并签退」。',
+      ],
+      [
+        'If a parent forgot to tap I’m here, you can still clock the child out after verifying the pickup person.',
+        '家长忘记点「我到了」时，核验接领人后仍可为孩子签退。',
+      ],
+    ],
+    warning: [
+      'An arrival notice or countdown never authorizes releasing a child. Always verify the pickup person in person.',
+      '到园通知或倒计时不能作为放行依据，交接前必须当面核验接领人身份。',
+    ],
+  },
+  {
+    id: 'rules',
+    title: ['What teachers cannot change', '教师不能修改的内容'],
+    points: [
+      [
+        'Teachers cannot see or change parents’ contact details or accounts. Pass such requests to an administrator.',
+        '教师看不到也不能修改家长的联系方式和账号，相关请求请转交管理员。',
+      ],
+      [
+        'Report attendance mistakes from earlier days to an administrator.',
+        '以前日期的出勤有误时，请告诉管理员处理。',
+      ],
+    ],
+  },
+  {
+    id: 'display',
+    title: ['Classroom display', '教室显示屏'],
+    points: [
+      [
+        'Turn on sound and voice only on a display used by staff. People nearby may hear abbreviated names. After a reload, tap the screen once to bring back sound and voice.',
+        '只在工作人员使用的显示屏上开启提示音和语音，附近人员可能听到姓名简写。刷新后点击屏幕一次即可恢复提示音和语音。',
+      ],
+    ],
+  },
+];
+
+const parentSections: readonly Section[] = [
+  {
+    id: 'register',
+    title: ['Register', '注册账号'],
+    steps: [
+      [
+        'Open the parent page from the school’s QR code or link, and choose Register a parent account.',
+        '扫描园方提供的二维码或打开链接，进入家长端，点「注册家长账号」。',
+      ],
+      [
+        'Required: your name, login email and password (at least 6 characters), and your relationship to the child. Optional: contact email, phone number and children’s names.',
+        '必填：姓名、登录邮箱、密码（至少 6 个字符），并选择与孩子的关系。选填：联系邮箱、联系电话、孩子姓名。',
+      ],
+      [
+        'The login email is used to sign in and to reset a forgotten password. Use an email you can open.',
+        '登录邮箱用于登录和找回密码，请填写自己能收到邮件的邮箱。',
+      ],
+      [
+        'Wait for the school to verify you in person and link your children. Show the application number on your page if asked.',
+        '等待园方当面核验身份并关联孩子；园方需要时，请出示页面上的申请编号。',
+      ],
+    ],
+  },
+  {
+    id: 'password',
+    title: ['Sign in and password', '登录与密码'],
+    points: [
+      ['Sign in with your login email and password.', '用登录邮箱和密码登录。'],
+      [
+        'Change password: under Profile, select Change password, enter the current password and the new one twice. The panel closes after saving.',
+        '更改密码：在「个人资料」中点「更改密码」，输入当前密码和两次新密码，保存后自动收起。',
+      ],
+      [
+        'Forgot password: on the sign-in page select Forgot password?, enter your login email and submit. A reset link is sent to that email.',
+        '忘记密码：在登录页点「忘记密码？」，输入登录邮箱并提交，系统会向该邮箱发送重置密码链接。',
+      ],
+      [
+        'To use a different login email, register a new account and ask the school to move your children to it.',
+        '需要更换登录邮箱时，请重新注册新账号，并请园方把孩子关联到新账号。',
+      ],
+    ],
+  },
+  {
+    id: 'profile',
+    title: ['Profile', '个人资料'],
+    points: [
+      [
+        'Under Profile you can change your name, phone number and contact email. Phone and contact email are optional. The panel closes after saving.',
+        '在「个人资料」中可修改姓名、联系电话和联系邮箱，电话和邮箱均为选填，保存后自动收起。',
+      ],
+      [
+        'The school may also update your phone, contact email or relationship to a child.',
+        '园方也可以为您更新联系电话、联系邮箱或与孩子的关系。',
+      ],
+    ],
+  },
+  {
+    id: 'pickup',
+    title: ['Pickup', '接孩子'],
+    steps: [
+      [
+        'After signing in, your page lists the children the school linked to your account.',
+        '登录后，页面列出园方为您关联的孩子。',
+      ],
+      [
+        'Under How many minutes until you arrive?, choose the minutes and confirm to start the countdown. You can change it on the way.',
+        '在「您还有几分钟到园？」选择分钟数，确认后开始倒计时；途中可重新选择并确认。',
+      ],
+      ['When you reach the school, tap I’m here.', '到园时点「我到了」。'],
+      [
+        'Wait for staff to verify you in person and hand over your child.',
+        '等待工作人员当面核验身份并交接孩子。',
+      ],
+    ],
+    warning: [
+      'I’m here is only a notice. Staff release a child only after checking the pickup person in person.',
+      '「我到了」只是通知，工作人员须当面核验接领人后才会交接孩子。',
+    ],
+  },
+  {
+    id: 'leave',
+    title: ['Leave requests', '请假申请'],
+    points: [
+      [
+        'Select Ask for leave, choose the child and dates, add a reason if you like, and select Send request. It is sent only when the school confirms receipt; nothing is queued offline.',
+        '点「申请请假」，选择孩子和日期，可填写原因，再点「发送申请」。收到园方确认才算送达，不会离线排队。',
+      ],
+      [
+        'While a request is waiting you can edit its reason or withdraw it. After the school answers, it shows Approved or Not approved with any reply, and can no longer be changed.',
+        '审批前可修改原因或撤回申请；园方处理后显示「已同意」或「未同意」及回复，不能再更改。',
+      ],
+      [
+        'On a day your child is on leave, pickup is paused on your page. Ask the school to record an early return if needed.',
+        '孩子请假当天，家长端会暂停接送登记；需要提前返园时请联系园方。',
+      ],
+    ],
+  },
+  {
+    id: 'help',
+    title: ['Need help', '需要帮助'],
+    points: [
+      [
+        'Use your own account. If you cannot sign in or a child is missing from your page, contact the school.',
+        '请使用自己的账号。无法登录或找不到孩子时，请联系园方。',
+      ],
+    ],
+  },
+];
+
+const manuals: readonly {
+  id: string;
+  title: Text;
+  sections: readonly Section[];
+}[] = [
+  {
+    id: 'admin',
+    title: ['Administrator guide', '管理员使用手册'],
+    sections: adminSections,
+  },
+  {
+    id: 'parent',
+    title: ['Parent guide', '家长使用手册'],
+    sections: parentSections,
+  },
+  {
+    id: 'teacher',
+    title: ['Teacher guide', '教师使用手册'],
+    sections: teacherSections,
+  },
+];
+
 export function AdminManual() {
   const { t } = useLocale();
   const pick = ([en, zh]: Text) => t(en, zh);
@@ -435,9 +693,7 @@ export function AdminManual() {
       aria-labelledby="admin-manual-title"
     >
       <header className="admin-manual-header">
-        <h2 id="admin-manual-title">
-          {t('Administrator guide', '管理员使用手册')}
-        </h2>
+        <h2 id="admin-manual-title">{t('User guides', '使用手册')}</h2>
         <button
           className="secondary-button admin-manual-print"
           type="button"
@@ -448,47 +704,68 @@ export function AdminManual() {
       </header>
       <p className="pickup-status admin-manual-print-hint">
         {t(
-          'To keep a PDF, select Print and choose Save as PDF as the printer.',
-          '如需 PDF，点击「打印」后在打印机中选择「另存为 PDF」。',
+          'Printing includes all three guides. To keep a PDF, select Print and choose Save as PDF as the printer.',
+          '打印时包含三份手册。如需 PDF，点击「打印」后在打印机中选择「另存为 PDF」。',
         )}
       </p>
       <nav aria-label={t('Contents', '目录')}>
         <ol className="admin-manual-contents">
-          {sections.map(({ id, title }) => (
-            <li key={id}>
-              <a href={`#manual-${id}`}>{pick(title)}</a>
+          {manuals.map((manual) => (
+            <li key={manual.id}>
+              <a href={`#manual-${manual.id}`}>{pick(manual.title)}</a>
             </li>
           ))}
         </ol>
       </nav>
-      {sections.map(({ id, title, intro, steps, points, warning }) => (
+      {manuals.map((manual) => (
         <section
-          className="admin-manual-section"
-          key={id}
-          id={`manual-${id}`}
-          aria-labelledby={`manual-${id}-title`}
+          className="admin-manual-module"
+          key={manual.id}
+          id={`manual-${manual.id}`}
+          aria-labelledby={`manual-${manual.id}-title`}
         >
-          <h3 id={`manual-${id}-title`}>{pick(title)}</h3>
-          {intro && <p>{pick(intro)}</p>}
-          {steps && (
-            <ol>
-              {steps.map((step) => (
-                <li key={step[0]}>{pick(step)}</li>
+          <h3 id={`manual-${manual.id}-title`}>{pick(manual.title)}</h3>
+          <nav aria-label={pick(manual.title)}>
+            <ol className="admin-manual-contents">
+              {manual.sections.map(({ id, title }) => (
+                <li key={id}>
+                  <a href={`#manual-${manual.id}-${id}`}>{pick(title)}</a>
+                </li>
               ))}
             </ol>
-          )}
-          {points && (
-            <ul>
-              {points.map((point) => (
-                <li key={point[0]}>{pick(point)}</li>
-              ))}
-            </ul>
-          )}
-          {warning && (
-            <p className="admin-manual-warning">
-              <strong>{t('Important: ', '注意：')}</strong>
-              {pick(warning)}
-            </p>
+          </nav>
+          {manual.sections.map(
+            ({ id, title, intro, steps, points, warning }) => (
+              <section
+                className="admin-manual-section"
+                key={id}
+                id={`manual-${manual.id}-${id}`}
+                aria-labelledby={`manual-${manual.id}-${id}-title`}
+              >
+                <h4 id={`manual-${manual.id}-${id}-title`}>{pick(title)}</h4>
+                {intro && <p>{pick(intro)}</p>}
+                {steps && (
+                  <ol>
+                    {steps.map((step) => (
+                      <li key={step[0]}>{pick(step)}</li>
+                    ))}
+                  </ol>
+                )}
+                {points && (
+                  <ul>
+                    {points.map((point) => (
+                      <li key={point[0]}>{pick(point)}</li>
+                    ))}
+                  </ul>
+                )}
+                {warning && (
+                  <p className="admin-manual-warning">
+                    <strong>{t('Important: ', '注意：')}</strong>
+                    {pick(warning)}
+                  </p>
+                )}
+              </section>
+            ),
           )}
         </section>
       ))}

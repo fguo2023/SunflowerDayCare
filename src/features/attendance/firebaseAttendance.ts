@@ -273,7 +273,13 @@ export function watchAttendance(
                 firstClockInAt: data.firstClockInAt.toMillis(),
                 clockInAt: data.clockInAt.toMillis(),
                 clockOut: data.clockOutAt
-                  ? { at: data.clockOutAt.toMillis(), method: 'manual' }
+                  ? {
+                      at: data.clockOutAt.toMillis(),
+                      method: 'manual',
+                      ...(typeof data.clockOutByName === 'string' && {
+                        byName: data.clockOutByName,
+                      }),
+                    }
                   : undefined,
               },
             ];
@@ -299,13 +305,21 @@ export async function saveAttendance(
   const activePickup = doc(school, 'activePickups', studentId);
   const control = attendanceDayControl(school, day);
   await runAttendanceTransaction(control, async (transaction, controlRead) => {
-    const [controlSnapshot, currentSnapshot, pickupSnapshot, displaySnapshot] =
-      await Promise.all([
-        controlRead,
-        transaction.get(record),
-        transaction.get(activePickup),
-        transaction.get(displayRecord),
-      ]);
+    const [
+      controlSnapshot,
+      currentSnapshot,
+      pickupSnapshot,
+      displaySnapshot,
+      memberSnapshot,
+    ] = await Promise.all([
+      controlRead,
+      transaction.get(record),
+      transaction.get(activePickup),
+      transaction.get(displayRecord),
+      action === 'out'
+        ? transaction.get(doc(school, 'members', actorUid))
+        : undefined,
+    ]);
     const current = currentSnapshot.data();
     if (
       current?.clockInAt.toMillis() !== expected?.clockInAt ||
@@ -331,7 +345,14 @@ export async function saveAttendance(
           : undefined;
       if (pickupData?.day === day && !pickupRequest)
         throw new Error('The active pickup request is inconsistent.');
-      transaction.update(record, { clockOutAt: serverTimestamp() });
+      // The rules check the name against the member record, so a teacher
+      // reissued under the same name reads the same in records.
+      const memberName: unknown = memberSnapshot?.data()?.displayName;
+      transaction.update(record, {
+        clockOutAt: serverTimestamp(),
+        clockOutBy: actorUid,
+        clockOutByName: typeof memberName === 'string' ? memberName : '',
+      });
       transaction.set(displayRecord, { status: 'pickedUp' });
       transaction.set(displayClockOut, {
         clockInAt: current.clockInAt,
@@ -653,6 +674,7 @@ export async function undoTodayAttendanceSave(
         firstClockInAt,
         clockInAt,
         clockOutAt: clockOutAt ?? null,
+        ...clockOutStaff(data),
       });
       transaction.set(
         doc(displayAttendanceRecords(school, day), restore.studentId),
@@ -678,4 +700,12 @@ export async function undoTodayAttendanceSave(
       resetBy: deleteField(),
     });
   });
+}
+
+/** Who clocked the child out, as saved on the record; absent on old records. */
+export function clockOutStaff(data: Record<string, unknown>) {
+  return typeof data.clockOutBy === 'string' &&
+    typeof data.clockOutByName === 'string'
+    ? { clockOutBy: data.clockOutBy, clockOutByName: data.clockOutByName }
+    : {};
 }

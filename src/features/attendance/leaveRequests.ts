@@ -278,10 +278,31 @@ export async function loadRequestsPastRetention(
 }
 
 /** Administrator: deletes one expired, answered request, with an activity entry. */
-export async function deleteExpiredLeaveRequest(
+export function deleteExpiredLeaveRequest(
   school: DocumentReference,
   adminUid: string,
   requestId: string,
+) {
+  return deleteAnsweredLeaveRequest(school, adminUid, requestId, 'expired');
+}
+
+/**
+ * Administrator (owner, 2026-12-25): deletes a declined request at any time;
+ * it recorded no leave. The parent's list drops it. One activity entry.
+ */
+export function deleteDeclinedLeaveRequest(
+  school: DocumentReference,
+  adminUid: string,
+  requestId: string,
+) {
+  return deleteAnsweredLeaveRequest(school, adminUid, requestId, 'declined');
+}
+
+async function deleteAnsweredLeaveRequest(
+  school: DocumentReference,
+  adminUid: string,
+  requestId: string,
+  allowed: 'expired' | 'declined',
 ) {
   const reference = doc(school, 'leaveRequests', requestId);
   await runTransaction(school.firestore, async (transaction) => {
@@ -289,8 +310,10 @@ export async function deleteExpiredLeaveRequest(
     const request = data && parseRequest(requestId, data);
     if (!request) throw new Error('The request is missing.');
     if (
-      request.status === 'pending' ||
-      request.endDate > leaveRetentionCutoff(schoolDayAt(Date.now()))
+      allowed === 'declined'
+        ? request.status !== 'declined'
+        : request.status === 'pending' ||
+          request.endDate > leaveRetentionCutoff(schoolDayAt(Date.now()))
     )
       throw new Error('This request is still kept.');
     const named = await activityStudentName(

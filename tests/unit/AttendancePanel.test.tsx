@@ -300,3 +300,43 @@ test('teacher leave lists current students once for the school day, with read-on
   expect(render(otherDays)).not.toContain('全部展开');
   expect(render(otherDays)).toContain('今天没有学员请假');
 });
+
+test('administrators see who clocked a child out; others and old records do not', () => {
+  const records = {
+    'sample-a': {
+      clockInAt: Date.parse('2026-12-24T16:00:00Z'),
+      clockOut: {
+        at: Date.parse('2026-12-25T00:30:00Z'),
+        method: 'manual' as const,
+        byName: 'Sample Teacher',
+      },
+    },
+    'sample-b': {
+      clockInAt: Date.parse('2026-12-24T16:00:00Z'),
+      clockOut: {
+        at: Date.parse('2026-12-25T00:40:00Z'),
+        method: 'manual' as const,
+      },
+    },
+  };
+  const render = (showClockOutStaff: boolean) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <AttendancePanel
+          roster={[
+            { id: 'sample-a', name: 'Sample A', classroom: '' },
+            { id: 'sample-b', name: 'Sample B', classroom: '' },
+          ]}
+          records={records}
+          today="2026-12-24"
+          onClockIn={() => undefined}
+          onClockOut={() => undefined}
+          showClockOutStaff={showClockOutStaff}
+        />
+      </LocaleProvider>,
+    );
+  const admin = render(true);
+  expect(admin.match(/签退人：/g)).toHaveLength(1);
+  expect(admin).toContain('签退人：Sample Teacher');
+  expect(render(false)).not.toContain('签退人');
+});

@@ -651,3 +651,116 @@ test('undo cannot forge times, and the 20:50 save cannot be undone', async () =>
     ),
   );
 });
+
+// Who clocked the child out (owner, 2026-12-25): the account and its member
+// name at that moment, kept through the save, and never forged.
+test('a clock-out records the staff account and name, and cannot forge them', async () => {
+  const before = await liveRecords();
+  for (const kid of ['kid-a', 'kid-b']) {
+    expect(before[kid].clockOutBy).toBe('TEACHER');
+    expect(before[kid].clockOutByName).toBe('Sample TEACHER');
+  }
+
+  await saveAttendance(
+    schoolFor('TEACHER'),
+    day,
+    'kid-c',
+    'in',
+    undefined,
+    'TEACHER',
+  );
+  const live = (await liveRecords())['kid-c'];
+  const expected = {
+    firstClockInAt: live.firstClockInAt.toMillis(),
+    clockInAt: live.clockInAt.toMillis(),
+  };
+  // The client names its own account; another account is refused.
+  await assertFails(
+    saveAttendanceDuringHours(
+      schoolFor('TEACHER'),
+      day,
+      'kid-c',
+      'out',
+      expected,
+      'ADMIN',
+    ),
+  );
+
+  async function clockOutDirect(fields: Record<string, unknown>) {
+    const control = await asOwner(async (school) =>
+      (await getDoc(doc(school, 'attendanceDays', day))).data(),
+    );
+    const school = schoolFor('TEACHER');
+    const batch = writeBatch(school.firestore);
+    batch.update(doc(school, 'attendanceDays', day, 'records', 'kid-c'), {
+      clockOutAt: serverTimestamp(),
+      ...fields,
+    });
+    batch.set(doc(school, 'displayAttendanceDays', day, 'records', 'kid-c'), {
+      status: 'pickedUp',
+    });
+    batch.set(doc(school, 'displayClockOutDays', day, 'records', 'kid-c'), {
+      clockInAt: live.clockInAt,
+      clockOutAt: serverTimestamp(),
+    });
+    batch.update(doc(school, 'attendanceDays', day), {
+      revision: (control?.revision ?? 0) + 1,
+    });
+    return batch.commit();
+  }
+  await assertFails(clockOutDirect({}));
+  await assertFails(
+    clockOutDirect({ clockOutBy: 'TEACHER', clockOutByName: 'Sample ADMIN' }),
+  );
+  await assertFails(
+    clockOutDirect({ clockOutBy: 'ADMIN', clockOutByName: 'Sample ADMIN' }),
+  );
+  await assertSucceeds(
+    clockOutDirect({ clockOutBy: 'TEACHER', clockOutByName: 'Sample TEACHER' }),
+  );
+
+  // Checking in again clears who clocked out; keeping it is refused.
+  const out = (await liveRecords())['kid-c'];
+  const school = schoolFor('TEACHER');
+  const control = await asOwner(async (owner) =>
+    (await getDoc(doc(owner, 'attendanceDays', day))).data(),
+  );
+  const again = writeBatch(school.firestore);
+  again.set(doc(school, 'attendanceDays', day, 'records', 'kid-c'), {
+    firstClockInAt: out.firstClockInAt,
+    clockInAt: serverTimestamp(),
+    clockOutAt: null,
+    clockOutBy: 'TEACHER',
+    clockOutByName: 'Sample TEACHER',
+  });
+  again.set(doc(school, 'displayAttendanceDays', day, 'records', 'kid-c'), {
+    status: 'checkedIn',
+  });
+  again.set(
+    doc(school, 'displayClockOutDays', day, 'records', 'kid-c'),
+    { clockInAt: serverTimestamp() },
+    { merge: true },
+  );
+  again.update(doc(school, 'attendanceDays', day), {
+    revision: (control?.revision ?? 0) + 1,
+  });
+  await assertFails(again.commit());
+
+  // A rename later does not change the saved name; the save keeps it.
+  await asOwner((owner) =>
+    setDoc(
+      doc(owner, 'members', 'TEACHER'),
+      { displayName: 'Sample Renamed' },
+      { merge: true },
+    ),
+  );
+  await saveTodayAttendance(schoolFor('ADMIN'), day, 'ADMIN');
+  const archived = await asOwner(async (owner) =>
+    getDocs(collection(owner, 'attendanceArchives', day, 'records')),
+  );
+  expect(
+    archived.docs.map((record) => record.data().clockOutByName).sort(),
+  ).toEqual(['Sample TEACHER', 'Sample TEACHER', 'Sample TEACHER']);
+  await assertSucceeds(undoTodayAttendanceSave(schoolFor('ADMIN'), day));
+  expect((await liveRecords())['kid-c'].clockOutByName).toBe('Sample TEACHER');
+});

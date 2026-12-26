@@ -1,3 +1,4 @@
+import { clockOutStaffLabel } from './clockOutStaff';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { formatClockTime } from '../../app/clockFormat';
@@ -263,7 +264,13 @@ export function AttendanceHistory({
           const group = programs ? selectedBar?.group : undefined;
           const days: StudentAttendanceSummary['days'] = [
             ...studentMonth.map(
-              ({ date, firstClockInAt, clockInAt, clockOutAt }) => ({
+              ({
+                date,
+                firstClockInAt,
+                clockInAt,
+                clockOutAt,
+                clockOutByName,
+              }) => ({
                 date,
                 kind: dayKind(date) ?? 'regular',
                 status: 'present' as const,
@@ -274,7 +281,10 @@ export function AttendanceHistory({
                     : ''),
                 checkOut:
                   clockOutAt !== undefined
-                    ? schoolClock(clockOutAt)
+                    ? schoolClock(clockOutAt) +
+                      (clockOutByName !== undefined
+                        ? ` · ${clockOutStaffLabel(clockOutByName, t)}`
+                        : '')
                     : date < today
                       ? t('Not recorded', '未记录')
                       : undefined,
@@ -643,7 +653,13 @@ export function AttendanceHistory({
                     {studentMonth
                       .filter(({ date }) => matchesKind(date))
                       .map(
-                        ({ date, firstClockInAt, clockInAt, clockOutAt }) => (
+                        ({
+                          date,
+                          firstClockInAt,
+                          clockInAt,
+                          clockOutAt,
+                          clockOutByName,
+                        }) => (
                           <tr key={date}>
                             <th scope="row">
                               <button
@@ -671,7 +687,11 @@ export function AttendanceHistory({
                             </td>
                             <td>
                               {clockOutAt !== undefined ? (
-                                <SchoolTime at={clockOutAt} />
+                                <>
+                                  <SchoolTime at={clockOutAt} />
+                                  {clockOutByName !== undefined &&
+                                    ` · ${clockOutStaffLabel(clockOutByName, t)}`}
+                                </>
                               ) : date < today ? (
                                 t('Not recorded', '未记录')
                               ) : (
@@ -833,7 +853,11 @@ function StudentDayStatus({
             <dt>{t('Clock-out', '签退')}</dt>
             <dd>
               {entry.clockOutAt !== undefined ? (
-                <SchoolTime at={entry.clockOutAt} />
+                <>
+                  <SchoolTime at={entry.clockOutAt} />
+                  {entry.clockOutByName !== undefined &&
+                    ` · ${clockOutStaffLabel(entry.clockOutByName, t)}`}
+                </>
               ) : (
                 '—'
               )}
@@ -1058,7 +1082,11 @@ function AllStudentsDay({
                 </td>
                 <td>
                   {entry?.clockOutAt !== undefined ? (
-                    <SchoolTime at={entry.clockOutAt} />
+                    <>
+                      <SchoolTime at={entry.clockOutAt} />
+                      {entry.clockOutByName !== undefined &&
+                        ` · ${clockOutStaffLabel(entry.clockOutByName, t)}`}
+                    </>
                   ) : (
                     '—'
                   )}

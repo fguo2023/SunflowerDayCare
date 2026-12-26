@@ -528,6 +528,7 @@ function DayAttendance({
           {clockOutAllAction}
           <AttendancePanel
             initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}
+            showClockOutStaff
             roster={roster
               .filter(
                 ({ id }) =>
