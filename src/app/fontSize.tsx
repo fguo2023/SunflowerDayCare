@@ -5,8 +5,13 @@ import { useLocale } from './locale';
  * Text size for the parent, teacher and admin pages, chosen by each reader
  * (owner, 2026-12-25). Kept on this device only; it holds no private data.
  */
-export type FontSize = 'normal' | 'large' | 'larger';
-export const fontSizes: readonly FontSize[] = ['normal', 'large', 'larger'];
+export type FontSize = 'small' | 'normal' | 'large' | 'larger';
+export const fontSizes: readonly FontSize[] = [
+  'small',
+  'normal',
+  'large',
+  'larger',
+];
 const storageKey = 'sunflower-connect-font-size';
 
 function storedFontSize(): FontSize {
@@ -36,12 +41,16 @@ export function useFontSize() {
 }
 
 const labels: Record<FontSize, readonly [string, string]> = {
+  small: ['Small', '小'],
   normal: ['Standard', '标准'],
   large: ['Large', '大'],
   larger: ['Extra large', '特大'],
 };
 
-/** One button that steps through standard, large and extra large text. */
+/**
+ * One button that steps through standard, large, extra large and small text,
+ * then back to standard.
+ */
 export function FontSizeToggle({
   fontSize,
   onChange,

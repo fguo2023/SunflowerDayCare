@@ -161,6 +161,17 @@
 
 /* Parents, teachers and admins choose a larger text size for their device
    (owner, 2026-12-25). Only the type scale grows; spacing stays. */
+/* Small text fits more on a screen (owner, 2026-12-26). */
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size='small'] {
+  --font-scale: 0.9;
+}
+
+/* Fields stay at 16px so iOS does not zoom in on focus. */
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size='small']
+  :is(input, select, textarea) {
+  font-size: max(1em, 16px);
+}
+
 :is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size='large'] {
   --font-scale: 1.15;
 }

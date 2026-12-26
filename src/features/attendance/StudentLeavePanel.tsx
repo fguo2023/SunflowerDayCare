@@ -520,7 +520,7 @@ function LeaveDatesEdit({
     );
   return (
     <form
-      className="leave-reason-edit leave-dates-edit"
+      className="leave-dates-edit"
       onSubmit={async (event) => {
         event.preventDefault();
         if (
@@ -543,55 +543,59 @@ function LeaveDatesEdit({
         }
       }}
     >
-      <label>
-        {t('From', '开始日期')}
-        <input
-          type="date"
-          required
-          value={draft.startDate}
-          min={earliest}
-          max={latest}
+      <div className="leave-dates-edit-fields">
+        <label>
+          {t('From', '开始日期')}
+          <input
+            type="date"
+            required
+            value={draft.startDate}
+            min={earliest}
+            max={latest}
+            disabled={state === 'saving'}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setDraft({
+                startDate: value,
+                endDate: draft.endDate < value ? value : draft.endDate,
+              });
+              setState(undefined);
+            }}
+          />
+        </label>
+        <label>
+          {t('To', '结束日期')}
+          <input
+            type="date"
+            required
+            value={draft.endDate}
+            min={draft.startDate || earliest}
+            max={latest}
+            disabled={state === 'saving'}
+            onChange={(event) => {
+              setDraft({ ...draft, endDate: event.currentTarget.value });
+              setState(undefined);
+            }}
+          />
+        </label>
+      </div>
+      <div className="leave-dates-edit-actions">
+        <button
+          className="primary-button"
+          type="submit"
           disabled={state === 'saving'}
-          onChange={(event) => {
-            const value = event.currentTarget.value;
-            setDraft({
-              startDate: value,
-              endDate: draft.endDate < value ? value : draft.endDate,
-            });
-            setState(undefined);
-          }}
-        />
-      </label>
-      <label>
-        {t('To', '结束日期')}
-        <input
-          type="date"
-          required
-          value={draft.endDate}
-          min={draft.startDate || earliest}
-          max={latest}
+        >
+          {t('Save', '保存')}
+        </button>
+        <button
+          className="secondary-button"
+          type="button"
           disabled={state === 'saving'}
-          onChange={(event) => {
-            setDraft({ ...draft, endDate: event.currentTarget.value });
-            setState(undefined);
-          }}
-        />
-      </label>
-      <button
-        className="primary-button"
-        type="submit"
-        disabled={state === 'saving'}
-      >
-        {t('Save', '保存')}
-      </button>
-      <button
-        className="secondary-button"
-        type="button"
-        disabled={state === 'saving'}
-        onClick={() => setDraft(undefined)}
-      >
-        {t('Cancel', '取消')}
-      </button>
+          onClick={() => setDraft(undefined)}
+        >
+          {t('Cancel', '取消')}
+        </button>
+      </div>
       <p className="pickup-status">
         {t(
           'Attendance and the display follow the new dates; days no longer on leave count as absences if the child did not come. The parent’s request keeps the dates asked for. This is recorded in the activity log.',

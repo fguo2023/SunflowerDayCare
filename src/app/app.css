@@ -4938,14 +4938,60 @@ button.teacher-student-action:hover {
   background: var(--leaf-light);
 }
 
-.leave-dates-edit label {
+.leave-dates-edit {
   display: grid;
-  gap: 0.2rem;
-  font-size: var(--text-small);
+  gap: 0.5rem;
+  flex-basis: 100%;
+  margin-top: 0.3rem;
+  padding: 0.65rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--field);
 }
 
-.leave-dates-edit .pickup-status {
-  flex-basis: 100%;
+/* Same layout as the parent leave dates: side by side while they fit. */
+.leave-dates-edit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  gap: 0.6rem;
+}
+
+.leave-dates-edit-fields label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+}
+
+/* iOS Safari sizes date fields to their content; keep them in the column. */
+.leave-dates-edit-fields input[type='date'] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.leave-dates-edit-fields input[type='date']::-webkit-date-and-time-value {
+  text-align: start;
+}
+
+.leave-dates-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.leave-dates-edit p {
+  margin: 0;
 }
 
 /* Show all matches the month select it sits beside (owner, 2026-12-25). */

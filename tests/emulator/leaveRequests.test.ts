@@ -22,6 +22,7 @@ import {
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
   decideLeaveRequest,
+  deleteDeclinedLeaveRequest,
   deleteExpiredLeaveRequest,
   LeaveRequestAnsweredError,
   loadRequestsPastRetention,
@@ -35,6 +36,7 @@ import {
   leaveRequestWindow,
   leaveRetentionCutoff,
   leaveWindow,
+  updateLeaveDates,
   updateLeaveReason,
 } from '../../src/features/attendance/studentLeaves';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
@@ -362,7 +364,8 @@ test('answered requests are kept a year, then an administrator deletes them with
     for (const [id, status, endDate] of [
       ['old-answered', 'declined', ended],
       ['old-pending', 'pending', ended],
-      ['recent', 'declined', earliest],
+      // Approved and still kept: a declined one may now go at any time.
+      ['recent', 'approved', earliest],
     ])
       await setDoc(doc(school, 'leaveRequests', id), {
         ...request,
@@ -560,4 +563,132 @@ test('a student with a preferred name: deleting today’s approved leave names t
     expect(event?.kind).toBe('student-leave-deleted');
     expect(event?.relatedName).toBe('Sample kid-a');
   });
+});
+
+async function activityKinds(admin: ReturnType<typeof schoolFor>) {
+  const events = await getDocs(
+    collection(admin, 'managementActivityDays', today, 'events'),
+  );
+  return events.docs.map((event) => event.data());
+}
+
+// Owner, 2026-12-25: a declined request recorded no leave and may be
+// deleted at any time by an administrator, with an activity entry.
+test('an administrator deletes a declined request at any time, with an activity entry', async () => {
+  const admin = schoolFor('ADMIN');
+  const declinedId = await submitLeaveRequest(
+    schoolFor('PARENT'),
+    'PARENT',
+    request,
+  );
+  await decideLeaveRequest(admin, 'ADMIN', declinedId, 'declined', '');
+  const approvedId = await submitLeaveRequest(
+    schoolFor('PARENT'),
+    'PARENT',
+    request,
+  );
+  await decideLeaveRequest(admin, 'ADMIN', approvedId, 'approved', '');
+
+  await assertFails(
+    deleteDoc(doc(schoolFor('PARENT'), 'leaveRequests', declinedId)),
+  );
+  await assertFails(
+    deleteDeclinedLeaveRequest(schoolFor('TEACHER'), 'TEACHER', declinedId),
+  );
+  await assertFails(deleteDoc(doc(admin, 'leaveRequests', declinedId)));
+  // An approved one keeps its leave: the declined path refuses it.
+  await expect(
+    deleteDeclinedLeaveRequest(admin, 'ADMIN', approvedId),
+  ).rejects.toThrow();
+  await assertFails(
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.delete(doc(admin, 'leaveRequests', approvedId));
+      writeManagementActivity(transaction, admin, 'ADMIN', {
+        kind: 'leave-request-deleted',
+        subjectId: approvedId,
+        name: `${today} – ${today}`,
+        relatedId: 'kid-a',
+      });
+    }),
+  );
+
+  await assertSucceeds(deleteDeclinedLeaveRequest(admin, 'ADMIN', declinedId));
+  expect((await getDoc(doc(admin, 'leaveRequests', declinedId))).exists()).toBe(
+    false,
+  );
+  expect(await activityKinds(admin)).toContainEqual(
+    expect.objectContaining({
+      kind: 'leave-request-deleted',
+      subjectId: declinedId,
+      name: `${today} – ${today}`,
+      relatedId: 'kid-a',
+      relatedName: 'Sample kid-a',
+    }),
+  );
+});
+
+// Owner, 2026-12-25: the administrator changes an approved leave's dates;
+// the display copy follows and the activity names both ranges.
+test('an administrator changes an approved leave’s dates with its display copy and an activity entry', async () => {
+  const admin = schoolFor('ADMIN');
+  const requestId = await submitLeaveRequest(
+    schoolFor('PARENT'),
+    'PARENT',
+    request,
+  );
+  await decideLeaveRequest(admin, 'ADMIN', requestId, 'approved', '');
+  const leaveId = (await getDoc(doc(admin, 'leaveRequests', requestId))).data()!
+    .leaveId as string;
+  const end = shiftDay(today, 2);
+
+  await assertFails(
+    updateLeaveDates(schoolFor('TEACHER'), 'TEACHER', leaveId, today, end),
+  );
+  // Without the display copy, or without an activity entry: refused.
+  await assertFails(
+    updateDoc(doc(admin, 'studentLeaves', leaveId), { endDate: end }),
+  );
+  await assertFails(
+    runTransaction(admin.firestore, async (transaction) => {
+      transaction.update(doc(admin, 'studentLeaves', leaveId), {
+        endDate: end,
+      });
+      transaction.update(doc(admin, 'displayLeaves', leaveId), {
+        endDate: end,
+      });
+    }),
+  );
+  // Outside the window new leave may use.
+  await assertFails(
+    updateLeaveDates(admin, 'ADMIN', leaveId, shiftDay(earliest, -1), end),
+  );
+  await expect(
+    updateLeaveDates(admin, 'ADMIN', leaveId, end, today),
+  ).rejects.toThrow();
+
+  await assertSucceeds(updateLeaveDates(admin, 'ADMIN', leaveId, today, end));
+  expect(
+    (await getDoc(doc(admin, 'studentLeaves', leaveId))).data(),
+  ).toMatchObject({
+    studentId: 'kid-a',
+    startDate: today,
+    endDate: end,
+    reason: 'Fever',
+  });
+  expect(
+    (await getDoc(doc(schoolFor('DISPLAY'), 'displayLeaves', leaveId))).data(),
+  ).toEqual({ studentId: 'kid-a', startDate: today, endDate: end });
+  // The parent's request keeps the dates asked for.
+  expect(
+    (await getDoc(doc(admin, 'leaveRequests', requestId))).data(),
+  ).toMatchObject({ startDate: today, endDate: today, status: 'approved' });
+  expect(await activityKinds(admin)).toContainEqual(
+    expect.objectContaining({
+      kind: 'student-leave-dates-changed',
+      subjectId: leaveId,
+      name: `${today} – ${end}`,
+      previousName: `${today} – ${today}`,
+      relatedId: 'kid-a',
+    }),
+  );
 });
