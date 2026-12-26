@@ -5582,7 +5582,27 @@ div.school-term-reminder {
   scroll-margin-block-start: 0.75rem;
 }
 
-.school-term-end {
+.school-term-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.75rem;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.school-term-toggle:enabled:hover {
+  color: var(--green);
+}
+
+.school-term-end:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.6rem;
@@ -5850,7 +5870,7 @@ div.school-term-reminder {
 }
 
 @container term-data (max-width: 55rem) {
-  .school-term-end {
+  .school-term-end:not([hidden]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -5860,7 +5880,7 @@ div.school-term-reminder {
 }
 
 @container term-data (max-width: 36rem) {
-  .school-term-end {
+  .school-term-end:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
   }
 

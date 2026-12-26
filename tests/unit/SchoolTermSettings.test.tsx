@@ -8,7 +8,11 @@ import {
 } from '../../src/features/admin/SchoolTermSettings';
 import type { SchoolTermState } from '../../src/features/admin/schoolTerm';
 
-function termCard(state: SchoolTermState, today = '2026-12-24') {
+function termCard(
+  state: SchoolTermState,
+  today = '2026-12-24',
+  expanded = false,
+) {
   return renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
       <SchoolTermSettings
@@ -19,6 +23,8 @@ function termCard(state: SchoolTermState, today = '2026-12-24') {
         state={state}
       />
       <SchoolTermDataPanel
+        expanded={expanded}
+        onToggle={() => undefined}
         school={{} as DocumentReference}
         uid="admin"
         today={today}
@@ -38,8 +44,7 @@ test('export, clearing and earlier terms are three steps; clearing asks first', 
     ([, step]) => step,
   );
   expect(steps).toEqual(['export', 'clear', 'archive']);
-  // Nothing folds the steps away.
-  expect(markup).not.toContain('关闭导出与清除');
+
   // The question shows only after the clear button; no typed name is needed.
   expect(markup).not.toContain('是否已经导出数据并保存');
   expect(markup).not.toContain('输入园所名称');
@@ -47,7 +52,7 @@ test('export, clearing and earlier terms are three steps; clearing asks first', 
   expect(markup).not.toMatch(/disabled=""[^>]*>清除今天以前的历史数据/);
 });
 
-test('settings link to the term panel and keep instructions and the steps unfolded', () => {
+test('the report starts with the actions collapsed and help closed', () => {
   const markup = termCard({ termStart: '2027-01-08', startDay: '2025-12-24' });
   const settings = markup.slice(0, markup.indexOf('</section>'));
   expect(settings).toContain('>导出与清除周期数据</button>');
@@ -56,8 +61,24 @@ test('settings link to the term panel and keep instructions and the steps unfold
     /aria-expanded="false"[^>]*aria-controls="[^"]+-data-heading-help"/,
   );
   expect(markup).toMatch(/class="settings-help pickup-status"[^>]*hidden=""/);
+  expect(markup).toMatch(
+    /class="school-term-toggle"[^>]*aria-expanded="false"/,
+  );
+  expect(markup).toMatch(/class="school-term-end"[^>]*hidden=""/);
   expect(markup).toContain('以前周期');
   expect(markup).toContain('2026年12月24日以前');
+});
+
+test('a direct request opens the actions but keeps the help closed', () => {
+  const markup = termCard(
+    { termStart: '2027-01-08', startDay: '2025-12-24' },
+    '2026-12-24',
+    true,
+  );
+  expect(markup).toMatch(/class="school-term-toggle"[^>]*aria-expanded="true"/);
+  expect(markup).not.toMatch(/class="school-term-end"[^>]*hidden=""/);
+  expect(markup).toMatch(/class="settings-help pickup-status"[^>]*hidden=""/);
+  expect(markup).toContain('data-step="archive"');
 });
 
 test('export and clearing are a card of their own, after the term card', () => {

@@ -382,6 +382,8 @@ export function SchoolTermDataPanel({
   state,
   schoolName,
   students,
+  expanded,
+  onToggle,
 }: {
   school: DocumentReference;
   uid: string;
@@ -389,22 +391,34 @@ export function SchoolTermDataPanel({
   state: SchoolTermState;
   schoolName: string;
   students: readonly SchoolStudent[];
-  /** Raised by the reminder, which scrolls to this panel. */
-  openRequest?: number;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   const { t } = useLocale();
   const id = useId();
   const status = schoolTermStatus(state, today);
+  const title = t('Export and clear term data', '导出与清除周期数据');
   return (
     <section
       id="school-term-data"
       className="panel school-settings school-term school-term-data"
-      tabIndex={-1}
       aria-labelledby={`${id}-data-heading`}
     >
       <SettingsHeading
         id={`${id}-data-heading`}
-        title={t('Export and clear term data', '导出与清除周期数据')}
+        title={title}
+        heading={
+          <button
+            type="button"
+            className="school-term-toggle"
+            aria-controls={`${id}-actions`}
+            aria-expanded={expanded}
+            onClick={onToggle}
+          >
+            <span>{title}</span>
+            <span className="leave-review-chevron" aria-hidden="true" />
+          </button>
+        }
       >
         <p>
           {t(
@@ -425,7 +439,7 @@ export function SchoolTermDataPanel({
           )}
         </p>
       </SettingsHeading>
-      <div className="school-term-end">
+      <div className="school-term-end" id={`${id}-actions`} hidden={!expanded}>
         {status.kind === 'none' ? (
           <p role="status" className="pickup-status">
             {state.termStart
@@ -1005,8 +1019,8 @@ function TermArchiveStep({
             {fileName
               ? t('Change file', '更换文件')
               : t(
-                  'Or drop the .json file here. It is read on this device only.',
-                  '或把 .json 文件拖到这里，只在本机读取，不会上传',
+                  'Or drop the .json file · not uploaded',
+                  '或拖入 .json 文件 · 不会上传',
                 )}
           </span>
         </span>

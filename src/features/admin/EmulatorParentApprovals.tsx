@@ -310,7 +310,7 @@ function Approvals({
     LeaveRequest[] | 'failed'
   >();
   const [schoolTerm, setSchoolTerm] = useState<SchoolTermState>();
-  const [termOpenRequest, setTermOpenRequest] = useState(0);
+  const [termDataOpen, setTermDataOpen] = useState(false);
   useEffect(
     () => watchOpeningTime(school, setSchoolHours, () => setFailed(true)),
     [],
@@ -397,13 +397,20 @@ function Approvals({
   const linked = sorted('linked');
   const pendingLeaves = pendingLeaveRequestCount(leaveRequests);
 
+  function changeView(next: DailyView | 'clockOuts') {
+    if (next !== 'reports') setTermDataOpen(false);
+    setDailyView(next);
+  }
+
   function openTermSection(target: TermShortcut) {
     setDailyView(target);
+    setTermDataOpen(target === 'reports');
     if (target === 'reports') {
-      setTermOpenRequest((value) => value + 1);
       requestAnimationFrame(() => {
         const panel = document.getElementById('school-term-data');
-        panel?.focus({ preventScroll: true });
+        panel
+          ?.querySelector<HTMLButtonElement>('.school-term-toggle')
+          ?.focus({ preventScroll: true });
         panel?.scrollIntoView({ block: 'start' });
       });
     }
@@ -414,7 +421,7 @@ function Approvals({
       {!tool && schoolSelected && (
         <AdminNavigation
           active={dailyView}
-          onChange={setDailyView}
+          onChange={changeView}
           items={[
             // School settings comes first; the page still opens on Attendance.
             { id: 'settings', label: t('School settings', '园所设置') },
@@ -602,7 +609,7 @@ function Approvals({
       </div>
       {view === 'reports' && (
         <EmulatorAttendanceReports
-          onReviewClockOuts={() => setDailyView('clockOuts')}
+          onReviewClockOuts={() => changeView('clockOuts')}
           school={school}
           students={students}
           actorUid={reviewerUid}
@@ -618,7 +625,8 @@ function Approvals({
           state={schoolTerm}
           schoolName={schoolName}
           students={students}
-          openRequest={termOpenRequest}
+          expanded={termDataOpen}
+          onToggle={() => setTermDataOpen((open) => !open)}
         />
       )}
     </>
