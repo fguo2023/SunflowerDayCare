@@ -108,7 +108,11 @@ import {
   watchSchoolTerm,
   type SchoolTermState,
 } from './schoolTerm';
-import { SchoolTermReminder, SchoolTermSettings } from './SchoolTermSettings';
+import {
+  SchoolTermDataPanel,
+  SchoolTermReminder,
+  SchoolTermSettings,
+} from './SchoolTermSettings';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -432,7 +436,7 @@ function Approvals({
               setTermOpenRequest((value) => value + 1);
               requestAnimationFrame(() =>
                 document
-                  .getElementById('school-term')
+                  .getElementById('school-term-data')
                   ?.scrollIntoView({ block: 'start' }),
               );
             }
@@ -565,9 +569,6 @@ function Approvals({
             uid={reviewerUid}
             today={today}
             state={schoolTerm}
-            schoolName={schoolName}
-            students={students}
-            openRequest={termOpenRequest}
           />
         )}
         {!added ? null : pickupLocation === undefined ? (
@@ -594,6 +595,19 @@ function Approvals({
         )}
         {view === 'settings' && added && (
           <OpeningTimePanel reviewerUid={reviewerUid} students={students} />
+        )}
+        {/* Export and clearing come last in School settings (owner,
+            2026-12-26); the reminder scrolls here. */}
+        {view === 'settings' && added && schoolTerm && (
+          <SchoolTermDataPanel
+            school={school}
+            uid={reviewerUid}
+            today={today}
+            state={schoolTerm}
+            schoolName={schoolName}
+            students={students}
+            openRequest={termOpenRequest}
+          />
         )}
       </div>
       {view === 'reports' && (

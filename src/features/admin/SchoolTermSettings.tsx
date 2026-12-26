@@ -126,29 +126,16 @@ export function SchoolTermSettings({
   uid,
   today,
   state,
-  schoolName,
-  students,
-  openRequest = 0,
 }: {
   school: DocumentReference;
   uid: string;
   today: string;
   state: SchoolTermState;
-  schoolName: string;
-  students: readonly SchoolStudent[];
-  /** Raised by the reminder to open the export and clearing again. */
-  openRequest?: number;
 }) {
   const { t } = useLocale();
   const { day } = useTermWords();
   const id = useId();
   const status = schoolTermStatus(state, today);
-  const [endOpen, setEndOpen] = useState(true);
-  const [seenRequest, setSeenRequest] = useState(openRequest);
-  if (seenRequest !== openRequest) {
-    setSeenRequest(openRequest);
-    setEndOpen(true);
-  }
   const [editing, setEditing] = useState(false);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -353,26 +340,70 @@ export function SchoolTermSettings({
           )}
         </p>
       )}
-      {status.kind !== 'none' &&
-        (endOpen ? (
-          <TermEnd
-            school={school}
-            uid={uid}
-            today={today}
-            status={status}
-            schoolName={schoolName}
-            students={students}
-            onClose={() => setEndOpen(false)}
-          />
-        ) : (
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() => setEndOpen(true)}
-          >
-            {t('Open export and clearing', '打开导出与清除')}
-          </button>
-        ))}
+    </section>
+  );
+}
+
+/**
+ * The term's export and clearing, as the last card of School settings
+ * (owner, 2026-12-26). Shown once the term has an opening day.
+ */
+export function SchoolTermDataPanel({
+  school,
+  uid,
+  today,
+  state,
+  schoolName,
+  students,
+  openRequest = 0,
+}: {
+  school: DocumentReference;
+  uid: string;
+  today: string;
+  state: SchoolTermState;
+  schoolName: string;
+  students: readonly SchoolStudent[];
+  /** Raised by the reminder to open the export and clearing again. */
+  openRequest?: number;
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const status = schoolTermStatus(state, today);
+  const [endOpen, setEndOpen] = useState(true);
+  const [seenRequest, setSeenRequest] = useState(openRequest);
+  if (seenRequest !== openRequest) {
+    setSeenRequest(openRequest);
+    setEndOpen(true);
+  }
+  if (status.kind === 'none') return null;
+  return (
+    <section
+      id="school-term-data"
+      className="panel school-settings school-term school-term-data"
+      aria-labelledby={`${id}-data-heading`}
+    >
+      <h2 id={`${id}-data-heading`}>
+        {t('Export and clear term data', '导出与清除周期数据')}
+      </h2>
+      {endOpen ? (
+        <TermEnd
+          school={school}
+          uid={uid}
+          today={today}
+          status={status}
+          schoolName={schoolName}
+          students={students}
+          onClose={() => setEndOpen(false)}
+        />
+      ) : (
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => setEndOpen(true)}
+        >
+          {t('Open export and clearing', '打开导出与清除')}
+        </button>
+      )}
     </section>
   );
 }

@@ -5491,6 +5491,13 @@ div.school-term-reminder {
   padding-block-start: 0.9rem;
 }
 
+/* In its own card the export and clearing need no divider. */
+.school-term-data > .school-term-end {
+  margin-block-start: 0;
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
 /* Relationship on estimates and arrivals. Only staff see arrival names. */
 .pickup-card-guardian {
   overflow-wrap: anywhere;

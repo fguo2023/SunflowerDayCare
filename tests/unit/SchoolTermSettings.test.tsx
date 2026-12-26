@@ -2,13 +2,22 @@ import type { DocumentReference } from 'firebase/firestore';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
-import { SchoolTermSettings } from '../../src/features/admin/SchoolTermSettings';
+import {
+  SchoolTermDataPanel,
+  SchoolTermSettings,
+} from '../../src/features/admin/SchoolTermSettings';
 import type { SchoolTermState } from '../../src/features/admin/schoolTerm';
 
 function termCard(state: SchoolTermState, today = '2026-12-24') {
   return renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
       <SchoolTermSettings
+        school={{} as DocumentReference}
+        uid="admin"
+        today={today}
+        state={state}
+      />
+      <SchoolTermDataPanel
         school={{} as DocumentReference}
         uid="admin"
         today={today}
@@ -30,6 +39,16 @@ test('export and clearing can be closed; clearing asks before it starts', () => 
   expect(markup).not.toContain('输入园所名称');
   // The clear button is not held back until a PDF is exported.
   expect(markup).not.toMatch(/disabled=""[^>]*>提前清除今天以前的数据/);
+});
+
+test('export and clearing are a card of their own, after the term card', () => {
+  const markup = termCard({ termStart: '2027-01-08', startDay: '2025-12-24' });
+  const term = markup.indexOf('新学期开园');
+  const data = markup.indexOf('导出与清除周期数据');
+  expect(term).toBeGreaterThanOrEqual(0);
+  expect(data).toBeGreaterThan(term);
+  expect(markup.indexOf('导出出勤 PDF')).toBeGreaterThan(data);
+  expect(markup).toContain('id="school-term-data"');
 });
 
 test('without an opening day there is no export or clearing', () => {

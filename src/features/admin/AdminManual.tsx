@@ -222,8 +222,8 @@ const adminSections: readonly Section[] = [
         '选择学员后，点击「导出学员 PDF」生成该学员当月的报表：常规、周末、假期出勤天数，缺席、请假天数及日期，以及每一天（出勤、缺席或请假）的日期类型、签到和签退时间。不受页面上日期类型筛选影响，始终包含整月。生成后按钮变为「下载 PDF」。文件只在本设备生成，应用不保存；下载的报表请妥善保管。',
       ],
       [
-        'Archived clock-out corrections: for a past day with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept.',
-        '归档签退补记：以往日期遗漏签退时，核实实际交接后可补记一次时间和原因，原始记录会保留。',
+        'Archived clock-out corrections: for a past day saved by the 20:50 automatic save with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept. It is shown only where the automatic save runs; a manually saved day always has every clock-out.',
+        '归档签退补记：20:50 自动保存的以往日期遗漏签退时，核实实际交接后可补记一次时间和原因，原始记录会保留。仅在启用自动保存时显示；手动保存的日子一定已全部签退。',
       ],
       [
         'Make up attendance: when a saved day counted a child absent who actually came (no check-in was recorded), choose the day in the report, open Make up attendance, pick the student, enter the arrival time (leaving time is optional) and a reason. Only students who were expected and have no check-in are offered. The original record is kept; the day counts as attended, so the absence count drops by one. The report marks the day as made up, the chart shows a separate Made up bar for that student, and it is recorded in the activity log. A make-up cannot be changed.',
@@ -376,8 +376,8 @@ const adminSections: readonly Section[] = [
         '一个应用只管理一个园所、一个管理员。登录后直接显示本园的出勤、园所设置等管理导航。打印各端入口与使用手册按钮位于页首退出登录按钮之前。',
       ],
       [
-        'New term: under New term in School settings, choose Set the term and enter the opening day (from a year back up to 400 days ahead) and the end day (after the opening day, not before today, at most 400 days later; it defaults to a year after the opening day and can be changed), for example December 28, 2026 to December 28, 2027. The card shows the Current term; Change the current term adjusts it. Closure days and the weekend program follow the term, and saving it also moves the weekend program onto it. From 15 days before the end day, administrators see a reminder with the days left (also after the end day, until a new term is set): export and keep the data, clear the history, then set the new opening day and end day. Its button opens this card; the reminder also has shortcuts to update the student roster and the pending and linked parents. 1. Select Export attendance PDF: one file from the last clearing (or first use) to the end day, with a summary page and a page per student listing each month’s regular days, weekend and holiday program days attended, absences and leave, with the dates; download it, open it and keep it safe. 2. Clear the history before today: the button first asks whether the data has been exported and saved, and clearing starts only after Exported and saved — clear. 3. Choose Set the new opening and end days (the opening day defaults to the old end day, the end day to a year later) and save. If you choose an opening day that has already passed, the card offers to export and clear the data before it. Close export and clearing hides the export and clearing; Open export and clearing, or the reminder, shows it again. Attendance, leave, parent leave requests, day lists, pickup estimates and the activity log dated before the cutoff are deleted permanently. Students, accounts, parent links, teachers, closure days and settings stay, and graduate records keep their 10-year rule. If clearing stops (for example at the daily free-plan limit), the reminder offers Continue clearing.',
-        '新学期开园：在园所设置的「新学期开园」中点「设置周期」，填写开园日（最早一年前，最晚 400 天后）和结束日（晚于开园日、不早于今天、开园日后 400 天以内；默认为开园日一年后，可修改），例如 2026 年 12 月 28 日开园、2027 年 12 月 28 日结束。卡片显示「当前周期」，「更改当前周期」可调整。假期（闭园日）和周末班都按这个周期，保存时周末班的起止日期一并改为这个周期。结束日前 15 天起（过了结束日、设置新周期之前也会继续），管理员会看到提醒并显示还剩几天：请导出并保存数据，清除历史数据，然后重新设置新的开园日与结束日。点提醒中的按钮打开本卡片；提醒中也有更新学生名册、待关联家长和已关联家长的快捷按钮。第 1 步：点「导出出勤 PDF」，生成一个文件，范围从上次清除（或开始使用）到结束日，首页为全部学员合计，之后每名学员一页，按月列出常规出勤、周末班、假期班、缺席、请假天数及日期；下载后打开并妥善保存。第 2 步：点「清除今天以前的历史数据」，会先提示「是否已经导出数据并保存 PDF？」，点「已导出并保存，确认清除」后才开始清除。第 3 步：点「设置新的开园日与结束日」（开园日默认为原结束日，结束日默认为一年后）并保存。如果选的开园日已经过了，卡片会提示导出并清除开园日以前的数据。「关闭导出与清除」可收起导出和清除部分，点「打开导出与清除」或提醒中的按钮可再次打开。截止日以前的出勤、请假、家长请假申请、当日名单、接领预估和操作记录会被永久删除；学员、账号、家长关联、教师、闭园日和园所设置保留，毕业学员记录仍按 10 年规则保存。清除中断时（例如达到免费套餐每日上限），提醒中会出现「继续清除」。',
+        'New term: under New term in School settings, choose Set the term and enter the opening day (from a year back up to 400 days ahead) and the end day (after the opening day, not before today, at most 400 days later; it defaults to a year after the opening day and can be changed), for example December 28, 2026 to December 28, 2027. The card shows the Current term; Change the current term adjusts it. Closure days and the weekend program follow the term, and saving it also moves the weekend program onto it. From 15 days before the end day, administrators see a reminder with the days left (also after the end day, until a new term is set): export and keep the data, clear the history, then set the new opening day and end day. Its button opens Export and clear term data, the last card in School settings, where steps 1 and 2 are; the reminder also has shortcuts to update the student roster and the pending and linked parents. 1. Select Export attendance PDF: one file from the last clearing (or first use) to the end day, with a summary page and a page per student listing each month’s regular days, weekend and holiday program days attended, absences and leave, with the dates; download it, open it and keep it safe. 2. Clear the history before today: the button first asks whether the data has been exported and saved, and clearing starts only after Exported and saved — clear. 3. Choose Set the new opening and end days (the opening day defaults to the old end day, the end day to a year later) and save. If you choose an opening day that has already passed, the card offers to export and clear the data before it. Close export and clearing hides the export and clearing; Open export and clearing, or the reminder, shows it again. Attendance, leave, parent leave requests, day lists, pickup estimates and the activity log dated before the cutoff are deleted permanently. Students, accounts, parent links, teachers, closure days and settings stay, and graduate records keep their 10-year rule. If clearing stops (for example at the daily free-plan limit), the reminder offers Continue clearing.',
+        '新学期开园：在园所设置的「新学期开园」中点「设置周期」，填写开园日（最早一年前，最晚 400 天后）和结束日（晚于开园日、不早于今天、开园日后 400 天以内；默认为开园日一年后，可修改），例如 2026 年 12 月 28 日开园、2027 年 12 月 28 日结束。卡片显示「当前周期」，「更改当前周期」可调整。假期（闭园日）和周末班都按这个周期，保存时周末班的起止日期一并改为这个周期。结束日前 15 天起（过了结束日、设置新周期之前也会继续），管理员会看到提醒并显示还剩几天：请导出并保存数据，清除历史数据，然后重新设置新的开园日与结束日。点提醒中的按钮打开园所设置最后一张卡片「导出与清除周期数据」（第 1、2 步在这里）；提醒中也有更新学生名册、待关联家长和已关联家长的快捷按钮。第 1 步：点「导出出勤 PDF」，生成一个文件，范围从上次清除（或开始使用）到结束日，首页为全部学员合计，之后每名学员一页，按月列出常规出勤、周末班、假期班、缺席、请假天数及日期；下载后打开并妥善保存。第 2 步：点「清除今天以前的历史数据」，会先提示「是否已经导出数据并保存 PDF？」，点「已导出并保存，确认清除」后才开始清除。第 3 步：点「设置新的开园日与结束日」（开园日默认为原结束日，结束日默认为一年后）并保存。如果选的开园日已经过了，卡片会提示导出并清除开园日以前的数据。「关闭导出与清除」可收起导出和清除部分，点「打开导出与清除」或提醒中的按钮可再次打开。截止日以前的出勤、请假、家长请假申请、当日名单、接领预估和操作记录会被永久删除；学员、账号、家长关联、教师、闭园日和园所设置保留，毕业学员记录仍按 10 年规则保存。清除中断时（例如达到免费套餐每日上限），提醒中会出现「继续清除」。',
       ],
       [
         'Programs: the Regular program and Weekend program cards are always shown with their hours. Change the regular hours with Change hours on the Regular card; it cannot be deleted. If the weekend program is not set up yet, choose Set up weekend program (class days — Saturday and Sunday by default — and hours); it runs through the whole term set under New term, so it has no dates of its own, and it can be set up only once a term is set. The weekend card has Change hours and Delete; on its days its hours decide check-in, absence, the closing reminder and when the day can be saved. Holidays are set under Closure days. Older holiday programs stay listed and can be changed or deleted. Deleting a program asks for confirmation, and is allowed only when all its students are inactive or graduated.',
@@ -399,6 +399,74 @@ const adminSections: readonly Section[] = [
         'Print role links and Guide sit in their own area under the account bar, apart from management: print the sign-in links for parents, or read this guide. While either is open, the school list only switches school (no Add school); Back to school pages returns to the school’s attendance and other pages. Activity log records administrator actions.',
         '「打印各端入口」和「使用手册」在账号栏下方单独一栏，不属于管理层级：用来打印给家长的登录入口，或阅读本手册。打开这两项时，园所选择框只用来切换园所，不显示「添加园所」；点「返回园所页面」回到该园所的出勤等页面。「操作记录」记录管理员的操作。',
       ],
+    ],
+  },
+  {
+    id: 'calibration',
+    title: ['Checking and correcting records', '数据核对与校准'],
+    intro: [
+      'Reports are only as good as the records. Check them regularly against what really happened (sign-in sheets, the class teacher, the family), and use the administrator tools below to correct them. Every correction keeps the original record and is recorded in the activity log.',
+      '报表的准确性取决于记录。请定期对照实际情况（纸质签到表、带班老师、家长）核对，发现遗漏或错误时用下列管理员工具更正。所有更正都保留原始记录，并记入「操作记录」。',
+    ],
+    steps: [
+      [
+        'Every day before saving: the Save today’s attendance card lists expected students with no check-in. Ask the teachers whether each one really stayed home; check in anyone who came, or record leave for a known absence.',
+        '每天保存前：「保存今日出勤」卡片会列出应到但未签到的学员。逐一向老师确认是否真的没来；来了的先补签到，事先知道请假的先登记请假。',
+      ],
+      [
+        'Every week: in Reports, open each day of the past week and compare the attended and absent names with the teachers’ notes.',
+        '每周：在「出勤报表」逐日点开上一周，对照老师记录核对到园和缺席名单。',
+      ],
+      [
+        'Every month before exporting the PDF: select each student with absences and check their absent and leave dates with the family if in doubt; check the Waiting and View overdue requests lists so that no leave request is left unanswered.',
+        '每月导出 PDF 前：逐个查看有缺席的学员，有疑问的缺席和请假日期与家长核对；查看「待审批」和「查看到期申请」，确保没有遗留未处理的请假申请。',
+      ],
+    ],
+    points: [
+      [
+        'A child came but was not checked in. Today, before saving: check in on the attendance page (Awaiting clock-in). Already saved, or an earlier day: Reports → choose the day → Make up attendance (up to a year back). The day then counts as attended and the absence count drops.',
+        '孩子来了但没签到：当天保存前，在出勤页「等待签到」直接签到；已保存或以前的日期，在「出勤报表」选该日期 →「补记出勤」（一年内）。补记后该日计为出勤，缺席天数相应减少。',
+      ],
+      [
+        'A child was absent with leave that was never recorded. Record the leave under Student roster → Leave with the real dates (from 60 days back). Those days then count as leave instead of absence.',
+        '孩子请假了但没有登记：在「学生名册」→「请假」按实际日期补登记（最早 60 天前）。这些日子随即由缺席改为请假。',
+      ],
+      [
+        'Leave was recorded with the wrong dates. Leave requests → View answered leave requests → Edit dates, or Student roster → Leave → Early return to end it sooner. Leave recorded by mistake: Delete; the days the child did not come become absences again.',
+        '请假日期登记错了：在「请假消息」→「查看已处理请假」点「修改日期」，或在「学生名册」→「请假」点「提前返园」提前结束。误登记的请假点「删除」，孩子没来的日子重新算作缺席。',
+      ],
+      [
+        'A parent’s request is still waiting after the leave days passed. Find it in View overdue requests: Approve records the leave afterwards; Decline leaves those days as absences. A declined request can be deleted.',
+        '家长申请过了日期仍未审批：在「查看到期申请」中处理。「同意」会补登记请假，「不同意」则按缺席统计。未同意的申请可以删除。',
+      ],
+      [
+        'A clock-out is missing. Today: clock the child out before saving (the save stays disabled until everyone is clocked out). On a day saved by the 20:50 automatic save: Reports → Archived clock-out corrections (shown only where the automatic save runs).',
+        '漏了签退：当天保存前补签退（有人未签退时无法保存）。20:50 自动保存的日子，在「出勤报表」用「归档签退补记」（仅在启用自动保存时显示）。',
+      ],
+      [
+        'Saved too early or saved a mistake today: Reset (same day only), correct, then save again.',
+        '今天保存早了或保存后发现错误：当天点「重置」，更正后再保存。',
+      ],
+      [
+        'A day was never saved. It does not appear in the report and nobody counts as absent that day. Only Make up attendance can add that day’s children afterwards, one by one; save the day before midnight to avoid this.',
+        '某天忘记保存：该日不进入报表，也不计任何人缺席。事后只能用「补记出勤」逐个补记当天到园的孩子。请务必在午夜前保存当天出勤。',
+      ],
+      [
+        'A student is expected on the wrong days. Check their program (Student roster → Change program), the weekend / holiday attendance list for that date, the closure days and any deactivation. Changes apply from now on; past closure days cannot be changed.',
+        '学员应到日不对：检查班型（「学生名册」→「更改班型」）、当天的周末班 / 假期班出勤名单、假期（闭园日）以及停用记录。这些设置从现在起生效，已过的闭园日不能修改。',
+      ],
+      [
+        'Names, relationships and contacts: edit a student’s name under Student roster; a parent’s phone, contact email and relationship under Linked parents; teachers change their own names. A teacher note is edited under Teachers → Manage.',
+        '姓名、关系和联系方式：学员姓名在「学生名册」修改；家长电话、联系邮箱和关联学生关系在「已关联家长」修改；教师姓名由教师本人修改，教师备注在「教师名单」→「管理」中修改。',
+      ],
+      [
+        'Use the Activity log to see who changed what and when, including make-ups, leave date changes and deletions.',
+        '用「操作记录」查看谁在何时做了什么更改，包括补记出勤、修改请假日期和删除。',
+      ],
+    ],
+    warning: [
+      'Not yet correctable in the app: a wrong check-in or clock-out time on a saved day; a child checked in by mistake on a saved day; the leaving time of a make-up (it cannot be changed or added later); a day that was never saved (except by make-ups); past closure days. Note these on paper and tell the project owner if they happen often.',
+      '目前应用内无法更正：已保存日子中签到或签退时间填错；已保存日子中误签到（孩子其实没来）；补记出勤的离园时间（补记后不能修改或补填）；从未保存的日子（只能逐个补记）；已过的闭园日。遇到这些情况请先书面记录，经常发生时请告知项目负责人。',
     ],
   },
   {
@@ -535,8 +603,8 @@ const teacherSections: readonly Section[] = [
         '教师看不到也不能修改家长的联系方式和账号，相关请求请转交管理员。',
       ],
       [
-        'Report attendance mistakes from earlier days to an administrator.',
-        '以前日期的出勤有误时，请告诉管理员处理。',
+        'Report attendance mistakes from earlier days to an administrator: a child who came but was not checked in, a missing clock-out, or leave that was not recorded. Administrators can make up attendance, record past leave and correct leave dates; each change is recorded.',
+        '以前日期的出勤有误时，请告诉管理员处理：孩子来了但没签到、漏了签退、请假没登记等。管理员可以补记出勤、补登记请假、修改请假日期，每次更正都会记录在案。',
       ],
     ],
   },
@@ -646,6 +714,10 @@ const parentSections: readonly Section[] = [
       [
         'On a day your child is on leave, pickup is paused on your page. Ask the school to record an early return if needed.',
         '孩子请假当天，家长端会暂停接送登记；需要提前返园时请联系园方。',
+      ],
+      [
+        'If the school later corrects the dates of approved leave, your request still shows the dates you asked for; the school’s record uses the corrected dates. A request that was not approved may be removed by the school.',
+        '园方之后若更正已同意请假的日期，您的申请仍显示当初申请的日期，园方按更正后的日期登记。未同意的申请园方可能会删除。',
       ],
     ],
   },
