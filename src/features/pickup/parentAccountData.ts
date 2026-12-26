@@ -224,6 +224,21 @@ export async function loadGuardianRelationships(
 }
 
 /** Administrator: corrects how a linked parent is related to the child. */
+/** Corrects the relationship a waiting parent stated when applying. */
+export async function updateApplicationRelationship(
+  school: DocumentReference,
+  uid: string,
+  relationship: RelationshipChoice,
+) {
+  const application = doc(school, 'parentApplications', uid);
+  await runTransaction(school.firestore, async (transaction) => {
+    const snapshot = await transaction.get(application);
+    if (snapshot.data()?.status !== 'pending')
+      throw new Error('The application is no longer waiting.');
+    transaction.update(application, relationshipFields(relationship));
+  });
+}
+
 export async function updateGuardianRelationship(
   school: DocumentReference,
   uid: string,

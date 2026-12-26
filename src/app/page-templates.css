@@ -517,9 +517,21 @@
   align-items: start;
 }
 
+.teacher-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+/* Closed sections share a row evenly; an open one takes the full width. */
 .teacher-tools .teacher-fold {
+  flex: 1 1 15rem;
   margin: 0;
   min-width: 0;
+}
+
+.teacher-tools .teacher-fold[open] {
+  flex-basis: 100%;
 }
 
 .teacher-add-form > :not(label) {
@@ -691,10 +703,6 @@
   font-size: var(--text-small);
   user-select: all;
 }
-.teacher-inbox[open],
-.teacher-tools > .teacher-fold:last-child {
-  grid-column: 1 / -1;
-}
 .teacher-inbox li,
 .teacher-inbox form {
   display: grid;
@@ -731,7 +739,8 @@
 .teacher-inbox .family-field {
   max-width: 28rem;
 }
-.teacher-inbox :is(p, form, label) {
+.teacher-inbox li :is(p, form, label),
+.teacher-inbox form :is(p, label) {
   margin: 0;
 }
 .teacher-recovery-steps {

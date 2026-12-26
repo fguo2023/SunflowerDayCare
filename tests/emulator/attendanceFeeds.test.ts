@@ -750,7 +750,7 @@ test('a concurrent check-in is either archived by reset or remains live in the n
   }
 });
 
-test('only the school administrator can read contacts and edit linked parents’ phone numbers and contact emails', async () => {
+test('only the school administrator can read contacts and edit parents’ phone numbers and contact emails', async () => {
   const uid = 'NEW_PARENT';
   const email = 'synthetic-parent@example.test';
   const parentDb = environment
@@ -809,9 +809,15 @@ test('only the school administrator can read contacts and edit linked parents’
   await expect(getDocFromServer(contact(otherParentDb))).rejects.toMatchObject({
     code: 'permission-denied',
   });
+  // While the parent waits, too (owner, 2026-12-26); not another school's
+  // administrator.
   await expect(
-    updateParentPhone(adminSchool, uid, '000-000-0001'),
+    updateParentPhone(doc(otherDb, 'schools', schoolId), uid, '000-000-0009'),
   ).rejects.toMatchObject({ code: 'permission-denied' });
+  await updateParentPhone(adminSchool, uid, '000-000-0002');
+  expect((await getDocFromServer(contact(adminDb))).data()?.phone).toBe(
+    '000-000-0002',
+  );
   await expect(
     updateDoc(contact(parentDb), { phone: '  ' }),
   ).rejects.toMatchObject({ code: 'permission-denied' });

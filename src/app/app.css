@@ -6573,6 +6573,52 @@ div.school-term-reminder {
   display: none;
 }
 
+/* Pending and linked parents: a heading with the count, then the cards. */
+.parent-list:not([hidden]) {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.parent-list-heading {
+  display: grid;
+  gap: 0.25rem;
+  padding-inline: 0.25rem;
+}
+
+.parent-list-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: var(--text-card-title);
+}
+
+.parent-list-heading p {
+  margin: 0;
+}
+
+.parent-list-count {
+  min-width: 1.6rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--neutral-surface);
+  color: var(--neutral-ink);
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.parent-list-empty {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.parent-list .parent-card.panel {
+  margin: 0;
+}
+
 /* Admin parent cards (owner, 2026-12-25): one tap target with the parent
    and their children, short fact rows, and one block per child whose
    buttons share a size. */

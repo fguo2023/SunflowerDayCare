@@ -985,9 +985,10 @@ service cloud.firestore {
         );
         allow create, update: if (
           canManageParentContact(schoolId, uid)
-          // The administrator may add or correct a linked parent's phone
-          // and contact email (owner, 2026-12-25), nothing else.
-          || (schoolAdmin(schoolId) && linkedApplicant(schoolId, uid))
+          // The administrator may add or correct an applicant's phone and
+          // contact email, linked (owner, 2026-12-25) or still waiting
+          // (owner, 2026-12-26), nothing else.
+          || (schoolAdmin(schoolId) && applicant(schoolId, uid))
         )
           && request.resource.data.keys().hasOnly(['email', 'phone'])
           && request.resource.data.email is string
@@ -1023,6 +1024,13 @@ service cloud.firestore {
           && request.resource.data.status == 'pending'
           && existsAfter(/databases/$(database)/documents/schools/$(schoolId)/parentContacts/$(uid))
           && request.resource.data.submittedAt == request.time;
+        // While waiting, the administrator may correct the relationship the
+        // parent stated (owner, 2026-12-26); it is the default at linking.
+        allow update: if schoolAdmin(schoolId)
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['relationship', 'relationshipNote'])
+          && 'relationship' in request.resource.data
+          && validRelationship(request.resource.data, false);
         allow update: if schoolAdmin(schoolId)
           && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'firstStudentId', 'reviewedAt', 'reviewedBy'])

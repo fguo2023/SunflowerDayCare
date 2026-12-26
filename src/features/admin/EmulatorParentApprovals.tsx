@@ -33,6 +33,7 @@ import {
   changeParentStudent,
   linkParentStudent,
   loadGuardianRelationships,
+  updateApplicationRelationship,
   updateGuardianRelationship,
 } from '../pickup/parentAccountData';
 import {
@@ -511,16 +512,23 @@ function Approvals({
         <TeacherRoster school={school} reviewerUid={reviewerUid} />
       )}
       {schoolSelected && (
-        <div hidden={view !== 'pending'}>
-          <h2>{t('Parents waiting for a child link', '待关联学生的家长')}</h2>
-          <p className="pickup-status">
-            {t(
-              'Confirm the caregiver’s identity using school records and match the application number shown on their signed-in page.',
-              '请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。',
-            )}
-          </p>
+        <div className="parent-list" hidden={view !== 'pending'}>
+          <header className="parent-list-heading">
+            <h2>
+              {t('Parents waiting for a child link', '待关联学生的家长')}
+              <span className="parent-list-count">{pending.length}</span>
+            </h2>
+            <p className="pickup-status">
+              {t(
+                'Confirm the caregiver’s identity using school records and match the application number shown on their signed-in page. Phone, contact email and relationship can be corrected before linking.',
+                '请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。关联前可修改联系电话、联系邮箱和与孩子的关系。',
+              )}
+            </p>
+          </header>
           {pending.length === 0 && (
-            <p>{t('No pending applications.', '暂无待关联申请。')}</p>
+            <p className="panel parent-list-empty">
+              {t('No pending applications.', '暂无待关联申请。')}
+            </p>
           )}
           {pending.map((application) => (
             <ApplicationCard
@@ -533,10 +541,23 @@ function Approvals({
         </div>
       )}
       {schoolSelected && (
-        <div hidden={view !== 'linked'}>
-          <h2>{t('Linked parents', '已关联的家长')}</h2>
+        <div className="parent-list" hidden={view !== 'linked'}>
+          <header className="parent-list-heading">
+            <h2>
+              {t('Linked parents', '已关联的家长')}
+              <span className="parent-list-count">{linked.length}</span>
+            </h2>
+            <p className="pickup-status">
+              {t(
+                'Choose Manage to edit contact details and relationships, or to change linked students.',
+                '点「管理」修改联系方式和关系，或更换关联学生。',
+              )}
+            </p>
+          </header>
           {linked.length === 0 && (
-            <p>{t('No linked applications yet.', '暂无已关联的申请。')}</p>
+            <p className="panel parent-list-empty">
+              {t('No linked applications yet.', '暂无已关联的申请。')}
+            </p>
           )}
           {linked.map((application) => (
             <ApplicationCard
@@ -1497,7 +1518,8 @@ function StudentRoster({
                     String(fields.get('enrolledOn') ?? ''),
                     newEnrollment ?? defaultEnrollment,
                   );
-                  form.reset();
+                  // Saved: the form closes; the message stays below.
+                  setEditor(null);
                   setNewEnrollment(undefined);
                   setStatus('saved');
                 }
@@ -1606,12 +1628,12 @@ function StudentRoster({
                 )}
               </p>
             )}
-            {status === 'saved' && (
-              <p role="status">
-                {t('Student added to the roster.', '学生已加入名册。')}
-              </p>
-            )}
           </form>
+        )}
+        {status === 'saved' && (
+          <p role="status">
+            {t('Student added to the roster.', '学生已加入名册。')}
+          </p>
         )}
         {status === 'renamed' && (
           <p role="status">{t('Student name updated.', '学生姓名已更新。')}</p>
@@ -2020,8 +2042,8 @@ function ApplicationCard({
     : undefined;
 
   function contactEditButton(field: keyof ParentContact) {
+    // Linked and waiting parents alike (owner, 2026-12-26).
     if (
-      application.status !== 'linked' ||
       contactFailed ||
       contact === undefined ||
       editingContact ||
@@ -2324,10 +2346,42 @@ function ApplicationCard({
                 <dd>{application.childNames || t('Not provided', '未填写')}</dd>
               </div>
             )}
-            {pending && application.relationship && (
+            {pending && (
               <div>
-                <dt>{t('Relationship stated', '家长填写的关系')}</dt>
-                <dd>{relationshipLabel(application.relationship, localize)}</dd>
+                <dt>{t('Relationship', '与孩子的关系')}</dt>
+                <dd>
+                  <span>
+                    {application.relationship
+                      ? relationshipLabel(application.relationship, localize)
+                      : t('Not provided', '未填写')}
+                  </span>
+                  {!editingContact && !relationshipEdit && (
+                    <button
+                      className="parent-card-inline"
+                      type="button"
+                      disabled={saving}
+                      aria-label={t(
+                        'Edit relationship to the child',
+                        '修改与孩子的关系',
+                      )}
+                      onClick={() => {
+                        setStatus(undefined);
+                        // An empty student id: the application itself.
+                        setRelationshipEdit({
+                          studentId: '',
+                          value: application.relationship ?? {
+                            relationship: 'guardian',
+                            relationshipNote: '',
+                          },
+                        });
+                      }}
+                    >
+                      {application.relationship
+                        ? t('Edit', '修改')
+                        : t('Add', '补填')}
+                    </button>
+                  )}
+                </dd>
               </div>
             )}
             {pending && (
@@ -2347,12 +2401,18 @@ function ApplicationCard({
                 if (!relationshipComplete(relationshipEdit.value)) return;
                 const { studentId, value } = relationshipEdit;
                 void updateLinks(async () => {
-                  await updateGuardianRelationship(
-                    school,
-                    uid,
-                    studentId,
-                    value,
-                  );
+                  if (studentId) {
+                    await updateGuardianRelationship(
+                      school,
+                      uid,
+                      studentId,
+                      value,
+                    );
+                  } else {
+                    await updateApplicationRelationship(school, uid, value);
+                    // The new value is also the default when linking.
+                    setLinkRelationship(value);
+                  }
                   setRelationshipEdit(undefined);
                 }, 'relationship');
               }}
@@ -2366,10 +2426,14 @@ function ApplicationCard({
                   })
                 }
                 disabled={saving}
-                label={t(
-                  `Relationship to ${byId.get(relationshipEdit.studentId)?.name ?? ''}`,
-                  `与 ${byId.get(relationshipEdit.studentId)?.name ?? ''} 的关系`,
-                )}
+                label={
+                  relationshipEdit.studentId
+                    ? t(
+                        `Relationship to ${byId.get(relationshipEdit.studentId)?.name ?? ''}`,
+                        `与 ${byId.get(relationshipEdit.studentId)?.name ?? ''} 的关系`,
+                      )
+                    : t('Relationship to the child', '与孩子的关系')
+                }
               />
               <div className="parent-card-actions">
                 <button

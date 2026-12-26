@@ -236,8 +236,8 @@ const adminSections: readonly Section[] = [
     title: ['Students', '学生名册'],
     points: [
       [
-        'Current students is the default list. Add a student there; the enrollment date is optional and sets the tenure shown.',
-        '默认显示「当前学员」，在此新增学生；入园日期可选填，学龄按入园日期计算。',
+        'Current students is the default list. Add a student there; the enrollment date is optional and sets the tenure shown. After saving, the form closes and shows Student added to the roster.',
+        '默认显示「当前学员」，在此新增学生；入园日期可选填，学龄按入园日期计算。保存后表单自动收起，并显示「学生已加入名册。」',
       ],
       [
         'The roster has two cards. Manage students holds Add student and the action bar: pick the action (Edit name, Leave, Change program, Deactivate, Graduate or Restore), then the student in the list shown below, with a name search, All students / Regular / Weekend filters and a program tag after each name. Restore lists inactive students only; the other actions list current students. Cancel action, next to the action menu, leaves the action at any time. Student lists below shows the students by program and status.',

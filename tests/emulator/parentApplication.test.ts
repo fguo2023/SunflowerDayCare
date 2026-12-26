@@ -18,6 +18,7 @@ import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
   linkParentStudent,
   submitParentApplication,
+  updateApplicationRelationship,
 } from '../../src/features/pickup/parentAccountData';
 import {
   updateParentContact,
@@ -121,7 +122,7 @@ test('child names and phone are validated, and usernames are no longer accepted'
   await assertSucceeds(apply(school, 'P2', {}, '123-456-7890'));
 });
 
-test('the administrator adds a missing phone after linking, and the parent is approved without a verified email', async () => {
+test('the administrator adds a missing phone, before or after linking, and the parent is approved without a verified email', async () => {
   const parent = emailSchool('P3', false);
   await submitParentApplication(
     parent,
@@ -132,7 +133,9 @@ test('the administrator adds a missing phone after linking, and the parent is ap
     { relationship: 'father', relationshipNote: '' },
   );
   const admin = emailSchool('ADMIN');
-  await assertFails(updateParentPhone(admin, 'P3', '123-456-7890'));
+  // While waiting (owner, 2026-12-26); another parent still cannot.
+  await assertFails(updateParentPhone(emailSchool('P9'), 'P3', '123-456-7890'));
+  await assertSucceeds(updateParentPhone(admin, 'P3', '123-456-7890'));
   await linkParentStudent(admin, 'P3', 'kid-a', 'ADMIN', {
     relationship: 'father',
     relationshipNote: '',
@@ -143,7 +146,7 @@ test('the administrator adds a missing phone after linking, and the parent is ap
   await assertSucceeds(getDoc(doc(parent, 'students', 'kid-a')));
 });
 
-test("the administrator corrects a linked parent's contact email, and only that", async () => {
+test("the administrator corrects a parent's contact email, and only that", async () => {
   const parent = emailSchool('P4');
   await submitParentApplication(
     parent,
@@ -154,8 +157,12 @@ test("the administrator corrects a linked parent's contact email, and only that"
     { relationship: 'mother', relationshipNote: '' },
   );
   const admin = emailSchool('ADMIN');
-  await assertFails(
+  // Waiting parents too (owner, 2026-12-26); not for someone who never applied.
+  await assertSucceeds(
     updateParentContact(admin, 'P4', 'email', 'four@example.test'),
+  );
+  await assertFails(
+    updateParentContact(admin, 'NOBODY', 'email', 'four@example.test'),
   );
   await linkParentStudent(admin, 'P4', 'kid-a', 'ADMIN', {
     relationship: 'mother',
@@ -168,5 +175,73 @@ test("the administrator corrects a linked parent's contact email, and only that"
   await assertSucceeds(updateParentContact(admin, 'P4', 'email', ''));
   await assertFails(
     updateDoc(doc(admin, 'parentContacts', 'P4'), { note: 'extra' }),
+  );
+});
+
+test('the administrator corrects the relationship a waiting parent stated, and only that', async () => {
+  const parent = emailSchool('P5');
+  await submitParentApplication(
+    parent,
+    'P5',
+    'Sample Parent',
+    loginEmail('P5'),
+    { email: '', phone: '' },
+    { relationship: 'mother', relationshipNote: '' },
+  );
+  const admin = emailSchool('ADMIN');
+  const application = doc(admin, 'parentApplications', 'P5');
+  await assertSucceeds(
+    updateApplicationRelationship(admin, 'P5', {
+      relationship: 'other',
+      relationshipNote: 'Aunt',
+    }),
+  );
+  expect((await getDoc(application)).data()).toMatchObject({
+    relationship: 'other',
+    relationshipNote: 'Aunt',
+    status: 'pending',
+  });
+  // The parent, another parent, invalid values and other fields are refused.
+  await assertFails(
+    updateDoc(doc(parent, 'parentApplications', 'P5'), {
+      relationship: 'father',
+      relationshipNote: '',
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(emailSchool('P9'), 'parentApplications', 'P5'), {
+      relationship: 'father',
+      relationshipNote: '',
+    }),
+  );
+  await assertFails(
+    updateDoc(application, { relationship: 'other', relationshipNote: '' }),
+  );
+  await assertFails(
+    updateDoc(application, { relationship: 'guardian', relationshipNote: '' }),
+  );
+  await assertFails(
+    updateDoc(application, {
+      relationship: 'father',
+      relationshipNote: '',
+      displayName: 'Changed',
+    }),
+  );
+  await assertFails(
+    updateDoc(application, { relationship: 'father', status: 'linked' }),
+  );
+  // Once linked, the relationship lives on each child's link instead.
+  await linkParentStudent(admin, 'P5', 'kid-a', 'ADMIN', {
+    relationship: 'other',
+    relationshipNote: 'Aunt',
+  });
+  await expect(
+    updateApplicationRelationship(admin, 'P5', {
+      relationship: 'father',
+      relationshipNote: '',
+    }),
+  ).rejects.toThrow();
+  await assertFails(
+    updateDoc(application, { relationship: 'father', relationshipNote: '' }),
   );
 });
