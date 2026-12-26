@@ -377,7 +377,15 @@ export function AttendanceMonthSummary({
                       )}
                     >
                       {bars.map(
-                        ({ id, name, count, group, attended, kindDays }) => (
+                        ({
+                          id,
+                          name,
+                          count,
+                          group,
+                          attended,
+                          kindDays,
+                          madeUp,
+                        }) => (
                           <li className="attendance-bar" key={id}>
                             {onSelectStudent && !selectedStudentId ? (
                               <button
@@ -456,6 +464,33 @@ export function AttendanceMonthSummary({
                                     </div>
                                   </div>
                                 ),
+                              )}
+                              {/* Made-up days as their own bar, only when
+                                there are any (owner, 2026-12-26). They are
+                                already in the attended days above. */}
+                              {madeUp > 0 && (
+                                <div
+                                  className="attendance-bar-kind"
+                                  data-kind="made-up"
+                                >
+                                  <span className="attendance-bar-kind-label">
+                                    {t(
+                                      `Made up ${madeUp} ${madeUp === 1 ? 'day' : 'days'} (included in attendance)`,
+                                      `补记出勤 ${madeUp} 天（已计入出勤）`,
+                                    )}
+                                  </span>
+                                  <div
+                                    className="attendance-bar-track"
+                                    aria-hidden="true"
+                                  >
+                                    <span
+                                      style={{
+                                        // Measured against the planned days.
+                                        width: `${Math.min(100, (madeUp / Math.max(1, plannedAttendanceTotal(kindDays))) * 100)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
                               )}
                               {/* Leave days as their own bar, only when there
                                 are any (owner's request, 2026-12-25). */}

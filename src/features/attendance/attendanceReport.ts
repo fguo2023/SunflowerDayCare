@@ -166,6 +166,8 @@ export function summarizeAttendanceMonth(
   monthEnd.setUTCDate(0);
 
   const studentDays = new Map<string, Record<PlannedAttendanceKind, number>>();
+  // Attended days that were made up after the day was saved.
+  const madeUpDays = new Map<string, number>();
   let recordedDays = 0;
   let total = 0;
   // School days in the whole month by kind: each class's attendance is
@@ -198,7 +200,9 @@ export function summarizeAttendanceMonth(
       kindDays[kind] += 1;
       countedDays.push({ date, kind });
     }
-    for (const { student } of checkIns) {
+    for (const { student, madeUp } of checkIns) {
+      if (madeUp)
+        madeUpDays.set(student.id, (madeUpDays.get(student.id) ?? 0) + 1);
       const days = studentDays.get(student.id) ?? {
         regular: 0,
         weekend: 0,
@@ -246,6 +250,7 @@ export function summarizeAttendanceMonth(
         ),
         group,
         attended,
+        madeUp: madeUpDays.get(id) ?? 0,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, locale));

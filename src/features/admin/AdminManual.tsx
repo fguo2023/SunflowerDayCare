@@ -226,8 +226,8 @@ const adminSections: readonly Section[] = [
         '归档签退补记：以往日期遗漏签退时，核实实际交接后可补记一次时间和原因，原始记录会保留。',
       ],
       [
-        'Make up attendance: when a saved day counted a child absent who actually came (no check-in was recorded), choose the day in the report, open Make up attendance, pick the student, enter the arrival time (leaving time is optional) and a reason. Only students who were expected and have no check-in are offered. The original record is kept; the report marks the day as made up, and it is recorded in the activity log. A make-up cannot be changed.',
-        '补记出勤：保存后才发现孩子当天来过但没签到（被算作缺席）时，在报表中选该日期，打开「补记出勤」，选学员，填到园时间（离园时间选填）和原因后保存。只列出当天应到且没有签到的学员。原始记录保留，报表标为「补记」，并记入操作记录；补记后不能修改。今天在保存前请直接「补签到」。',
+        'Make up attendance: when a saved day counted a child absent who actually came (no check-in was recorded), choose the day in the report, open Make up attendance, pick the student, enter the arrival time (leaving time is optional) and a reason. Only students who were expected and have no check-in are offered. The original record is kept; the day counts as attended, so the absence count drops by one. The report marks the day as made up, the chart shows a separate Made up bar for that student, and it is recorded in the activity log. A make-up cannot be changed.',
+        '补记出勤：保存后才发现孩子当天来过但没签到（被算作缺席）时，在报表中选该日期，打开「补记出勤」，选学员，填到园时间（离园时间选填）和原因后保存。只列出当天应到且没有签到的学员。原始记录保留，该日计为出勤，缺席天数随之减少一天；报表标为「补记」，柱状图为该学员另显示一条「补记出勤」，并记入操作记录；补记后不能修改。今天在保存前请直接「补签到」。',
       ],
     ],
   },

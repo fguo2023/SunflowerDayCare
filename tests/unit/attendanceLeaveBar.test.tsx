@@ -50,6 +50,69 @@ test('the report shows a leave bar only for students with leave that month', () 
   expect(away).toContain('data-kind="leave"');
 });
 
+test('made-up days count as attended, end the absence and get their own bar', () => {
+  const students = [
+    { id: 'made', name: 'Sample Made', classroom: '' },
+    { id: 'here', name: 'Sample Here', classroom: '' },
+  ];
+  const records = {
+    '2026-12-01': { here: { clockInAt: 1000 }, made: { clockInAt: 1000 } },
+    '2026-12-02': {
+      here: { clockInAt: 2000 },
+      made: { clockInAt: 2000, madeUp: true },
+    },
+  };
+  const report = summarizeAttendanceMonth(
+    '2026-12',
+    '2026-12-12',
+    records,
+    students,
+    'zh-CN',
+  );
+  const made = report.chartStudents.find(({ id }) => id === 'made');
+  expect(made).toMatchObject({ count: 2, madeUp: 1 });
+  expect(report.chartStudents.find(({ id }) => id === 'here')?.madeUp).toBe(0);
+  // The made-up day is not absent.
+  expect(
+    studentMonthStatus(
+      students[0],
+      Object.keys(records),
+      records,
+      '2026-12-12',
+      () => true,
+    ),
+  ).toEqual({ absent: [], leave: [] });
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendanceMonthSummary
+        report={report}
+        day="2026-12-12"
+        students={students}
+        monthStatuses={
+          new Map([
+            ['made', { absent: [], leave: [] }],
+            ['here', { absent: [], leave: [] }],
+          ])
+        }
+        onSelectDay={() => {}}
+        onBrowseMonth={() => {}}
+      >
+        {null}
+      </AttendanceMonthSummary>
+    </LocaleProvider>,
+  );
+  const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
+  expect(chart.match(/data-kind="made-up"/g)).toHaveLength(1);
+  expect(chart).toContain('补记出勤 1 天（已计入出勤）');
+  // Bars sort by name: the made-up bar is in the second row, not the first.
+  expect(
+    chart.slice(chart.indexOf('Sample Here'), chart.indexOf('Sample Made')),
+  ).not.toContain('data-kind="made-up"');
+  expect(chart.slice(chart.indexOf('Sample Made'))).toContain(
+    'data-kind="made-up"',
+  );
+});
+
 test('leave counts only days up to today, not leave booked for later', () => {
   const student = { id: 'away', name: 'Away', classroom: '' };
   // Another student checked in, so each day is saved.

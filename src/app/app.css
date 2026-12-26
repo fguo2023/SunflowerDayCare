@@ -2558,6 +2558,21 @@ button.history-day-chip:disabled {
   --bar-color: var(--attendance-bar-leave);
 }
 
+.attendance-bar-kind[data-kind='made-up'] {
+  --bar-color: var(--attendance-bar-made-up);
+}
+
+/* Made-up days are dotted so they read apart from regular attendance in a
+   grayscale printout too. */
+.attendance-bar-kind[data-kind='made-up'] .attendance-bar-track span {
+  background-image: radial-gradient(
+    circle,
+    rgb(255 255 255 / 35%) 1.2px,
+    transparent 1.5px
+  );
+  background-size: 5px 5px;
+}
+
 /* Leave is distinct from attendance even in a grayscale printout. */
 .attendance-bar-kind[data-kind='leave'] .attendance-bar-track span {
   background-image: repeating-linear-gradient(

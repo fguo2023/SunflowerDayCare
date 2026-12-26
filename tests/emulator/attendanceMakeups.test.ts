@@ -144,6 +144,14 @@ test('the administrator makes up a saved day with a reason; the report counts it
     clockOut: { at: at(past, '17:10'), method: 'manual' },
     madeUp: true,
   });
+  // The LAN report reads it too, without the archive corrections.
+  const lanMonth = await loadAttendanceMonth(
+    admin,
+    past.slice(0, 7),
+    today,
+    false,
+  );
+  expect(lanMonth[past]?.['kid-a']?.madeUp).toBe(true);
   // A clock-out is optional.
   await assertSucceeds(
     saveAttendanceMakeup(admin, 'ADMIN', past, {

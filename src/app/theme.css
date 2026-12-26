@@ -45,6 +45,7 @@
   --attendance-bar-weekend: #2463dc;
   --attendance-bar-holiday: #d45f07;
   --attendance-bar-leave: #993ec1;
+  --attendance-bar-made-up: #8a6400;
   --attendance-bar-track: #efece5;
   --leaf-light: #edf2e3;
   --leaf-border: #c5d5b9;
@@ -119,6 +120,7 @@
   --attendance-bar-weekend: #2463dc;
   --attendance-bar-holiday: #d45f07;
   --attendance-bar-leave: #993ec1;
+  --attendance-bar-made-up: #8a6400;
   --attendance-bar-track: #efece5;
   --leaf-light: #edf2e3;
   --leaf-border: #c5d5b9;
@@ -213,6 +215,7 @@
   --attendance-plan-weekend: #64a8ff;
   --attendance-plan-holiday: #ff9f7a;
   --attendance-bar-track: #2c2c2e;
+  --attendance-bar-made-up: #e0a63a;
   --yellow: #0071e3;
   --yellow-hover: #0077ed;
   --yellow-edge: #0071e3;

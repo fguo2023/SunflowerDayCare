@@ -100,7 +100,9 @@ export async function loadAttendanceMonth(
         includeCorrections
           ? getDocsFromServer(collection(archive, 'corrections'))
           : undefined,
-        includeCorrections ? loadAttendanceMakeups(school, day) : [],
+        // Make-ups count wherever the report runs, LAN included (owner,
+        // 2026-12-26): a made-up day is attended, not absent.
+        loadAttendanceMakeups(school, day),
       ]);
       const scheduledAt: unknown = header?.scheduledAt;
       const corrected = new Map(
