@@ -883,6 +883,45 @@ a.secondary-button:hover {
   gap: 0.75rem;
 }
 
+.settings-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.admin-shell .settings-heading > button {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 2rem;
+  font-size: var(--text-small);
+}
+
+.settings-heading > button::after {
+  content: '';
+  display: inline-block;
+  width: 0.46em;
+  height: 0.46em;
+  margin: 0 0.12em 0.18em 0.65em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.settings-heading > button[aria-expanded='true']::after {
+  transform: rotate(225deg);
+  margin-bottom: -0.06em;
+}
+
+.settings-help {
+  grid-column: 1 / -1;
+  line-height: 1.55;
+}
+
+.settings-help p + p {
+  margin-top: 0.45rem;
+}
+
 .school-address-card,
 .school-address-card form {
   gap: 0.55rem;
@@ -1169,7 +1208,7 @@ a.secondary-button:hover {
 }
 
 .school-calendar-range {
-  grid-template-rows: 1fr auto auto;
+  align-content: start;
   padding: 0.5rem 0.65rem;
   overflow-wrap: anywhere;
 }
@@ -1181,7 +1220,23 @@ a.secondary-button:hover {
 }
 
 .school-calendar-range .school-calendar-option-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(23%, max-content) minmax(
+      25%,
+      max-content
+    );
   padding: 0;
+}
+
+.school-range-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+}
+
+.school-range-name {
+  font-weight: var(--weight-semibold);
 }
 
 .school-calendar-holiday-editor {
@@ -1214,6 +1269,8 @@ a.secondary-button:hover {
 
 .school-calendar-custom {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
@@ -1252,7 +1309,7 @@ a.secondary-button:hover {
 }
 
 .school-calendar-range .school-calendar-hours {
-  margin: 0.2rem 0;
+  margin: 0;
 }
 
 .school-calendar-hours[data-open='true'] {
@@ -1289,7 +1346,7 @@ a.secondary-button:hover {
 
 .school-calendar-hours-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 0.35rem 0.75rem;
 }
 
@@ -1320,19 +1377,87 @@ a.secondary-button:hover {
 
 .school-calendar-add {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr) auto;
   align-items: end;
   gap: 0.5rem;
 }
 
+/* Equal-width dates, with space for the native mobile date picker. */
+.school-calendar-custom,
+.school-calendar-hours-editor {
+  container-type: inline-size;
+}
+
+.school-calendar-ranges {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  padding: 0;
+  border: 0;
+  align-items: start;
+}
+
+.school-calendar-range-dates time {
+  overflow-wrap: normal;
+}
+
+.admin-shell .school-calendar-range .school-calendar-option-actions button {
+  padding: 0.3rem 0.2rem;
+  line-height: 1.25;
+  overflow-wrap: normal;
+}
+
+.school-inline-help summary {
+  width: fit-content;
+  padding-block: 0.5rem;
+  color: var(--green);
+  cursor: pointer;
+  font-size: var(--text-small);
+}
+
+.school-range-fields > button {
+  width: 100%;
+}
+
+.school-calendar :is(.family-field, .school-calendar-hours-choices label) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.school-calendar :is(input[type='date'], input[type='time']) {
+  max-width: 100%;
+  padding-inline: 0.4rem;
+}
+
+@container (max-width: 44rem) {
+  .school-calendar-custom .school-range-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 26rem) {
+  .school-calendar-custom .school-range-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .school-range-fields > .family-field {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+@container (max-width: 21rem) {
+  .school-calendar-hours-editor .school-program-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 49.99rem) {
-  .school-calendar-add {
+  .school-calendar-add:not(.school-range-fields) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 22.49rem) {
-  .school-calendar-add {
+  .school-calendar-add:not(.school-range-fields) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -5176,6 +5301,20 @@ button.teacher-student-action:hover {
   color: #8a2f1f;
 }
 
+/* Before clearing: how far the term's end day is (owner, 2026-12-26). */
+.school-term-ends-in {
+  margin: 0;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  background: #fbe3dc;
+  color: #8a2f1f;
+}
+
+:root[data-app-theme='dark'] .school-term-ends-in {
+  background: #3a1d17;
+  color: #ffb4a6;
+}
+
 .leave-review {
   margin-top: 0.75rem;
   border: 1px solid var(--border);
@@ -5431,6 +5570,8 @@ div.school-term-reminder {
 
 .school-term-start {
   display: grid;
+  width: 100%;
+  min-width: 0;
   gap: 0.6rem;
 }
 
@@ -5439,9 +5580,87 @@ div.school-term-reminder {
 }
 
 /* In the column of the term card the export button keeps its own size. */
-.school-term-end .attendance-export-actions {
+.school-term .attendance-export-actions {
   flex: none;
   justify-content: flex-start;
+}
+
+.school-term-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.school-term-step > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.8rem;
+  align-items: baseline;
+}
+
+.school-term-step h3 {
+  margin: 0;
+  font-size: var(--text-card-title);
+}
+
+.school-term-step .pickup-status {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+}
+
+.school-term-archive {
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.school-term-archive summary {
+  min-height: 2.75rem;
+  cursor: pointer;
+  padding: 0.75rem 0 0.25rem;
+  font-weight: var(--weight-semibold);
+  color: var(--green);
+}
+
+.school-term-archive > :not(summary) {
+  margin-block-start: 0.5rem;
+}
+
+.school-term-data .attendance-export-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.school-term-data :is(button, a, input) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 41.99rem) {
+  .school-term-step > :is(button, .attendance-export-actions),
+  .school-term-data .attendance-export-actions > :is(button, a),
+  .school-term-confirm button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .school-term-end > button {
+    width: 100%;
+  }
+
+  .school-term-controls > button {
+    flex: 1 1 auto;
+    overflow-wrap: anywhere;
+  }
+}
+
+.school-term-dates > label {
+  min-width: 0;
 }
 
 .school-term-list {
@@ -5471,7 +5690,7 @@ div.school-term-reminder {
 
 .school-term-dates {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 14rem));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 0.6rem;
 }
 

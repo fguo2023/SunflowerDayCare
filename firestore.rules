@@ -129,12 +129,10 @@ service cloud.firestore {
     // The day before which a new-term clearing deletes: the opening day once
     // it has come, today before then; from 15 days before the term ends, the
     // history before today (owner, 2026-12-24); none without an opening day.
+    // With a term set, a clearing deletes the data before today, at any
+    // time (owner, 2026-12-26; the app first shows the days left in the term).
     function termClearingCutoff(termStart, termEnd) {
-      let local = schoolLocalTimeAt(request.time);
-      let today = schoolDate(local);
-      let ending = termEnd != '' && termStart <= today
-        && termEnd <= schoolDate(local + duration.value(15, 'd'));
-      return termStart == '' ? null : ((termStart <= today && !ending) ? termStart : today);
+      return termStart == '' ? null : schoolDate(schoolLocalTimeAt(request.time));
     }
 
     function isRecentSchoolDay(day) {
@@ -829,11 +827,9 @@ service cloud.firestore {
         && request.resource.data.termEnd >= schoolDate(schoolLocalTimeAt(request.time))
         && request.resource.data.termEnd <= schoolDate(schoolLocalTimeAt(request.time + duration.value(800, 'd')))
         && recordsManagementActivity(schoolId, ['term-start-saved'], 'school');
-      // With an opening day set, the administrator clears the data before
-      // it, early if they choose (owner's decision, 2026-12-24): resetBefore
-      // becomes the opening day once it has come, or today before then, so
-      // records still to be made before the opening day stay until it comes.
-      // It only moves forward. The deletion itself follows resetDay above.
+      // With a term set, the administrator clears the data before today at
+      // any time (owner, 2026-12-26): resetBefore becomes today. It only
+      // moves forward. The deletion itself follows resetDay above.
       allow update: if schoolAdmin(schoolId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resetBefore'])
         && request.resource.data.resetBefore == termClearingCutoff(resource.data.get('termStart', ''), resource.data.get('termEnd', ''))

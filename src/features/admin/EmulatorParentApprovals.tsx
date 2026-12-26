@@ -109,6 +109,7 @@ import {
   type SchoolTermState,
 } from './schoolTerm';
 import {
+  type TermShortcut,
   SchoolTermDataPanel,
   SchoolTermReminder,
   SchoolTermSettings,
@@ -396,6 +397,18 @@ function Approvals({
   const linked = sorted('linked');
   const pendingLeaves = pendingLeaveRequestCount(leaveRequests);
 
+  function openTermSection(target: TermShortcut) {
+    setDailyView(target);
+    if (target === 'reports') {
+      setTermOpenRequest((value) => value + 1);
+      requestAnimationFrame(() => {
+        const panel = document.getElementById('school-term-data');
+        panel?.focus({ preventScroll: true });
+        panel?.scrollIntoView({ block: 'start' });
+      });
+    }
+  }
+
   return (
     <>
       {!tool && schoolSelected && (
@@ -429,18 +442,7 @@ function Approvals({
       {!tool && schoolSelected && schoolTerm && (
         <SchoolTermReminder
           status={schoolTermStatus(schoolTerm, today)}
-          onOpen={(target) => {
-            setDailyView(target);
-            // The export and clearing sit in School settings.
-            if (target === 'settings') {
-              setTermOpenRequest((value) => value + 1);
-              requestAnimationFrame(() =>
-                document
-                  .getElementById('school-term-data')
-                  ?.scrollIntoView({ block: 'start' }),
-              );
-            }
-          }}
+          onOpen={openTermSection}
         />
       )}
       {!tool &&
@@ -565,6 +567,7 @@ function Approvals({
         )}
         {view === 'settings' && added && schoolTerm && (
           <SchoolTermSettings
+            onOpenData={() => openTermSection('reports')}
             school={school}
             uid={reviewerUid}
             today={today}
@@ -596,19 +599,6 @@ function Approvals({
         {view === 'settings' && added && (
           <OpeningTimePanel reviewerUid={reviewerUid} students={students} />
         )}
-        {/* Export and clearing come last in School settings (owner,
-            2026-12-26); the reminder scrolls here. */}
-        {view === 'settings' && added && schoolTerm && (
-          <SchoolTermDataPanel
-            school={school}
-            uid={reviewerUid}
-            today={today}
-            state={schoolTerm}
-            schoolName={schoolName}
-            students={students}
-            openRequest={termOpenRequest}
-          />
-        )}
       </div>
       {view === 'reports' && (
         <EmulatorAttendanceReports
@@ -616,6 +606,19 @@ function Approvals({
           school={school}
           students={students}
           actorUid={reviewerUid}
+        />
+      )}
+      {/* The term's export and clearing sit at the bottom of Reports (owner,
+          2026-12-26); the reminder scrolls here. */}
+      {view === 'reports' && added && schoolTerm && (
+        <SchoolTermDataPanel
+          school={school}
+          uid={reviewerUid}
+          today={today}
+          state={schoolTerm}
+          schoolName={schoolName}
+          students={students}
+          openRequest={termOpenRequest}
         />
       )}
     </>

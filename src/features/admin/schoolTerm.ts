@@ -98,7 +98,13 @@ export function yearAfter(day: string) {
  */
 export function reportTerm(state: SchoolTermState, today: string) {
   const status = schoolTermStatus(state, today);
-  return status.kind === 'upcoming' ? status.period : termSpan(state);
+  // While the opening day is ahead, the months before it.
+  return status.kind === 'upcoming'
+    ? {
+        startDate: exportFrom(state, today, status.termStart),
+        endDate: shiftDay(status.termStart, -1),
+      }
+    : termSpan(state);
 }
 
 /** The term, once both its days are set. */
@@ -127,12 +133,23 @@ export type SchoolTermStatus =
   | {
       kind: 'upcoming';
       termStart: string;
+      termEnd?: string;
       daysLeft: number;
-      period: Period;
+      /** Undefined when nothing was recorded before today. */
+      period?: Period;
       clearBefore?: string;
     }
-  /** The opening day has come: export, then delete the older data. */
-  | { kind: 'clear'; termStart: string; period: Period; clearBefore: string }
+  /**
+   * The term is running: the data before today can be exported and cleared
+   * at any time (owner, 2026-12-26), with the days to the end day shown.
+   */
+  | {
+      kind: 'clear';
+      termStart: string;
+      termEnd?: string;
+      period?: Period;
+      clearBefore?: string;
+    }
   /** A deletion was started and not finished. */
   | { kind: 'resetting'; resetBefore: string }
   /**
@@ -151,6 +168,17 @@ export type SchoolTermStatus =
     }
   | { kind: 'none' };
 
+/**
+ * Where an export starts: since the last clearing or first use, as far back
+ * as it can still be read.
+ */
+function exportFrom(state: SchoolTermState, today: string, termStart: string) {
+  return [
+    state.resetCompletedBefore ?? state.startDay ?? yearBefore(termStart),
+    shiftDay(today, -readableDays),
+  ].sort()[1];
+}
+
 export function schoolTermStatus(
   state: SchoolTermState,
   today: string,
@@ -159,12 +187,7 @@ export function schoolTermStatus(
     return { kind: 'resetting', resetBefore: state.resetBefore };
   const { termStart, termEnd } = state;
   if (!termStart) return { kind: 'none' };
-  // The data to export: since the last clearing or first use, as far back
-  // as it can still be read.
-  const from = [
-    state.resetCompletedBefore ?? state.startDay ?? yearBefore(termStart),
-    shiftDay(today, -readableDays),
-  ].sort()[1];
+  const from = exportFrom(state, today, termStart);
   if (termEnding(state, today)) {
     const cutoff = clearingCutoff(state, today);
     return {
@@ -176,17 +199,24 @@ export function schoolTermStatus(
       ...(cutoff && { clearBefore: cutoff }),
     };
   }
-  if (termStart <= (state.resetBefore ?? '')) return { kind: 'none' };
-  const period = { startDate: from, endDate: shiftDay(termStart, -1) };
+  // The data before today, which a clearing now deletes.
+  const yesterday = shiftDay(today, -1);
+  const period =
+    from <= yesterday ? { startDate: from, endDate: yesterday } : undefined;
+  const cutoff = clearingCutoff(state, today);
+  const common = {
+    termStart,
+    ...(termEnd && { termEnd }),
+    ...(period && { period }),
+    ...(cutoff && { clearBefore: cutoff }),
+  };
   if (today < termStart)
     return {
       kind: 'upcoming',
-      termStart,
-      period,
-      ...(clearingCutoff(state, today) && { clearBefore: today }),
+      ...common,
       daysLeft: daysBetweenDays(today, termStart),
     };
-  return { kind: 'clear', termStart, period, clearBefore: termStart };
+  return { kind: 'clear', ...common };
 }
 
 /** Reminders start this many days before the term ends or opens. */
@@ -219,18 +249,19 @@ export function termReminderDue(status: SchoolTermStatus) {
 }
 
 /**
- * The day before which a clearing now deletes, as the rules require: the
- * opening day once it has come, or today before then (owner's decision,
- * 2026-12-24: clearing may come early), so records still to be made before
- * the opening day stay until it comes. From 15 days before the term ends,
- * the history before today. Undefined when there is nothing new.
+ * The day before which a clearing now deletes, as the rules require: today,
+ * whenever a term is set (owner, 2026-12-26: the clear button is always
+ * there; before clearing the administrator sees how many days are left in
+ * the term). Undefined when the data before today is already cleared.
  */
 export function clearingCutoff(state: SchoolTermState, today: string) {
-  const opening = state.termStart;
-  if (!opening) return undefined;
-  const cutoff =
-    opening <= today && !termEnding(state, today) ? opening : today;
-  return cutoff > (state.resetBefore ?? '') ? cutoff : undefined;
+  if (!state.termStart) return undefined;
+  return today > (state.resetBefore ?? '') ? today : undefined;
+}
+
+/** Days from today to the term's end day; negative once it has passed. */
+export function daysToTermEnd(termEnd: string, today: string) {
+  return daysBetweenDays(today, termEnd);
 }
 
 export function parseSchoolTermState(

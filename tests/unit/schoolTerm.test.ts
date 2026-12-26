@@ -34,59 +34,53 @@ test('a term opens up to a year back and ends after it, not before today', () =>
   ).toEqual(['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01']);
 });
 
-test('before the opening day: export and update; from it on: clear; then nothing', () => {
+test('with a term set, the data before today can be exported and cleared at any time', () => {
   const state = parseSchoolTermState({
     startedOn: '2025-12-24',
     termStart: '2027-01-08',
+    termEnd: '2028-01-08',
   });
   expect(schoolTermStatus(state, '2026-12-24')).toEqual({
     kind: 'upcoming',
     termStart: '2027-01-08',
+    termEnd: '2028-01-08',
     daysLeft: 15,
-    period: { startDate: '2025-12-24', endDate: '2027-01-07' },
-    // Early clearing stops at today.
+    period: { startDate: '2025-12-24', endDate: '2026-12-23' },
     clearBefore: '2026-12-24',
   });
-  expect(schoolTermStatus(state, '2027-01-08')).toEqual({
+  // Mid-term (owner, 2026-12-26): clearing still deletes before today.
+  expect(schoolTermStatus(state, '2027-03-01')).toEqual({
     kind: 'clear',
     termStart: '2027-01-08',
-    period: { startDate: '2025-12-24', endDate: '2027-01-07' },
-    clearBefore: '2027-01-08',
+    termEnd: '2028-01-08',
+    period: { startDate: '2025-12-24', endDate: '2027-02-28' },
+    clearBefore: '2027-03-01',
   });
-  // After an early clearing today, nothing more today; tomorrow, up to it.
-  const early = {
+  // After clearing today, nothing more today; tomorrow, up to then.
+  const cleared = {
     ...state,
-    resetBefore: '2026-12-24',
-    resetCompletedBefore: '2026-12-24',
+    resetBefore: '2027-03-01',
+    resetCompletedBefore: '2027-03-01',
   };
-  expect(schoolTermStatus(early, '2026-12-24')).toMatchObject({
-    kind: 'upcoming',
-    period: { startDate: '2026-12-24', endDate: '2027-01-07' },
+  expect(schoolTermStatus(cleared, '2027-03-01')).toEqual({
+    kind: 'clear',
+    termStart: '2027-01-08',
+    termEnd: '2028-01-08',
   });
-  expect(clearingCutoff(early, '2026-12-24')).toBeUndefined();
-  expect(clearingCutoff(early, '2026-12-28')).toBe('2026-12-28');
-  expect(clearingCutoff(early, '2027-01-20')).toBe('2027-01-08');
-  expect(
-    clearingCutoff(parseSchoolTermState({}), '2026-12-24'),
-  ).toBeUndefined();
+  expect(clearingCutoff(cleared, '2027-03-01')).toBeUndefined();
+  expect(clearingCutoff(cleared, '2027-03-02')).toBe('2027-03-02');
+  expect(schoolTermStatus(cleared, '2027-03-05')).toMatchObject({
+    period: { startDate: '2027-03-01', endDate: '2027-03-04' },
+    clearBefore: '2027-03-05',
+  });
   // A clearing that stopped comes first.
   expect(
     schoolTermStatus({ ...state, resetBefore: '2027-01-08' }, '2027-01-09'),
   ).toEqual({ kind: 'resetting', resetBefore: '2027-01-08' });
-  // Once cleared, nothing until the next opening day is set; the next export
-  // starts where the clearing ended.
-  const cleared = {
-    ...state,
-    resetBefore: '2027-01-08',
-    resetCompletedBefore: '2027-01-08',
-  };
-  expect(schoolTermStatus(cleared, '2027-01-09')).toEqual({ kind: 'none' });
+  // Without a term there is nothing to clear.
   expect(
-    schoolTermStatus({ ...cleared, termStart: '2027-08-20' }, '2027-06-01'),
-  ).toMatchObject({
-    kind: 'upcoming',
-    period: { startDate: '2027-01-08', endDate: '2027-08-19' },
-  });
+    clearingCutoff(parseSchoolTermState({}), '2026-12-24'),
+  ).toBeUndefined();
   expect(schoolTermStatus(parseSchoolTermState({}), '2026-12-24')).toEqual({
     kind: 'none',
   });
@@ -124,7 +118,7 @@ test('from 15 days before the term ends, the administrator is reminded to export
   });
   expect(termReminderDue(schoolTermStatus(running, '2026-12-24'))).toBe(true);
   expect(clearingCutoff(running, '2026-12-24')).toBe('2026-12-24');
-  expect(clearingCutoff(running, '2026-12-14')).toBe('2026-08-01');
+  expect(clearingCutoff(running, '2026-12-14')).toBe('2026-12-14');
   // Once cleared today, the reminder stays until a new term is set.
   const cleared = {
     ...running,
@@ -199,8 +193,11 @@ test('the period summary counts each month by type of day, absences and leave', 
     expected: (id, day) => day !== '2026-09-05' && id !== 'd',
     onLeave: (id, day) => id === 'a' && day === '2026-10-01',
   });
+  // Expected: saved days the student was expected; present + absent + leave.
   expect(a.months[0]).toEqual({
     month: '2026-09',
+    expected: 2,
+    present: 1,
     regular: 1,
     weekend: 1,
     holiday: 0,
@@ -208,6 +205,8 @@ test('the period summary counts each month by type of day, absences and leave', 
     leave: 0,
   });
   expect(a.totals).toEqual({
+    expected: 3,
+    present: 1,
     regular: 1,
     weekend: 1,
     holiday: 0,
@@ -220,4 +219,24 @@ test('the period summary counts each month by type of day, absences and leave', 
   // A former student with absences stays; one with nothing to show is left out.
   expect(c.id).toBe('c');
   expect(c.active).toBe(false);
+});
+
+test('a term opening on the first day of use: nothing before it, then the days since', () => {
+  const state = {
+    startDay: '2026-09-01',
+    termStart: '2026-09-01',
+    termEnd: '2027-08-31',
+  };
+  expect(schoolTermStatus(state, '2026-09-01')).toEqual({
+    kind: 'clear',
+    termStart: '2026-09-01',
+    termEnd: '2027-08-31',
+    clearBefore: '2026-09-01',
+  });
+  expect(schoolTermStatus(state, '2026-12-26')).toMatchObject({
+    kind: 'clear',
+    period: { startDate: '2026-09-01', endDate: '2026-12-25' },
+    clearBefore: '2026-12-26',
+  });
+  expect(schoolTermStatus(state, '2027-08-20').kind).toBe('ending');
 });

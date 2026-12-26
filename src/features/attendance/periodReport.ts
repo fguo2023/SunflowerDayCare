@@ -6,6 +6,10 @@ import {
 import type { DemoAttendanceByDay } from './demoAttendance';
 
 export type YearCounts = {
+  /** Saved school days on which the student was expected (own class). */
+  expected: number;
+  /** Expected days the student attended: expected = present + absent + leave. */
+  present: number;
   regular: number;
   weekend: number;
   holiday: number;
@@ -27,6 +31,8 @@ export type StudentPeriodSummary = {
 };
 
 const emptyCounts = (): YearCounts => ({
+  expected: 0,
+  present: 0,
   regular: 0,
   weekend: 0,
   holiday: 0,
@@ -80,11 +86,14 @@ export function summarizePeriod({
       for (const day of savedDays) {
         const row = rows.get(day.slice(0, 7));
         if (!row) continue;
+        const isExpected = expected(student.id, day);
+        if (isExpected) row.expected += 1;
         if (dailyCheckIns([student], records[day]).length > 0) {
           row[dayKind(day) ?? 'regular'] += 1;
+          if (isExpected) row.present += 1;
           continue;
         }
-        if (!expected(student.id, day)) continue;
+        if (!isExpected) continue;
         if (onLeave(student.id, day)) {
           row.leave += 1;
           leaveDates.push(day);

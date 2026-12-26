@@ -439,8 +439,9 @@ test('after the opening day the next one can be set before clearing; the old dat
   );
 });
 
-test('from 15 days before the term ends, the history before today can be cleared', async () => {
-  // 20 days before the end: only the data before the opening day.
+test('with a term set, only the history before today can be cleared, at any time', async () => {
+  // Mid-term, 20 days before the end (owner, 2026-12-26): the cutoff is
+  // today, not the opening day or any later day.
   await saveTerm(
     schoolFor('ADMIN'),
     'ADMIN',
@@ -448,15 +449,10 @@ test('from 15 days before the term ends, the history before today can be cleared
     shiftDay(today, 20),
     today,
   );
-  await assertFails(
-    withActivity(
-      'ADMIN',
-      'term-data-cleared',
-      { resetBefore: today },
-      today,
-      '',
-    ),
-  );
+  for (const day of [shiftDay(today, -100), shiftDay(today, 1)])
+    await assertFails(
+      withActivity('ADMIN', 'term-data-cleared', { resetBefore: day }, day, ''),
+    );
   // 10 days before the end: the history before today.
   await saveTerm(
     schoolFor('ADMIN'),

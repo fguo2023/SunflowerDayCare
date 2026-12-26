@@ -31,6 +31,20 @@ export default defineConfig(({ command, mode }) => ({
     ),
   },
   plugins: [react()],
+  server: {
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/.git/**',
+        '**/.firebase/**',
+        '**/firebase-export-*/**',
+      ],
+    },
+  },
   test: {
     include: ['tests/unit/**/*.test.{ts,tsx}'],
   },

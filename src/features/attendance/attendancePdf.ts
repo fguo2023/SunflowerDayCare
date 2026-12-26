@@ -113,7 +113,12 @@ const formatMonth = (locale: Locale, month: string) =>
   }).format(monthStart(month));
 
 // Draws report pages on a canvas and adds each one to the PDF as an image.
-async function createPdfPages(locale: Locale, docTitle: string) {
+async function createPdfPages(
+  locale: Locale,
+  docTitle: string,
+  // Text the pages draw: Chinese faces load per character range.
+  preload = '',
+) {
   const labels = copy[locale];
   const language = locale === 'en' ? 'en-US' : locale;
   const styles = getComputedStyle(document.documentElement);
@@ -150,12 +155,33 @@ async function createPdfPages(locale: Locale, docTitle: string) {
   });
   const formatDate = (date: string) =>
     dateFormat.format(new Date(`${date}T00:00:00Z`));
+  // A date without its weekday, for leave lists (owner, 2026-12-26).
+  const dayFormat = new Intl.DateTimeFormat(language, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const formatDay = (date: string) =>
+    dayFormat.format(new Date(`${date}T00:00:00Z`));
   const pdf = await PDFDocument.create();
   pdf.setTitle(docTitle);
   pdf.setAuthor('Sunflower Connect');
   pdf.setLanguage(language);
 
   // Canvas keeps student names and report labels legible in both languages using device fonts.
+  // Load the heading and body faces before drawing, so the first pages
+  // do not fall back to another font.
+  await Promise.all(
+    [
+      `400 28px ${headingFamily}`,
+      `400 12px ${fontFamily}`,
+      `800 12px ${fontFamily}`,
+    ].map((font) =>
+      document.fonts
+        ?.load(font, `${docTitle}${preload}`)
+        .catch(() => undefined),
+    ),
+  );
   await document.fonts?.ready;
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(pageWidth * scale);
@@ -248,6 +274,7 @@ async function createPdfPages(locale: Locale, docTitle: string) {
     savePage,
     finish,
     formatDate,
+    formatDay,
   };
 }
 
@@ -276,6 +303,7 @@ export async function buildAttendancePdf(
     reports.length === 1
       ? `${labels.title} ${firstLabel}`
       : `${labels.title} ${firstLabel} – ${lastLabel}`,
+    JSON.stringify(labels),
   );
   let monthLabel = firstLabel;
   const startPage = (section: string) =>
@@ -450,9 +478,11 @@ export async function buildStudentAttendancePdf(
     savePage,
     finish,
     formatDate,
+    formatDay,
   } = await createPdfPages(
     locale,
     `${words.title} ${student.name} ${monthLabel}`,
+    JSON.stringify(labels),
   );
   const subtitle = student.group
     ? `${student.name} · ${words.group[student.group]} · ${monthLabel}`
@@ -508,11 +538,15 @@ export async function buildStudentAttendancePdf(
     if (label === words.leaveOn && dates.length === 0) continue;
     y += 6;
     text(label, margin, y, 12, { bold: true });
-    const lines = wrapName(
-      ctx,
-      dates.length > 0 ? dates.map(formatDate).join('、') : words.none,
-      contentWidth - labelWidth,
-    );
+    const lines =
+      dates.length > 0
+        ? wrapItems(
+            ctx,
+            dates.map(label === words.leaveOn ? formatDay : formatDate),
+            '、',
+            contentWidth - labelWidth,
+          )
+        : [words.none];
     lines.forEach((line, index) =>
       text(line, margin + labelWidth, y + index * 16, 11),
     );
@@ -580,13 +614,38 @@ function wrapName(
   const lines: string[] = [];
   let line = '';
   for (const part of name) {
-    if (line && ctx.measureText(line + part).width > maxWidth) {
+    // A comma or full stop never starts a line.
+    if (
+      line &&
+      !'、，。,.)）'.includes(part) &&
+      ctx.measureText(line + part).width > maxWidth
+    ) {
       lines.push(line.trimEnd());
       line = part.trimStart();
     } else {
       line += part;
     }
   }
+  lines.push(line);
+  return lines;
+}
+
+/** Wraps a list so each item (a date) stays whole on one line. */
+function wrapItems(
+  ctx: CanvasRenderingContext2D,
+  items: readonly string[],
+  separator: string,
+  maxWidth: number,
+) {
+  const lines: string[] = [];
+  let line = '';
+  items.forEach((item, index) => {
+    const part = index < items.length - 1 ? item + separator : item;
+    if (line && ctx.measureText(line + part).width > maxWidth) {
+      lines.push(line);
+      line = part;
+    } else line += part;
+  });
   lines.push(line);
   return lines;
 }
@@ -600,14 +659,21 @@ const yearCopy = {
       `${count} ${count === 1 ? 'student' : 'students'}`,
     period: (start: string, end: string) => `${start} – ${end}`,
     month: 'Month',
-    columns: ['Regular', 'Weekend', 'Holiday', 'Absent', 'Leave'],
+    columns: ['Expected', 'Regular', 'Weekend', 'Holiday', 'Absent', 'Leave'],
+    chart: 'Attendance chart',
+    chartAll: 'Attendance by student',
+    legend: (group: string) =>
+      `Bar length = expected ${group} days. Filled: attended · purple: leave · empty: absent.`,
+    groupDays: { regular: 'regular-class', weekend: 'weekend-class' },
+    barLabel: (present: number, expected: number) =>
+      `${present} / ${expected} days`,
     total: 'Total',
     absentOn: 'Absent on',
     leaveOn: 'On leave',
     none: 'None',
     left: 'No longer enrolled',
     group: { regular: 'Regular program', weekend: 'Weekend program' },
-    note: 'Days attended by type of day: regular days, weekend program days and holiday (closure or holiday program) days. Absences count saved school days on which the student was expected and did not check in. Made on this device; keep it private.',
+    note: 'Expected: saved school days on which the student was expected — regular days for the regular class, weekend program days for the weekend class, plus any day lists the student was on. Days attended by type of day: regular days, weekend program days and holiday (closure or holiday program) days. Absences count saved school days on which the student was expected and did not check in. Made on this device; keep it private.',
     empty: 'No students in this period.',
   },
   'zh-CN': {
@@ -617,19 +683,33 @@ const yearCopy = {
     students: (count: number) => `${count} 名学员`,
     period: (start: string, end: string) => `${start} 至 ${end}`,
     month: '月份',
-    columns: ['常规出勤', '周末班', '假期班', '缺席', '请假'],
+    columns: ['应出勤', '常规出勤', '周末班', '假期班', '缺席', '请假'],
+    chart: '出勤柱状图',
+    chartAll: '学员出勤柱状图',
+    legend: (group: string) =>
+      `柱长为${group}应出勤天数。实色：出勤 · 紫色：请假 · 空白：缺席。`,
+    groupDays: { regular: '常规班', weekend: '周末班' },
+    barLabel: (present: number, expected: number) =>
+      `出勤 ${present} / 应出勤 ${expected} 天`,
     total: '合计',
     absentOn: '缺席日期',
     leaveOn: '请假日期',
     none: '无',
     left: '已不在读',
     group: { regular: '常规班', weekend: '周末班' },
-    note: '出勤按日期类型统计：常规日、周末班日、假期日（闭园日或假期班）。缺席指已保存的园所日中，学员应到而未签到的日期。文件只在本设备生成，请妥善保管。',
+    note: '应出勤：已保存的园所日中学员应到的天数，常规班按常规日、周末班按周末班日，并包括学员被加入当日名单的日子。出勤按日期类型统计：常规日、周末班日、假期日（闭园日或假期班）。缺席指已保存的园所日中，学员应到而未签到的日期。文件只在本设备生成，请妥善保管。',
     empty: '这段时间没有学员。',
   },
 };
 
-const yearKeys = ['regular', 'weekend', 'holiday', 'absent', 'leave'] as const;
+const yearKeys = [
+  'expected',
+  'regular',
+  'weekend',
+  'holiday',
+  'absent',
+  'leave',
+] as const;
 
 /**
  * The export before a new term: a summary page, then one page per student
@@ -655,20 +735,98 @@ export async function buildPeriodPdf(
     savePage,
     finish,
     formatDate,
+    formatDay,
   } = await createPdfPages(
     locale,
     `${words.title} ${schoolName} ${startDate}–${endDate}`,
+    JSON.stringify(words) + students.map(({ name }) => name).join(''),
   );
   const subtitle = `${schoolName} · ${words.period(startDate, endDate)}`;
   const pageBottom = pageHeight - 53;
   const columns = [
     margin + 11,
-    margin + 170,
-    margin + 240,
-    margin + 310,
-    margin + 380,
+    margin + 160,
+    margin + 218,
+    margin + 276,
+    margin + 334,
+    margin + 392,
     margin + 450,
   ];
+  const monthName = (value: string) => {
+    const [year, month] = value.split('-');
+    return locale === 'zh-CN'
+      ? `${year}年${Number(month)}月`
+      : new Date(`${value}-01T00:00:00Z`).toLocaleDateString('en-US', {
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        });
+  };
+  /**
+   * Stacked bars: the track is as long as the expected days (scaled to the
+   * longest), filled with attended days, then leave; what stays empty is
+   * absence. Starts a new page when the rows run out.
+   */
+  async function bars(
+    title: string,
+    legend: string,
+    rows: {
+      label: string;
+      counts: StudentPeriodSummary['totals'];
+      group?: 'regular' | 'weekend';
+    }[],
+    pageTitle: string,
+  ) {
+    const rowHeight = 17;
+    const labelWidth = 120;
+    const countWidth = 128;
+    const trackWidth = contentWidth - labelWidth - countWidth - 8;
+    const longest = Math.max(1, ...rows.map(({ counts }) => counts.expected));
+    if (y + 60 > pageBottom) {
+      await savePage();
+      startPage(words.title, subtitle, pageTitle);
+      y = 190;
+    }
+    text(title, margin, y, 12, { bold: true });
+    y += 16;
+    ctx.font = `400 9.5px ${fontFamily}`;
+    for (const line of wrapName(ctx, legend, contentWidth)) {
+      text(line, margin, y, 9.5, { color: palette.muted });
+      y += 13;
+    }
+    y += 4;
+    for (const { label, counts, group } of rows) {
+      if (y + rowHeight > pageBottom) {
+        await savePage();
+        startPage(words.title, subtitle, pageTitle);
+        y = 190;
+      }
+      ctx.font = `400 10.5px ${fontFamily}`;
+      text(wrapName(ctx, label, labelWidth - 6)[0], margin, y + 6, 10.5);
+      const x = margin + labelWidth;
+      const unit = trackWidth / longest;
+      if (counts.expected > 0) {
+        fill(palette.dayTrack, x, y, counts.expected * unit, 11);
+        fill(palette.bar[group ?? 'regular'], x, y, counts.present * unit, 11);
+        fill(
+          palette.bar.leave,
+          x + counts.present * unit,
+          y,
+          counts.leave * unit,
+          11,
+        );
+      }
+      text(
+        words.barLabel(counts.present, counts.expected),
+        margin + contentWidth,
+        y + 6,
+        10,
+        { align: 'right', color: palette.muted },
+      );
+      y += rowHeight;
+    }
+    y += 10;
+  }
 
   // Summary page: every student's year totals.
   startPage(words.title, subtitle, words.cover);
@@ -703,6 +861,24 @@ export async function buildPeriodPdf(
       );
       y += 18;
     }
+    // Each class against its own expected days.
+    for (const group of ['regular', 'weekend'] as const) {
+      const members = students.filter(
+        (student) => (student.group ?? 'regular') === group,
+      );
+      if (members.length === 0) continue;
+      y += 16;
+      await bars(
+        `${words.chartAll} · ${words.group[group]}`,
+        words.legend(words.groupDays[group]),
+        members.map((student) => ({
+          label: student.name,
+          counts: student.totals,
+          group,
+        })),
+        words.cover,
+      );
+    }
   }
   await savePage();
 
@@ -720,19 +896,7 @@ export async function buildPeriodPdf(
     header(words.month);
     for (const [index, row] of student.months.entries()) {
       if (index % 2 === 1) fill(palette.stripe, margin, y, contentWidth, 18);
-      const [year, month] = row.month.split('-');
-      text(
-        locale === 'zh-CN'
-          ? `${year}年${Number(month)}月`
-          : new Date(`${row.month}-01T00:00:00Z`).toLocaleDateString('en-US', {
-              month: 'short',
-              year: 'numeric',
-              timeZone: 'UTC',
-            }),
-        columns[0],
-        y + 9,
-        11,
-      );
+      text(monthName(row.month), columns[0], y + 9, 11);
       yearKeys.forEach((key, column) =>
         text(String(row[key]), columns[column + 1], y + 9, 11, {
           color: row[key] === 0 ? palette.muted : palette.ink,
@@ -749,17 +913,26 @@ export async function buildPeriodPdf(
       }),
     );
     y += 30;
-    ctx.font = `400 10.5px ${fontFamily}`;
-    for (const [label, dates] of [
-      [words.absentOn, student.absentDates],
-      [words.leaveOn, student.leaveDates],
+    await bars(
+      words.chart,
+      words.legend(words.groupDays[student.group ?? 'regular']),
+      student.months.map((row) => ({
+        label: monthName(row.month),
+        counts: row,
+        group: student.group,
+      })),
+      `${detail} — ${words.chart}`,
+    );
+    for (const [label, dates, format] of [
+      [words.absentOn, student.absentDates, formatDate],
+      [words.leaveOn, student.leaveDates, formatDay],
     ] as const) {
+      ctx.font = `400 10.5px ${fontFamily}`;
       text(label, margin, y, 12, { bold: true });
-      const lines = wrapName(
-        ctx,
-        dates.length > 0 ? dates.map(formatDate).join('、') : words.none,
-        contentWidth - 100,
-      );
+      const lines =
+        dates.length > 0
+          ? wrapItems(ctx, dates.map(format), '、', contentWidth - 100)
+          : [words.none];
       for (const line of lines) {
         if (y + 15 > pageBottom) {
           await savePage();

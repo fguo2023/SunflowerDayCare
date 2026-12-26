@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
+import { SettingsHeading } from './SettingsHeading';
 import { useSchoolMinute } from '../attendance/useSchoolDay';
 import { validSchoolHours, type SchoolHours } from './openingTime';
 import {
@@ -407,17 +408,20 @@ export function ClosureDaysSettings({
             </label>
           </div>
         )}
-        <p className="pickup-status">
-          {editor.choice === 'closed'
-            ? t(
-                'Closed: students added to that day’s attendance list can still check in during the regular hours.',
-                '闭园：如在出勤名单中为当天添加了学员，仍按常规班时间签到。',
-              )
-            : t(
-                'Open: only the students added to that day’s attendance list are expected, during these hours. Regular and weekend hours follow later changes to those programs.',
-                '开园：当天按这个时间，只有加入当天出勤名单的学员算应到。选常规班或周末班时间时，以后更改该班型的时间也会跟着更新。',
-              )}
-        </p>
+        <details className="school-inline-help">
+          <summary>{t('How attendance works', '如何计算应到？')}</summary>{' '}
+          <p className="pickup-status">
+            {editor.choice === 'closed'
+              ? t(
+                  'Closed: students added to that day’s attendance list can still check in during the regular hours.',
+                  '闭园：如在出勤名单中为当天添加了学员，仍按常规班时间签到。',
+                )
+              : t(
+                  'Open: only the students added to that day’s attendance list are expected, during these hours. Regular and weekend hours follow later changes to those programs.',
+                  '开园：当天按这个时间，只有加入当天出勤名单的学员算应到。选常规班或周末班时间时，以后更改该班型的时间也会跟着更新。',
+                )}
+          </p>
+        </details>
         {status === 'hours-invalid' && (
           <p role="alert">
             {t(
@@ -508,29 +512,39 @@ export function ClosureDaysSettings({
       className="panel school-settings school-calendar"
       aria-labelledby="closure-days-heading"
     >
-      <h2 id="closure-days-heading">{t('Closure days', '假期（闭园日）')}</h2>
-      <p className="pickup-status">
-        {t(
-          `Choose the holidays of each year, up to ${formatDay(windowEnd, true)}. The regular program is closed on these days and parents get no closing reminder. To open on a holiday, choose Set opening: regular hours, weekend hours or custom hours. Students who come that day are added in the weekend / holiday attendance list below the attendance list; only they are expected.`,
-          `按年份选择假期，可设置到${formatDay(windowEnd, true)}。这些日子常规班不开园，家长也不会收到关园提醒。假期要开园时，点击「设置开园」，选择常规班时间、周末班时间或自定义时间。当天来的学员在出勤页下方的「周末班 / 假期班出勤名单」中添加，只有他们算应到。`,
+      <SettingsHeading
+        id="closure-days-heading"
+        title={t('Closure days', '假期（闭园日）')}
+      >
+        <p className="pickup-status">
+          {t(
+            `Choose the holidays of each year, up to ${formatDay(windowEnd, true)}. The regular program is closed on these days and parents get no closing reminder. To open on a holiday, choose Set opening: regular hours, weekend hours or custom hours. Students who come that day are added in the weekend / holiday attendance list below the attendance list; only they are expected.`,
+            `按年份选择假期，可设置到${formatDay(windowEnd, true)}。这些日子常规班不开园，家长也不会收到关园提醒。假期要开园时，点击「设置开园」，选择常规班时间、周末班时间或自定义时间。当天来的学员在出勤页下方的「周末班 / 假期班出勤名单」中添加，只有他们算应到。`,
+          )}
+        </p>
+        <p>
+          {t(
+            'For a single day, use the same date in both fields. Add the dates, then save the closure days.',
+            '只闭园一天时，开始和结束日期选同一天。添加后，点「保存闭园日」生效。',
+          )}
+        </p>
+        {historyStart < today && (
+          <p className="pickup-status">
+            {t(
+              `Past closure days since ${formatDay(historyStart, true)} are listed as Past and cannot be changed (within the term, not before the school started using the app or a finished clearing).`,
+              `自${formatDay(historyStart, true)}起已过的闭园日标为「已过」，只能查看，不能修改（只显示本周期内的，不早于园所开始使用的那天或已清除的日期）。`,
+            )}
+          </p>
         )}
-      </p>
-      {historyStart < today && (
-        <p className="pickup-status">
-          {t(
-            `Past closure days since ${formatDay(historyStart, true)} are listed as Past and cannot be changed (within the term, not before the school started using the app or a finished clearing).`,
-            `自${formatDay(historyStart, true)}起已过的闭园日标为「已过」，只能查看，不能修改（只显示本周期内的，不早于园所开始使用的那天或已清除的日期）。`,
-          )}
-        </p>
-      )}
-      {windowEnd <= today && (
-        <p className="pickup-status">
-          {t(
-            'To set holidays after today, first set the new term under New term.',
-            '要设置今天以后的假期，请先在「新学期开园」中重新设置开园日与结束日。',
-          )}
-        </p>
-      )}
+        {windowEnd <= today && (
+          <p className="pickup-status">
+            {t(
+              'To set holidays after today, first set the new term under New term.',
+              '要设置今天以后的假期，请先在「新学期开园」中重新设置开园日与结束日。',
+            )}
+          </p>
+        )}
+      </SettingsHeading>
       <div className="school-calendar-toolbar">
         <label className="family-field school-calendar-year">
           {t('Year', '年份')}
@@ -786,12 +800,15 @@ export function ClosureDaysSettings({
               </button>
             </div>
           </div>
-          <p className="pickup-status">
-            {t(
-              'The date repeats each year. Select it in the holiday list for each year you intend to close.',
-              '日期每年重复，在需要闭园的年份勾选该假日。',
-            )}
-          </p>
+          <details className="school-inline-help">
+            <summary>{t('Repeating holidays', '每年如何设置？')}</summary>{' '}
+            <p className="pickup-status">
+              {t(
+                'The date repeats each year. Select it in the holiday list for each year you intend to close.',
+                '日期每年重复，在需要闭园的年份勾选该假日。',
+              )}
+            </p>
+          </details>
           {status === 'holiday-duplicate' && (
             <p role="alert">
               {t(
@@ -822,11 +839,7 @@ export function ClosureDaysSettings({
       )}
       <div className="school-calendar-custom">
         <h3>{t('Other closure days', '其他闭园日')}</h3>
-        {custom.length === 0 ? (
-          <p className="pickup-status">
-            {t(`None in ${year}.`, `${year} 年暂无。`)}
-          </p>
-        ) : (
+        {custom.length > 0 && (
           <div className="school-calendar-presets school-calendar-ranges">
             {custom.map((range) => {
               const key = `range-${range.startDate}`;
@@ -838,14 +851,17 @@ export function ClosureDaysSettings({
                   key={range.startDate}
                   data-past={past || undefined}
                 >
-                  <span>
-                    {range.name}
-                    {past && (
-                      <span className="school-calendar-past">
-                        {t('Past', '已过')}
-                      </span>
-                    )}
-                  </span>
+                  <div className="school-range-title">
+                    <span className="school-range-name">
+                      {range.name}
+                      {past && (
+                        <span className="school-calendar-past">
+                          {t('Past', '已过')}
+                        </span>
+                      )}
+                    </span>
+                    {hoursChip(days)}
+                  </div>
                   <div className="school-calendar-range-dates">
                     <time dateTime={range.startDate}>
                       {formatDay(
@@ -865,7 +881,6 @@ export function ClosureDaysSettings({
                       </time>
                     )}
                   </div>
-                  {hoursChip(days)}
                   {!past && (
                     <div className="school-calendar-option-actions">
                       {hoursButton(key, days)}
@@ -907,11 +922,11 @@ export function ClosureDaysSettings({
           </div>
         )}
         <div
-          className="school-calendar-add"
+          className="school-calendar-add school-range-fields"
           hidden={year < thisYear && !editingRange}
         >
           <label className="family-field">
-            {t('From', '从')}
+            {t('From', '开始日期')}
             <input
               ref={rangeStartInput}
               type="date"
@@ -938,7 +953,7 @@ export function ClosureDaysSettings({
             />
           </label>
           <label className="family-field">
-            {t('To', '至')}
+            {t('To', '结束日期')}
             <input
               type="date"
               value={customEndDay}
@@ -1208,13 +1223,14 @@ export function ProgramSettings({
       className="panel school-settings school-programs"
       aria-labelledby="programs-heading"
     >
-      <h2 id="programs-heading">{t('Programs', '班型')}</h2>
-      <p className="pickup-status">
-        {t(
-          'Each day follows one program. The weekend program runs on the chosen weekdays through the term, from its opening day to its end day (set under New term). On those days its hours decide check-in, absence, the closing reminder and when the day can be saved. Teachers can check in from opening until closing; administrators and check-outs are not restricted. Holidays are set under Closure days below.',
-          '每天只按一个班型运行。周末班在整个周期（「新学期开园」中设置的开园日至结束日）的指定星期几运行，这些日子的签到时间、缺席判断、关园提醒和保存时间都按周末班的时间。教师只能在开园后至关园前签到；管理员和签退不受限制。假期请在下方「假期（闭园日）」中设置。',
-        )}
-      </p>
+      <SettingsHeading id="programs-heading" title={t('Programs', '班型')}>
+        <p className="pickup-status">
+          {t(
+            'Each day follows one program. The weekend program runs on the chosen weekdays through the term, from its opening day to its end day (set under New term). On those days its hours decide check-in, absence, the closing reminder and when the day can be saved. Teachers can check in from opening until closing; administrators and check-outs are not restricted. Holidays are set under Closure days below.',
+            '每天只按一个班型运行。周末班在整个周期（「新学期开园」中设置的开园日至结束日）的指定星期几运行，这些日子的签到时间、缺席判断、关园提醒和保存时间都按周末班的时间。教师只能在开园后至关园前签到；管理员和签退不受限制。假期请在下方「假期（闭园日）」中设置。',
+          )}
+        </p>
+      </SettingsHeading>
       <ul className="school-program-list">
         <li className="school-program" data-kind="regular">
           <div>

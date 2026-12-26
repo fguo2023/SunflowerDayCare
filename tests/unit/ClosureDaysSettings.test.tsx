@@ -142,3 +142,21 @@ test('closure days end 14 months after the opening day', () => {
   expect(late).toContain('请先在「新学期开园」中重新设置开园日与结束日');
   expect(late).not.toContain('<option value="2027">');
 });
+
+test('other closure days keep date fields and actions available with help closed', () => {
+  const markup = holidayList('2026-12-24T10:00:00-08:00', '07:30', {
+    closures: {
+      '2026-12-28': '合成培训',
+      '2026-12-29': '合成培训',
+    },
+    holidayPrograms: {},
+  });
+  expect(markup).toContain('aria-controls="closure-days-heading-help"');
+  expect(markup).toMatch(/id="closure-days-heading-help" hidden=""/);
+  const custom = markup.split('其他闭园日').at(-1)!;
+  expect(custom).toContain('合成培训');
+  expect(custom).toContain('2026-12-29');
+  expect(custom).toContain('开始日期');
+  expect(custom).toContain('结束日期');
+  expect(custom).toContain('添加闭园日');
+});
