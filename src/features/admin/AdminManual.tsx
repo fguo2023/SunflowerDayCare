@@ -264,8 +264,8 @@ const adminSections: readonly Section[] = [
         '新增学员或更改报读班型时，在「常规班」「周末班」中选择一项，每名学员只有一种班型。常规班学员偶尔上周末班时，把该学员加入当天名单即可。假期班使用按日名单。「学员列表」中的「班型」（括号内为当前学员人数）可选常规班（默认）或周末班学员，旁边是当前、停用、毕业学员筛选。',
       ],
       [
-        'On the administrator attendance page, open Weekend / holiday attendance list. Pick an eligible date in the calendar (today or up to two months ahead), choose Add students, tick the expected students from all current students, and save. Edit list opens the saved selection so you can add or remove students and save again. On that date the attendance page and display use the saved expected list and retain actual attendance records. Students can join regardless of enrollment. The list sits below the attendance list. In its calendar weekend program days are shown in blue only; weekday closure days (holidays) and holiday program days take the holiday colour and say Holiday, while those on a Saturday or Sunday are shown as weekend. Dates before today cannot be chosen but keep their colour. A closure day can be chosen too: add the students who still come from all regular and weekend students (All regular students / All weekend students); only they show that day, during that day’s opening hours (set under Closure days; the regular hours if not set), and teachers can check in only them. With nobody added the day stays closed. On a weekend program day without a saved list, all weekend program students are expected. Choosing the day ticks them already: untick any who will not come, tick regular students who will join, and save. Once saved, the list decides. If you untick everyone and save, the day returns to the default of all weekend students. You can also record leave for a weekend student.',
-        '「周末班 / 假期班出勤名单」位于出勤列表下方。日历中周末班日期只用蓝色标出；工作日的闭园日（节假日）和假期班日期用假期颜色并标「假期」，落在周六日的按周末显示。今天以前的日期不能选择，但仍显示颜色。闭园日也可以选：从常规班、周末班全部学员中添加仍要来的学员（有「全选常规班学员」「全选周末班学员」），当天只显示添加的学员，按当天开园时间出勤（在「假期（闭园日）」中设置，未设置时按常规班时间），教师也只能为他们签到；不添加则与以前一样闭园。周末班日期未保存名单时，所有周末班学员默认出勤；选中该日时这些学员已勾选，可取消不来的周末班学员、勾选要来的常规班学员后保存，保存后以名单为准。全部取消并保存则恢复为默认的全部周末班学员。周末班学员不来也可登记请假。管理员在出勤页打开「周末班 / 假期班出勤名单」，在日历选择日期（当天或提前两个月内），点击「添加出勤学员」，从全部当前学员勾选应出勤者，再点击「保存名单」。已保存名单可点击「更改名单」调整勾选并重新保存。当天出勤页与显示屏使用保存的应出勤名单，并保留实际出勤记录。任何当前学员均可加入，不限报读班型。',
+        'On the administrator attendance page, open Weekend / holiday attendance list. Pick an eligible date in the calendar (today or up to two months ahead), choose Add students, tick the expected students from all current students, and save. Edit list opens the saved selection so you can add or remove students and save again. On that date the attendance page and display use the saved expected list and retain actual attendance records. Students can join regardless of enrollment. The list sits below the attendance list. In its calendar weekend program days are shown in blue only; weekday closure days (holidays) and holiday program days take the holiday colour and say Holiday, while those on a Saturday or Sunday are shown as weekend. Dates before today cannot be chosen but keep their colour. A closure day can be chosen too: add the students who still come from all regular and weekend students (All regular students / All weekend students); only they show that day, during that day’s opening hours (set under Closure days; the regular hours if not set), and teachers can check in only them. With nobody added the day stays closed. On a weekend program day without a saved list, all weekend program students are expected. Choosing the day ticks them already: untick any who will not come, tick regular students who will join, and save. Once saved, the list decides. A weekend student added later (or moved to the weekend program) is added to the weekend lists already saved from today on, so they are expected there too; holiday program and closure lists are not changed. If you untick everyone and save, the day returns to the default of all weekend students. You can also record leave for a weekend student.',
+        '「周末班 / 假期班出勤名单」位于出勤列表下方。日历中周末班日期只用蓝色标出；工作日的闭园日（节假日）和假期班日期用假期颜色并标「假期」，落在周六日的按周末显示。今天以前的日期不能选择，但仍显示颜色。闭园日也可以选：从常规班、周末班全部学员中添加仍要来的学员（有「全选常规班学员」「全选周末班学员」），当天只显示添加的学员，按当天开园时间出勤（在「假期（闭园日）」中设置，未设置时按常规班时间），教师也只能为他们签到；不添加则与以前一样闭园。周末班日期未保存名单时，所有周末班学员默认出勤；选中该日时这些学员已勾选，可取消不来的周末班学员、勾选要来的常规班学员后保存，保存后以名单为准。之后新增的周末班学员（或改为周末班的学员）会自动加入今天及以后已保存的周末班名单；假期班和闭园日名单不会自动更改。全部取消并保存则恢复为默认的全部周末班学员。周末班学员不来也可登记请假。管理员在出勤页打开「周末班 / 假期班出勤名单」，在日历选择日期（当天或提前两个月内），点击「添加出勤学员」，从全部当前学员勾选应出勤者，再点击「保存名单」。已保存名单可点击「更改名单」调整勾选并重新保存。当天出勤页与显示屏使用保存的应出勤名单，并保留实际出勤记录。任何当前学员均可加入，不限报读班型。',
       ],
       [
         'Use Leave if enrollment continues and the student can return without reactivation: choose the first and last day of leave. There is no length limit and no reminder for long leave. Only an administrator can deactivate a student.',
@@ -324,12 +324,12 @@ const adminSections: readonly Section[] = [
     title: ['Parents', '家长关联'],
     points: [
       [
-        'Pending parents: check the caregiver against school records and match the application number shown on their page before linking a child.',
-        '待关联家长：按园方登记资料核验身份，核对家长页面显示的申请编号后，再关联孩子。',
+        'Pending parents: check the caregiver against school records and match the application number shown on their page before linking a child. Before linking you can add or correct their phone, contact email and stated relationship (Edit or Add beside each); the relationship then fills in the link form.',
+        '待关联家长：按园方登记资料核验身份，核对家长页面显示的申请编号后，再关联孩子。关联前可点各项旁的「修改」或「补填」，更正联系电话、联系邮箱和与孩子的关系；改后的关系会作为关联时的默认值。',
       ],
       [
-        'Linked parents: review which children each parent can see and update phone numbers.',
-        '已关联家长：查看每位家长可见的孩子，更新联系电话。',
+        'Linked parents: choose Manage to review which children each parent can see, and to update their phone, contact email and relationship to each child.',
+        '已关联家长：点「管理」查看每位家长可见的孩子，修改联系电话、联系邮箱和与每个孩子的关系。',
       ],
       [
         'Relationship to the child: parents choose it when registering (mother, father, grandparents or Other with a short note). Confirm or change it when linking each child; later, open the parent and use Edit beside Relationship. Older links read Parent until you set it. When that account taps I’m here, teachers and the admin pickup queue show the relationship and the parent’s name; the classroom display shows the relationship only. It is never proof of a handoff: verify the adult in person.',
@@ -350,8 +350,8 @@ const adminSections: readonly Section[] = [
     ],
     points: [
       [
-        'Admin: verify each parent in person before linking a child. Under Linked parents you can add or correct a parent’s phone, contact email and relationship to each child. You cannot see or change a parent’s login email or password. A parent who wants a different login email registers a new account; verify them, link their children to it and unlink the old one. The children’s names and relationship a parent writes are hints only.',
-        '管理员端：关联孩子前须当面核验家长身份。在「已关联家长」中可补填或修改家长的联系电话、联系邮箱和关联学生关系。管理员看不到也不能修改家长的登录邮箱和密码。家长要更换登录邮箱时，请其重新注册新账号，管理员核验后把孩子关联到新账号，再解除旧账号的关联。家长填写的孩子姓名和关系只是核对线索。',
+        'Admin: verify each parent in person before linking a child. Under Pending parents and Linked parents you can add or correct a parent’s phone, contact email and relationship (to the child they named while waiting, to each linked child afterwards). You cannot see or change a parent’s login email or password. A parent who wants a different login email registers a new account; verify them, link their children to it and unlink the old one. The children’s names and relationship a parent writes are hints only.',
+        '管理员端：关联孩子前须当面核验家长身份。在「待关联家长」和「已关联家长」中都可补填或修改家长的联系电话、联系邮箱和关系（待关联时改家长填写的关系，关联后改与每个孩子的关系）。管理员看不到也不能修改家长的登录邮箱和密码。家长要更换登录邮箱时，请其重新注册新账号，管理员核验后把孩子关联到新账号，再解除旧账号的关联。家长填写的孩子姓名和关系只是核对线索。',
       ],
       [
         'Parents: registering needs a name, a login email and a password (at least 6 characters), all required, and a relationship to the child. The login email is used to sign in and to reset a forgotten password. Contact email, phone and children’s names are optional. Under Profile, parents edit their name, phone and contact email (both optional); the panel closes after saving. Change password needs the current password. Forgot password? on the sign-in page sends a reset link to the login email.',
@@ -472,8 +472,8 @@ const adminSections: readonly Section[] = [
         '学员应到日不对：检查班型（「学生名册」→「更改班型」）、当天的周末班 / 假期班出勤名单、假期（闭园日）以及停用记录。这些设置从现在起生效，已过的闭园日不能修改。',
       ],
       [
-        'Names, relationships and contacts: edit a student’s name under Student roster; a parent’s phone, contact email and relationship under Linked parents; teachers change their own names. A teacher note is edited under Teachers → Manage.',
-        '姓名、关系和联系方式：学员姓名在「学生名册」修改；家长电话、联系邮箱和关联学生关系在「已关联家长」修改；教师姓名由教师本人修改，教师备注在「教师名单」→「管理」中修改。',
+        'Names, relationships and contacts: edit a student’s name under Student roster; a parent’s phone, contact email and relationship under Pending parents or Linked parents; teachers change their own names. A teacher note is edited under Teachers → Manage.',
+        '姓名、关系和联系方式：学员姓名在「学生名册」修改；家长电话、联系邮箱和关系在「待关联家长」或「已关联家长」修改；教师姓名由教师本人修改，教师备注在「教师名单」→「管理」中修改。',
       ],
       [
         'Records were cleared too early or by mistake: if the term archive file was downloaded before deleting, open it under Reports → Export and clear term data → Earlier terms and choose Restore the records. Without the file they cannot be recovered.',

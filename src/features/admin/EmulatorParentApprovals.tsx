@@ -62,6 +62,7 @@ import { StudentPicker } from './StudentPicker';
 import {
   defaultEnrollment,
   enrollmentOf,
+  addToSavedWeekendLists,
   setStudentEnrollment,
   type StudentEnrollment,
 } from '../attendance/studentPrograms';
@@ -942,7 +943,13 @@ function StudentRoster({
     null,
   );
   const [status, setStatus] = useState<
-    'saving' | 'empty-name' | 'no-program' | 'failed' | 'saved' | 'renamed'
+    | 'saving'
+    | 'empty-name'
+    | 'no-program'
+    | 'failed'
+    | 'saved'
+    | 'saved-list-failed'
+    | 'renamed'
   >();
   const [studentView, setStudentView] = useState<StudentView>('current');
   const [confirming, setConfirming] = useState<{
@@ -1285,9 +1292,23 @@ function StudentRoster({
                 key={student.id}
                 student={student}
                 current={enrollment(student)}
-                onSave={(next) =>
-                  setStudentEnrollment(school, reviewerUid, student.id, next)
-                }
+                onSave={async (next) => {
+                  const wasWeekend = enrollment(student).weekend;
+                  await setStudentEnrollment(
+                    school,
+                    reviewerUid,
+                    student.id,
+                    next,
+                  );
+                  // Saving again retries the lists; the program is kept.
+                  if (next.weekend && !wasWeekend)
+                    await addToSavedWeekendLists(
+                      school,
+                      reviewerUid,
+                      student.id,
+                      today,
+                    );
+                }}
                 onClose={() => chooseAction('', '')}
               />
             );
@@ -1510,18 +1531,32 @@ function StudentRoster({
                   setActionStudentId('');
                   setStatus('renamed');
                 } else {
-                  await createStudent(
+                  const chosen = newEnrollment ?? defaultEnrollment;
+                  const created = await createStudent(
                     school,
                     reviewerUid,
                     displayName,
                     preferredName,
                     String(fields.get('enrolledOn') ?? ''),
-                    newEnrollment ?? defaultEnrollment,
+                    chosen,
                   );
+                  // Weekend lists already saved for today on would leave
+                  // the new student out (owner, 2026-12-26).
+                  let listed = true;
+                  if (chosen.weekend)
+                    listed = await addToSavedWeekendLists(
+                      school,
+                      reviewerUid,
+                      created.id,
+                      today,
+                    ).then(
+                      () => true,
+                      () => false,
+                    );
                   // Saved: the form closes; the message stays below.
                   setEditor(null);
                   setNewEnrollment(undefined);
-                  setStatus('saved');
+                  setStatus(listed ? 'saved' : 'saved-list-failed');
                 }
               } catch {
                 setStatus('failed');
@@ -1633,6 +1668,14 @@ function StudentRoster({
         {status === 'saved' && (
           <p role="status">
             {t('Student added to the roster.', '学生已加入名册。')}
+          </p>
+        )}
+        {status === 'saved-list-failed' && (
+          <p role="alert">
+            {t(
+              'Student added to the roster, but not to the weekend lists already saved. Add them under Weekend / holiday attendance list on the Attendance page.',
+              '学生已加入名册，但未能加入已保存的周末班名单。请在「出勤」页的「周末班 / 假期班出勤名单」中添加。',
+            )}
           </p>
         )}
         {status === 'renamed' && (

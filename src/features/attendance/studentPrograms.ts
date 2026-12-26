@@ -1,6 +1,8 @@
 import {
   collection,
   doc,
+  getDocFromServer,
+  getDocsFromServer,
   onSnapshot,
   query,
   runTransaction,
@@ -9,6 +11,11 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { writeManagementActivity } from '../admin/managementActivity';
+import {
+  holidayDays,
+  parseSchoolCalendar,
+  programKind,
+} from '../admin/schoolCalendar';
 
 /** The programs a student enrolled in. Holiday programs need no enrollment. */
 export type StudentEnrollment = { regular: boolean; weekend: boolean };
@@ -287,4 +294,52 @@ export async function saveProgramDayRoster(
     confirmed += group.length;
   }
   return confirmed;
+}
+
+/**
+ * A weekend student added (or moved to the weekend program) after a weekend
+ * day's list was saved would be left out, since a saved list decides who is
+ * expected (owner, 2026-12-26). Adds them to the saved weekend lists from
+ * today to the edge of the editable window. Holiday program and closure
+ * lists stay as staff saved them. Returns the days added.
+ */
+export async function addToSavedWeekendLists(
+  school: DocumentReference,
+  actorUid: string,
+  studentId: string,
+  today: string,
+) {
+  const opening = await getDocFromServer(doc(school, 'settings', 'opening'));
+  const calendar = parseSchoolCalendar(opening.data());
+  const programDays = holidayDays(calendar.holidayPrograms);
+  const listed = await getDocsFromServer(
+    query(collection(school, 'programEnrollments'), where('day', '>=', today)),
+  );
+  const savedDays = new Set<string>();
+  const alreadyOn = new Set<string>();
+  for (const entry of listed.docs) {
+    const { day, studentId: listedId } = entry.data();
+    if (typeof day !== 'string') continue;
+    savedDays.add(day);
+    if (listedId === studentId) alreadyOn.add(day);
+  }
+  const end = programWindowEnd(today);
+  const days = [...savedDays]
+    .filter((day) => {
+      const program = calendar.holidayPrograms[programDays[day] ?? ''];
+      return (
+        day <= end &&
+        !alreadyOn.has(day) &&
+        !(day in calendar.closures) &&
+        program !== undefined &&
+        programKind(program) === 'weekend'
+      );
+    })
+    .sort();
+  await addDayListEntries(
+    school,
+    actorUid,
+    days.map((day) => ({ day, studentId })),
+  );
+  return days;
 }
