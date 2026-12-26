@@ -82,3 +82,11 @@
 - 清理任务按 `expiresAt` 查询 `messages` 集合组。
 
 提交所需索引，并测试实际查询与安全规则是否兼容。无需查询消息正文时，避免为其建立索引。不存储儿童出生日期、住址、照片或医疗数据。
+
+## 家长与孩子关系（2026-12-25，所有者批准）
+
+- `parentApplications/{uid}` 新增选填 `relationship`、`relationshipNote`：家长注册时填写。取值为 `mother`、`father`、`paternal-grandmother`、`paternal-grandfather`、`maternal-grandmother`、`maternal-grandfather`、`other`；仅 `other` 带 `relationshipNote`（含中文时 1–6 个字，否则 1–20 个字符），其余为空字符串。旧申请没有这两个字段。
+- `guardians/{studentId}/grants/{uid}` 的 `relationship` 不再固定为 `guardian`，可取上述值，另加 `relationshipNote`。管理员关联孩子时确认或修改，之后可单独修改。旧关联保留 `guardian`，显示为「家长」。家长本人可读自己的授权，管理员可读全部。
+- `pickupRequests/{requestId}` 新增 `guardianName`、`relationship`、`relationshipNote`：家长点「我到了」时从本人成员记录和授权复制，规则逐项核对。只有本人、教师和管理员能读。
+- `activePickups/{studentId}`（显示屏可读）新增 `relationship`、`relationshipNote`，不含家长姓名。
+- 保留期限与所在文档相同，不另设保留政策。

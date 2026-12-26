@@ -336,8 +336,8 @@ function ParentPickupCard({
       {pausedForLeave && (
         <p className="leave-pickup-notice" role="status">
           {t(
-            `${child.name} is on leave today. To pick up ${child.name}, ask a teacher to cancel the leave or record an early return.`,
-            `${child.name}今天已请假。如需接送孩子，请告知老师取消请假，或登记孩子提前返园。`,
+            `${child.name} is on leave today. To pick up ${child.name}, ask an administrator to cancel the leave or record an early return.`,
+            `${child.name}今天已请假。如需接送孩子，请联系管理员取消请假，或登记孩子提前返园。`,
           )}
         </p>
       )}
@@ -568,34 +568,93 @@ export function ParentView({
           )}
         </section>
       )}
-      {pickupLocation.address && !allChildrenPickedUp && (
-        <details className="pickup-note pickup-map-details">
-          <summary>
-            <h2>{t('Route and location information', '路线与定位说明')}</h2>
-          </summary>
-          <p>
-            {t(
-              'Open Google Maps to check the route. Google Maps may ask to use your current location. Return here to choose and confirm your countdown.',
-              '打开 Google Maps 查看路线，地图可能会请求使用您的当前位置。查看后返回这里选择并确认倒计时。',
-            )}
-          </p>
-        </details>
-      )}
-      <details className="pickup-note">
-        <summary>
-          <h2>{t('At the pickup door', '到园接领')}</h2>
-        </summary>
-        {pickupLocation.address && (
-          <address className="school-address">{pickupLocation.address}</address>
-        )}
-        <p>
-          {t(
-            'Staff verify the pickup person’s identity in person before releasing a child.',
-            '工作人员会当面核验接领人的身份，再交接孩子。',
-          )}
-        </p>
-      </details>
+      {/* Route help and pickup-door notes as tabs (owner, 2026-12-25):
+          closed until tapped, so the phone screen stays short. */}
+      <ParentInfoTabs
+        tabs={[
+          ...(pickupLocation.address && !allChildrenPickedUp
+            ? [
+                {
+                  id: 'route',
+                  label: t('Route and location information', '路线与定位说明'),
+                  content: (
+                    <p>
+                      {t(
+                        'Open Google Maps to check the route. Google Maps may ask to use your current location. Return here to choose and confirm your countdown.',
+                        '打开 Google Maps 查看路线，地图可能会请求使用您的当前位置。查看后返回这里选择并确认倒计时。',
+                      )}
+                    </p>
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: 'door',
+            label: t('At the pickup door', '到园接领'),
+            content: (
+              <>
+                {pickupLocation.address && (
+                  <address className="school-address">
+                    {pickupLocation.address}
+                  </address>
+                )}
+                <p>
+                  {t(
+                    'Staff verify the pickup person’s identity in person before releasing a child.',
+                    '工作人员会当面核验接领人的身份，再交接孩子。',
+                  )}
+                </p>
+              </>
+            ),
+          },
+        ]}
+      />
     </>
+  );
+}
+
+/**
+ * A row of tabs; each opens its note below, and tapping it again closes it.
+ * None is open at first.
+ */
+function ParentInfoTabs({
+  tabs,
+}: {
+  tabs: readonly { id: string; label: string; content: ReactNode }[];
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const [open, setOpen] = useState<string>();
+  return (
+    <section
+      className="panel family-panel parent-info-tabs"
+      aria-label={t('Pickup notes', '接领说明')}
+    >
+      <div className="parent-info-tab-list">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className="secondary-button parent-info-tab"
+            aria-expanded={open === tab.id}
+            aria-controls={`${id}-${tab.id}`}
+            onClick={() => setOpen(open === tab.id ? undefined : tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {tabs.map((tab) => (
+        <div
+          key={tab.id}
+          id={`${id}-${tab.id}`}
+          className="parent-info-tab-panel"
+          hidden={open !== tab.id}
+        >
+          {tab.content}
+        </div>
+      ))}
+    </section>
   );
 }
 

@@ -1,8 +1,11 @@
+import { useEffect, useId, useRef } from 'react';
 import { useLocale } from '../../app/locale';
 import {
   guardianRelationships,
+  maxChineseRelationshipNoteLength,
   maxRelationshipNoteLength,
   relationshipLabels,
+  relationshipNoteFits,
   type GuardianRelationship,
   type RelationshipChoice,
 } from './guardianRelationship';
@@ -21,6 +24,19 @@ export function RelationshipFields({
 }) {
   const { t, localize } = useLocale();
   const current = value?.relationship;
+  const hintId = useId();
+  const note = value?.relationshipNote ?? '';
+  const tooLong = current === 'other' && !relationshipNoteFits(note);
+  const noteInput = useRef<HTMLInputElement>(null);
+  const limitText = t(
+    `Up to ${maxChineseRelationshipNoteLength} Chinese characters or ${maxRelationshipNoteLength} English letters, for example "Christopher's uncle".`,
+    `中文最多 ${maxChineseRelationshipNoteLength} 个字（例如「欧阳娜娜姑姑」），英文最多 ${maxRelationshipNoteLength} 个字母（例如 Christopher's uncle）。`,
+  );
+  // Text is not cut while typing, so Chinese input methods keep working;
+  // an over-long note blocks the form instead.
+  useEffect(() => {
+    noteInput.current?.setCustomValidity(tooLong ? limitText : '');
+  }, [tooLong, limitText]);
   return (
     <>
       <label className="family-field">
@@ -54,7 +70,10 @@ export function RelationshipFields({
             name="relationshipNote"
             required
             maxLength={maxRelationshipNoteLength}
-            value={value?.relationshipNote ?? ''}
+            ref={noteInput}
+            aria-describedby={hintId}
+            aria-invalid={tooLong || undefined}
+            value={note}
             disabled={disabled}
             onChange={(event) =>
               onChange({
@@ -63,6 +82,13 @@ export function RelationshipFields({
               })
             }
           />
+          <small
+            id={hintId}
+            className="relationship-note-hint"
+            data-invalid={tooLong || undefined}
+          >
+            {limitText}
+          </small>
         </label>
       )}
     </>

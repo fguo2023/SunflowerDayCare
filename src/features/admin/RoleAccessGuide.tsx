@@ -49,8 +49,8 @@ const guides = [
         '使用园方分配的教师登录名和密码登录。如需账号，可申请教师账号并联系管理员审批。',
       ],
       [
-        'Open Attendance to check children in when they arrive. Confirm the correct child before saving.',
-        '打开「出勤」，为实际到园的孩子签到，保存前确认学生姓名。',
+        'In Attendance, select All then Clock in remaining students. Verify every child listed is present before confirming. Open Leave and tap a name for today’s leave details. Ask an administrator to make changes.',
+        '打开「出勤」→「全部」，点「签到剩余学员」，逐一核对名单，确认都已到园后再签到。在「请假」页点学员姓名，查看今日请假详情。如需更改，请联系管理员。',
       ],
       [
         'Open Pickup to view estimated arrival times and arrivals. Prepare the child for pickup when appropriate.',

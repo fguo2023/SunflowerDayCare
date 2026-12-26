@@ -4,6 +4,7 @@ import {
   relationshipComplete,
   relationshipFields,
   relationshipLabel,
+  relationshipNoteFits,
 } from '../../src/features/pickup/guardianRelationship';
 
 const zh = (text: readonly [string, string]) => text[1];
@@ -44,7 +45,7 @@ test('labels use the note for other and the fixed name otherwise', () => {
   ).toBe('家长');
 });
 
-test('only other keeps a note, trimmed to 20 characters', () => {
+test('only other keeps a note, cut to its limit', () => {
   expect(
     relationshipFields({ relationship: 'father', relationshipNote: 'x' }),
   ).toEqual({
@@ -63,4 +64,25 @@ test('only other keeps a note, trimmed to 20 characters', () => {
   expect(
     relationshipComplete({ relationship: 'mother', relationshipNote: '' }),
   ).toBe(true);
+});
+
+test('a Chinese note fits 6 characters; an English one fits 20', () => {
+  expect(relationshipNoteFits('欧阳娜娜姑姑')).toBe(true);
+  expect(relationshipNoteFits('欧阳娜娜的姑姑')).toBe(false);
+  expect(relationshipNoteFits(" Christopher's uncle ")).toBe(true);
+  expect(relationshipNoteFits('a'.repeat(21))).toBe(false);
+  // Any Chinese character applies the shorter limit.
+  expect(relationshipNoteFits('Amy 姑姑 aunt')).toBe(false);
+  expect(
+    relationshipFields({
+      relationship: 'other',
+      relationshipNote: '欧阳娜娜的姑姑',
+    }).relationshipNote,
+  ).toBe('欧阳娜娜的姑');
+  expect(
+    relationshipComplete({
+      relationship: 'other',
+      relationshipNote: '欧阳娜娜的姑姑',
+    }),
+  ).toBe(false);
 });

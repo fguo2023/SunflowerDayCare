@@ -15,6 +15,7 @@ import {
 } from '../pickup/arrivalChime';
 import {
   useArrivalSpeech,
+  type ArrivalAnnouncement,
   type ArrivalSpeechStatus,
 } from '../pickup/arrivalSpeech';
 import {
@@ -129,7 +130,7 @@ function DayDisplayRoster({
   playChime: () => void;
   speechStatus: ArrivalSpeechStatus;
   onToggleSpeech: () => void;
-  announceArrivals: (labels: readonly string[]) => void;
+  announceArrivals: (arrivals: readonly ArrivalAnnouncement[]) => void;
   stopSpeech: () => void;
 }) {
   const { t, displayTheme } = useLocale();
@@ -230,7 +231,7 @@ function DayDisplayRoster({
               announceArrivals(
                 active
                   .filter(({ requestId }) => fresh.has(requestId))
-                  .map(({ label }) => label),
+                  .map(({ label, relationship }) => ({ label, relationship })),
               );
             }
           },

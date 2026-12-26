@@ -535,12 +535,16 @@ test('parent directions prefer the map-checked pin and fall back to the saved ad
       </LocaleProvider>,
     );
     expect(markup).toContain('Check travel time in Google Maps');
-    expect(markup).toContain(
-      '</a></section><details class="pickup-note pickup-map-details"><summary><h2>Route and location information</h2></summary>',
+    // Route help and pickup-door notes are tabs, both closed at first.
+    expect(markup).toMatch(
+      /<button type="button" class="secondary-button parent-info-tab" aria-expanded="false" aria-controls="[^"]+">Route and location information<\/button>/,
     );
-    expect(markup).toContain(
-      '<details class="pickup-note"><summary><h2>At the pickup door</h2></summary>',
+    expect(markup).toMatch(
+      /<button type="button" class="secondary-button parent-info-tab" aria-expanded="false" aria-controls="[^"]+">At the pickup door<\/button>/,
     );
+    expect(
+      markup.match(/class="parent-info-tab-panel" hidden=""/g),
+    ).toHaveLength(2);
     expect(markup).toContain(
       'Staff verify the pickup person’s identity in person',
     );
@@ -650,6 +654,21 @@ test.each([
   expect(chineseMarkup).toMatch(new RegExp(`<h1[^>]*>${chinese}</h1>`));
   expect(chineseMarkup).toContain('lang="en" aria-label="Switch to English"');
 });
+
+test.each(['/teacher', '/parent'])(
+  '%s pairs the clock with the brand and reserves the toolbar for the three settings',
+  (path) => {
+    const header = renderRoute(path)
+      .split('<header class="site-header">')[1]
+      .split('</header>')[0];
+    const [brand, tools] = header.split('<div class="header-tools">');
+    expect(brand).toContain('class="header-brand-row"');
+    expect(brand).toMatch(/Sunflower Connect[\s\S]*class="device-clock"/);
+    expect(tools).not.toContain('class="device-clock"');
+    expect(tools.match(/<button /g)).toHaveLength(3);
+    expect(tools).toContain('font-size-toggle');
+  },
+);
 
 test('localizes the parent profile, TV roster and school settings', () => {
   expect(renderRoute('/parent', 'zh-CN')).not.toContain('添加孩子');

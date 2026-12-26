@@ -100,6 +100,18 @@ export function onLeaveDay(leave: LeaveRange, day: string) {
   return leave.startDate <= day && day <= leave.endDate;
 }
 
+/** Show each student once. For overlapping leave, show the last day away. */
+export function leavesForDay(leaves: readonly StudentLeave[], day: string) {
+  const byStudent = new Map<string, StudentLeave>();
+  for (const leave of leaves) {
+    if (!onLeaveDay(leave, day)) continue;
+    const existing = byStudent.get(leave.studentId);
+    if (!existing || leave.endDate > existing.endDate)
+      byStudent.set(leave.studentId, leave);
+  }
+  return byStudent;
+}
+
 /** The ids of students on leave on the given day. */
 export function studentsOnLeave(leaves: readonly LeaveRange[], day: string) {
   return new Set(

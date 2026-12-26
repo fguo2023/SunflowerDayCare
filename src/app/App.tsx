@@ -113,7 +113,8 @@ function DemoApp({
   const isParent = page === 'parent' || page === 'login' || page === 'profile';
   // Parents and teachers choose their own text size (owner, 2026-12-25).
   const [fontSize, selectFontSize] = useFontSize();
-  const sizedText = (isTeacher || isParent) && fontSize !== 'normal';
+  const showFontSize = isTeacher || isParent;
+  const sizedText = showFontSize && fontSize !== 'normal';
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
   const { version: resetVersion, resetToday } = useDemoDayReset(
@@ -718,21 +719,25 @@ function DemoApp({
       {!isDisplay && (
         <header className="site-header">
           <div className="site-header-inner">
-            <span className="brand">
-              <img
-                className="brand-mark"
-                src={`${import.meta.env.BASE_URL}icons/sunflower-64.png`}
-                alt=""
-                width={38}
-                height={38}
-              />
-              Sunflower Connect
-            </span>
+            {/* When there are three controls, keep the clock beside the brand. */}
+            <div className="header-brand-row">
+              <span className="brand">
+                <img
+                  className="brand-mark"
+                  src={`${import.meta.env.BASE_URL}icons/sunflower-64.png`}
+                  alt=""
+                  width={38}
+                  height={38}
+                />
+                Sunflower Connect
+              </span>
+              {showFontSize && <DeviceClock />}
+            </div>
             <div className="header-tools">
-              <DeviceClock />
+              {!showFontSize && <DeviceClock />}
               <ClockFormatToggle />
               <LanguageToggle />
-              {(isTeacher || isParent) && (
+              {showFontSize && (
                 <FontSizeToggle fontSize={fontSize} onChange={selectFontSize} />
               )}
             </div>

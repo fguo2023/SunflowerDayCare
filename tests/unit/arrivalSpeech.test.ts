@@ -31,12 +31,25 @@ function fakeSynth(initial: SpeechSynthesisVoice[]) {
   };
 }
 
-test('announces the student, getting ready to leave and a parent arrival', () => {
-  expect(arrivalAnnouncement('Avery H.', 'zh-CN')).toBe(
-    'Avery H.，开始准备离园，有家长到达。',
+test('announces the student and who has arrived, by relationship only', () => {
+  const mother = { relationship: 'mother', relationshipNote: '' } as const;
+  expect(
+    arrivalAnnouncement({ label: 'Avery H.', relationship: mother }, 'zh-CN'),
+  ).toBe('Avery H.，妈妈到园接领，请准备离园。');
+  expect(
+    arrivalAnnouncement({ label: 'Avery H.', relationship: mother }, 'en'),
+  ).toBe(
+    'Avery H., Mother has arrived for pickup. Please get ready to go home.',
   );
-  expect(arrivalAnnouncement('Avery H.', 'en')).toBe(
-    'Avery H., please get ready to go home. A parent has arrived.',
+  const aunt = { relationship: 'other', relationshipNote: '姑姑' } as const;
+  expect(
+    arrivalAnnouncement({ label: 'Avery H.', relationship: aunt }, 'zh-CN'),
+  ).toBe('Avery H.，姑姑到园接领，请准备离园。');
+});
+
+test('falls back to a parent when no relationship was recorded', () => {
+  expect(arrivalAnnouncement({ label: 'Avery H.' }, 'zh-CN')).toBe(
+    'Avery H.，家长到园接领，请准备离园。',
   );
 });
 

@@ -37,6 +37,7 @@ export function ClockOutAllAction({
             `Confirm in person that each child has been handed to an authorized adult: ${names}. An arrival notice is not proof of a handoff.`,
             `请当面确认每个孩子都已交给授权接领人：${names}。到园通知不能作为交接依据。`,
           )}
+          instructionClassName="handoff-reminder"
           confirmLabel={t('Clock out all', '全部签退')}
           disabled={outcome === 'saving'}
           onConfirm={() => {

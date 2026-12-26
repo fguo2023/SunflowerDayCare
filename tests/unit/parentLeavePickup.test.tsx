@@ -23,10 +23,10 @@ function render(pickup: Omit<ParentPickupChild, 'child' | 'pickupTime'>) {
   );
 }
 
-test('on a leave day the parent cannot start pickup and is told to ask a teacher', () => {
+test('on a leave day the parent cannot start pickup and is told to ask an administrator', () => {
   const paused = render({ status: undefined, onLeave: true, inSchool: false });
   expect(paused).toContain(
-    `${familyChild.name}今天已请假。如需接送孩子，请告知老师取消请假，或登记孩子提前返园。`,
+    `${familyChild.name}今天已请假。如需接送孩子，请联系管理员取消请假，或登记孩子提前返园。`,
   );
   expect(paused).toContain('今天暂停接送登记。');
   expect(paused).not.toContain('>我到了</button>');

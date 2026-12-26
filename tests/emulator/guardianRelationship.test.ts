@@ -143,6 +143,19 @@ test('a parent states a valid relationship when applying', async () => {
   await assertSucceeds(
     apply('A7', { relationship: 'other', relationshipNote: 'Aunt' }),
   );
+  // Chinese notes stop at 6 characters, English ones at 20.
+  await assertFails(
+    apply('A8', { relationship: 'other', relationshipNote: '欧阳娜娜的姑姑' }),
+  );
+  await assertSucceeds(
+    apply('A9', { relationship: 'other', relationshipNote: '欧阳娜娜姑姑' }),
+  );
+  await assertSucceeds(
+    apply('A10', {
+      relationship: 'other',
+      relationshipNote: "Christopher's uncle",
+    }),
+  );
 });
 
 test('only the administrator sets or changes the relationship on a link', async () => {

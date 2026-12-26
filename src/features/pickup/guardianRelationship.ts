@@ -18,7 +18,28 @@ export const guardianRelationships = [
 export type GuardianRelationship = (typeof guardianRelationships)[number];
 /** Links made before relationships existed read as "parent". */
 export type StoredRelationship = GuardianRelationship | 'guardian';
+/** "Other" notes: Chinese is denser, so its limit is shorter. */
 export const maxRelationshipNoteLength = 20;
+export const maxChineseRelationshipNoteLength = 6;
+const chinese = /\p{Script=Han}/u;
+
+export function relationshipNoteLimit(note: string) {
+  return chinese.test(note)
+    ? maxChineseRelationshipNoteLength
+    : maxRelationshipNoteLength;
+}
+
+/** Whether a trimmed note fits its limit, counting whole characters. */
+export function relationshipNoteFits(note: string) {
+  const trimmed = note.trim();
+  return Array.from(trimmed).length <= relationshipNoteLimit(trimmed);
+}
+
+/** Cuts a note to its limit, counting whole characters. */
+export function limitRelationshipNote(note: string) {
+  const characters = Array.from(note);
+  return characters.slice(0, relationshipNoteLimit(note)).join('');
+}
 
 export type RelationshipChoice = {
   relationship: StoredRelationship;
@@ -73,14 +94,16 @@ export function relationshipFields(choice: RelationshipChoice) {
     relationship: choice.relationship,
     relationshipNote:
       choice.relationship === 'other'
-        ? choice.relationshipNote.trim().slice(0, maxRelationshipNoteLength)
+        ? limitRelationshipNote(choice.relationshipNote.trim())
         : '',
   };
 }
 
 export function relationshipComplete(choice: RelationshipChoice) {
   return (
-    choice.relationship !== 'other' || choice.relationshipNote.trim() !== ''
+    choice.relationship !== 'other' ||
+    (choice.relationshipNote.trim() !== '' &&
+      relationshipNoteFits(choice.relationshipNote))
   );
 }
 

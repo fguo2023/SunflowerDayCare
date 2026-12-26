@@ -435,13 +435,15 @@ service cloud.firestore {
     }
 
     // A parent's relationship to a child (owner, 2026-12-25). "other" carries
-    // a short note; the rest carry none. Legacy links read 'guardian'.
+    // a short note: at most 6 characters when it holds Chinese, 20 otherwise
+    // (owner, 2026-12-25). The rest carry none. Legacy links read 'guardian'.
     function validRelationship(data, allowLegacy) {
       let note = data.get('relationshipNote', '');
       return (data.relationship in ['mother', 'father', 'paternal-grandmother',
           'paternal-grandfather', 'maternal-grandmother', 'maternal-grandfather', 'other']
           || (allowLegacy && data.relationship == 'guardian'))
-        && note is string && note.size() <= 20
+        && note is string
+        && note.size() <= (note.matches('(?s).*\\p{Han}.*') ? 6 : 20)
         && (data.relationship == 'other' ? note.matches('.*\\S.*') : note == '');
     }
 

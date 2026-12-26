@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Locale } from '../../app/locale';
+import {
+  legacyRelationship,
+  relationshipLabel,
+  type RelationshipChoice,
+} from './guardianRelationship';
 
 export type ArrivalSpeechStatus = 'off' | 'on' | 'unavailable' | 'failed';
 
@@ -17,10 +22,23 @@ export function localArrivalVoice(
   );
 }
 
-export function arrivalAnnouncement(label: string, locale: Locale) {
+export type ArrivalAnnouncement = {
+  label: string;
+  /** Only the relationship is read aloud, never the adult's name. */
+  relationship?: RelationshipChoice;
+};
+
+export function arrivalAnnouncement(
+  { label, relationship = legacyRelationship }: ArrivalAnnouncement,
+  locale: Locale,
+) {
+  const who = relationshipLabel(
+    relationship,
+    (text) => text[locale === 'en' ? 0 : 1],
+  );
   return locale === 'zh-CN'
-    ? `${label}，开始准备离园，有家长到达。`
-    : `${label}, please get ready to go home. A parent has arrived.`;
+    ? `${label}，${who}到园接领，请准备离园。`
+    : `${label}, ${who} has arrived for pickup. Please get ready to go home.`;
 }
 
 const voiceWaitMs = 3000;
@@ -149,11 +167,11 @@ export function useArrivalSpeech(locale: Locale) {
   }, [disable, speak]);
 
   const announce = useCallback(
-    (labels: readonly string[]) => {
+    (arrivals: readonly ArrivalAnnouncement[]) => {
       if (!enabled.current) return;
       // Several arrivals are read one after another.
-      for (const label of labels)
-        speak(arrivalAnnouncement(label, currentLocale.current));
+      for (const arrival of arrivals)
+        speak(arrivalAnnouncement(arrival, currentLocale.current));
     },
     [speak],
   );

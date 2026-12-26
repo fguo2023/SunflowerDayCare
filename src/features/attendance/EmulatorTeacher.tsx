@@ -18,8 +18,6 @@ import {
 import EmulatorAccountAccess from '../pickup/EmulatorAccountAccess';
 import { EmulatorAttendance } from './EmulatorAttendance';
 import { useStudentRoster } from './useStudentRoster';
-import { StudentLeavePanel, useStudentLeaves } from './StudentLeavePanel';
-import { ProgramDayPanel } from './ProgramDayPanel';
 
 const teacherClient = createEmulatorClient(
   'sunflower-local-teacher',
@@ -171,42 +169,7 @@ function TeacherWorkspace({ uid, name }: { uid: string; name: string }) {
         students={students}
         actorUid={uid}
       />
-      <TeacherLeave uid={uid} students={students} />
-      <details className="panel family-panel teacher-leave">
-        <summary>
-          <h2>{t('Weekend / holiday day lists', '周末班 / 假期班名单')}</h2>
-        </summary>
-        <ProgramDayPanel
-          school={school}
-          actorUid={uid}
-          students={students.filter(({ active }) => active !== false)}
-        />
-      </details>
     </>
-  );
-}
-
-function TeacherLeave({
-  uid,
-  students,
-}: {
-  uid: string;
-  students: { id: string; name: string; active?: boolean }[];
-}) {
-  const { t } = useLocale();
-  const leaves = useStudentLeaves(school);
-  return (
-    <details className="panel family-panel teacher-leave">
-      <summary>
-        <h2>{t('Leave', '请假')}</h2>
-      </summary>
-      <StudentLeavePanel
-        school={school}
-        actorUid={uid}
-        students={students.filter(({ active }) => active !== false)}
-        leaves={leaves}
-      />
-    </details>
   );
 }
 

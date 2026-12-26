@@ -28,11 +28,11 @@ import {
 } from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
+import { TeacherLeaveToday } from './TeacherLeaveToday';
 import {
-  onLeaveDay,
+  leavesForDay,
   returnFromLeave,
   updateLeaveReason,
-  type StudentLeave,
 } from './studentLeaves';
 import { AttendanceResetAction } from './AttendanceResetAction';
 import { TeacherAttendance } from './TeacherAttendance';
@@ -98,7 +98,7 @@ function DayAttendance({
   const [denied, setDenied] = useState(false);
   const [programListOpen, setProgramListOpen] = useState<boolean>();
   const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
-  // Staff read leave with its reason; only leave covering today is shown.
+  // Attendance and the read-only teacher list share one subscription.
   const staffLeaves = useStudentLeaves(school);
   const [pendingActions, setPendingActions] = useState(
     () => new Map<string, 'in' | 'out'>(),
@@ -107,9 +107,9 @@ function DayAttendance({
     () => new Map<string, number>(),
   );
   const [updateFailed, setUpdateFailed] = useState<'in' | 'out'>();
-  const [teacherTab, setTeacherTab] = useState<'pickup' | 'attendance'>(
-    'pickup',
-  );
+  const [teacherTab, setTeacherTab] = useState<
+    'pickup' | 'attendance' | 'leave'
+  >('pickup');
   const saving = useRef(new Set<string>());
   const resetting = useRef(false);
   const absenceWindow = useAbsenceWindow(school, day);
@@ -261,16 +261,9 @@ function DayAttendance({
       day,
       returnDay,
     );
-  const todayLeaves = new Map<string, StudentLeave>();
-  if (Array.isArray(staffLeaves))
-    for (const leave of staffLeaves) {
-      const existing = todayLeaves.get(leave.studentId);
-      if (
-        onLeaveDay(leave, day) &&
-        (!existing || leave.endDate > existing.endDate)
-      )
-        todayLeaves.set(leave.studentId, leave);
-    }
+  const todayLeaves = Array.isArray(staffLeaves)
+    ? leavesForDay(staffLeaves, day)
+    : staffLeaves;
   const childById = new Map(
     students.map((student) => [student.id, demoChild(student)]),
   );
@@ -345,7 +338,7 @@ function DayAttendance({
     // One at a time, like clock-out all: each check-in is checked alone.
     for (const id of ids) await update(id, 'in');
   }
-  // Staff can prepare the expected list for a program day from the attendance view.
+  // Only the administrator's attendance view offers the program list.
   // A program day or a closure day (holiday): both use the day's list.
   const programDay =
     absenceWindow.hours?.programName ?? absenceWindow.hours?.closed;
@@ -356,7 +349,7 @@ function DayAttendance({
   ).length;
   const listOpen =
     programListOpen ?? (programDay !== undefined && expectedCount === 0);
-  const programList = (
+  const programList = role === 'admin' && (
     <details
       className="panel family-panel today-program-list"
       open={listOpen}
@@ -466,10 +459,17 @@ function DayAttendance({
             >
               {t('Attendance', '出勤')}
             </button>
+            <button
+              className="secondary-button"
+              type="button"
+              aria-pressed={teacherTab === 'leave'}
+              onClick={() => setTeacherTab('leave')}
+            >
+              {t('Leave', '请假')}
+            </button>
           </nav>
-          {teacherTab === 'pickup' ? (
-            pickupBoard
-          ) : (
+          {teacherTab === 'pickup' && pickupBoard}
+          {teacherTab === 'attendance' && (
             <>
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
@@ -482,12 +482,15 @@ function DayAttendance({
                 upcoming={upcoming}
                 onClockIn={(id) => void update(id, 'in')}
                 onClockOut={(id) => void update(id, 'out')}
-                onClockInAll={clockInAll}
+                onClockInAll={
+                  absenceWindow.onLeave &&
+                  absenceWindow.programs &&
+                  absenceWindow.enrolled
+                    ? clockInAll
+                    : undefined
+                }
                 absenceWindow={absenceWindow}
                 programs={programs}
-                leaves={todayLeaves}
-                onSaveLeaveReason={saveLeaveReason}
-                onReturnFromLeave={setReturnDate}
               />
               {/* Teachers save today too (owner, 2026-12-25); only an
                   administrator can reset the save. */}
@@ -507,9 +510,14 @@ function DayAttendance({
                   }
                 />
               )}
-              {/* The program calendar follows the attendance list. */}
-              {programList}
             </>
+          )}
+          {teacherTab === 'leave' && (
+            <TeacherLeaveToday
+              students={students}
+              leaves={todayLeaves}
+              day={day}
+            />
           )}
         </>
       ) : adminView === 'pickup' ? (
@@ -528,7 +536,7 @@ function DayAttendance({
               .map((student) => ({ ...student, classroom: '' }))}
             records={withReports}
             programs={programs}
-            leaves={todayLeaves}
+            leaves={todayLeaves === 'failed' ? undefined : todayLeaves}
             onSaveLeaveReason={saveLeaveReason}
             // The administrator can also delete the leave (owner, 2026-12-25).
             leaveActions={(leave, studentName) => (

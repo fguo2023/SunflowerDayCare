@@ -10,7 +10,10 @@ import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 export function ClockInAllAction({
   students,
   onConfirm,
+  remaining = false,
 }: {
+  /** The teacher’s All view combines normal and make-up check-ins. */
+  remaining?: boolean;
   students: { id: string; name: string }[];
   onConfirm: (ids: string[]) => Promise<void>;
 }) {
@@ -18,10 +21,12 @@ export function ClockInAllAction({
   const [saving, setSaving] = useState(false);
   if (students.length === 0) return null;
   const names = students.map(({ name }) => name).join(t(', ', '、'));
-  const label = t(
-    `Clock in all (${students.length})`,
-    `全部签到（${students.length}）`,
-  );
+  const label = remaining
+    ? t(
+        `Clock in remaining students (${students.length})`,
+        `签到剩余学员（${students.length}）`,
+      )
+    : t(`Clock in all (${students.length})`, `全部签到（${students.length}）`);
 
   return (
     <div className="board-links clock-in-all">
@@ -36,7 +41,11 @@ export function ClockInAllAction({
           `Confirm that each child is here: ${names}.`,
           `请确认每个孩子都已到园：${names}。`,
         )}
-        confirmLabel={t('Clock in all', '全部签到')}
+        confirmLabel={
+          remaining
+            ? t('Confirm clock-in', '确认签到')
+            : t('Clock in all', '全部签到')
+        }
         disabled={saving}
         onConfirm={() => {
           setSaving(true);

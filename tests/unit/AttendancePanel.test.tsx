@@ -2,8 +2,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
 import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
+import { createFamilyChild } from '../../src/features/pickup/PickupDemo';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
-import type { StudentLeave } from '../../src/features/attendance/studentLeaves';
+import {
+  leavesForDay,
+  type StudentLeave,
+} from '../../src/features/attendance/studentLeaves';
+import { TeacherLeaveToday } from '../../src/features/attendance/TeacherLeaveToday';
 
 const leave = (
   studentId: string,
@@ -104,12 +109,22 @@ test('admin lists checked-in and waiting students above leave, with repeat check
   expect(markup).toContain('On leave <strong>1</strong>');
 });
 
-test('teacher keeps pickup priority and lists normal check-ins before leave', () => {
+test('teacher roster excludes leave from every group, including pickup arrivals', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <TeacherAttendance
         {...attendance}
-        arrivals={[]}
+        arrivals={[
+          {
+            child: createFamilyChild('away', {
+              firstName: 'Away',
+              lastName: '',
+              classroom: '',
+            }),
+            arrivedAt: new Date(),
+            status: 'arrived',
+          },
+        ]}
         upcoming={[]}
         absenceWindow={{ onLeave: new Set(attendance.leaves.keys()) }}
       />
@@ -120,10 +135,51 @@ test('teacher keeps pickup priority and lists normal check-ins before leave', ()
       markup.matchAll(/class="teacher-student" data-status="([^"]+)"/g),
       (m) => m[1],
     ),
-  ).toEqual(['checkedIn', 'checkedIn', 'pickedUp', 'notArrived', 'onLeave']);
+  ).toEqual(['checkedIn', 'pickedUp', 'notArrived']);
+  expect(markup).toContain('All <strong>3</strong>');
+  expect(markup).toContain('Checked in <strong>1</strong>');
+  expect(markup).not.toMatch(
+    /data-status="onLeave"|On leave|>Away<|>away<|>early</,
+  );
 });
 
-test('staff can end leave early or edit its reason before check-in', () => {
+test('default teacher view offers the remaining check-ins, including make-ups but excluding leave and off-roster arrivals', () => {
+  const child = (id: string) =>
+    createFamilyChild(id, { firstName: id, lastName: '', classroom: '' });
+  const render = (complete: boolean) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <TeacherAttendance
+          {...attendance}
+          roster={[...roster, child('makeup')]}
+          records={
+            complete
+              ? {
+                  ...attendance.records,
+                  waiting: { clockInAt: 1 },
+                  makeup: { clockInAt: 2 },
+                }
+              : attendance.records
+          }
+          arrivals={['makeup', 'away', 'visitor'].map((id) => ({
+            child: child(id),
+            arrivedAt: new Date(0),
+            status: 'arrived' as const,
+          }))}
+          upcoming={[]}
+          absenceWindow={{ onLeave: new Set(attendance.leaves.keys()) }}
+          onClockInAll={async () => undefined}
+        />
+      </LocaleProvider>,
+    );
+  const open = render(false);
+  expect(open).toContain('签到剩余学员（2）');
+  expect(open).toContain('待补签到 <strong>1</strong>');
+  expect(open).not.toContain('全部签到（');
+  expect(render(true)).not.toContain('签到剩余学员');
+});
+
+test('only the administrator can edit leave from attendance', () => {
   const props = {
     roster: [
       { id: 'away', name: 'Away', classroom: '' },
@@ -131,7 +187,6 @@ test('staff can end leave early or edit its reason before check-in', () => {
     ],
     records: {},
     leaves: new Map([['away', leave('away', today, today, '生病')]]),
-    onReturnFromLeave: async () => undefined,
     onClockIn: () => undefined,
     onClockOut: () => undefined,
   };
@@ -140,6 +195,7 @@ test('staff can end leave early or edit its reason before check-in', () => {
       <AttendancePanel
         {...props}
         today={today}
+        onReturnFromLeave={async () => undefined}
         onSaveLeaveReason={async () => undefined}
       />
     </LocaleProvider>,
@@ -162,18 +218,13 @@ test('staff can end leave early or edit its reason before check-in', () => {
         arrivals={[]}
         upcoming={[]}
         absenceWindow={{ onLeave: new Set(['away']) }}
-        onSaveLeaveReason={async () => undefined}
       />
     </LocaleProvider>,
   );
-  const card = teacher.slice(
-    teacher.indexOf('class="teacher-student" data-status="onLeave"'),
+  expect(teacher).toContain('Waiting');
+  expect(teacher).not.toMatch(
+    /Away|生病|修改原因|提前返园|data-status="onLeave"/,
   );
-  expect(card).toContain('teacher-student-leave');
-  expect(card).toContain('修改原因');
-  expect(card).toContain('提前返园');
-  expect(card).not.toContain('为 Away 签到');
-  expect(card.slice(0, card.indexOf('</li>'))).not.toContain('签到');
 });
 
 test('opening attendance for clock-out shows only students still checked in, including early returns', () => {
@@ -190,4 +241,62 @@ test('opening attendance for clock-out shows only students still checked in, inc
   expect(
     Array.from(markup.matchAll(/<h3>([^<]+)<\/h3>/g), (m) => m[1]),
   ).toEqual(['here', 'early']);
+});
+
+test('teacher leave lists current students once for the school day, with read-only details', () => {
+  const day = '2026-12-31';
+  const students = [
+    'sample-a',
+    'sample-b',
+    'sample-c',
+    'sample-d',
+    'sample-e',
+  ].map((id) => ({ id, name: id, active: id !== 'sample-e' }));
+  const render = (records: StudentLeave[]) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <TeacherLeaveToday
+          day={day}
+          students={students}
+          leaves={leavesForDay(records, day)}
+        />
+      </LocaleProvider>,
+    );
+  const otherDays = [
+    leave('sample-c', '2026-12-29', '2026-12-30', 'past'),
+    leave('sample-d', '2027-01-01', '2027-01-06', 'future'),
+    leave('sample-e', day, day, 'inactive'),
+  ];
+  const markup = render([
+    ...otherDays,
+    leave(
+      'sample-a',
+      '2026-12-30',
+      day,
+      'synthetic reason',
+      Date.parse('2026-12-30T18:00:00Z'),
+    ),
+    leave('sample-b', day, '2027-01-03', ''),
+    leave('sample-b', day, day, 'overlap'),
+  ]);
+  expect(markup).toContain('今日请假');
+  expect(markup).toContain('sample-a');
+  expect(markup).toContain('sample-b');
+  expect(markup.match(/<li /g)).toHaveLength(2);
+  expect(markup).toContain('全部展开');
+  expect(markup.match(/aria-expanded="false"/g)).toHaveLength(2);
+  expect(markup).not.toMatch(
+    /sample-[cde]|overlap|synthetic reason|未填写原因|登记于|<form|<textarea|<select|<input|<details|修改原因|提前返园/,
+  );
+  expect(
+    leavesForDay(
+      [
+        leave('sample-b', day, '2027-01-03', ''),
+        leave('sample-b', day, day, 'overlap'),
+      ],
+      day,
+    ).get('sample-b')?.endDate,
+  ).toBe('2027-01-03');
+  expect(render(otherDays)).not.toContain('全部展开');
+  expect(render(otherDays)).toContain('今天没有学员请假');
 });
