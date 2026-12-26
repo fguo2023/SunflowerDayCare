@@ -223,7 +223,7 @@ test('the day cannot be saved while a child is still checked in', async () => {
   await assertSucceeds(bypassSave());
 });
 
-test('the day cannot be saved before closing time or without one', async () => {
+test('an early save requires the current closing time and still refuses missing hours', async () => {
   const admin = schoolFor('ADMIN');
   await saveAttendance(
     schoolFor('TEACHER'),
@@ -241,7 +241,7 @@ test('the day cannot be saved before closing time or without one', async () => {
     await expect(
       saveTodayAttendanceNow(admin, day, 'ADMIN'),
     ).rejects.toBeInstanceOf(BeforeClosingError);
-    // Bypassing the app: the rules refuse the save before closing time.
+    // A direct write without acknowledgement is also refused.
     await assertFails(bypassSave('23:59'));
   }
   await setClosing(undefined);
@@ -251,6 +251,7 @@ test('the day cannot be saved before closing time or without one', async () => {
   expect(await liveRecords()).toEqual(before);
   expect(await readAttendanceSaveState(admin, day)).toEqual({ saved: false });
   await assertFails(bypassSaveWithoutClosing());
+  await assertFails(bypassBatch('17:30'));
 
   // The same direct save succeeds after closing time.
   await assertSucceeds(bypassSave('00:00'));
@@ -261,13 +262,63 @@ async function bypassSaveWithoutClosing() {
   return bypassBatch();
 }
 
-// Saves only kid-c with direct writes, as a modified client could.
 async function bypassSave(closingTime = '00:00') {
   await setClosing(closingTime);
   return bypassBatch();
 }
 
-async function bypassBatch() {
+test('an early save freezes the report, can be reset and can then be saved normally', async () => {
+  const admin = schoolFor('ADMIN');
+  const before = await liveRecords();
+  await setClosing('23:59');
+  const header = doc(admin, 'attendanceArchives', day);
+  await expect(
+    saveTodayAttendanceNow(admin, day, 'ADMIN', '17:30'),
+  ).rejects.toBeInstanceOf(BeforeClosingError);
+  await assertFails(bypassBatch('17:30'));
+  await assertFails(
+    saveTodayAttendanceNow(schoolFor('DISPLAY'), day, 'DISPLAY', '23:59'),
+  );
+  expect(await liveRecords()).toEqual(before);
+  await assertSucceeds(saveTodayAttendanceNow(admin, day, 'ADMIN', '23:59'));
+  expect((await getDoc(header)).data()).toMatchObject({
+    earlySaveClosingTime: '23:59',
+    frozen: true,
+    savedBy: 'ADMIN',
+  });
+  expect((await getDocs(collection(header, 'scheduledRecords'))).size).toBe(2);
+  expect(await liveRecords()).toEqual({});
+  await assertSucceeds(undoTodayAttendanceSave(admin, day));
+  expect(await liveRecords()).toEqual(before);
+  expect((await getDoc(header)).data()).not.toHaveProperty(
+    'earlySaveClosingTime',
+  );
+  await assertSucceeds(saveTodayAttendance(admin, day, 'ADMIN'));
+  expect((await getDoc(header)).data()).not.toHaveProperty(
+    'earlySaveClosingTime',
+  );
+});
+
+test('confirming an early save cannot bypass an outstanding clock-out', async () => {
+  await setClosing('23:59');
+  await saveAttendance(
+    schoolFor('TEACHER'),
+    day,
+    'kid-c',
+    'in',
+    undefined,
+    'TEACHER',
+  );
+  const admin = schoolFor('ADMIN');
+  const before = await liveRecords();
+  await expect(
+    saveTodayAttendanceNow(admin, day, 'ADMIN', '23:59'),
+  ).rejects.toBeInstanceOf(StudentsNotClockedOutError);
+  await assertFails(bypassBatch('23:59'));
+  expect(await liveRecords()).toEqual(before);
+});
+
+async function bypassBatch(earlySaveClosingTime?: string) {
   const admin = schoolFor('ADMIN');
   const control = await asOwner(async (school) =>
     (await getDoc(doc(school, 'attendanceDays', day))).data(),
@@ -304,6 +355,7 @@ async function bypassBatch() {
     scheduledAt: serverTimestamp(),
     frozen: true,
     savedBy: 'ADMIN',
+    ...(earlySaveClosingTime && { earlySaveClosingTime }),
   });
   batch.set(doc(admin, 'attendanceDays', day), {
     generation: control!.generation + 1,
@@ -314,11 +366,33 @@ async function bypassBatch() {
   return batch.commit();
 }
 
-test('only an admin can save, and saved copies must match the archive', async () => {
-  await assertFails(saveTodayAttendance(schoolFor('TEACHER'), day, 'TEACHER'));
+test('teachers and admins can save, only an admin resets, and saved copies must match the archive', async () => {
   await assertFails(saveTodayAttendance(schoolFor('DISPLAY'), day, 'DISPLAY'));
 
+  // A teacher saves today (owner, 2026-12-25) and reads that it is saved.
+  const teacher = schoolFor('TEACHER');
+  const before = await liveRecords();
+  await assertSucceeds(saveTodayAttendance(teacher, day, 'TEACHER'));
+  expect(await readAttendanceSaveState(teacher, day)).toMatchObject({
+    saved: true,
+    manual: true,
+  });
+  expect(await liveRecords()).toEqual({});
+  // Teachers read only today's save state, never earlier archives.
+  const [year, month, date] = day.split('-').map(Number);
+  const yesterday = new Date(Date.UTC(year, month - 1, date - 1))
+    .toISOString()
+    .slice(0, 10);
+  await assertFails(getDoc(doc(teacher, 'attendanceArchives', yesterday)));
+  await assertFails(
+    getDocs(collection(teacher, 'attendanceArchives', yesterday, 'records')),
+  );
+  // Only an administrator resets a save, the teacher's included.
+  await assertFails(undoTodayAttendanceSave(teacher, day));
   const admin = schoolFor('ADMIN');
+  await assertSucceeds(undoTodayAttendanceSave(admin, day));
+  expect(await liveRecords()).toEqual(before);
+
   await saveTodayAttendance(admin, day, 'ADMIN');
   await assertFails(
     setDoc(

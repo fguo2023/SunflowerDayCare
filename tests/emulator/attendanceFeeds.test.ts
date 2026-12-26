@@ -277,9 +277,15 @@ test('staff reset archives attendance atomically, advances its generation, and r
     archiveSource: 'manual-reset',
     archivedBy: 'TEACHER',
   });
-  await expect(
-    getDocsFromServer(collection(school, 'attendanceArchives', day, 'records')),
-  ).rejects.toMatchObject({ code: 'permission-denied' });
+  // Teachers read today's archived records, which their save freezes
+  // (owner, 2026-12-25); earlier days stay administrator-only.
+  expect(
+    (
+      await getDocsFromServer(
+        collection(school, 'attendanceArchives', day, 'records'),
+      )
+    ).size,
+  ).toBe(1);
   await expect(
     updateDoc(control, { generation: 7, revision: 7 }),
   ).rejects.toMatchObject({ code: 'permission-denied' });

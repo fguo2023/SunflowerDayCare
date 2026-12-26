@@ -250,18 +250,21 @@ service cloud.firestore {
     }
 
     function attendanceSaveFields() {
-      return ['scheduledAt', 'frozen', 'savedBy'];
+      return ['scheduledAt', 'frozen', 'savedBy', 'earlySaveClosingTime'];
     }
 
-    // Today's attendance may be saved only once the school has closed.
-    function afterSchoolClosing(schoolId) {
+    // Before closing the administrator must acknowledge today's actual
+    // closing time. A stale confirmation cannot authorize a different time.
+    function validAttendanceSaveTime(schoolId) {
       let hours = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
       let local = schoolLocalTimeAt(request.time);
       // One lookup only: a missing document or closing time fails the get.
       // A holiday-program day closes at that program's closing time.
       let closing = hoursOnDay(get(hours).data, schoolDate(local)).closingTime;
       return closing.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
-        && twoDigits(local.hours()) + ':' + twoDigits(local.minutes()) >= closing;
+        && (request.resource.data.keys().hasAny(['earlySaveClosingTime'])
+          ? request.resource.data.earlySaveClosingTime == closing
+          : twoDigits(local.hours()) + ':' + twoDigits(local.minutes()) >= closing);
     }
 
     // An admin saved today's attendance in this request, like the 20:50 save.
@@ -585,6 +588,19 @@ service cloud.firestore {
           || (exists(student) && event.relatedName == get(student).data.displayName));
     }
 
+    // Attendance made up by an administrator for a saved day (owner,
+    // 2026-12-25): the entry names the day and the student as recorded.
+    function attendanceMakeupEvent(schoolId, event) {
+      let path = /databases/$(database)/documents/schools/$(schoolId)/attendanceArchives/$(event.name)/makeups/$(event.subjectId);
+      let student = /databases/$(database)/documents/schools/$(schoolId)/students/$(event.subjectId);
+      return event.keys().hasOnly(['kind', 'subjectId', 'actorUid', 'at', 'name', 'relatedName'])
+        && event.name is string
+        && !exists(path) && existsAfter(path)
+        && getAfter(path).data.recordedBy == request.auth.uid
+        && (!('relatedName' in event)
+          || (exists(student) && event.relatedName == get(student).data.displayName));
+    }
+
     // An expired leave request deleted by an administrator, named like a
     // deleted leave.
     function leaveRequestDeletedEvent(schoolId, event) {
@@ -806,6 +822,8 @@ service cloud.firestore {
               && leaveDeletedEvent(schoolId, request.resource.data))
             || (request.resource.data.kind == 'leave-request-deleted'
               && leaveRequestDeletedEvent(schoolId, request.resource.data))
+            || (request.resource.data.kind == 'student-attendance-made-up'
+              && attendanceMakeupEvent(schoolId, request.resource.data))
             || (request.resource.data.kind in ['teacher-added', 'teacher-deleted', 'teacher-deactivated', 'teacher-restored', 'teacher-renamed']
               && teacherManagementEvent(schoolId, request.resource.data))
             || (request.resource.data.kind in ['parent-linked', 'parent-unlinked', 'parent-link-replaced']
@@ -1274,7 +1292,9 @@ service cloud.firestore {
       }
 
       match /attendanceArchives/{day} {
-        allow get: if schoolAdmin(schoolId) && isRetainedSchoolDay(day);
+        // Teachers read only today's header, to see whether today is saved.
+        allow get: if (schoolAdmin(schoolId) && isRetainedSchoolDay(day))
+          || (schoolTeacher(schoolId) && isSchoolToday(day));
         allow list: if false;
         allow create, update: if isSchoolToday(day)
           && schoolStaff(schoolId)
@@ -1282,11 +1302,11 @@ service cloud.firestore {
           && (resource == null
             ? request.resource.data.keys().hasOnly([
               'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy',
-              'scheduledAt', 'frozen', 'savedBy'
+              'scheduledAt', 'frozen', 'savedBy', 'earlySaveClosingTime'
             ])
             : request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy',
-              'scheduledAt', 'frozen', 'savedBy'
+              'scheduledAt', 'frozen', 'savedBy', 'earlySaveClosingTime'
             ]))
           && request.resource.data.day == day
           && request.resource.data.archivedAt == request.time
@@ -1302,9 +1322,10 @@ service cloud.firestore {
             (resource == null
               ? !request.resource.data.keys().hasAny(attendanceSaveFields())
               : !request.resource.data.diff(resource.data).affectedKeys().hasAny(attendanceSaveFields()))
-            // An admin's manual save freezes today's report like the 20:50 save.
-            || (schoolAdmin(schoolId)
-              && afterSchoolClosing(schoolId)
+            // A manual save by an administrator or a teacher (owner,
+            // 2026-12-25) freezes today's report like the 20:50 save.
+            || (schoolStaff(schoolId)
+              && validAttendanceSaveTime(schoolId)
               && (resource == null || !resource.data.keys().hasAny(['scheduledAt']))
               && request.resource.data.scheduledAt == request.time
               && request.resource.data.frozen == true
@@ -1315,7 +1336,7 @@ service cloud.firestore {
           && resource.data.get('savedBy', null) is string
           && resource.data.get('frozen', false) == true
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['scheduledAt', 'frozen', 'savedBy', 'undoneAt'])
+            .hasOnly(['scheduledAt', 'frozen', 'savedBy', 'earlySaveClosingTime', 'undoneAt'])
           && !request.resource.data.keys().hasAny(attendanceSaveFields())
           && request.resource.data.undoneAt == request.time
           && get(attendanceControlPath(schoolId, day)).data.generation == resource.data.generation + 1
@@ -1325,7 +1346,9 @@ service cloud.firestore {
         allow delete: if false;
 
         match /records/{archiveRecordId} {
-          allow get, list: if schoolAdmin(schoolId) && isRetainedSchoolDay(day);
+          // A teacher's save also freezes today's earlier archived records.
+          allow get, list: if (schoolAdmin(schoolId) && isRetainedSchoolDay(day))
+            || (schoolTeacher(schoolId) && isSchoolToday(day));
           allow create, update: if isSchoolToday(day)
             && schoolStaff(schoolId)
             && request.resource.data.studentId is string
@@ -1380,10 +1403,52 @@ service cloud.firestore {
           allow update, delete: if false;
         }
 
+        // Attendance made up after the day was saved (owner, 2026-12-25): a
+        // child who came but was never checked in. Administrator only, with
+        // a reason and an activity entry; the saved archive is not changed,
+        // and a make-up is never edited or removed.
+        match /makeups/{studentId} {
+          function validMakeup() {
+            let makeup = request.resource.data;
+            return makeup.keys().hasOnly(['studentId', 'clockInAt', 'clockOutAt', 'recordedAt', 'recordedBy', 'reason'])
+              && makeup.keys().hasAll(['studentId', 'clockInAt', 'clockOutAt', 'recordedAt', 'recordedBy', 'reason'])
+              && makeup.studentId == studentId
+              && exists(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId))
+              && makeup.clockInAt is timestamp
+              && makeup.clockInAt <= request.time
+              && schoolDate(schoolLocalTimeAt(makeup.clockInAt)) == day
+              && (makeup.clockOutAt == null
+                || (makeup.clockOutAt is timestamp
+                  && makeup.clockOutAt >= makeup.clockInAt
+                  && makeup.clockOutAt <= request.time
+                  && schoolDate(schoolLocalTimeAt(makeup.clockOutAt)) == day))
+              && makeup.recordedAt == request.time
+              && makeup.recordedBy == request.auth.uid
+              && makeup.reason is string
+              && makeup.reason.trim().size() > 0
+              && makeup.reason.size() <= 200;
+          }
+
+          // Earlier days, or today once it has been saved.
+          function savedDay() {
+            let archive = /databases/$(database)/documents/schools/$(schoolId)/attendanceArchives/$(day);
+            return day < schoolDate(schoolLocalTimeAt(request.time))
+              || (exists(archive) && get(archive).data.get('frozen', false) == true);
+          }
+
+          allow get, list: if schoolAdmin(schoolId) && isRetainedSchoolDay(day);
+          allow create: if schoolAdmin(schoolId) && isRecentSchoolDay(day)
+            && savedDay()
+            && validMakeup()
+            && recordsManagementActivity(schoolId, ['student-attendance-made-up'], studentId)
+            && managementEventAfter(schoolId).name == day;
+          allow update, delete: if false;
+        }
+
         match /scheduledRecords/{archiveRecordId} {
           allow get, list: if schoolAdmin(schoolId) && isRetainedSchoolDay(day);
           // A manual save copies each archived record exactly, like the 20:50 save.
-          allow create, update: if isSchoolToday(day) && schoolAdmin(schoolId)
+          allow create, update: if isSchoolToday(day) && schoolStaff(schoolId)
             && attendanceSavedAfter(schoolId, day)
             && request.resource.data
               == getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceArchives/$(day)/records/$(archiveRecordId)).data;

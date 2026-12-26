@@ -30,8 +30,8 @@ const sections: readonly Section[] = [
         '接领时当面核验接领人身份，交接孩子后再为孩子签退。',
       ],
       [
-        'After closing time, when every child is clocked out or absent, open Reports and select Save today’s attendance.',
-        '到关园时间后，且所有孩子都已签退或缺席，打开「出勤报表」，点击「保存今日出勤」。',
+        'When every child is clocked out or absent, open Reports and select Save today’s attendance.',
+        '所有孩子都已签退或缺席后，打开「出勤报表」，点击「保存今日出勤」。',
       ],
       [
         'Review the month in Reports and export a PDF when needed.',
@@ -104,8 +104,8 @@ const sections: readonly Section[] = [
     ],
     points: [
       [
-        'Use Month and Student above the list to narrow it: Student opens a search by name with Regular and Weekend tags. Requests are kept for the term (until the data is cleared for a new term). Each request is one compact row, so several can be answered in a row.',
-        '列表上方可按「月份」和「学员」筛选：「学员」可搜索姓名，并显示常规班、周末班标签。请假消息按开园日至结束日的周期保存（清除旧数据时一并删除）。每条申请占一行，方便连续审批多条。',
+        'Waiting shows every pending request through the last day of leave. Use Filter to narrow the list. The next day, unanswered requests move to View overdue requests. Open View answered leave requests for past decisions. Both sections start closed. Open either to see its full list, then search by name or select a student and optionally choose a month. Filters apply only to that section. Clear or close it to reset.',
+        '「待审批」默认列出全部待审批申请，需要时点「筛选」。请假结束日当天仍在「待审批」，次日仍未审批的申请移入「查看到期申请」。点「查看已处理请假」可查阅审批结果。后两栏默认收起，点开即可查看列表。点击搜索框可直接选择学员，也可输入姓名查找后选择，还可按月份筛选。各栏独立筛选，点「清除」或收起该栏即可重置。',
       ],
       [
         'Each request shows the child, dates, reason (optional), the parent and when it was sent. Check it with the family, add a reply if you like, then choose Approve or Decline. Approving records the leave at once, exactly as if staff had entered it under Leave; declining changes nothing in attendance. The parent sees Approved or Not approved and your reply.',
@@ -113,15 +113,15 @@ const sections: readonly Section[] = [
       ],
       [
         'Only administrators can answer. A parent can withdraw a request only while it is waiting; once answered it cannot be changed. To change approved leave, use Leave in Student roster (edit the reason, end it early or delete it). Deleting approved leave also deletes the parent’s request, so it disappears from the parent page; teachers’ lists update at once. Parents can ask for leave from 30 days back to a year ahead (test version; before launch this becomes today to 30 days ahead).',
-        '只有管理员可以审批。家长只能撤回尚未处理的申请；处理后不可更改。已同意的请假在「已处理」中有「修改原因」和「删除」两个小按钮；请假日期或原因被改过时，还会显示「现登记为」的当前日期和原因。过了请假日期仍未处理的申请标为「已过期」，仍可同意（补登记请假）或不同意（按缺席统计）。也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
+        '只有管理员可以审批。家长只能撤回尚未处理的申请；处理后不可更改。已同意的请假在「查看已处理请假」中有「修改原因」和「删除」两个小按钮；请假日期或原因被改过时，还会显示「现登记为」的当前日期和原因。过了请假日期仍未处理的申请标为「已过期」，仍可同意（补登记请假）或不同意（按缺席统计）。也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
       ],
       [
         'Requests are sent and answered only when the server confirms them; nothing is queued offline. The reason and reply are visible to administrators and that parent only; the TV never shows them.',
         '申请和审批都要收到服务器确认才算送达，不会离线排队。原因和回复只有管理员和该家长可见，显示屏不会显示。',
       ],
       [
-        'Answered requests are kept for a year after their last day. After that, Find expired requests at the bottom of the page lists them; delete them there. Nothing is deleted automatically; each deletion is recorded in the activity log and cannot be undone.',
-        '已处理的申请自请假结束日起保留一年。到期后，在页面底部点「查找到期申请」，可看到条数并删除。系统不会自动删除；每次删除都记入操作记录，删除后无法恢复。',
+        'Answered requests are kept for a year after the last leave day. A separate cleanup section then allows you to delete the answered records matching the selected month or student. Nothing is deleted automatically; each deletion is recorded in the activity log and cannot be undone.',
+        '已处理申请自请假结束日起保留一年。满一年后可在「保留满一年的已处理申请」按月份或学员筛选后手动删除。待审批和到期未审批的申请均不在清理范围内。系统不会自动删除；每次删除都记入操作记录，删除后无法恢复。',
       ],
     ],
   },
@@ -147,13 +147,13 @@ const sections: readonly Section[] = [
     id: 'reports',
     title: ['Reports: saving the day', '出勤报表：保存今日出勤'],
     intro: [
-      'Saving takes a snapshot of today: when each student checked in and clocked out. It works like the automatic save at 20:50 PT.',
-      '保存会为今天拍下快照，记录每位学员何时签到、何时签退，效果与每天 20:50 PT 的自动保存相同。',
+      'Saving takes a snapshot of today: when each student checked in and clocked out.',
+      '保存会为今天拍下快照，记录每位学员何时签到、何时签退。',
     ],
     steps: [
       [
-        'Wait until closing time (set in School settings). Before then the save button stays off.',
-        '等到关园时间（在「园所设置」中设定）。关园前保存按钮无法使用。',
+        'Check today’s closing time in School settings. If everyone has gone home early, select Save today’s attendance, check the closing time in the reminder and select Save now. Cancel to keep the live board unchanged.',
+        '在「园所设置」设定关园时间。若所有孩子都已提前离园，点击「保存今日出勤」，核对弹窗中的关园时间后选「现在保存」。点「取消」可保留当前出勤状态。',
       ],
       [
         'Make sure every student is clocked out or absent. If anyone is still checked in, the page names them and the save button stays off: clock them out first.',
@@ -164,17 +164,25 @@ const sections: readonly Section[] = [
         '点击「保存今日出勤」并确认。报表显示今日的签到、签退时间，出勤页面和显示屏上的学员恢复为「未签到」。',
       ],
       [
-        'The card then shows that today’s attendance is saved, with the time. The 20:50 automatic save skips a day saved here.',
-        '卡片随后显示「今日出勤状态已保存」及保存时间。已手动保存的当天，20:50 不再自动保存。',
+        'Before saving, the card lists expected students (not on leave) with no check-in; they will be counted absent. If a child came, check them in on the attendance page first. When nobody was checked in at all, the card says so. After saving, only Make up attendance can correct it.',
+        '保存前，卡片会列出今天应到（未请假）但没有签到的学员，保存后他们记为缺席。如孩子来过，请先到出勤页补签到；全部学员都没签到时会特别提示。保存后只能用「补记出勤」更正。',
+      ],
+      [
+        'The card then shows that today’s attendance is saved, with the time. When enabled, the 20:50 PT archive skips days already saved here.',
+        '卡片随后显示「今日出勤状态已保存」及保存时间。若已启用 20:50 PT 自动归档，任务会跳过已手动保存的当天。',
       ],
       [
         'Reset appears only after today is saved. To change something, select Reset: each student’s saved check-in and clock-out return to the attendance screens and TV; correct them and save again.',
         '保存今日出勤后才会出现「重置」。如需修改，点击「重置」：每位学员保存时的签到、签退状态恢复到出勤页面和显示屏，修改后可再次保存。',
       ],
+      [
+        'Teachers can save too, from the card under the attendance list on the teacher page. Only an administrator can reset a saved day.',
+        '老师也可以在老师端「出勤」页签到列表下方的卡片保存今日出勤。只有管理员可以重置已保存的当天。',
+      ],
     ],
     warning: [
-      'Reset works on the same day only. Once the school day is over, a saved day cannot be restored. The 20:50 automatic save cannot be reset.',
-      '「重置」只能在当天使用，过了当天就无法恢复。20:50 自动保存不能重置。',
+      'Reset works on the same day only. After midnight the card shows Save today’s attendance for the new day, and the previous day cannot be restored; use Make up attendance instead. The 20:50 automatic save cannot be reset.',
+      '「重置」只能在当天使用。过了午夜，卡片变回新一天的「保存今日出勤」，前一天无法恢复，需用「补记出勤」更正。20:50 自动保存不能重置。',
     ],
   },
   {
@@ -213,6 +221,10 @@ const sections: readonly Section[] = [
         'Archived clock-out corrections: for a past day with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept.',
         '归档签退补记：以往日期遗漏签退时，核实实际交接后可补记一次时间和原因，原始记录会保留。',
       ],
+      [
+        'Make up attendance: when a saved day counted a child absent who actually came (no check-in was recorded), choose the day in the report, open Make up attendance, pick the student, enter the arrival time (leaving time is optional) and a reason. Only students who were expected and have no check-in are offered. The original record is kept; the report marks the day as made up, and it is recorded in the activity log. A make-up cannot be changed.',
+        '补记出勤：保存后才发现孩子当天来过但没签到（被算作缺席）时，在报表中选该日期，打开「补记出勤」，选学员，填到园时间（离园时间选填）和原因后保存。只列出当天应到且没有签到的学员。原始记录保留，报表标为「补记」，并记入操作记录；补记后不能修改。今天在保存前请直接「补签到」。',
+      ],
     ],
   },
   {
@@ -232,8 +244,8 @@ const sections: readonly Section[] = [
         '「请假」可跨多天，原因选填且仅工作人员可见。请假学员在出勤页、显示屏和报表上显示为「请假」，不算缺席。管理员和教师可在当前或未来的请假记录上点「提前返园」。覆盖返园日的请假保留至前一天。选请假首日会取消该次请假，其他未覆盖返园日的假期照常保留。「取消请假」会删除整次记录，包括过去的请假日期，最晚可在假期最后一天操作。管理员在「学生名册」的「请假」中还能看到「过去的请假」（一年内），可修改原因或删除任何请假；删除后孩子没来的日子重新算作缺席，并记入操作记录。',
       ],
       [
-        'The attendance list has filters: All, Awaiting clock-in, Checked in, Clocked out and On leave, each with its count (a filter with nobody in it cannot be chosen). A student on leave today shows the leave dates, the reason (or No reason given) and when the leave was recorded, also after a check-in. A student on leave who has not checked in has no Clock in button; select Early return and choose a date from today through the last day of leave. For example, returning on May 10 keeps leave through May 9. Check in separately on arrival. Select Edit reason to correct the reason and Save reason to keep it; it is saved only when the server confirms. Teachers see the same details, without a check-in button, on the leave cards of their attendance view. The TV never shows the reason.',
-        '出勤列表上方有筛选：「全部」「等待签到」「已签到」「已签退」「请假」，各显示人数（人数为 0 的不能选）。今天请假的学员显示请假日期、原因（未填写时显示「未填写原因」）和登记时间；即使已签到也会显示。请假且未签到的学员不显示「签到」按钮；点「提前返园」，可选今天至假期最后一天。例如选 5 月 10 日返园，5 月 9 日仍算请假，10 日到园后再单独签到。点击「修改原因」可修改原因，点击「保存原因」保存，收到服务器确认后才算保存。「修改原因」「提前返园」和管理员的「删除」排成一行小按钮；「删除」确认后删除整次请假及家长端对应的请假消息，并记入操作记录。教师出勤页的请假卡片显示同样的信息，也没有签到按钮。显示屏不会显示请假原因。',
+        'The attendance list has filters: All, Awaiting clock-in, Checked in, Clocked out and On leave, each with its count (a filter with nobody in it cannot be chosen). A student on leave today shows the leave dates, the reason (or No reason given) and when the leave was recorded, also after a check-in. A student on leave who has not checked in has no Clock in button; select Early return and choose a date from today through the last day of leave. For example, returning on May 10 keeps leave through May 9. Check in separately on arrival. Select Edit reason to correct the reason and Save reason to keep it; it is saved only when the server confirms. Teachers see the same details, without a check-in button, on the leave cards of their attendance view. The TV never shows the reason. With Awaiting clock-in selected (Absent or Needs check-in on the teacher page), Clock in all (N) appears above the list: the confirmation names everyone; confirm each child is here first. Students on leave are never included.',
+        '出勤列表上方有筛选：「全部」「等待签到」「已签到」「已签退」「请假」，各显示人数（人数为 0 的不能选）。今天请假的学员显示请假日期、原因（未填写时显示「未填写原因」）和登记时间；即使已签到也会显示。请假且未签到的学员不显示「签到」按钮；点「提前返园」，可选今天至假期最后一天。例如选 5 月 10 日返园，5 月 9 日仍算请假，10 日到园后再单独签到。点击「修改原因」可修改原因，点击「保存原因」保存，收到服务器确认后才算保存。「修改原因」「提前返园」和管理员的「删除」排成一行小按钮；「删除」确认后删除整次请假及家长端对应的请假消息，并记入操作记录。教师出勤页的请假卡片显示同样的信息，也没有签到按钮。显示屏不会显示请假原因。选中「等待签到」（教师端为「缺席」或「待补签到」）时，列表上方有「全部签到（N）」：确认弹窗列出姓名，请确认每个孩子都已到园后再点「全部签到」；请假的学员不在其中。',
       ],
       [
         'Regular-class students need no daily list: Monday to Friday every current regular-class student is expected automatically. Inactive students are not listed, students on leave show as On leave, and holidays and weekend program days follow their own lists. On an ordinary Saturday or Sunday with no weekend program nobody is expected, so nobody shows as absent. Being expected is not attendance: check each student in when they actually arrive.',
@@ -372,8 +384,8 @@ const sections: readonly Section[] = [
         '保存早了：当天点击「重置」，修改出勤后再次保存。',
       ],
       [
-        'Yesterday is wrong: it can no longer be reset. Use archived clock-out corrections for a missing clock-out.',
-        '昨天的出勤有误：已无法重置。遗漏签退可使用「归档签退补记」。',
+        'Yesterday is wrong: it can no longer be reset. Use archived clock-out corrections for a missing clock-out, and Make up attendance for a child counted absent who was never checked in.',
+        '昨天的出勤有误：已无法重置。遗漏签退可使用「归档签退补记」；忘记签到被算作缺席的，使用「补记出勤」。',
       ],
       [
         'A message says the action did not complete: nothing was saved. Check the connection, refresh and try again.',

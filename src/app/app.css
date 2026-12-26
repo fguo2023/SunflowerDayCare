@@ -4610,23 +4610,97 @@ button.teacher-student-action:hover {
   font-size: var(--text-small);
 }
 
-/* Month and student filters above the requests. */
+/* Keep review tools next to the list they filter. */
 .leave-request-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.5rem 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 0.45rem;
 }
 
-.leave-request-filters .family-field {
-  width: min(100%, 12rem);
+.leave-request-filters select,
+.leave-student-search-field input,
+.leave-selected-student,
+.leave-filter-clear {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
 }
 
-.leave-request-student-filter {
+.leave-request-search .student-picker-panel {
+  margin-top: 0.4rem;
+}
+
+.leave-request-search .student-picker-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  max-block-size: 14rem;
+}
+
+.leave-student-search-field {
+  display: block;
+  position: relative;
+}
+
+.leave-student-search-field input {
+  width: 100%;
+  padding-inline-start: 2.25rem;
+  font-size: 1rem;
+}
+
+.leave-student-search-field::before,
+.leave-student-search-field::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  color: var(--muted);
+}
+
+.leave-student-search-field::before {
+  inset: calc(50% - 0.55rem) auto auto 0.75rem;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.leave-student-search-field::after {
+  inset: calc(50% + 0.32rem) auto auto 1.38rem;
+  width: 0.48rem;
+  border-top: 2px solid;
+  transform: rotate(45deg);
+}
+
+.leave-selected-student {
   display: flex;
-  flex-wrap: wrap;
+  width: 100%;
   align-items: center;
   gap: 0.4rem;
+  background: var(--leaf-light);
+  border-color: var(--leaf-border);
+}
+
+.leave-selected-student span:last-child {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 38rem) {
+  .leave-request-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .leave-request-search {
+    grid-column: 1 / -1;
+  }
+
+  .leave-request-search .student-picker-filters button {
+    font-size: var(--text-small);
+    padding-inline: 0.45rem;
+  }
 }
 
 .leave-request-status {
@@ -4702,8 +4776,109 @@ button.teacher-student-action:hover {
 }
 
 .leave-request-expired-note {
-  margin: 0;
+  margin: 0 0 0.55rem;
   color: #8a2f1f;
+}
+
+.leave-review {
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+}
+
+.leave-review[data-review='waiting'] {
+  border: 0;
+}
+
+.leave-review h3,
+.leave-review-body > p {
+  margin: 0;
+}
+
+.leave-review-body:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.75rem;
+}
+
+.leave-review[data-review='waiting'] .leave-review-body {
+  padding: 0.4rem 0 0;
+}
+
+.leave-review-waiting,
+.leave-review-waiting h3,
+.leave-review-toggle,
+.leave-review-filter-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.leave-review-waiting {
+  justify-content: space-between;
+}
+
+.leave-review-toggle,
+.leave-review-filter-button {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--leaf-light);
+  color: var(--green);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.leave-review-toggle {
+  width: 100%;
+  min-height: 3.25rem;
+  text-align: start;
+  font-size: 1rem;
+}
+
+.leave-review[data-review='overdue'] .leave-review-toggle {
+  color: #853c23;
+  background: #fff2e9;
+}
+
+.leave-review-filter-button {
+  font-size: var(--text-small);
+  background: var(--field);
+  border: 1px solid var(--border);
+}
+
+.leave-review-count {
+  min-width: 1.65rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  text-align: center;
+  font-size: var(--text-small);
+  background: #fff0c8;
+  color: #624410;
+}
+
+.leave-review-toggle .leave-review-count {
+  margin-inline-start: auto;
+  color: inherit;
+  background: var(--surface);
+}
+
+.leave-review-chevron {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: none;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  margin: 0 0.25rem 0.25rem;
+  transform: rotate(45deg);
+}
+
+[aria-expanded='true'] > .leave-review-chevron {
+  transform: rotate(225deg);
+  margin-block: 0.25rem 0;
 }
 
 .leave-request[data-expired='true'] {
@@ -4719,6 +4894,53 @@ button.teacher-student-action:hover {
 
 .leave-request-recorded p {
   margin: 0;
+}
+
+/* Attendance made up after saving: a compact form, two fields a row. */
+.attendance-makeup-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.attendance-makeup-form input,
+.attendance-makeup-form select {
+  width: 100%;
+  min-width: 0;
+}
+
+.attendance-makeup-student,
+.attendance-makeup-reason,
+.attendance-makeup-form [role='alert'] {
+  grid-column: 1 / -1;
+}
+
+.attendance-makeup-form [role='alert'] {
+  margin: 0;
+}
+
+.attendance-makeup-form button {
+  justify-self: start;
+}
+
+.attendance-makeup-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+}
+
+.history-made-up {
+  margin-inline-end: 0.3rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+  background: #fff1c7;
+  color: #6b4a00;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .leave-request > .secondary-button,

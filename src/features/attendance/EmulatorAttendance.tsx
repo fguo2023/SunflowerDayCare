@@ -1,7 +1,11 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
-import { attendanceArchiveEnabled } from '../../config/firebaseEmulator';
+import {
+  attendanceArchiveEnabled,
+  manualAttendanceResetEnabled,
+} from '../../config/firebaseEmulator';
+import { AttendanceDaySave } from './EmulatorAttendanceReports';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
@@ -90,6 +94,8 @@ function DayAttendance({
   const saving = useRef(new Set<string>());
   const resetting = useRef(false);
   const absenceWindow = useAbsenceWindow(school, day);
+  // Re-reads today's save state after a teacher saves.
+  const [saveRevision, setSaveRevision] = useState(0);
   // Each student's program badge; none if the enrollments cannot be read.
   const enrollments = useStudentEnrollments(school);
   const programs = enrollments === 'failed' ? undefined : enrollments;
@@ -303,6 +309,10 @@ function DayAttendance({
     // One at a time: each clock-out is its own checked transaction.
     for (const id of ids) await update(id, 'out');
   }
+  async function clockInAll(ids: string[]) {
+    // One at a time, like clock-out all: each check-in is checked alone.
+    for (const id of ids) await update(id, 'in');
+  }
   // Staff can prepare the expected list for a program day from the attendance view.
   // A program day or a closure day (holiday): both use the day's list.
   const programDay =
@@ -437,12 +447,28 @@ function DayAttendance({
                 upcoming={upcoming}
                 onClockIn={(id) => void update(id, 'in')}
                 onClockOut={(id) => void update(id, 'out')}
+                onClockInAll={clockInAll}
                 absenceWindow={absenceWindow}
                 programs={programs}
                 leaves={todayLeaves}
                 onSaveLeaveReason={saveLeaveReason}
                 onReturnFromLeave={setReturnDate}
               />
+              {/* Teachers save today too (owner, 2026-12-25); only an
+                  administrator can reset the save. */}
+              {manualAttendanceResetEnabled && (
+                <AttendanceDaySave
+                  school={school}
+                  day={day}
+                  actorUid={actorUid}
+                  students={students}
+                  revision={saveRevision}
+                  expectedOn={(id) => isExpectedToday(absenceWindow, id)}
+                  onLeave={(id) => absenceWindow?.onLeave?.has(id) === true}
+                  onChanged={() => setSaveRevision((value) => value + 1)}
+                  canReset={false}
+                />
+              )}
               {/* The program calendar follows the attendance list. */}
               {programList}
             </>
@@ -479,6 +505,7 @@ function DayAttendance({
             today={day}
             onClockIn={(id) => void update(id, 'in')}
             onClockOut={(id) => void update(id, 'out')}
+            onClockInAll={clockInAll}
             onArchiveAndResetToday={
               attendanceArchiveEnabled ? resetToday : undefined
             }

@@ -3,6 +3,7 @@ import {
   doc,
   getDocsFromServer,
   onSnapshot,
+  or,
   query,
   runTransaction,
   serverTimestamp,
@@ -127,7 +128,7 @@ export function watchOwnLeaveRequests(
   );
 }
 
-/** Administrator: every request still within its retention year. */
+/** A pending request still needs a decision even after the retention year. */
 export function watchLeaveRequests(
   school: DocumentReference,
   today: string,
@@ -137,7 +138,10 @@ export function watchLeaveRequests(
   return watchRequests(
     query(
       collection(school, 'leaveRequests'),
-      where('endDate', '>', leaveRetentionCutoff(today)),
+      or(
+        where('status', '==', 'pending'),
+        where('endDate', '>', leaveRetentionCutoff(today)),
+      ),
     ),
     onRequests,
     onError,
@@ -235,7 +239,7 @@ export async function decideLeaveRequest(
 }
 
 /** Administrator: answered requests whose retention year has passed. */
-export async function loadExpiredLeaveRequests(
+export async function loadRequestsPastRetention(
   school: DocumentReference,
   today: string,
 ) {

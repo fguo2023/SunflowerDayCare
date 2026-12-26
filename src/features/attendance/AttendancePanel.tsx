@@ -4,6 +4,7 @@ import { SchoolTime } from '../pickup/SchoolTime';
 import { AttendanceResetAction } from './AttendanceResetAction';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAction } from './ClockInAction';
+import { ClockInAllAction } from './ClockInAllAction';
 import { ClockOutAction } from './ClockOutAction';
 import { canConfirmPickup, type DemoAttendance } from './demoAttendance';
 import { LeaveDetails } from './LeaveDetails';
@@ -75,7 +76,10 @@ export function AttendancePanel({
   onSaveLeaveReason,
   leaveActions,
   onReturnFromLeave,
+  onClockInAll,
 }: {
+  /** Checks in a list of students one by one; offered in the awaiting view. */
+  onClockInAll?: (ids: string[]) => Promise<void>;
   onReturnFromLeave?: (studentId: string, returnDay: string) => Promise<void>;
   /** Staff-visible leave covering today, by student. */
   leaves?: ReadonlyMap<string, StudentLeave>;
@@ -148,6 +152,9 @@ export function AttendancePanel({
           </button>
         ))}
       </div>
+      {onClockInAll && activeFilter === 'awaiting' && (
+        <ClockInAllAction students={orderedRoster} onConfirm={onClockInAll} />
+      )}
       <ul
         className="attendance-roster"
         aria-label={t('Attendance roster', '出勤名单')}

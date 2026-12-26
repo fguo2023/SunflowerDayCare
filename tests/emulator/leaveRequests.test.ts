@@ -23,6 +23,8 @@ import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
   decideLeaveRequest,
   deleteExpiredLeaveRequest,
+  loadRequestsPastRetention,
+  watchLeaveRequests,
   submitLeaveRequest,
   withdrawLeaveRequest,
 } from '../../src/features/attendance/leaveRequests';
@@ -311,6 +313,24 @@ test('answered requests are kept a year, then an administrator deletes them with
   });
   const admin = schoolFor('ADMIN');
   // Without an activity entry, or still kept, or pending: refused.
+  const live = await new Promise<string[]>((resolve, reject) => {
+    const stop = watchLeaveRequests(
+      admin,
+      today,
+      (requests) => {
+        stop();
+        resolve(requests.map(({ id }) => id).sort());
+      },
+      () => {
+        stop();
+        reject(new Error('Could not watch requests.'));
+      },
+    );
+  });
+  expect(live).toEqual(['old-pending', 'recent']);
+  expect(
+    (await loadRequestsPastRetention(admin, today)).map(({ id }) => id),
+  ).toEqual(['old-answered']);
   await assertFails(deleteDoc(doc(admin, 'leaveRequests', 'old-answered')));
   // Written directly with an activity entry: the app helper refuses first.
   const rawDelete = (requestId: string, day: string) =>

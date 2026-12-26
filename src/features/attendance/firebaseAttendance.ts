@@ -383,7 +383,7 @@ export class StudentsNotClockedOutError extends Error {
 
 export class BeforeClosingError extends Error {
   constructor() {
-    super('Today’s attendance can be saved only after closing time.');
+    super('Confirm the current closing time before saving early.');
     this.name = 'BeforeClosingError';
   }
 }
@@ -413,8 +413,9 @@ export function saveTodayAttendance(
   school: DocumentReference,
   day: string,
   actorUid: string,
+  earlySaveClosingTime?: string,
 ) {
-  return archiveAndReset(school, day, actorUid, true);
+  return archiveAndReset(school, day, actorUid, true, earlySaveClosingTime);
 }
 
 async function archiveAndReset(
@@ -422,6 +423,7 @@ async function archiveAndReset(
   day: string,
   actorUid: string,
   save: boolean,
+  earlySaveClosingTime?: string,
 ) {
   const control = attendanceDayControl(school, day);
   const archive = attendanceArchive(school, day);
@@ -449,7 +451,12 @@ async function archiveAndReset(
               day,
             )?.closingTime
           : undefined;
-      if (!closingTime || !isAfterClosing(closingTime))
+      if (
+        !closingTime ||
+        (earlySaveClosingTime !== undefined
+          ? earlySaveClosingTime !== closingTime
+          : !isAfterClosing(closingTime))
+      )
         throw new BeforeClosingError();
     }
     const generation = controlSnapshot.data()?.generation ?? 0;
@@ -550,6 +557,7 @@ async function archiveAndReset(
           scheduledAt: archivedAt,
           frozen: true,
           savedBy: actorUid,
+          ...(earlySaveClosingTime && { earlySaveClosingTime }),
         }),
       },
       { merge: true },
@@ -661,6 +669,7 @@ export async function undoTodayAttendanceSave(
       scheduledAt: deleteField(),
       frozen: deleteField(),
       savedBy: deleteField(),
+      earlySaveClosingTime: deleteField(),
       undoneAt: serverTimestamp(),
     });
     transaction.update(control, {

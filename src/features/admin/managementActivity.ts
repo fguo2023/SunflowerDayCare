@@ -17,6 +17,7 @@ export const managementActivityKinds = [
   'student-program-changed',
   'student-leave-deleted',
   'leave-request-deleted',
+  'student-attendance-made-up',
   'teacher-added',
   'teacher-deleted',
   'teacher-deactivated',

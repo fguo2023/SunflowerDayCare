@@ -5,6 +5,8 @@ type AttendanceEntry = {
   handoffAt?: number;
   lastClockOutAt?: number;
   clockOut?: { at: number; method: 'manual' | 'automatic' };
+  /** Made up by an administrator after the day was saved. */
+  madeUp?: boolean;
 };
 
 export type DemoAttendance = Record<string, AttendanceEntry | undefined>;

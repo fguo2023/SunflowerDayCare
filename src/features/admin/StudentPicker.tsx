@@ -18,6 +18,7 @@ export function StudentPicker({
   programs,
   onChange,
   emptyLabel,
+  searchText,
 }: {
   students: { id: string; name: string }[];
   /** Undefined while loading: no tags are shown and nobody is filtered out. */
@@ -25,6 +26,8 @@ export function StudentPicker({
   onChange: (studentId: string) => void;
   /** Shown when there is nobody to choose. */
   emptyLabel: string;
+  /** Supply a search field in the surrounding toolbar instead of the panel. */
+  searchText?: string;
 }) {
   const { t } = useLocale();
   const [query, setQuery] = useState('');
@@ -39,7 +42,7 @@ export function StudentPicker({
     students.filter((student) => inFilter(student.id, kind)).length;
   // A program with no students cannot be chosen.
   const activeFilter = filterCount(filter) > 0 ? filter : 'all';
-  const search = query.trim().toLocaleLowerCase();
+  const search = (searchText ?? query).trim().toLocaleLowerCase();
   const shown = students.filter(
     (student) =>
       inFilter(student.id, activeFilter) &&
@@ -60,15 +63,17 @@ export function StudentPicker({
       role="group"
       aria-label={t('Choose a student', '选择学员')}
     >
-      <input
-        type="search"
-        className="student-picker-search"
-        value={query}
-        autoFocus
-        placeholder={t('Search by name', '搜索学员姓名')}
-        aria-label={t('Search by name', '搜索学员姓名')}
-        onChange={(event) => setQuery(event.currentTarget.value)}
-      />
+      {searchText === undefined && (
+        <input
+          type="search"
+          className="student-picker-search"
+          value={query}
+          autoFocus
+          placeholder={t('Search by name', '搜索学员姓名')}
+          aria-label={t('Search by name', '搜索学员姓名')}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      )}
       <div
         className="student-picker-filters"
         role="group"

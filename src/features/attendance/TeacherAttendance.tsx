@@ -17,6 +17,7 @@ import {
   type AbsenceWindow,
 } from './absenceWindow';
 import { ClockInAction } from './ClockInAction';
+import { ClockInAllAction } from './ClockInAllAction';
 import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
 import { LeaveDetails } from './LeaveDetails';
@@ -36,7 +37,10 @@ export function TeacherAttendance({
   leaves,
   onSaveLeaveReason,
   onReturnFromLeave,
+  onClockInAll,
 }: {
+  /** Checks in a list of students one by one; offered in the not-arrived views. */
+  onClockInAll?: (ids: string[]) => Promise<void>;
   onReturnFromLeave?: (studentId: string, returnDay: string) => Promise<void>;
   /** Staff-visible leave covering today, by student, with reasons. */
   leaves?: ReadonlyMap<string, StudentLeave>;
@@ -97,6 +101,13 @@ export function TeacherAttendance({
       : filter === 'onLeave'
         ? leaveRows
         : rows.filter((row) => row.group.key === filter && !isOnLeave(row));
+  // "Clock in all" covers the not-arrived views only, never leave.
+  const checkInAll =
+    filter === 'notArrived' || filter === 'needsCheckIn'
+      ? visibleRows
+          .filter(({ child }) => rosterIds.has(child.id))
+          .map(({ child }) => child)
+      : [];
 
   return (
     <section
@@ -144,6 +155,9 @@ export function TeacherAttendance({
           </button>
         )}
       </div>
+      {onClockInAll && (
+        <ClockInAllAction students={checkInAll} onConfirm={onClockInAll} />
+      )}
       {visibleRows.length === 0 ? (
         <p className="pickup-status" role="status">
           {t('No students in this view.', '此出勤分类暂无学生。')}

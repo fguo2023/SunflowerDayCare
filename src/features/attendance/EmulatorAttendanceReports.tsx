@@ -46,6 +46,8 @@ import {
   type LeaveRange,
 } from './studentLeaves';
 import { AttendanceArchiveCorrections } from './AttendanceArchiveCorrections';
+import { loadAttendanceMakeups } from './attendanceMakeups';
+import { AttendanceMakeupPanel } from './AttendanceMakeupPanel';
 import {
   createAttendancePlan,
   earliestAttendanceDay,
@@ -88,7 +90,7 @@ export async function loadAttendanceMonth(
       ) {
         return [day, entries] as const;
       }
-      const [snapshot, corrections] = await Promise.all([
+      const [snapshot, corrections, makeups] = await Promise.all([
         getDocsFromServer(
           collection(
             archive,
@@ -98,6 +100,7 @@ export async function loadAttendanceMonth(
         includeCorrections
           ? getDocsFromServer(collection(archive, 'corrections'))
           : undefined,
+        includeCorrections ? loadAttendanceMakeups(school, day) : [],
       ]);
       const scheduledAt: unknown = header?.scheduledAt;
       const corrected = new Map(
@@ -144,10 +147,43 @@ export async function loadAttendanceMonth(
           }),
         };
       }
+      // Attendance made up after saving counts where the child has no
+      // check-in that day; it is marked as made up (owner, 2026-12-25).
+      for (const makeup of makeups)
+        entries[makeup.studentId] ??= {
+          firstClockInAt: makeup.clockInAt,
+          clockInAt: makeup.clockInAt,
+          ...(makeup.clockOutAt !== undefined && {
+            clockOut: { at: makeup.clockOutAt, method: 'manual' as const },
+          }),
+          madeUp: true,
+        };
       return [day, entries] as const;
     }),
   );
   return Object.fromEntries(days);
+}
+
+/**
+ * Students expected today, not on leave, and the names of those with no
+ * check-in: saving would count them absent.
+ */
+export function studentsNotCheckedIn(
+  students: readonly { id: string; name: string; active?: boolean }[],
+  checkedIn: readonly string[],
+  day: string,
+  expectedOn: (studentId: string, day: string) => boolean,
+  onLeave: (studentId: string, day: string) => boolean,
+) {
+  const expected = students.filter(
+    ({ id, active }) =>
+      active !== false && expectedOn(id, day) && !onLeave(id, day),
+  );
+  const missing = expected
+    .filter(({ id }) => !checkedIn.includes(id))
+    .map(({ name }) => name)
+    .sort((a, b) => a.localeCompare(b));
+  return { expected, missing };
 }
 
 export function EmulatorAttendanceReports({
@@ -259,6 +295,8 @@ export function EmulatorAttendanceReports({
           actorUid={actorUid}
           students={students}
           revision={revision}
+          expectedOn={expectedOn}
+          onLeave={onLeave}
           onChanged={() => setRevision((value) => value + 1)}
         />
       )}
@@ -284,20 +322,31 @@ export function EmulatorAttendanceReports({
           expectedOn={expectedOn}
           dayMark={dayMark}
           programs={programs}
-          renderDayDetails={
-            attendanceArchiveEnabled
-              ? (day) => (
-                  <AttendanceArchiveCorrections
-                    key={day}
-                    school={school}
-                    students={students}
-                    actorUid={actorUid}
-                    day={day}
-                    onSaved={() => setRevision((value) => value + 1)}
-                  />
-                )
-              : undefined
-          }
+          renderDayDetails={(day, dayRecords) => (
+            <>
+              <AttendanceMakeupPanel
+                key={`makeup-${day}`}
+                school={school}
+                actorUid={actorUid}
+                day={day}
+                today={today}
+                records={dayRecords}
+                students={students}
+                expectedOn={expectedOn}
+                onSaved={() => setRevision((value) => value + 1)}
+              />
+              {attendanceArchiveEnabled && (
+                <AttendanceArchiveCorrections
+                  key={day}
+                  school={school}
+                  students={students}
+                  actorUid={actorUid}
+                  day={day}
+                  onSaved={() => setRevision((value) => value + 1)}
+                />
+              )}
+            </>
+          )}
         />
       )}
     </>
@@ -307,20 +356,32 @@ export function EmulatorAttendanceReports({
 // Saves today's attendance like the 20:50 save once every child is clocked
 // out or absent, then returns every student to not checked in. Reset restores
 // a manual save the same day only. Neither action confirms a pickup.
-function AttendanceDaySave({
+/**
+ * Today's save, for administrators on the report and teachers on the
+ * attendance page (owner, 2026-12-25). Only an administrator can reset it.
+ */
+export function AttendanceDaySave({
   school,
   day,
   actorUid,
   students,
   revision,
+  expectedOn,
+  onLeave,
   onChanged,
+  canReset = true,
 }: {
   school: DocumentReference;
   day: string;
   actorUid: string;
   students: SchoolStudent[];
   revision: number;
+  /** Whether a student is expected today; false until the plan loads. */
+  expectedOn: (studentId: string, day: string) => boolean;
+  onLeave: (studentId: string, day: string) => boolean;
   onChanged: () => void;
+  /** False for teachers: the saved state shows, without Reset. */
+  canReset?: boolean;
 }) {
   const { t } = useLocale();
   const [state, setState] = useState<AttendanceSaveState | 'error'>();
@@ -335,7 +396,8 @@ function AttendanceDaySave({
   >();
   // School hours; undefined while loading or unreadable.
   const [hours, setHours] = useState<SchoolHours>();
-  const [now, setNow] = useState(() => Date.now());
+  // Capture the exact time shown in the dialog, even if closing passes while it is open.
+  const [earlyClosing, setEarlyClosing] = useState<string>();
   useEffect(
     () =>
       watchOpeningTime(
@@ -345,15 +407,13 @@ function AttendanceDaySave({
       ),
     [school, day],
   );
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
   const closingTime = hours?.closingTime || undefined;
-  const afterClosing =
-    closingTime !== undefined && isAfterClosing(closingTime, now);
   // Students checked in today without a clock-out; undefined while loading.
-  const [stillIn, setStillIn] = useState<{ day: string; ids: string[] }>();
+  const [stillIn, setStillIn] = useState<{
+    day: string;
+    ids: string[];
+    checkedIn: string[];
+  }>();
   const busy = outcome === 'saving' || outcome === 'undoing';
 
   useEffect(
@@ -368,6 +428,9 @@ function AttendanceDaySave({
               ids: Object.entries(records)
                 .filter(([, record]) => record && !record.clockOut)
                 .map(([id]) => id),
+              checkedIn: Object.entries(records)
+                .filter(([, record]) => record?.clockInAt !== undefined)
+                .map(([id]) => id),
             },
           ),
         () => setStillIn(undefined),
@@ -375,9 +438,32 @@ function AttendanceDaySave({
     [school, day],
   );
   const stillInIds = stillIn?.day === day ? stillIn.ids : undefined;
+  const saveDisabled =
+    busy || !closingTime || stillInIds === undefined || stillInIds.length > 0;
   const stillInNames = (stillInIds ?? [])
     .map((id) => students.find((student) => student.id === id)?.name ?? id)
     .sort((a, b) => a.localeCompare(b));
+  // Expected today, not on leave and never checked in: saving counts them
+  // absent. If a child came, check them in first (owner, 2026-12-25);
+  // after saving only an administrator's make-up can correct it.
+  const checkedIn = stillIn?.day === day ? stillIn.checkedIn : undefined;
+  const { expected: expectedToday, missing: notCheckedIn } = checkedIn
+    ? studentsNotCheckedIn(students, checkedIn, day, expectedOn, onLeave)
+    : { expected: [], missing: [] };
+  const noneCheckedIn =
+    notCheckedIn.length > 0 && notCheckedIn.length === expectedToday.length;
+  const notCheckedInText =
+    notCheckedIn.length === 0
+      ? undefined
+      : noneCheckedIn
+        ? t(
+            `None of the ${notCheckedIn.length} expected students has been checked in. If children came today, check them in on the attendance page before saving; otherwise they are all counted absent.`,
+            `今天应到的 ${notCheckedIn.length} 名学员都还没有签到。如孩子今天来过，请先到出勤页补签到再保存，否则都会记为缺席。`,
+          )
+        : t(
+            `${notCheckedIn.length} expected ${notCheckedIn.length === 1 ? 'student has' : 'students have'} no check-in and will be counted absent: ${notCheckedIn.join(', ')}. If a child came today, check them in first.`,
+            `${notCheckedIn.length} 名应到学员没有签到，保存后记为缺席：${notCheckedIn.join('、')}。如孩子今天来过，请先补签到。`,
+          );
   const stillInMessage = (
     <p className="pickup-status" role="alert">
       {t(
@@ -436,8 +522,8 @@ function AttendanceDaySave({
         <>
           <p className="pickup-status">
             {t(
-              'Today’s attendance is not saved yet. After closing time, when every student is clocked out or absent, saving records each student’s check-in and clock-out times in today’s report, then shows everyone as not checked in on the attendance screens and TV. Attendance is also saved automatically at 20:50 PT; a day saved here is skipped.',
-              '今日出勤尚未保存。到关园时间后，且所有学员都已签退或缺席，保存会把每位学员今日的签到、签退时间记入报表，出勤页面和显示屏上的学员恢复为“未签到”。每天 20:50 PT 也会自动保存；已在此保存的当天将跳过自动保存。',
+              'Once every student has clocked out or is absent, you can save today’s attendance. If families pick up early, confirm the early save when prompted.',
+              '所有学员都已签退或缺席后，即可保存今日出勤。若家长提前接走所有学员，可在关园前确认保存。',
             )}
           </p>
           {stillInIds === undefined && (
@@ -469,32 +555,45 @@ function AttendanceDaySave({
               )}
             </p>
           )}
-          {closingTime !== undefined && !afterClosing && (
-            <p className="pickup-status" role="alert">
-              {t(
-                `Today’s attendance can be saved after closing time (${closingTime} PT).`,
-                `关园时间（${closingTime} PT）后才能保存今日出勤。`,
-              )}
+          {stillInIds !== undefined && stillInIds.length > 0 && stillInMessage}
+          {notCheckedInText && (
+            <p className="pickup-status attendance-save-unchecked" role="alert">
+              {notCheckedInText}
             </p>
           )}
-          {stillInIds !== undefined && stillInIds.length > 0 && stillInMessage}
           <AttendanceConfirmationAction
             className="primary-button"
             label={t('Save today’s attendance', '保存今日出勤')}
-            question={t('Save today’s attendance?', '保存今日出勤？')}
-            instruction={t(
-              'Every student is clocked out or absent. Each student’s check-in and clock-out times are saved to today’s report, then every student shows as not checked in. Pickup requests and history are kept. You can reset the save today only.',
-              '所有学员都已签退或缺席。每位学员今日的签到、签退时间会保存到报表，随后所有学员显示为“未签到”，接领请求及历史会保留。仅当天可以重置这次保存。',
-            )}
-            confirmLabel={t('Save', '保存')}
-            disabled={
-              busy ||
-              !afterClosing ||
-              stillInIds === undefined ||
-              stillInIds.length > 0
+            key={closingTime}
+            onOpen={() =>
+              setEarlyClosing(
+                closingTime && !isAfterClosing(closingTime)
+                  ? closingTime
+                  : undefined,
+              )
             }
+            question={
+              earlyClosing
+                ? t(
+                    `Closing time is ${earlyClosing} PT. Save today’s attendance early?`,
+                    `还没到关园时间（${earlyClosing} PT），是否现在保存今日出勤？`,
+                  )
+                : t('Save today’s attendance?', '保存今日出勤？')
+            }
+            instruction={`${notCheckedInText ? `${notCheckedInText} ` : ''}${t(
+              'Check that every child has left. Saving records today’s check-in and clock-out times in the report and returns the board and TV to “Not checked in”. Pickup requests and history are kept. You can reset this save today only.',
+              '请确认所有孩子都已离园。保存后，今日签到和签退时间将记入报表，出勤页和显示屏会恢复为“未签到”。接领请求和历史记录会保留，仅当天可以重置。',
+            )}`}
+            confirmLabel={
+              earlyClosing ? t('Save now', '现在保存') : t('Save', '保存')
+            }
+            confirmDisabled={saveDisabled}
+            disabled={saveDisabled}
             onConfirm={() =>
-              run(() => saveTodayAttendance(school, day, actorUid), 'saved')
+              run(
+                () => saveTodayAttendance(school, day, actorUid, earlyClosing),
+                'saved',
+              )
             }
           >
             {t('Save today’s attendance', '保存今日出勤')}
@@ -513,7 +612,14 @@ function AttendanceDaySave({
             <SchoolTime at={state.savedAt} shortZone />
             {t(').', '）。')}
           </p>
-          {state.manual ? (
+          {state.manual && !canReset ? (
+            <p className="pickup-status">
+              {t(
+                'If something needs correcting today, ask an administrator to reset the save.',
+                '如当天需要修改，请联系管理员重置保存。',
+              )}
+            </p>
+          ) : state.manual ? (
             <>
               <p className="pickup-status">
                 {t(
@@ -589,8 +695,8 @@ function AttendanceDaySave({
       {outcome === 'beforeClosing' && (
         <p className="pickup-status" role="alert">
           {t(
-            'Today’s attendance can be saved only after closing time.',
-            '未到关园时间，不能保存今日出勤。',
+            'The closing time could not be confirmed. Check today’s hours and try again.',
+            '未能确认关园时间，请核对今天的开关园时间后重新保存。',
           )}
         </p>
       )}

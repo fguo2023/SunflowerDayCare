@@ -463,7 +463,7 @@ test('a holiday program’s hours decide teacher check-in today', async () => {
   await assertSucceeds(teacherCheckIn());
 });
 
-test('today can be saved only after the holiday program closes', async () => {
+test('a save before the holiday program closes needs confirmation of its own hours', async () => {
   const admin = schoolFor('ADMIN');
   // The regular day has closed, but today's program closes at 23:59.
   await asOwner((school) =>
@@ -495,9 +495,19 @@ test('today can be saved only after the holiday program closes', async () => {
     'ADMIN',
   );
   await assertFails(bypassSave(admin));
+  await expect(
+    saveTodayAttendance(admin, day, 'ADMIN', '00:00'),
+  ).rejects.toBeInstanceOf(BeforeClosingError);
+  await assertFails(bypassSave(admin, '00:00'));
   // The regular day is still open, but today's program has closed.
   await setHours(todayProgram('00:00', '00:01'));
   await assertSucceeds(bypassSave(admin));
+});
+
+test('an admin can save early after confirming the holiday program closing time', async () => {
+  const admin = schoolFor('ADMIN');
+  await setHours(todayProgram('00:00', '23:59'));
+  await assertSucceeds(saveTodayAttendance(admin, day, 'ADMIN', '23:59'));
 });
 
 test('the app saves once the holiday program has closed', async () => {
@@ -529,7 +539,10 @@ test('only an admin renames the school, and teachers can read the name', async (
 });
 
 // Saves kid-a with direct writes, as a modified client could.
-async function bypassSave(admin: DocumentReference) {
+async function bypassSave(
+  admin: DocumentReference,
+  earlySaveClosingTime?: string,
+) {
   const { control, live } = await asOwner(async (school) => ({
     control: (await getDoc(doc(school, 'attendanceDays', day))).data(),
     live: (
@@ -567,6 +580,7 @@ async function bypassSave(admin: DocumentReference) {
     scheduledAt: serverTimestamp(),
     frozen: true,
     savedBy: 'ADMIN',
+    ...(earlySaveClosingTime && { earlySaveClosingTime }),
   });
   batch.set(doc(admin, 'attendanceDays', day), {
     generation: control!.generation + 1,

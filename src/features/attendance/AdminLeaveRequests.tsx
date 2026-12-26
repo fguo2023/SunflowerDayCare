@@ -1,5 +1,5 @@
 import type { DocumentReference } from 'firebase/firestore';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { StudentPicker } from '../admin/StudentPicker';
 import { formatClockTime } from '../../app/clockFormat';
 import { useLocale } from '../../app/locale';
@@ -10,13 +10,18 @@ import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ProgramBadge } from './ProgramBadge';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
-import { leaveRetentionCutoff, type StudentLeave } from './studentLeaves';
+import {
+  leavePastDays,
+  leaveRetentionCutoff,
+  leaveWindow,
+  type StudentLeave,
+} from './studentLeaves';
 import type { EnrollmentMap } from './studentPrograms';
 import {
   decideLeaveRequest,
   deleteExpiredLeaveRequest,
   LeaveRequestAnsweredError,
-  loadExpiredLeaveRequests,
+  loadRequestsPastRetention,
   maxLeaveReplyLength,
   type LeaveRequest,
 } from './leaveRequests';
@@ -66,12 +71,265 @@ export function filterLeaveRequests<
   );
 }
 
+type RequestFilter = { month: string; studentId: string };
+const noFilter: RequestFilter = { month: '', studentId: '' };
+const isFiltered = ({ month, studentId }: RequestFilter) =>
+  month !== '' || studentId !== '';
+
+/**
+ * One compact row: a month and a student (searchable, with class badges),
+ * offering only those that appear in the list it filters.
+ */
+function LeaveRequestFilter({
+  label,
+  requests,
+  students,
+  programs,
+  studentName,
+  value,
+  onChange,
+}: {
+  label: string;
+  requests: readonly LeaveRequest[];
+  students: readonly { id: string; name: string }[];
+  programs: EnrollmentMap | undefined;
+  studentName: (studentId: string) => string;
+  value: RequestFilter;
+  onChange: (value: RequestFilter) => void;
+}) {
+  const { t } = useLocale();
+  const [choosing, setChoosing] = useState(false);
+  const [search, setSearch] = useState('');
+  const months = [...new Set(requests.flatMap(requestMonths))].sort().reverse();
+  const requested = new Set(requests.map((request) => request.studentId));
+  const pickable = students.filter(({ id }) => requested.has(id));
+  const searchLabel = t('Search or select a student', '搜索或选择学员');
+  function closePicker() {
+    setChoosing(false);
+    setSearch('');
+  }
+  return (
+    <div className="leave-request-filters" role="group" aria-label={label}>
+      <div
+        className="leave-request-search"
+        onMouseDown={(event) => {
+          // Keep focus inside the picker on browsers that don't focus tapped buttons.
+          if (event.target instanceof Element && event.target.closest('button'))
+            event.preventDefault();
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) closePicker();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') closePicker();
+        }}
+      >
+        {value.studentId ? (
+          <button
+            type="button"
+            className="leave-selected-student"
+            aria-label={t(
+              `Clear student: ${studentName(value.studentId)}`,
+              `清除学员：${studentName(value.studentId)}`,
+            )}
+            onClick={() => onChange({ ...value, studentId: '' })}
+          >
+            <span className="student-picker-name">
+              {studentName(value.studentId)}
+            </span>
+            <ProgramBadge programs={programs} studentId={value.studentId} />
+            <span aria-hidden="true">×</span>
+          </button>
+        ) : (
+          <label className="leave-student-search-field">
+            <input
+              type="search"
+              autoComplete="off"
+              aria-label={searchLabel}
+              placeholder={searchLabel}
+              value={search}
+              onFocus={() => setChoosing(true)}
+              onClick={() => setChoosing(true)}
+              onChange={(event) => {
+                setSearch(event.currentTarget.value);
+                setChoosing(true);
+              }}
+            />
+          </label>
+        )}
+        {choosing && (
+          <StudentPicker
+            searchText={search}
+            students={pickable}
+            programs={programs}
+            emptyLabel={t('No requests yet.', '暂无请假申请。')}
+            onChange={(chosen) => {
+              closePicker();
+              onChange({ ...value, studentId: chosen });
+            }}
+          />
+        )}
+      </div>
+      <select
+        aria-label={t('Month', '月份')}
+        value={value.month}
+        onChange={(event) =>
+          onChange({ ...value, month: event.currentTarget.value })
+        }
+      >
+        <option value="">{t('All months', '全部月份')}</option>
+        {months.map((month) => (
+          <option key={month} value={month}>
+            {month}
+          </option>
+        ))}
+      </select>
+      {isFiltered(value) && (
+        <button
+          className="leave-filter-clear"
+          type="button"
+          onClick={() => onChange(noFilter)}
+        >
+          {t('Clear', '清除')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+type ReviewGroup = 'waiting' | 'overdue' | 'answered';
+
+/** Waiting stays visible. The two review lists start closed and each
+ * manages its own search. Closing a section restores its full list.
+ */
+function LeaveRequestSection({
+  kind,
+  title,
+  requests,
+  filterRequests = requests,
+  students,
+  studentName,
+  programs,
+  children,
+}: {
+  kind: ReviewGroup;
+  title: string;
+  requests: readonly LeaveRequest[];
+  filterRequests?: readonly LeaveRequest[];
+  students: readonly { id: string; name: string }[];
+  studentName: (id: string) => string;
+  programs: EnrollmentMap | undefined;
+  children: (
+    shown: readonly LeaveRequest[],
+    filter: RequestFilter,
+  ) => ReactNode;
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState(noFilter);
+  const waiting = kind === 'waiting';
+  const count = requests.length;
+  const shown = isFiltered(filter)
+    ? filterLeaveRequests(requests, filter.month, filter.studentId)
+    : requests;
+  const label = (
+    <>
+      <span>{title}</span>
+      <span className="leave-review-count">{count}</span>
+    </>
+  );
+  const toggle = (
+    <button
+      type="button"
+      className={waiting ? 'leave-review-filter-button' : 'leave-review-toggle'}
+      aria-expanded={open}
+      aria-controls={waiting ? id + '-filters' : id + '-body'}
+      onClick={() => {
+        setOpen(!open);
+        if (open) setFilter(noFilter);
+      }}
+    >
+      {waiting
+        ? open
+          ? t('Close filters', '收起筛选')
+          : t('Filter', '筛选')
+        : label}
+      <span aria-hidden="true" className="leave-review-chevron" />
+    </button>
+  );
+  return (
+    <section
+      className="leave-review"
+      data-review={kind}
+      aria-labelledby={`${id}-title`}
+    >
+      {waiting ? (
+        <div className="leave-review-waiting">
+          <h3 id={`${id}-title`}>{label}</h3>
+          {(count > 0 || open) && toggle}
+        </div>
+      ) : (
+        <h3 id={`${id}-title`}>{toggle}</h3>
+      )}
+      <div
+        id={`${id}-body`}
+        className="leave-review-body"
+        hidden={!waiting && !open}
+      >
+        <div id={id + '-filters'} hidden={!open}>
+          {open && (filterRequests.length > 0 || isFiltered(filter)) && (
+            <LeaveRequestFilter
+              label={title}
+              requests={filterRequests}
+              students={students}
+              programs={programs}
+              studentName={studentName}
+              value={filter}
+              onChange={setFilter}
+            />
+          )}
+        </div>
+        {(waiting || open) && (
+          <>
+            {isFiltered(filter) && (
+              <p role="status" className="pickup-status">
+                {t(
+                  `Showing ${shown.length} of ${count}`,
+                  `筛选结果：${shown.length} / ${count} 条`,
+                )}
+              </p>
+            )}
+            {children(shown, filter)}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function pendingLeaveRequestCount(
   requests: readonly LeaveRequest[] | 'failed' | undefined,
 ) {
   return Array.isArray(requests)
     ? requests.filter(({ status }) => status === 'pending').length
     : 0;
+}
+
+/** The end date is inclusive. Only unanswered requests need review. */
+export function groupLeaveRequests(
+  requests: readonly LeaveRequest[],
+  today: string,
+) {
+  const waiting: LeaveRequest[] = [];
+  const overdue: LeaveRequest[] = [];
+  const answered: LeaveRequest[] = [];
+  for (const request of requests) {
+    if (request.status !== 'pending') answered.push(request);
+    else if (request.endDate < today) overdue.push(request);
+    else waiting.push(request);
+  }
+  return { waiting, overdue, answered };
 }
 
 /**
@@ -101,9 +359,6 @@ export function AdminLeaveRequests({
   const id = useId();
   const enrollments = useStudentEnrollments(school);
   const programs = enrollments instanceof Map ? enrollments : undefined;
-  const [month, setMonth] = useState('');
-  const [studentId, setStudentId] = useState('');
-  const [choosing, setChoosing] = useState(false);
   // The leave each approved request recorded, so it can be changed here.
   const leaves = useStudentLeaves(school, leaveRetentionCutoff(today));
   const leaveById = new Map(
@@ -111,12 +366,12 @@ export function AdminLeaveRequests({
   );
   const [deleted, setDeleted] = useState(false);
   // Requests a year past their last day, read once from the server; they
-  // are listed, like answered ones, only once a filter is chosen.
+  // are listed only once a filter is chosen.
   const [expired, setExpired] = useState<LeaveRequest[] | 'failed'>();
   const [expiredRead, setExpiredRead] = useState(0);
   useEffect(() => {
     let current = true;
-    loadExpiredLeaveRequests(school, today).then(
+    loadRequestsPastRetention(school, today).then(
       (list) => current && setExpired(list),
       () => current && setExpired('failed'),
     );
@@ -137,20 +392,22 @@ export function AdminLeaveRequests({
         )}
       </p>
     );
-  // Requests are kept for the term; one set of filters narrows all three
-  // lists. Waiting requests always show; answered and expired ones only
-  // once a month or student is chosen, so the page stays short on a phone.
+  // Only answered records past the retention cutoff use a separate server read.
   const expiredList = Array.isArray(expired) ? expired : [];
-  const all = [...requests, ...expiredList];
-  const months = [...new Set(all.flatMap(requestMonths))].sort().reverse();
-  const filtered = month !== '' || studentId !== '';
-  const shown = filterLeaveRequests(requests, month, studentId);
-  const pending = shown.filter(({ status }) => status === 'pending');
-  const answered = shown.filter(({ status }) => status !== 'pending');
-  const allAnswered = requests.filter(({ status }) => status !== 'pending');
-  const shownExpired = filterLeaveRequests(expiredList, month, studentId);
-  const requested = new Set(all.map((request) => request.studentId));
-  const pickable = students.filter(({ id }) => requested.has(id));
+  const groups = groupLeaveRequests(requests, today);
+  const filters = { students, programs, studentName };
+  const renderPending = (request: LeaveRequest) => (
+    <PendingRequest
+      key={request.id}
+      today={today}
+      school={school}
+      adminUid={adminUid}
+      request={request}
+      studentName={studentName(request.studentId)}
+      parentName={parentName(request.parentUid)}
+      programs={programs}
+    />
+  );
   return (
     <section
       className="panel admin-leave-requests"
@@ -163,170 +420,135 @@ export function AdminLeaveRequests({
           '与家长核对后审批。同意后自动登记请假；家长端会看到审批结果和回复。',
         )}
       </p>
-      <div className="leave-request-filters">
-        <label className="family-field">
-          {t('Month', '月份')}
-          <select
-            value={month}
-            onChange={(event) => setMonth(event.currentTarget.value)}
-          >
-            <option value="">{t('All months', '全部月份')}</option>
-            {months.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="leave-request-student-filter">
-          <span>{t('Student', '学员')}</span>
-          <button
-            className="secondary-button"
-            type="button"
-            aria-expanded={choosing}
-            onClick={() => setChoosing(!choosing)}
-          >
-            {studentId ? (
-              <>
-                {studentName(studentId)}
-                <ProgramBadge programs={programs} studentId={studentId} />
-              </>
+
+      <LeaveRequestSection
+        {...filters}
+        kind="waiting"
+        title={t('Waiting', '待审批')}
+        requests={groups.waiting}
+      >
+        {(waiting) =>
+          waiting.length === 0 ? (
+            <p className="pickup-status">
+              {t('No requests waiting.', '暂无待审批的请假申请。')}
+            </p>
+          ) : (
+            <ul className="leave-request-list" role="list">
+              {waiting.map(renderPending)}
+            </ul>
+          )
+        }
+      </LeaveRequestSection>
+      <LeaveRequestSection
+        {...filters}
+        kind="overdue"
+        title={t('View overdue requests', '查看到期申请')}
+        requests={groups.overdue}
+      >
+        {(overdue) =>
+          overdue.length === 0 ? (
+            <p className="pickup-status">
+              {t('No overdue requests.', '暂无到期申请。')}
+            </p>
+          ) : (
+            <>
+              <p className="pickup-status leave-request-expired-note">
+                {t(
+                  'These dates have passed without a decision. Approve to record the leave or decline to keep the absence.',
+                  '请假日期已过，仍未审批。同意会补登记请假，不同意则按缺席统计。',
+                )}
+              </p>
+              <ul className="leave-request-list" role="list">
+                {overdue.map(renderPending)}
+              </ul>
+            </>
+          )
+        }
+      </LeaveRequestSection>
+      <LeaveRequestSection
+        {...filters}
+        kind="answered"
+        title={t('View answered leave requests', '查看已处理请假')}
+        requests={groups.answered}
+        filterRequests={[...groups.answered, ...expiredList]}
+      >
+        {(answered, filter) => (
+          <>
+            {answered.length === 0 ? (
+              <p className="pickup-status">
+                {t('No answered requests.', '暂无已处理的申请。')}
+              </p>
             ) : (
-              t('All students', '全部学员')
+              <ul className="leave-request-list" role="list">
+                {answered.map((request) => {
+                  const recorded =
+                    request.leaveId === undefined
+                      ? undefined
+                      : leaveById.get(request.leaveId);
+                  return (
+                    <li
+                      key={request.id}
+                      className="leave-request"
+                      data-status={request.status}
+                    >
+                      <RequestSummary
+                        request={request}
+                        studentName={studentName(request.studentId)}
+                        parentName={parentName(request.parentUid)}
+                        programs={programs}
+                      />
+                      {request.reply && (
+                        <p className="leave-request-reply">
+                          {t(
+                            `Reply: ${request.reply}`,
+                            `回复：${request.reply}`,
+                          )}
+                        </p>
+                      )}
+                      {recorded && (
+                        <RecordedLeave
+                          school={school}
+                          adminUid={adminUid}
+                          leave={recorded}
+                          request={request}
+                          studentName={studentName(request.studentId)}
+                          onDeleted={() => setDeleted(true)}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </button>
-          {filtered && (
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => {
-                setMonth('');
-                setStudentId('');
-                setChoosing(false);
-              }}
-            >
-              {t('Clear', '清除')}
-            </button>
-          )}
-        </div>
-      </div>
-      {choosing && (
-        <StudentPicker
-          students={pickable}
-          programs={programs}
-          emptyLabel={t('No requests yet.', '暂无请假申请。')}
-          onChange={(chosen) => {
-            setStudentId(chosen);
-            setChoosing(false);
-          }}
-        />
-      )}
-      <h3>{t(`Waiting (${pending.length})`, `待审批（${pending.length}）`)}</h3>
-      {/* Said once, not on every overdue card. */}
-      {pending.some(({ endDate }) => endDate < today) && (
-        <p className="pickup-status leave-request-expired-note">
-          {t(
-            'Overdue: the days have passed. Approve to record the leave, or decline to count them as absences.',
-            '「已过期」：请假日期已过。同意会补登记请假，不同意按缺席统计。',
-          )}
-        </p>
-      )}
-      {pending.length === 0 ? (
-        <p className="pickup-status">
-          {t('No requests waiting.', '暂无待审批的请假申请。')}
-        </p>
-      ) : (
-        <ul className="leave-request-list" role="list">
-          {pending.map((request) => (
-            <PendingRequest
-              key={request.id}
-              today={today}
+            {deleted && (
+              <p role="status">
+                {t(
+                  'Leave deleted, with the parent’s request.',
+                  '请假已删除，家长端的请假消息也已删除。',
+                )}
+              </p>
+            )}
+            <RequestsPastRetention
               school={school}
               adminUid={adminUid}
-              request={request}
-              studentName={studentName(request.studentId)}
-              parentName={parentName(request.parentUid)}
+              expired={expired}
+              shown={
+                isFiltered(filter)
+                  ? filterLeaveRequests(
+                      expiredList,
+                      filter.month,
+                      filter.studentId,
+                    )
+                  : undefined
+              }
+              studentName={studentName}
+              parentName={parentName}
               programs={programs}
+              onChanged={() => setExpiredRead((value) => value + 1)}
             />
-          ))}
-        </ul>
-      )}
-      <h3>
-        {filtered
-          ? t(`Answered (${answered.length})`, `已处理（${answered.length}）`)
-          : t(
-              `Answered (${allAnswered.length})`,
-              `已处理（${allAnswered.length}）`,
-            )}
-      </h3>
-      {!filtered && allAnswered.length > 0 ? (
-        <p className="pickup-status">
-          {t(
-            'Choose a month or student to show them.',
-            '选择月份或学员后显示。',
-          )}
-        </p>
-      ) : answered.length === 0 ? (
-        <p className="pickup-status">
-          {t('No answered requests.', '暂无已处理的申请。')}
-        </p>
-      ) : (
-        <ul className="leave-request-list" role="list">
-          {answered.map((request) => {
-            const recorded =
-              request.leaveId === undefined
-                ? undefined
-                : leaveById.get(request.leaveId);
-            return (
-              <li
-                key={request.id}
-                className="leave-request"
-                data-status={request.status}
-              >
-                <RequestSummary
-                  request={request}
-                  studentName={studentName(request.studentId)}
-                  parentName={parentName(request.parentUid)}
-                  programs={programs}
-                />
-                {request.reply && (
-                  <p className="leave-request-reply">
-                    {t(`Reply: ${request.reply}`, `回复：${request.reply}`)}
-                  </p>
-                )}
-                {recorded && (
-                  <RecordedLeave
-                    school={school}
-                    adminUid={adminUid}
-                    leave={recorded}
-                    request={request}
-                    studentName={studentName(request.studentId)}
-                    onDeleted={() => setDeleted(true)}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {deleted && (
-        <p role="status">
-          {t(
-            'Leave deleted, with the parent’s request.',
-            '请假已删除，家长端的请假消息也已删除。',
-          )}
-        </p>
-      )}
-      <ExpiredLeaveRequests
-        school={school}
-        adminUid={adminUid}
-        expired={expired}
-        shown={filtered ? shownExpired : undefined}
-        studentName={studentName}
-        parentName={parentName}
-        programs={programs}
-        onChanged={() => setExpiredRead((value) => value + 1)}
-      />
+          </>
+        )}
+      </LeaveRequestSection>
     </section>
   );
 }
@@ -458,6 +680,7 @@ function PendingRequest({
   // Left unanswered past its last day (owner, 2026-12-25): it can still be
   // answered; approving records the leave for those days.
   const expired = request.endDate < today;
+  const tooOldToApprove = request.startDate < leaveWindow(today).earliest;
   const [reply, setReply] = useState('');
   const [state, setState] = useState<'saving' | 'failed' | 'answered'>();
   const saving = state === 'saving';
@@ -502,7 +725,7 @@ function PendingRequest({
         <button
           className="primary-button"
           type="button"
-          disabled={saving}
+          disabled={saving || tooOldToApprove}
           onClick={() => void decide('approved')}
         >
           {t('Approve', '同意')}
@@ -516,6 +739,14 @@ function PendingRequest({
           {t('Decline', '不同意')}
         </button>
       </div>
+      {tooOldToApprove && (
+        <p className="pickup-status">
+          {t(
+            `The start date is more than ${leavePastDays} days ago. Only Decline is available.`,
+            `请假开始日已超过 ${leavePastDays} 天，无法补登记，只能选择「不同意」。`,
+          )}
+        </p>
+      )}
       {saving && <p role="status">{t('Saving…', '正在保存…')}</p>}
       {state === 'failed' && (
         <p role="alert">
@@ -541,7 +772,7 @@ function PendingRequest({
  * Answered requests a year past their last day, deleted by hand. Listed
  * only for the chosen month or student; Delete removes those shown.
  */
-function ExpiredLeaveRequests({
+function RequestsPastRetention({
   school,
   adminUid,
   expired,
@@ -584,12 +815,13 @@ function ExpiredLeaveRequests({
   }
 
   const total = Array.isArray(expired) ? expired.length : 0;
+  if (!total && expired !== 'failed' && !status) return null;
   return (
     <div className="leave-request-expired">
       <h3>
         {t(
-          `Expired requests (${shown ? shown.length : total})`,
-          `到期请假申请（${shown ? shown.length : total}）`,
+          `Answered requests kept for a year (${shown ? shown.length : total})`,
+          `保留满一年的已处理申请（${shown ? shown.length : total}）`,
         )}
       </h3>
       {total > 0 && (
@@ -616,11 +848,11 @@ function ExpiredLeaveRequests({
         <p role="status">{t('Loading…', '正在读取…')}</p>
       ) : total === 0 ? (
         <p className="pickup-status">
-          {t('No expired requests.', '没有到期的申请。')}
+          {t('No requests to clear.', '暂无可清理的申请。')}
         </p>
       ) : shown && shown.length === 0 ? (
         <p className="pickup-status">
-          {t('None for this filter.', '当前筛选下没有到期申请。')}
+          {t('None for this filter.', '当前筛选下没有可清理的申请。')}
         </p>
       ) : (
         shown && (
@@ -645,12 +877,12 @@ function ExpiredLeaveRequests({
               className="leave-action-button leave-action-danger"
               disabled={busy}
               label={t(
-                `Delete these ${shown.length} expired requests`,
-                `删除这 ${shown.length} 条到期申请`,
+                `Delete ${shown.length} requests kept for a year`,
+                `删除这 ${shown.length} 条保留满一年的已处理申请`,
               )}
               question={t(
-                `Delete ${shown.length} expired leave requests for good?`,
-                `永久删除 ${shown.length} 条到期请假申请？`,
+                `Permanently delete ${shown.length} answered requests kept for a year?`,
+                `永久删除 ${shown.length} 条保留满一年的已处理申请？`,
               )}
               instruction={t(
                 'This cannot be undone and is recorded in the activity log.',

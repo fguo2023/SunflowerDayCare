@@ -21,7 +21,7 @@ import {
   type AttendanceReportStudent,
   shownAttendanceKinds,
 } from './attendanceReport';
-import type { DemoAttendanceByDay } from './demoAttendance';
+import type { DemoAttendance, DemoAttendanceByDay } from './demoAttendance';
 import type { InactiveOn } from './studentInactivity';
 
 type HistoryMonth = { records: DemoAttendanceByDay; inactiveOn?: InactiveOn };
@@ -72,7 +72,11 @@ export function AttendanceHistory({
   minimumDay?: string;
   loadMonth?: (month: string) => Promise<HistoryMonth>;
   reportRevision?: number;
-  renderDayDetails?: (day: string) => ReactNode;
+  /** Below the day's list; gets the day's saved records. */
+  renderDayDetails?: (
+    day: string,
+    records: DemoAttendance | undefined,
+  ) => ReactNode;
   /** Whether a student had recorded leave on a day. */
   onLeave?: (studentId: string, day: string) => boolean;
   /** Whether a student was expected that day (regular or holiday program). */
@@ -697,7 +701,7 @@ export function AttendanceHistory({
             />
           )}
         </section>
-        {renderDayDetails?.(day)}
+        {renderDayDetails?.(day, records[day])}
       </AttendanceMonthSummary>
     </>
   );
@@ -803,6 +807,14 @@ function StudentDayStatus({
                       : t('No record', '无出勤记录')}
         </span>
       </p>
+      {entry?.madeUp && (
+        <p className="pickup-status history-made-up-note">
+          {t(
+            'Made up by an administrator after the day was saved.',
+            '保存后由管理员补记的出勤。',
+          )}
+        </p>
+      )}
       {entry ? (
         <dl className="history-student-day-times">
           <div>
@@ -1025,6 +1037,11 @@ function AllStudentsDay({
                 </th>
                 <td>
                   <span className="history-day-status">
+                    {entry?.madeUp && (
+                      <span className="history-made-up">
+                        {t('Made up', '补记')}
+                      </span>
+                    )}
                     {status === 'out'
                       ? t('Clocked out', '已签退')
                       : status === 'in'
