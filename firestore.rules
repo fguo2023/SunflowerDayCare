@@ -339,7 +339,11 @@ service cloud.firestore {
       let lock = request.resource.data;
       let pickup = getAfter(pickupRequestPath(schoolId, lock.requestId)).data;
       let student = get(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data;
-      return lock.keys().hasOnly(['day', 'requestId', 'studentId', 'label', 'status', 'arrivedAt'])
+      // The shared lock (also read by the display) names the relationship,
+      // never the parent's name.
+      return lock.keys().hasOnly(['day', 'requestId', 'studentId', 'label', 'relationship', 'relationshipNote', 'status', 'arrivedAt'])
+        && lock.relationship == pickup.relationship
+        && lock.relationshipNote == pickup.relationshipNote
         && lock.studentId == studentId
         && lock.day == pickup.day
         && lock.label == studentLabel(preferredStudentName(student))
@@ -428,6 +432,21 @@ service cloud.firestore {
 
     function studentRefAfter(schoolId, studentId, uid) {
       return getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)/studentRefs/$(studentId)).data.studentId == studentId;
+    }
+
+    // A parent's relationship to a child (owner, 2026-12-25). "other" carries
+    // a short note; the rest carry none. Legacy links read 'guardian'.
+    function validRelationship(data, allowLegacy) {
+      let note = data.get('relationshipNote', '');
+      return (data.relationship in ['mother', 'father', 'paternal-grandmother',
+          'paternal-grandfather', 'maternal-grandmother', 'maternal-grandfather', 'other']
+          || (allowLegacy && data.relationship == 'guardian'))
+        && note is string && note.size() <= 20
+        && (data.relationship == 'other' ? note.matches('.*\\S.*') : note == '');
+    }
+
+    function grantPath(schoolId, studentId, uid) {
+      return /databases/$(database)/documents/schools/$(schoolId)/guardians/$(studentId)/grants/$(uid);
     }
 
     function validName(name) {
@@ -913,8 +932,10 @@ service cloud.firestore {
         allow create: if accountOwner(uid) && activeSchool(schoolId)
           && get(/databases/$(database)/documents/schools/$(schoolId)).data.parentEnrollmentOpen == true
           && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid))
-          && request.resource.data.keys().hasOnly(['displayName', 'email', 'status', 'submittedAt'])
+          && request.resource.data.keys().hasOnly(['displayName', 'email', 'status', 'submittedAt', 'relationship', 'relationshipNote'])
           && validName(request.resource.data.displayName)
+          && (('relationship' in request.resource.data && validRelationship(request.resource.data, false))
+            || !request.resource.data.keys().hasAny(['relationship', 'relationshipNote']))
           && request.resource.data.email is string && request.resource.data.email.size() <= 254
           && request.resource.data.email == request.auth.token.email
           && request.resource.data.status == 'pending'
@@ -1463,7 +1484,9 @@ service cloud.firestore {
           && (schoolDisplay(schoolId) || schoolTeacher(schoolId) || schoolAdmin(schoolId));
         allow create, update: if isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && canUpdatePickupEstimate(schoolId, day, studentId)
-          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'claimed'])
+          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'claimed', 'relationship', 'relationshipNote'])
+          && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
+          && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
           && request.resource.data.claimed == true
           && getAfter(estimateOwnerPath(schoolId, day, studentId)).data.guardianUid == request.auth.uid
           && request.resource.data.minutes is int
@@ -1503,7 +1526,12 @@ service cloud.firestore {
           && canPlanPickup(schoolId, request.resource.data.studentId)
           && notCheckedOut(schoolId, request.resource.data.day, request.resource.data.studentId)
           && request.resource.data.guardianUid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['day', 'studentId', 'guardianUid', 'status', 'arrivedAt'])
+          && request.resource.data.keys().hasOnly(['day', 'studentId', 'guardianUid', 'guardianName', 'relationship', 'relationshipNote', 'status', 'arrivedAt'])
+          // Who reported the arrival, copied from the parent's own member
+          // record and link so staff can see it (owner, 2026-12-25).
+          && request.resource.data.guardianName == get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.get('displayName', '')
+          && request.resource.data.relationship == get(grantPath(schoolId, request.resource.data.studentId, request.auth.uid)).data.get('relationship', 'guardian')
+          && request.resource.data.relationshipNote == get(grantPath(schoolId, request.resource.data.studentId, request.auth.uid)).data.get('relationshipNote', '')
           && request.resource.data.status == 'arrived'
           && request.resource.data.arrivedAt == request.time
           && getAfter(activePickupPath(schoolId, request.resource.data.studentId)).data.requestId == requestId;
@@ -1768,6 +1796,15 @@ service cloud.firestore {
               && getAfter(leavePath(request.resource.data.leaveId)).data.startDate == resource.data.startDate
               && getAfter(leavePath(request.resource.data.leaveId)).data.endDate == resource.data.endDate
               && getAfter(leavePath(request.resource.data.leaveId)).data.reason == resource.data.reason));
+        // The parent corrects the reason of their own request while it is
+        // still pending and the child is still theirs (owner, 2026-12-25).
+        allow update: if activeSchool(schoolId)
+          && accountOwner(resource.data.parentUid)
+          && resource.data.status == 'pending'
+          && canPlanPickup(schoolId, resource.data.studentId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() <= 200;
         // When the administrator deletes an approved leave, its request goes
         // in the same write, so the parent no longer sees it.
         allow delete: if schoolAdmin(schoolId)
@@ -1858,15 +1895,26 @@ service cloud.firestore {
       }
 
       match /guardians/{studentId}/grants/{uid} {
+        // The parent reads their own link, to name the relationship when
+        // reporting an arrival; the administrator reads all.
+        allow get: if activeSchool(schoolId)
+          && (schoolAdmin(schoolId) || accountOwner(uid));
         allow create, update: if schoolAdmin(schoolId) && applicant(schoolId, uid)
           && enrolledParentAfter(schoolId, uid)
           && get(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data.active == true
-          && request.resource.data.keys().hasOnly(['authorized', 'relationship'])
+          && request.resource.data.keys().hasOnly(['authorized', 'relationship', 'relationshipNote'])
           && request.resource.data.authorized == true
-          && request.resource.data.relationship == 'guardian'
+          && validRelationship(request.resource.data, true)
           && studentRefAfter(schoolId, studentId, uid)
           && ((request.method == 'update' && request.resource.data == resource.data)
             || recordsParentLinkActivity(schoolId, uid, studentId, true));
+        // The administrator corrects the relationship of an existing link.
+        allow update: if schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
+          && exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)/studentRefs/$(studentId))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['relationship', 'relationshipNote'])
+          && request.resource.data.keys().hasOnly(['authorized', 'relationship', 'relationshipNote'])
+          && request.resource.data.authorized == true
+          && validRelationship(request.resource.data, true);
         allow delete: if schoolAdmin(schoolId) && linkedApplicant(schoolId, uid)
           && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid)/studentRefs/$(studentId))
           && recordsParentLinkActivity(schoolId, uid, studentId, false);

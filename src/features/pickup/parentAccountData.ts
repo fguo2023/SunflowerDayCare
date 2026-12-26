@@ -12,6 +12,12 @@ import type { ParentProfileDetails } from './ParentProfile';
 import { studentName } from '../attendance/studentName';
 import { writeManagementActivity } from '../admin/managementActivity';
 import { parentContactDocument, type ParentContact } from './parentContact';
+import {
+  legacyRelationship,
+  parseRelationship,
+  relationshipFields,
+  type RelationshipChoice,
+} from './guardianRelationship';
 
 export type FamilyChild = { id: string; name: string };
 
@@ -158,6 +164,7 @@ export async function submitParentApplication(
   name: string,
   email: string,
   contact: ParentContact,
+  relationship?: RelationshipChoice,
 ) {
   const db = school.firestore;
   const application = doc(school, 'parentApplications', uid);
@@ -173,6 +180,7 @@ export async function submitParentApplication(
     transaction.set(application, {
       displayName: name,
       email,
+      ...(relationship && relationshipFields(relationship)),
       status: 'pending',
       submittedAt: serverTimestamp(),
     });
@@ -182,7 +190,49 @@ export async function submitParentApplication(
   });
 }
 
-const guardianGrant = { authorized: true, relationship: 'guardian' };
+const guardianGrant = (relationship: RelationshipChoice) => ({
+  authorized: true,
+  ...relationshipFields(relationship),
+});
+
+/** The relationship each linked child's grant records, for the administrator. */
+export async function loadGuardianRelationships(
+  school: DocumentReference,
+  uid: string,
+  studentIds: readonly string[],
+) {
+  const entries = await Promise.all(
+    studentIds.map(
+      async (studentId) =>
+        [
+          studentId,
+          parseRelationship(
+            (
+              await getDocFromServer(
+                doc(school, 'guardians', studentId, 'grants', uid),
+              )
+            ).data() ?? {},
+          ),
+        ] as const,
+    ),
+  );
+  return new Map(entries);
+}
+
+/** Administrator: corrects how a linked parent is related to the child. */
+export async function updateGuardianRelationship(
+  school: DocumentReference,
+  uid: string,
+  studentId: string,
+  relationship: RelationshipChoice,
+) {
+  const grant = doc(school, 'guardians', studentId, 'grants', uid);
+  await runTransaction(school.firestore, async (transaction) => {
+    if (!(await transaction.get(grant)).exists())
+      throw new Error('The parent is no longer linked to this student.');
+    transaction.update(grant, relationshipFields(relationship));
+  });
+}
 
 function studentLink(
   school: DocumentReference,
@@ -200,6 +250,7 @@ export async function linkParentStudent(
   uid: string,
   studentId: string,
   reviewerUid: string,
+  relationship: RelationshipChoice = legacyRelationship,
 ) {
   const db = school.firestore;
   const application = doc(school, 'parentApplications', uid);
@@ -231,7 +282,7 @@ export async function linkParentStudent(
         reviewedBy: reviewerUid,
       });
     }
-    transaction.set(grant, guardianGrant);
+    transaction.set(grant, guardianGrant(relationship));
     transaction.set(reference, { studentId });
     writeManagementActivity(transaction, school, reviewerUid, {
       kind: 'parent-linked',
@@ -263,6 +314,7 @@ export async function changeParentStudent(
       studentSnapshot,
       newLink,
       replacementSnapshot,
+      oldGrant,
     ] = await Promise.all([
       transaction.get(current.reference),
       transaction.get(doc(school, 'parentApplications', uid)),
@@ -273,6 +325,7 @@ export async function changeParentStudent(
       replacementId
         ? transaction.get(doc(school, 'students', replacementId))
         : Promise.resolve(undefined),
+      transaction.get(current.grant),
     ]);
     const applicant = application.data();
     const student = studentSnapshot.data();
@@ -284,7 +337,11 @@ export async function changeParentStudent(
       if (!oldLink.exists() || newLink?.exists() || !nextStudent) {
         throw new Error('The student links changed before the replacement.');
       }
-      transaction.set(replacement.grant, guardianGrant);
+      // The replacement keeps the relationship of the link it replaces.
+      transaction.set(
+        replacement.grant,
+        guardianGrant(parseRelationship(oldGrant.data() ?? {})),
+      );
       transaction.set(replacement.reference, { studentId: replacementId });
     }
     if (!oldLink.exists()) return;

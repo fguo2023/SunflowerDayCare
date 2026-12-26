@@ -1544,7 +1544,7 @@ a.secondary-button:hover {
 :is(.parent-shell, .admin-shell, .teacher-shell)
   :is(.primary-button, .secondary-button),
 :is(.parent-shell, .admin-shell, .teacher-shell) .attendance-filters button {
-  font-size: 0.9375rem;
+  font-size: calc(0.9375rem * var(--font-scale, 1));
   font-weight: var(--weight-medium);
 }
 
@@ -1728,6 +1728,24 @@ a.secondary-button:hover {
 
 .attendance-history {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.attendance-clock-out-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.attendance-clock-out-reminder .pickup-status {
+  flex: 1 1 20rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.attendance-clock-out-reminder button {
+  min-height: 2.75rem;
 }
 
 /* One student's attended days, highlighted as a sunflower card. */
@@ -3643,7 +3661,7 @@ button.teacher-student-action:hover {
 .student-leave-badge {
   display: inline-block;
   padding: 0.1rem 0.55rem;
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * var(--font-scale, 1));
 }
 
 .student-leave-badge[data-today='false'] {
@@ -3778,7 +3796,7 @@ button.teacher-student-action:hover {
   border-radius: 2rem;
   background: #e9edfa;
   color: #243e6d;
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * var(--font-scale, 1));
 }
 
 /* One colour per enrollment on the roster. */
@@ -4547,8 +4565,83 @@ button.teacher-student-action:hover {
 
 .parent-leave-dates {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  /* Side by side while dates fit; stacked at larger text sizes. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
   gap: 0.6rem;
+}
+
+/* iOS Safari sizes date fields to their own content and lets them spill
+   out of the card; keep them inside their column. */
+.parent-leave-dates input[type='date'] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  line-height: 3rem;
+}
+
+.parent-leave-dates input[type='date']::-webkit-date-and-time-value {
+  text-align: start;
+}
+
+.parent-leave-requests textarea {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--field);
+  color: var(--ink);
+}
+
+/* 16px fields stop iOS zooming in on focus. */
+.parent-leave-requests :is(input, select, textarea) {
+  font-size: max(var(--text-body), 16px);
+}
+
+.parent-leave-body:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.parent-leave-body > :is(h3, p) {
+  margin: 0;
+}
+
+.leave-review-toggle.parent-leave-toggle {
+  font-size: var(--text-card-title);
+}
+
+.parent-leave-toggle > span:first-child {
+  flex: 1;
+}
+
+.parent-leave-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.parent-leave-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0;
+  font-size: var(--text-small);
+}
+
+.parent-leave-count {
+  min-width: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--field);
+  text-align: center;
+}
+
+.parent-leave-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
 .parent-leave-requests textarea,
@@ -4595,6 +4688,11 @@ button.teacher-student-action:hover {
   border-inline-start-color: #9da49f;
 }
 
+.leave-request[data-status='withdrawn'] {
+  border-inline-start-color: #c8ccc9;
+  background: #f7f7f5;
+}
+
 .leave-request-head {
   display: flex;
   flex-wrap: wrap;
@@ -4634,6 +4732,18 @@ button.teacher-student-action:hover {
 
 .leave-request-search .student-picker-panel {
   margin-top: 0.4rem;
+}
+
+/* Show all matches the month select it sits beside (owner, 2026-12-25). */
+.leave-request-filters select,
+.leave-filter-clear {
+  width: 8.5rem;
+}
+
+.leave-filter-clear {
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  cursor: pointer;
 }
 
 .leave-request-search .student-picker-list {
@@ -4697,6 +4807,16 @@ button.teacher-student-action:hover {
     grid-column: 1 / -1;
   }
 
+  .leave-request-filters select,
+  .leave-filter-clear {
+    width: 100%;
+  }
+
+  /* Month and Show all share the row in two equal halves. */
+  .leave-request-filters:has(.leave-filter-clear) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .leave-request-search .student-picker-filters button {
     font-size: var(--text-small);
     padding-inline: 0.45rem;
@@ -4717,7 +4837,8 @@ button.teacher-student-action:hover {
   color: #234830;
 }
 
-.leave-request-status[data-status='declined'] {
+.leave-request-status[data-status='declined'],
+.leave-request-status[data-status='withdrawn'] {
   background: #eeefed;
   color: #4d5550;
 }
@@ -5093,4 +5214,18 @@ div.school-term-reminder {
   margin-block-start: 0.6rem;
   border-block-start: 1px solid var(--border);
   padding-block-start: 0.9rem;
+}
+
+/* Relationship on estimates and arrivals. Only staff see arrival names. */
+.pickup-card-guardian {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  color: var(--green);
+}
+
+.parent-relationship {
+  display: block;
+  font-size: var(--text-small);
+  color: var(--muted);
 }

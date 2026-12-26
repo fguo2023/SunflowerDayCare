@@ -187,6 +187,7 @@ export function studentsNotCheckedIn(
 }
 
 export function EmulatorAttendanceReports({
+  onReviewClockOuts,
   school,
   students,
   actorUid,
@@ -194,6 +195,7 @@ export function EmulatorAttendanceReports({
   school: DocumentReference;
   students: SchoolStudent[];
   actorUid: string;
+  onReviewClockOuts: () => void;
 }) {
   const today = useSchoolDay();
   const minimumDay = earliestAttendanceDay(today);
@@ -290,6 +292,7 @@ export function EmulatorAttendanceReports({
     <>
       {manualAttendanceResetEnabled && (
         <AttendanceDaySave
+          onReviewClockOuts={onReviewClockOuts}
           school={school}
           day={today}
           actorUid={actorUid}
@@ -361,6 +364,7 @@ export function EmulatorAttendanceReports({
  * attendance page (owner, 2026-12-25). Only an administrator can reset it.
  */
 export function AttendanceDaySave({
+  onReviewClockOuts,
   school,
   day,
   actorUid,
@@ -380,6 +384,7 @@ export function AttendanceDaySave({
   expectedOn: (studentId: string, day: string) => boolean;
   onLeave: (studentId: string, day: string) => boolean;
   onChanged: () => void;
+  onReviewClockOuts: () => void;
   /** False for teachers: the saved state shows, without Reset. */
   canReset?: boolean;
 }) {
@@ -465,12 +470,28 @@ export function AttendanceDaySave({
             `${notCheckedIn.length} 名应到学员没有签到，保存后记为缺席：${notCheckedIn.join('、')}。如孩子今天来过，请先补签到。`,
           );
   const stillInMessage = (
-    <p className="pickup-status" role="alert">
-      {t(
-        `${stillInNames.length} ${stillInNames.length === 1 ? 'student is' : 'students are'} not clocked out yet: ${stillInNames.join(', ')}. Clock out every student before saving.`,
-        `还有 ${stillInNames.length} 名学员未签退：${stillInNames.join('、')}。请签退所有学员后再保存今日出勤。`,
-      )}
-    </p>
+    <div className="attendance-clock-out-reminder">
+      <p className="pickup-status" role="alert">
+        {stillInNames.length > 0
+          ? t(
+              `${stillInNames.length} ${stillInNames.length === 1 ? 'student is' : 'students are'} not clocked out yet: ${stillInNames.join(', ')}. Clock out every student before saving.`,
+              `还有 ${stillInNames.length} 名学员未签退：${stillInNames.join('、')}。请签退所有学员后再保存今日出勤。`,
+            )
+          : t(
+              'Some students are not clocked out yet. Clock out every student before saving.',
+              '还有学员未签退，请签退所有学员后再保存今日出勤。',
+            )}
+      </p>
+      <button
+        type="button"
+        className="secondary-button"
+        onClick={onReviewClockOuts}
+      >
+        {canReset
+          ? t('Go to attendance for clock-out', '前往出勤签退')
+          : t('Go to clock-out', '前往签退')}
+      </button>
+    </div>
   );
 
   useEffect(() => {
@@ -555,7 +576,7 @@ export function AttendanceDaySave({
               )}
             </p>
           )}
-          {stillInIds !== undefined && stillInIds.length > 0 && stillInMessage}
+          {(stillInNames.length > 0 || outcome === 'stillIn') && stillInMessage}
           {notCheckedInText && (
             <p className="pickup-status attendance-save-unchecked" role="alert">
               {notCheckedInText}
@@ -680,15 +701,6 @@ export function AttendanceDaySave({
           {t(
             'Reset done. Today’s attendance is restored on the attendance screens.',
             '已重置，学员今日的出勤状态已恢复到出勤页面。',
-          )}
-        </p>
-      )}
-      {/* The list above already names them once the live board catches up. */}
-      {outcome === 'stillIn' && !stillInIds?.length && (
-        <p className="pickup-status" role="alert">
-          {t(
-            'Some students are not clocked out yet. Clock out every student before saving.',
-            '还有学员未签退，请签退所有学员后再保存今日出勤。',
           )}
         </p>
       )}

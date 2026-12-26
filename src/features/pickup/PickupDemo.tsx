@@ -4,6 +4,11 @@ import parentIllustration from '../../assets/parent-hero.svg?no-inline';
 import { isSchoolClosingSoon, type SchoolHours } from '../admin/openingTime';
 import { hoursOnDay } from '../admin/schoolCalendar';
 import { schoolDayAt } from './schoolPickupTime';
+import {
+  legacyRelationship,
+  relationshipLabel,
+  type RelationshipChoice,
+} from './guardianRelationship';
 import { ClockOutAction } from '../attendance/ClockOutAction';
 import {
   canConfirmPickup,
@@ -61,10 +66,14 @@ export type DemoPickup = {
   arrivedAt: Date;
   status: 'arrived' | 'cancelled' | 'completed';
   guardianId?: string;
+  /** Who reported the arrival: staff see both, the display the relationship. */
+  relationship?: RelationshipChoice;
+  guardianName?: string;
 };
 
 export type DemoPickupPlan = {
   child: DemoChild;
+  relationship?: RelationshipChoice;
   expectedAt: Date;
   guardianId?: string;
 };
@@ -680,7 +689,7 @@ function ExpectedPickupList({
   makeUpCheckIn?: MakeUpCheckIn;
   pickupClockOut?: PickupClockOut;
 }) {
-  const { t } = useLocale();
+  const { t, localize } = useLocale();
   const now = usePickupClock();
 
   return (
@@ -689,11 +698,15 @@ function ExpectedPickupList({
       role="list"
       aria-label={t('Expected pickups', '预计接领')}
     >
-      {upcoming.map(({ child, expectedAt }) => {
+      {upcoming.map(({ child, expectedAt, relationship }) => {
         const remaining = pickupSecondsRemaining(expectedAt, now);
         return (
           <li className="pickup-card" key={child.id}>
             <h4>{child.name}</h4>
+            <p className="pickup-card-guardian">
+              {t('Expected pickup: ', '预计接领：')}
+              {relationshipLabel(relationship ?? legacyRelationship, localize)}
+            </p>
             <div
               className="pickup-card-time"
               data-phase={remaining === 0 ? 'due' : 'expected'}
@@ -772,7 +785,7 @@ export function PickupBoard({
   pickupClockOut?: PickupClockOut;
   collapsible?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, localize } = useLocale();
   const isPending = ({ child }: { child: DemoChild }) => {
     const record = pickupClockOut?.records[child.id];
     return (
@@ -838,20 +851,33 @@ export function PickupBoard({
             role="list"
             aria-label={t('Pickup arrivals', '接领人到达名单')}
           >
-            {pendingArrivals.map(({ child, arrivedAt }) => (
-              <li className="pickup-card" key={child.id}>
-                <h4>{child.name}</h4>
-                <div className="pickup-card-time" data-phase="arrived">
-                  <span>{t('Arrived', '已到园')}</span>
-                  <SchoolTime at={arrivedAt} shortZone />
-                </div>
-                <PickupCardAction
-                  child={child}
-                  makeUpCheckIn={makeUpCheckIn}
-                  pickupClockOut={pickupClockOut}
-                />
-              </li>
-            ))}
+            {pendingArrivals.map(
+              ({ child, arrivedAt, relationship, guardianName }) => (
+                <li className="pickup-card" key={child.id}>
+                  <h4>{child.name}</h4>
+                  {(relationship || guardianName) && (
+                    <p className="pickup-card-guardian">
+                      {[
+                        relationship &&
+                          relationshipLabel(relationship, localize),
+                        guardianName,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  <div className="pickup-card-time" data-phase="arrived">
+                    <span>{t('Arrived', '已到园')}</span>
+                    <SchoolTime at={arrivedAt} shortZone />
+                  </div>
+                  <PickupCardAction
+                    child={child}
+                    makeUpCheckIn={makeUpCheckIn}
+                    pickupClockOut={pickupClockOut}
+                  />
+                </li>
+              ),
+            )}
           </ol>
         )}
       </PickupBoardSection>

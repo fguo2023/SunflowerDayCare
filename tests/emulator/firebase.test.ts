@@ -1886,6 +1886,9 @@ test('guardians share a server-timed countdown with only the school display, and
         guardian.uid,
         student.id,
         admin.uid,
+        guardian === primary
+          ? { relationship: 'father', relationshipNote: '' }
+          : { relationship: 'mother', relationshipNote: '' },
       );
     }
     await expect(
@@ -1928,7 +1931,19 @@ test('guardians share a server-timed countdown with only the school display, and
       minutes: 5,
       submittedAt: expect.any(Timestamp),
       claimed: true,
+      relationship: 'father',
+      relationshipNote: '',
     });
+    // An estimate must match the submitter's grant and exclude their identity.
+    for (const change of [
+      { relationship: 'mother' },
+      { relationshipNote: 'sample' },
+      { guardianName: 'Sample' },
+    ]) {
+      await expect(
+        setDoc(own, { ...initial, submittedAt: serverTimestamp(), ...change }),
+      ).rejects.toMatchObject(deny);
+    }
     expect(
       (
         await getDocFromServer(
@@ -1985,7 +2000,10 @@ test('guardians share a server-timed countdown with only the school display, and
       primary.uid,
       10,
     );
-    expect((await getDocFromServer(tv)).data()).toMatchObject({ minutes: 10 });
+    expect((await getDocFromServer(tv)).data()).toMatchObject({
+      minutes: 10,
+      relationship: 'father',
+    });
     expect((await getDocFromServer(own)).data()).toMatchObject({ minutes: 10 });
     stopPickupStates = watchParentPickupStates(
       primary.school,

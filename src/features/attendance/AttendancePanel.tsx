@@ -77,7 +77,9 @@ export function AttendancePanel({
   leaveActions,
   onReturnFromLeave,
   onClockInAll,
+  initialFilter = 'all',
 }: {
+  initialFilter?: 'all' | RosterStatus;
   /** Checks in a list of students one by one; offered in the awaiting view. */
   onClockInAll?: (ids: string[]) => Promise<void>;
   onReturnFromLeave?: (studentId: string, returnDay: string) => Promise<void>;
@@ -98,7 +100,7 @@ export function AttendancePanel({
   onArchiveAndResetToday?: () => Promise<void>;
 }) {
   const { t } = useLocale();
-  const [filter, setFilter] = useState<'all' | RosterStatus>('all');
+  const [filter, setFilter] = useState<'all' | RosterStatus>(initialFilter);
   function statusOf(child: AttendanceChild): RosterStatus {
     const entry = records[child.id];
     if (entry?.clockOut) return 'clockedOut';

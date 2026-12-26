@@ -56,6 +56,7 @@ import type {
   ParentPickupChild,
 } from '../features/pickup/PickupDemo';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
+import { FontSizeToggle, useFontSize } from './fontSize';
 import { ClockFormatToggle, LanguageToggle, useLocale } from './locale';
 import { DeviceClock } from './DeviceClock';
 import {
@@ -110,6 +111,9 @@ function DemoApp({
   const isTeacher = useMatch('/teacher') !== null;
   const page = useMatch('/:page')?.params.page?.toLowerCase();
   const isParent = page === 'parent' || page === 'login' || page === 'profile';
+  // Parents and teachers choose their own text size (owner, 2026-12-25).
+  const [fontSize, selectFontSize] = useFontSize();
+  const sizedText = (isTeacher || isParent) && fontSize !== 'normal';
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
   const { version: resetVersion, resetToday } = useDemoDayReset(
@@ -706,6 +710,7 @@ function DemoApp({
               ? 'app-shell parent-shell'
               : 'app-shell'
       }
+      data-font-size={sizedText ? fontSize : undefined}
     >
       <a className="skip-link" href="#main-content">
         {t('Skip to content', '跳转到主要内容')}
@@ -727,6 +732,9 @@ function DemoApp({
               <DeviceClock />
               <ClockFormatToggle />
               <LanguageToggle />
+              {(isTeacher || isParent) && (
+                <FontSizeToggle fontSize={fontSize} onChange={selectFontSize} />
+              )}
             </div>
           </div>
         </header>

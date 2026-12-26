@@ -19,6 +19,11 @@ import {
 } from '../../config/firebaseEmulatorBrowser';
 import { requestPasswordReset } from './passwordReset';
 import { submitParentApplication } from './parentAccountData';
+import {
+  relationshipComplete,
+  type RelationshipChoice,
+} from './guardianRelationship';
+import { RelationshipFields } from './RelationshipFields';
 import { PhoneInput } from './PhoneInput';
 import { ParentConnectionStatus } from './ParentConnectionStatus';
 import {
@@ -240,6 +245,8 @@ export default function EmulatorAccountAccess({
     verified: boolean;
   } | null>();
   const [registering, setRegistering] = useState(false);
+  // How the parent is related to the child (owner, 2026-12-25).
+  const [relationship, setRelationship] = useState<RelationshipChoice>();
   const [legacyTeacherLogin, setLegacyTeacherLogin] = useState(false);
   const [adminTeacherLogin, setAdminTeacherLogin] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
@@ -504,6 +511,15 @@ export default function EmulatorAccountAccess({
                   registrationInput(form, first).focus();
                   return;
                 }
+                if (!relationship || !relationshipComplete(relationship)) {
+                  const missing = form.elements.namedItem(
+                    relationship?.relationship === 'other'
+                      ? 'relationshipNote'
+                      : 'relationship',
+                  );
+                  if (missing instanceof HTMLElement) missing.focus();
+                  return;
+                }
               }
               const fields = new FormData(form);
               const displayName = String(
@@ -584,6 +600,7 @@ export default function EmulatorAccountAccess({
                           displayName,
                           email,
                           contact,
+                          relationship,
                         );
                       }
                     } catch {
@@ -620,6 +637,13 @@ export default function EmulatorAccountAccess({
                 />
                 {parentRegistration && fieldError('displayName')}
               </label>
+            )}
+            {parentRegistration && (
+              <RelationshipFields
+                value={relationship}
+                onChange={setRelationship}
+                disabled={busy}
+              />
             )}
             {(role !== 'teacher' || adminTeacherLogin) && (
               <label className="family-field">

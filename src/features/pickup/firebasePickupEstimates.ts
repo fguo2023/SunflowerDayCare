@@ -8,6 +8,10 @@ import {
   type DocumentData,
   type DocumentReference,
 } from 'firebase/firestore';
+import {
+  parseRelationship,
+  type RelationshipChoice,
+} from './guardianRelationship';
 import { pickupEstimateFromMinutes } from './schoolPickupTime';
 
 export const maximumPickupMinutes = 1_440;
@@ -95,10 +99,17 @@ export function watchPickupEstimate(
   );
 }
 
+export type DisplayPickupEstimate = {
+  expectedAt: Date;
+  relationship: RelationshipChoice;
+};
+
 export function watchDisplayPickupEstimates(
   school: DocumentReference,
   day: string,
-  onEstimates: (estimates: ReadonlyMap<string, Date> | undefined) => void,
+  onEstimates: (
+    estimates: ReadonlyMap<string, DisplayPickupEstimate> | undefined,
+  ) => void,
   onError: () => void,
 ) {
   return onSnapshot(
@@ -109,10 +120,15 @@ export function watchDisplayPickupEstimates(
         onEstimates(undefined);
         return;
       }
-      const estimates = new Map<string, Date>();
+      const estimates = new Map<string, DisplayPickupEstimate>();
       for (const record of snapshot.docs) {
-        const time = expectedArrival(record.data());
-        if (time) estimates.set(record.id, time);
+        const data = record.data();
+        const expectedAt = expectedArrival(data);
+        if (expectedAt)
+          estimates.set(record.id, {
+            expectedAt,
+            relationship: parseRelationship(data),
+          });
       }
       onEstimates(estimates);
     },

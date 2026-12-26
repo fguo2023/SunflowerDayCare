@@ -175,3 +175,19 @@ test('staff can end leave early or edit its reason before check-in', () => {
   expect(card).not.toContain('为 Away 签到');
   expect(card.slice(0, card.indexOf('</li>'))).not.toContain('签到');
 });
+
+test('opening attendance for clock-out shows only students still checked in, including early returns', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendancePanel
+        {...attendance}
+        today={today}
+        initialFilter="checkedIn"
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('data-status="checkedIn" aria-pressed="true"');
+  expect(
+    Array.from(markup.matchAll(/<h3>([^<]+)<\/h3>/g), (m) => m[1]),
+  ).toEqual(['here', 'early']);
+});

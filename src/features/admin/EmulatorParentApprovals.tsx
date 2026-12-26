@@ -32,7 +32,16 @@ import EmulatorAccountAccess from '../pickup/EmulatorAccountAccess';
 import {
   changeParentStudent,
   linkParentStudent,
+  loadGuardianRelationships,
+  updateGuardianRelationship,
 } from '../pickup/parentAccountData';
+import {
+  parseRelationship,
+  relationshipComplete,
+  relationshipLabel,
+  type RelationshipChoice,
+} from '../pickup/guardianRelationship';
+import { RelationshipFields } from '../pickup/RelationshipFields';
 import {
   updateParentPhone,
   watchParentContact,
@@ -109,6 +118,8 @@ type Application = {
   displayName: string;
   email: string;
   status: 'pending' | 'linked';
+  /** As the parent stated it when applying; absent on older applications. */
+  relationship?: RelationshipChoice;
 };
 
 export default function EmulatorParentApprovals() {
@@ -279,7 +290,10 @@ function Approvals({
 }) {
   const { t } = useLocale();
   const today = useSchoolDay();
-  const [dailyView, setDailyView] = useState<DailyView>('attendance');
+  const [selectedView, setDailyView] = useState<DailyView | 'clockOuts'>(
+    'attendance',
+  );
+  const dailyView = selectedView === 'clockOuts' ? 'attendance' : selectedView;
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [applications, setApplications] = useState<Application[]>();
   const students = useStudentRoster(school);
@@ -316,8 +330,17 @@ function Approvals({
           snapshot.metadata.fromCache
             ? undefined
             : snapshot.docs.map((record) => {
-                const { displayName, email, status } = record.data();
-                return { uid: record.id, displayName, email, status };
+                const data = record.data();
+                const { displayName, email, status } = data;
+                return {
+                  uid: record.id,
+                  displayName,
+                  email,
+                  status,
+                  ...('relationship' in data && {
+                    relationship: parseRelationship(data),
+                  }),
+                };
               }),
         ),
       fail,
@@ -430,6 +453,9 @@ function Approvals({
             role="admin"
             actorUid={reviewerUid}
             adminView={view === 'attendance' ? 'attendance' : 'pickup'}
+            reviewClockOuts={
+              view === 'attendance' && selectedView === 'clockOuts'
+            }
           />
         </div>
       )}
@@ -567,6 +593,7 @@ function Approvals({
       </div>
       {view === 'reports' && (
         <EmulatorAttendanceReports
+          onReviewClockOuts={() => setDailyView('clockOuts')}
           school={school}
           students={students}
           actorUid={reviewerUid}
@@ -1864,12 +1891,22 @@ function ApplicationCard({
   students: Student[];
   reviewerUid: string;
 }) {
-  const { t } = useLocale();
+  const { t, localize } = useLocale();
   const detailsId = useId();
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkedIds, setLinkedIds] = useState<string[]>();
+  // Each linked child's relationship, read from its grant.
+  const [relationships, setRelationships] =
+    useState<ReadonlyMap<string, RelationshipChoice>>();
+  const [linkRelationship, setLinkRelationship] = useState(
+    application.relationship,
+  );
+  const [relationshipEdit, setRelationshipEdit] = useState<{
+    studentId: string;
+    value: RelationshipChoice;
+  }>();
   const [status, setStatus] = useState<
-    'saving' | 'failed' | 'linked' | 'replaced' | 'removed'
+    'saving' | 'failed' | 'linked' | 'replaced' | 'removed' | 'relationship'
   >();
   const [edit, setEdit] = useState<{
     kind: 'replace' | 'remove';
@@ -1906,6 +1943,29 @@ function ApplicationCard({
       watchParentContact(school, uid, setContact, () => setContactFailed(true)),
     [uid],
   );
+  const linkedKey = linkedIds?.join(',');
+  useEffect(() => {
+    if (linkedKey === undefined) return;
+    let current = true;
+    loadGuardianRelationships(
+      school,
+      uid,
+      linkedKey ? linkedKey.split(',') : [],
+    )
+      .then((loaded) => {
+        if (current) setRelationships(loaded);
+      })
+      .catch(() => {
+        if (current) setRelationships(undefined);
+      });
+    return () => {
+      current = false;
+    };
+  }, [uid, linkedKey, status]);
+  const relationOf = (studentId: string) => {
+    const found = relationships?.get(studentId);
+    return found ? relationshipLabel(found, localize) : undefined;
+  };
 
   const byId = new Map(students.map((student) => [student.id, student]));
   const linked = (linkedIds ?? []).map((id) => ({
@@ -1929,7 +1989,7 @@ function ApplicationCard({
 
   async function updateLinks(
     save: () => Promise<void>,
-    completed: 'linked' | 'replaced' | 'removed',
+    completed: 'linked' | 'replaced' | 'removed' | 'relationship',
   ) {
     if (saving) return;
     setStatus('saving');
@@ -2087,7 +2147,80 @@ function ApplicationCard({
               {linked.map((student) => (
                 <li key={student.id}>
                   <strong>{student.name}</strong>
+                  {relationOf(student.id) && (
+                    <span className="parent-relationship">
+                      {t('Relationship', '关系')}: {relationOf(student.id)}
+                    </span>
+                  )}
+                  {relationshipEdit?.studentId === student.id && (
+                    <form
+                      className="family-form parent-relationship-edit"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        if (!relationshipComplete(relationshipEdit.value))
+                          return;
+                        void updateLinks(async () => {
+                          await updateGuardianRelationship(
+                            school,
+                            uid,
+                            student.id,
+                            relationshipEdit.value,
+                          );
+                          setRelationshipEdit(undefined);
+                        }, 'relationship');
+                      }}
+                    >
+                      <RelationshipFields
+                        value={relationshipEdit.value}
+                        onChange={(value) =>
+                          setRelationshipEdit({ studentId: student.id, value })
+                        }
+                        disabled={saving}
+                      />
+                      <div className="board-links">
+                        <button
+                          className="primary-button"
+                          type="submit"
+                          disabled={saving}
+                        >
+                          {t('Save relationship', '保存关系')}
+                        </button>
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          disabled={saving}
+                          onClick={() => setRelationshipEdit(undefined)}
+                        >
+                          {t('Cancel', '取消')}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                   <div className="board-links">
+                    {relationships &&
+                      relationshipEdit?.studentId !== student.id && (
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          disabled={saving}
+                          aria-label={t(
+                            `Edit relationship to ${student.name}`,
+                            `修改与 ${student.name} 的关系`,
+                          )}
+                          onClick={() => {
+                            setStatus(undefined);
+                            setRelationshipEdit({
+                              studentId: student.id,
+                              value: relationships.get(student.id) ?? {
+                                relationship: 'guardian',
+                                relationshipNote: '',
+                              },
+                            });
+                          }}
+                        >
+                          {t('Edit relationship', '修改关系')}
+                        </button>
+                      )}
                     {options.length > 0 && (
                       <button
                         className="secondary-button"
@@ -2192,6 +2325,12 @@ function ApplicationCard({
                   const fields = new FormData(form);
                   const studentId = String(fields.get('student') ?? '');
                   if (!studentId || !fields.has('confirmed') || saving) return;
+                  if (
+                    !replacing &&
+                    (!linkRelationship ||
+                      !relationshipComplete(linkRelationship))
+                  )
+                    return;
                   if (replacing) {
                     void updateLinks(
                       () =>
@@ -2212,6 +2351,7 @@ function ApplicationCard({
                       uid,
                       studentId,
                       reviewerUid,
+                      linkRelationship,
                     );
                     form.reset();
                   }, 'linked');
@@ -2245,6 +2385,21 @@ function ApplicationCard({
                     ))}
                   </select>
                 </label>
+                {!replacing && (
+                  <RelationshipFields
+                    value={linkRelationship}
+                    onChange={setLinkRelationship}
+                    disabled={status === 'saving'}
+                    label={
+                      application.relationship
+                        ? t(
+                            `Relationship to the child (parent stated: ${relationshipLabel(application.relationship, localize)})`,
+                            `与孩子的关系（家长填写：${relationshipLabel(application.relationship, localize)}）`,
+                          )
+                        : t('Relationship to the child', '与孩子的关系')
+                    }
+                  />
+                )}
                 <label>
                   <input
                     type="checkbox"
@@ -2299,6 +2454,9 @@ function ApplicationCard({
           )}
           {status === 'removed' && (
             <p role="status">{t('Student unlinked.', '已解除学生关联。')}</p>
+          )}
+          {status === 'relationship' && (
+            <p role="status">{t('Relationship saved.', '关系已保存。')}</p>
           )}
           {status === 'failed' && (
             <p role="alert">

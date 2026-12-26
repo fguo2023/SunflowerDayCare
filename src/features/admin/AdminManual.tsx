@@ -104,16 +104,16 @@ const sections: readonly Section[] = [
     ],
     points: [
       [
-        'Waiting shows every pending request through the last day of leave. Use Filter to narrow the list. The next day, unanswered requests move to View overdue requests. Open View answered leave requests for past decisions. Both sections start closed. Open either to see its full list, then search by name or select a student and optionally choose a month. Filters apply only to that section. Clear or close it to reset.',
-        '「待审批」默认列出全部待审批申请，需要时点「筛选」。请假结束日当天仍在「待审批」，次日仍未审批的申请移入「查看到期申请」。点「查看已处理请假」可查阅审批结果。后两栏默认收起，点开即可查看列表。点击搜索框可直接选择学员，也可输入姓名查找后选择，还可按月份筛选。各栏独立筛选，点「清除」或收起该栏即可重置。',
+        'Waiting shows every pending request through the last day of leave. Use Filter to narrow the list. The next day, unanswered requests move to View overdue requests. Open View answered leave requests for past decisions. Both sections start closed. Open either to see its full list, then search by name or select a student and optionally choose a month. Filters apply only to that section. Select Show all to reset both filters in that section, or select × beside the name to keep only the month filter.',
+        '「待审批」默认列出全部待审批申请，需要时点「筛选」。请假结束日当天仍在「待审批」，次日仍未审批的申请移入「查看到期申请」。点「查看已处理请假」可查阅审批结果。后两栏默认收起，点开即可查看列表。点击搜索框可直接选择学员，也可输入姓名查找后选择，还可按月份筛选。各栏独立筛选，点「显示全部」恢复该栏全部申请。点姓名旁的「×」可取消学员筛选，保留已选月份。',
       ],
       [
         'Each request shows the child, dates, reason (optional), the parent and when it was sent. Check it with the family, add a reply if you like, then choose Approve or Decline. Approving records the leave at once, exactly as if staff had entered it under Leave; declining changes nothing in attendance. The parent sees Approved or Not approved and your reply.',
         '每条申请显示孩子、日期、原因（选填）、家长和提交时间。与家长核对后，可填写回复（选填），再点「同意」或「不同意」。同意后系统自动登记这次请假，与在「请假」中手动登记相同；不同意不改变出勤。家长端会看到「已同意」或「未同意」以及回复。',
       ],
       [
-        'Only administrators can answer. A parent can withdraw a request only while it is waiting; once answered it cannot be changed. To change approved leave, use Leave in Student roster (edit the reason, end it early or delete it). Deleting approved leave also deletes the parent’s request, so it disappears from the parent page; teachers’ lists update at once. Parents can ask for leave from 30 days back to a year ahead (test version; before launch this becomes today to 30 days ahead).',
-        '只有管理员可以审批。家长只能撤回尚未处理的申请；处理后不可更改。已同意的请假在「查看已处理请假」中有「修改原因」和「删除」两个小按钮；请假日期或原因被改过时，还会显示「现登记为」的当前日期和原因。过了请假日期仍未处理的申请标为「已过期」，仍可同意（补登记请假）或不同意（按缺席统计）。也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
+        'Only administrators can answer. While a request is waiting, the parent can edit its reason or withdraw it (withdrawing deletes it); once answered it cannot be changed. On the parent page the leave area is one Ask for leave button (with the number waiting); it opens the form and the list, where requests are grouped as waiting, approved, not approved and withdrawn (withdrawn ones show only until the page reloads). To change approved leave, use Leave in Student roster (edit the reason, end it early or delete it). Deleting approved leave also deletes the parent’s request, so it disappears from the parent page; teachers’ lists update at once. Parents can ask for leave from 30 days back to a year ahead (test version; before launch this becomes today to 30 days ahead).',
+        '只有管理员可以审批。家长在处理前可以修改原因或撤回申请（撤回即删除）；处理后不可更改。家长端请假区默认只有一个「申请请假」按钮（有待审批时显示条数），点开后才显示表单和申请列表；列表按「等待审批」「已同意」「未同意」「已撤回」分组列出自己的申请，已撤回的只在本次打开页面期间显示。已同意的请假在「查看已处理请假」中有「修改原因」和「删除」两个小按钮；请假日期或原因被改过时，还会显示「现登记为」的当前日期和原因。过了请假日期仍未处理的申请标为「已过期」，仍可同意（补登记请假）或不同意（按缺席统计）。也可在「学生名册」的「请假」中修改原因、办理提前返园或删除。删除已同意的请假时，家长端对应的请假消息也会一并删除，教师端同步更新。家长可申请 30 天前到一年后的请假（测试版；上线前改为今天到 30 天后）。',
       ],
       [
         'Requests are sent and answered only when the server confirms them; nothing is queued offline. The reason and reply are visible to administrators and that parent only; the TV never shows them.',
@@ -130,8 +130,8 @@ const sections: readonly Section[] = [
     title: ['Pickup queue', '接领队列'],
     points: [
       [
-        'Parents can report their estimated arrival; the queue shows who is on the way and who has arrived.',
-        '家长可以提交预计到园时间，队列显示谁在路上、谁已到园。',
+        'Each expected pickup card shows how the account that submitted the time is related to that student, for example “Expected pickup: Father”. Older links without a relationship show “Parent”.',
+        '家长提交预计到园时间后，学员卡片会显示提交账号与该学员的关系，例如「预计接领：爸爸」。旧记录缺少关系时显示「预计接领：家长」。',
       ],
       [
         'Confirm a pickup only after verifying the caregiver in person and handing over the child.',
@@ -156,8 +156,8 @@ const sections: readonly Section[] = [
         '在「园所设置」设定关园时间。若所有孩子都已提前离园，点击「保存今日出勤」，核对弹窗中的关园时间后选「现在保存」。点「取消」可保留当前出勤状态。',
       ],
       [
-        'Make sure every student is clocked out or absent. If anyone is still checked in, the page names them and the save button stays off: clock them out first.',
-        '确认所有学员都已签退或缺席。若还有学员未签退，页面会列出姓名，保存按钮无法使用，请先为他们签退。',
+        'Make sure every student is clocked out or absent. If anyone is still checked in, select Go to attendance for clock-out. Review the checked-in list. After confirming each handoff in person, clock students out individually or select Clock out all remaining and confirm the names. Return to Reports to save.',
+        '确认所有学员都已签退或缺席。若还有学员未签退，点提醒下方的「前往出勤签退」，查看「已签到」名单。当面确认交接后，可逐个签退，也可点「签退剩余所有学员」核对姓名后确认「全部签退」。完成后回到「出勤报表」保存。',
       ],
       [
         'Select Save today’s attendance and confirm. The report shows today’s check-in and clock-out times, and the attendance screens and TV return every student to not checked in.',
@@ -176,8 +176,8 @@ const sections: readonly Section[] = [
         '保存今日出勤后才会出现「重置」。如需修改，点击「重置」：每位学员保存时的签到、签退状态恢复到出勤页面和显示屏，修改后可再次保存。',
       ],
       [
-        'Teachers can save too, from the card under the attendance list on the teacher page. Only an administrator can reset a saved day.',
-        '老师也可以在老师端「出勤」页签到列表下方的卡片保存今日出勤。只有管理员可以重置已保存的当天。',
+        'Teachers can save too, from the card under the attendance list on the teacher page. Select Go to clock-out to return to the clock-out button. Only an administrator can reset a saved day.',
+        '老师也可以在老师端「出勤」页签到列表下方的卡片保存今日出勤。若有学员未签退，点「前往签退」可回到签退按钮。只有管理员可以重置已保存的当天。',
       ],
     ],
     warning: [

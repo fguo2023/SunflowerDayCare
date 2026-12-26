@@ -25,6 +25,10 @@ import {
 } from './absenceWindow';
 import { attendanceGroups, buildAttendanceRoster } from './attendanceRoster';
 import type { DemoAttendance } from './demoAttendance';
+import {
+  relationshipLabel,
+  type RelationshipChoice,
+} from '../pickup/guardianRelationship';
 import type { DisplayAttendanceTimes } from './firebaseAttendance';
 
 export type DisplayChild = { id: string; displayName: string };
@@ -51,6 +55,8 @@ export function AttendanceDisplay({
     child: DisplayChild;
     arrivedAt: Date;
     status?: 'arrived' | 'cancelled' | 'completed';
+    /** The display names the relationship only, never the parent. */
+    relationship?: RelationshipChoice;
   }[];
   upcoming: { child: DisplayChild; expectedAt: Date }[];
   embedded?: boolean;
@@ -85,6 +91,13 @@ export function AttendanceDisplay({
     upcoming.some((plan) => plan.child.id === child.id);
   roster = roster.filter(expected);
   const waiting = roster.filter((child) => !confirmed(child));
+  const relationshipByChild = new Map(
+    arrivals.flatMap(({ child, relationship }) =>
+      relationship
+        ? [[child.id, relationshipLabel(relationship, localize)]]
+        : [],
+    ),
+  );
   const { rows, byStatus, arrivalsByChild, estimatesByChild } =
     buildAttendanceRoster(
       roster.filter(confirmed),
@@ -332,7 +345,14 @@ export function AttendanceDisplay({
                   ) : arrivedAt ? (
                     <div className="tv-pickup-detail tv-pickup-arrival">
                       <SchoolTime at={arrivedAt} shortZone />
-                      <strong>{t('Pickup arrived', '接领人已到园')}</strong>
+                      <strong>
+                        {relationshipByChild.get(id)
+                          ? t(
+                              `${relationshipByChild.get(id)} arrived`,
+                              `${relationshipByChild.get(id)}已到园`,
+                            )
+                          : t('Pickup arrived', '接领人已到园')}
+                      </strong>
                     </div>
                   ) : (
                     expectedAt && (

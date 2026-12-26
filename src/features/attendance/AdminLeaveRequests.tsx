@@ -129,8 +129,8 @@ function LeaveRequestFilter({
             type="button"
             className="leave-selected-student"
             aria-label={t(
-              `Clear student: ${studentName(value.studentId)}`,
-              `清除学员：${studentName(value.studentId)}`,
+              `Remove student filter: ${studentName(value.studentId)}`,
+              `取消学员筛选：${studentName(value.studentId)}`,
             )}
             onClick={() => onChange({ ...value, studentId: '' })}
           >
@@ -190,7 +190,7 @@ function LeaveRequestFilter({
           type="button"
           onClick={() => onChange(noFilter)}
         >
-          {t('Clear', '清除')}
+          {t('Show all', '显示全部')}
         </button>
       )}
     </div>

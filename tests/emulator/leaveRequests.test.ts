@@ -23,7 +23,9 @@ import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
   decideLeaveRequest,
   deleteExpiredLeaveRequest,
+  LeaveRequestAnsweredError,
   loadRequestsPastRetention,
+  updateLeaveRequestReason,
   watchLeaveRequests,
   submitLeaveRequest,
   withdrawLeaveRequest,
@@ -173,6 +175,66 @@ test('a parent withdraws only their own pending request', async () => {
   const second = await submitLeaveRequest(parent, 'PARENT', request);
   await decideLeaveRequest(schoolFor('ADMIN'), 'ADMIN', second, 'declined', '');
   await assertFails(deleteDoc(doc(parent, 'leaveRequests', second)));
+});
+
+test('a parent corrects only the reason of their own pending request', async () => {
+  const parent = schoolFor('PARENT');
+  const requestId = await submitLeaveRequest(parent, 'PARENT', request);
+  await assertSucceeds(
+    updateLeaveRequestReason(parent, requestId, '  Dentist  '),
+  );
+  const saved = await getDoc(
+    doc(schoolFor('ADMIN'), 'leaveRequests', requestId),
+  );
+  expect(saved.data()).toMatchObject({ reason: 'Dentist', status: 'pending' });
+
+  const own = doc(parent, 'leaveRequests', requestId);
+  await assertFails(updateDoc(own, { reason: 'x'.repeat(201) }));
+  await assertFails(updateDoc(own, { reason: 'Trip', endDate: latest }));
+  await assertFails(updateDoc(own, { status: 'approved' }));
+  await assertFails(updateDoc(own, { studentId: 'kid-b' }));
+  await assertFails(
+    updateDoc(doc(schoolFor('OTHER-PARENT'), 'leaveRequests', requestId), {
+      reason: 'Not mine',
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(schoolFor('TEACHER'), 'leaveRequests', requestId), {
+      reason: 'Teacher',
+    }),
+  );
+
+  // Once answered, the reason is fixed.
+  await decideLeaveRequest(
+    schoolFor('ADMIN'),
+    'ADMIN',
+    requestId,
+    'declined',
+    '',
+  );
+  await expect(
+    updateLeaveRequestReason(parent, requestId, 'Late'),
+  ).rejects.toBeInstanceOf(LeaveRequestAnsweredError);
+  await assertFails(updateDoc(own, { reason: 'Late' }));
+
+  // A parent whose link to the child was removed cannot edit either.
+  const other = await submitLeaveRequest(parent, 'PARENT', request);
+  await environment!.withSecurityRulesDisabled((context) =>
+    deleteDoc(
+      doc(
+        context.firestore(),
+        'schools',
+        schoolId,
+        'guardians',
+        'kid-a',
+        'grants',
+        'PARENT',
+      ),
+    ),
+  );
+  await assertFails(
+    updateDoc(doc(parent, 'leaveRequests', other), { reason: 'Gone' }),
+  );
 });
 
 test('approval records the leave and its display copy in the same write', async () => {

@@ -10,9 +10,13 @@ import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
 import { ClockOutAllAction } from './ClockOutAllAction';
-import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
+import {
+  watchDisplayPickupEstimates,
+  type DisplayPickupEstimate,
+} from '../pickup/firebasePickupEstimates';
 import {
   watchActivePickups,
+  watchPickupGuardians,
   type ActivePickup,
 } from '../pickup/firebasePickupRequests';
 import {
@@ -48,6 +52,7 @@ type AttendanceProps = {
   role: 'admin' | 'teacher';
   actorUid: string;
   adminView?: 'pickup' | 'attendance';
+  reviewClockOuts?: boolean;
 };
 
 function demoChild(student: SchoolStudent): DemoChild {
@@ -64,18 +69,32 @@ export function EmulatorAttendance(props: AttendanceProps) {
   return <DayAttendance key={day} day={day} {...props} />;
 }
 
+function focusClockOuts(panel: HTMLDivElement | null) {
+  const target = panel?.querySelector<HTMLButtonElement>(
+    '.clock-out-all button:enabled, .attendance-filters button:enabled',
+  );
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'center' });
+}
+
 function DayAttendance({
   school,
   students,
   role,
   actorUid,
   adminView = 'pickup',
+  reviewClockOuts,
   day,
 }: AttendanceProps & { day: string }) {
   const { t } = useLocale();
+  const attendanceRef = useRef<HTMLDivElement>(null);
   const [records, setRecords] = useState<DemoAttendance>();
   const [pickups, setPickups] = useState<ActivePickup[]>();
-  const [estimates, setEstimates] = useState<ReadonlyMap<string, Date>>();
+  // Who reported each arrival; staff only (owner, 2026-12-25).
+  const [guardians, setGuardians] =
+    useState<ReadonlyMap<string, { guardianName: string }>>();
+  const [estimates, setEstimates] =
+    useState<ReadonlyMap<string, DisplayPickupEstimate>>();
   const [denied, setDenied] = useState(false);
   const [programListOpen, setProgramListOpen] = useState<boolean>();
   const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
@@ -115,6 +134,10 @@ function DayAttendance({
     const fail = () => setDenied(true);
     const stopAttendance = watchAttendance(school, day, setRecords, fail);
     const stopPickups = watchActivePickups(school, day, setPickups, fail);
+    // A missing name never blocks the board: the relationship still shows.
+    const stopGuardians = watchPickupGuardians(school, day, setGuardians, () =>
+      setGuardians(undefined),
+    );
     const stopEstimates = watchDisplayPickupEstimates(
       school,
       day,
@@ -124,6 +147,7 @@ function DayAttendance({
     return () => {
       stopAttendance();
       stopPickups();
+      stopGuardians();
       stopEstimates();
     };
   }, [school, day]);
@@ -253,7 +277,15 @@ function DayAttendance({
   const arrivals: DemoPickup[] = pickups.flatMap((pickup) => {
     const child = childById.get(pickup.studentId);
     return child && pickup.status === 'arrived' && pickup.arrivedAt
-      ? [{ child, arrivedAt: pickup.arrivedAt, status: 'arrived' }]
+      ? [
+          {
+            child,
+            arrivedAt: pickup.arrivedAt,
+            status: 'arrived',
+            relationship: pickup.relationship,
+            guardianName: guardians?.get(pickup.requestId)?.guardianName,
+          },
+        ]
       : [];
   });
   const reportedPickups = pickups.flatMap((pickup) => {
@@ -277,13 +309,13 @@ function DayAttendance({
       (records[id]?.clockInAt !== undefined && !records[id]?.clockOut),
   );
   const upcoming: DemoPickupPlan[] = [...estimates].flatMap(
-    ([studentId, expectedAt]) => {
+    ([studentId, estimate]) => {
       const child = childById.get(studentId);
       return child &&
         studentsById.get(studentId)?.active &&
         !activePickupIds.has(studentId) &&
         !records[studentId]?.clockOut
-        ? [{ child, expectedAt }]
+        ? [{ child, ...estimate }]
         : [];
     },
   );
@@ -379,7 +411,10 @@ function DayAttendance({
   );
 
   return (
-    <div className="family-panel">
+    <div
+      className="family-panel"
+      ref={reviewClockOuts ? focusClockOuts : attendanceRef}
+    >
       {pendingActions.size > 0 &&
         (role === 'teacher' ? teacherTab : adminView) === 'attendance' && (
           <p role="status">{t('Saving attendance…', '正在保存出勤…')}</p>
@@ -467,6 +502,9 @@ function DayAttendance({
                   onLeave={(id) => absenceWindow?.onLeave?.has(id) === true}
                   onChanged={() => setSaveRevision((value) => value + 1)}
                   canReset={false}
+                  onReviewClockOuts={() =>
+                    focusClockOuts(attendanceRef.current)
+                  }
                 />
               )}
               {/* The program calendar follows the attendance list. */}
@@ -480,6 +518,7 @@ function DayAttendance({
         <>
           {clockOutAllAction}
           <AttendancePanel
+            initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}
             roster={roster
               .filter(
                 ({ id }) =>

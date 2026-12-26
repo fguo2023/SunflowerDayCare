@@ -17,7 +17,10 @@ import {
   useArrivalSpeech,
   type ArrivalSpeechStatus,
 } from '../pickup/arrivalSpeech';
-import { watchDisplayPickupEstimates } from '../pickup/firebasePickupEstimates';
+import {
+  watchDisplayPickupEstimates,
+  type DisplayPickupEstimate,
+} from '../pickup/firebasePickupEstimates';
 import {
   watchActivePickups,
   type ActivePickup,
@@ -137,7 +140,8 @@ function DayDisplayRoster({
   const [attendanceTimes, setAttendanceTimes] =
     useState<ReadonlyMap<string, DisplayAttendanceTimes>>();
   const [pickups, setPickups] = useState<ActivePickup[]>();
-  const [estimates, setEstimates] = useState<ReadonlyMap<string, Date>>();
+  const [estimates, setEstimates] =
+    useState<ReadonlyMap<string, DisplayPickupEstimate>>();
   const [offlineFeeds, setOfflineFeeds] = useState(noFeeds);
   const [failedFeeds, setFailedFeeds] = useState(noFeeds);
   const [attempt, setAttempt] = useState(0);
@@ -379,12 +383,18 @@ function DayDisplayRoster({
   const arrivals = active.flatMap((pickup) => {
     const child = childById.get(pickup.studentId);
     return child && pickup.status === 'arrived' && pickup.arrivedAt
-      ? [{ child, arrivedAt: pickup.arrivedAt }]
+      ? [
+          {
+            child,
+            arrivedAt: pickup.arrivedAt,
+            relationship: pickup.relationship,
+          },
+        ]
       : [];
   });
   const activeIds = new Set(active.map(({ studentId }) => studentId));
   const availableEstimates = estimates && pickups ? estimates : [];
-  const upcoming = [...availableEstimates].flatMap(([id, expectedAt]) => {
+  const upcoming = [...availableEstimates].flatMap(([id, { expectedAt }]) => {
     const child = childById.get(id);
     return child && !activeIds.has(id) && !attendanceRecords[id]?.clockOut
       ? [{ child, expectedAt }]

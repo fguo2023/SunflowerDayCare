@@ -195,6 +195,28 @@ export async function withdrawLeaveRequest(
 export class LeaveRequestAnsweredError extends Error {}
 
 /**
+ * A parent corrects the reason of a request nobody has handled yet. A
+ * transaction, so it reaches the school or fails; never queued offline.
+ */
+export async function updateLeaveRequestReason(
+  school: DocumentReference,
+  requestId: string,
+  reason: string,
+) {
+  const reference = doc(school, 'leaveRequests', requestId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const data = (await transaction.get(reference)).data();
+    if (!data || data.status !== 'pending')
+      throw new LeaveRequestAnsweredError(
+        'The school has already answered this request.',
+      );
+    transaction.update(reference, {
+      reason: reason.trim().slice(0, maxLeaveReasonLength),
+    });
+  });
+}
+
+/**
  * Administrator: approves a pending request, recording the leave (and its
  * display copy) in the same step, or declines it. The reply is optional.
  */

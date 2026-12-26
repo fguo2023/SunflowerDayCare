@@ -49,6 +49,11 @@ import { ParentView, createFamilyChild } from './PickupDemo';
 import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
 import { ParentLeaveRequests } from './ParentLeaveRequests';
+import {
+  relationshipComplete,
+  type RelationshipChoice,
+} from './guardianRelationship';
+import { RelationshipFields } from './RelationshipFields';
 
 const db = emulatorBrowser.firestore;
 const school = doc(db, 'schools', localSchoolId);
@@ -242,6 +247,7 @@ function ParentApplication({
 }) {
   const { t } = useLocale();
   const [status, setStatus] = useState<'sending' | 'failed'>();
+  const [relationship, setRelationship] = useState<RelationshipChoice>();
 
   return (
     <section className="panel family-panel">
@@ -258,13 +264,26 @@ function ParentApplication({
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
           const name = String(fields.get('name') ?? '').trim();
-          if (!name || status === 'sending') return;
+          if (
+            !name ||
+            status === 'sending' ||
+            !relationship ||
+            !relationshipComplete(relationship)
+          )
+            return;
           setStatus('sending');
           try {
-            await submitParentApplication(school, uid, name, email, {
-              email: String(fields.get('contactEmail') ?? '').trim(),
-              phone: String(fields.get('phone') ?? '').trim(),
-            });
+            await submitParentApplication(
+              school,
+              uid,
+              name,
+              email,
+              {
+                email: String(fields.get('contactEmail') ?? '').trim(),
+                phone: String(fields.get('phone') ?? '').trim(),
+              },
+              relationship,
+            );
           } catch {
             setStatus('failed');
           }
@@ -281,6 +300,11 @@ function ParentApplication({
             defaultValue={registrationName}
           />
         </label>
+        <RelationshipFields
+          value={relationship}
+          onChange={setRelationship}
+          disabled={status === 'sending'}
+        />
         <label className="family-field">
           {t('Login email', '登录邮箱')}
           <input type="email" value={email} readOnly />

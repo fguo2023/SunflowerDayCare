@@ -1,3 +1,7 @@
+import {
+  parseRelationship,
+  type RelationshipChoice,
+} from './guardianRelationship';
 import { FirebaseError } from 'firebase/app';
 import {
   collection,
@@ -9,6 +13,7 @@ import {
   serverTimestamp,
   Timestamp,
   where,
+  type DocumentData,
   type DocumentReference,
   type Transaction,
 } from 'firebase/firestore';
@@ -22,12 +27,56 @@ import {
 
 export class PickupAlreadyHandledError extends Error {}
 
+/**
+ * Staff: who reported each of today's arrivals, by pickup request. The
+ * parent's name lives only here, which the display cannot read.
+ */
+export function watchPickupGuardians(
+  school: DocumentReference,
+  day: string,
+  onGuardians: (
+    guardians: ReadonlyMap<
+      string,
+      { guardianName: string; relationship: RelationshipChoice }
+    >,
+  ) => void,
+  onError: () => void,
+) {
+  return onSnapshot(
+    query(pickupRequests(school), where('day', '==', day)),
+    (snapshot) => {
+      if (snapshot.metadata.fromCache) return;
+      onGuardians(
+        new Map(
+          snapshot.docs.flatMap((record) => {
+            const data = record.data();
+            return typeof data.guardianName === 'string' && data.guardianName
+              ? [
+                  [
+                    record.id,
+                    {
+                      guardianName: data.guardianName,
+                      relationship: parseRelationship(data),
+                    },
+                  ] as const,
+                ]
+              : [];
+          }),
+        ),
+      );
+    },
+    onError,
+  );
+}
+
 export type SharedPickup = Pick<ActivePickup, 'requestId' | 'status'>;
 
 export type ActivePickup = {
   studentId: string;
   requestId: string;
   label: string;
+  /** Who reported the arrival, as their link records it (owner, 2026-12-25). */
+  relationship: RelationshipChoice;
   status: 'arrived' | 'reported';
   arrivedAt?: Date;
   parentCollectedAt?: number;
@@ -187,6 +236,7 @@ export function watchActivePickups(
               studentId: record.id,
               requestId: data.requestId,
               label: data.label,
+              relationship: parseRelationship(data),
               status: data.status,
               ...(arrivedAt !== undefined && {
                 arrivedAt: new Date(arrivedAt),
@@ -295,11 +345,16 @@ export async function submitPickupArrival(
   const request = doc(pickupRequests(school));
   const lock = activePickup(school, studentId);
   const student = doc(school, 'students', studentId);
+  const member = doc(school, 'members', guardianUid);
+  const grant = doc(school, 'guardians', studentId, 'grants', guardianUid);
   await writePickupRequest(lock, day, request.id, async (transaction) => {
-    const [existingLock, studentSnapshot] = await Promise.all([
-      transaction.get(lock),
-      transaction.get(student),
-    ]);
+    const [existingLock, studentSnapshot, memberSnapshot, grantSnapshot] =
+      await Promise.all([
+        transaction.get(lock),
+        transaction.get(student),
+        transaction.get(member),
+        transaction.get(grant),
+      ]);
     if (existingLock.exists() && existingLock.data().day === day) {
       throw new PickupAlreadyHandledError(
         'An active pickup already exists for this student.',
@@ -312,10 +367,15 @@ export async function submitPickupArrival(
     const label = studentDisplayLabel(
       studentName(data.displayName, data.preferredName),
     );
+    // Staff see who reported the arrival; the rules check both copies. The
+    // display's shared lock gets the relationship only, never the name.
+    const relationship = pickupRelationship(grantSnapshot.data() ?? {});
     transaction.set(request, {
       day,
       studentId,
       guardianUid,
+      guardianName: memberSnapshot.data()?.displayName ?? '',
+      ...relationship,
       status: 'arrived',
       arrivedAt: serverTimestamp(),
     });
@@ -324,6 +384,7 @@ export async function submitPickupArrival(
       requestId: request.id,
       studentId,
       label,
+      ...relationship,
       status: 'arrived',
       arrivedAt: serverTimestamp(),
     });
@@ -359,6 +420,20 @@ export async function cancelPickupArrival(
   });
 }
 
+// Snapshot the relationship on the student-specific link at submission.
+function pickupRelationship(grantData: DocumentData) {
+  return {
+    relationship:
+      typeof grantData.relationship === 'string'
+        ? grantData.relationship
+        : 'guardian',
+    relationshipNote:
+      typeof grantData.relationshipNote === 'string'
+        ? grantData.relationshipNote
+        : '',
+  };
+}
+
 export async function submitPickupEstimate(
   school: DocumentReference,
   day: string,
@@ -369,12 +444,16 @@ export async function submitPickupEstimate(
   const lock = activePickup(school, studentId);
   const estimate = pickupEstimateDocument(school, day, studentId);
   const owner = pickupEstimateOwnerDocument(school, day, studentId);
+  const grant = doc(school, 'guardians', studentId, 'grants', guardianUid);
   try {
     await runTransaction(school.firestore, async (transaction) => {
-      const [lockSnapshot, estimateSnapshot] = await Promise.all([
-        transaction.get(lock),
-        transaction.get(estimate),
-      ]);
+      const [lockSnapshot, estimateSnapshot, grantSnapshot] = await Promise.all(
+        [
+          transaction.get(lock),
+          transaction.get(estimate),
+          transaction.get(grant),
+        ],
+      );
       const currentLock = lockSnapshot.data();
       const claimed = estimateSnapshot.data()?.claimed === true;
       if (
@@ -410,6 +489,7 @@ export async function submitPickupEstimate(
       }
       if (!claimed) transaction.set(owner, { guardianUid });
       transaction.set(estimate, {
+        ...pickupRelationship(grantSnapshot.data() ?? {}),
         minutes,
         submittedAt: serverTimestamp(),
         claimed: true,
