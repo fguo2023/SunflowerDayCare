@@ -449,6 +449,7 @@ export default function EmulatorAccountAccess({
         ) && (
           <section
             className={`pickup-hero ${role}-access-hero${role === 'admin' && account ? ' admin-signed-in-hero' : ''}`}
+            data-login-art={account === null || undefined}
           >
             {role === 'parent' ? (
               <h1 className="visually-hidden">{heading}</h1>
@@ -473,6 +474,15 @@ export default function EmulatorAccountAccess({
                 alt=""
               />
             )}
+            {role === 'display' && (
+              <img
+                className="account-access-illustration"
+                src={`${import.meta.env.BASE_URL}icons/sunflower-192.png`}
+                alt=""
+                width="192"
+                height="192"
+              />
+            )}
           </section>
         )}
       {role === 'teacher' && account && !awaitingStaffVerification && (
@@ -489,6 +499,7 @@ export default function EmulatorAccountAccess({
       {account === null && !resettingPassword && (
         <section
           className={`panel family-panel account-access-panel${role === 'admin' ? ' admin-login-panel' : ''}`}
+          aria-busy={busy}
         >
           <h2>
             {registering
@@ -786,7 +797,7 @@ export default function EmulatorAccountAccess({
                   )}
                 </p>
               )}
-            <div className="board-links">
+            <div className="board-links login-actions">
               <button className="primary-button" disabled={busy} type="submit">
                 {registering
                   ? t('Create account', '创建账号')

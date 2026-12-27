@@ -57,6 +57,7 @@ import type {
 } from '../features/pickup/PickupDemo';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
 import { FontSizeToggle, useFontSize } from './fontSize';
+import { UpdateNotice } from './UpdateNotice';
 import { ClockFormatToggle, LanguageToggle, useLocale } from './locale';
 import { DeviceClock } from './DeviceClock';
 import { AppThemeToggle, useAppTheme } from './appTheme';
@@ -758,6 +759,7 @@ function DemoApp({
         }
       >
         <main className="content" id="main-content" tabIndex={-1}>
+          {import.meta.env.PROD && <UpdateNotice />}
           {lanAccountTest && (
             // Kept tiny so the pages look as they will once released
             // (owner, 2026-12-25).

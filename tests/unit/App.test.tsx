@@ -1363,7 +1363,14 @@ test('a standalone TV preview starts with the complete roster awaiting check-in'
   expect(markup).toContain('>Avery Lane</li>');
   expect(markup).toContain('>Rowan Park</li>');
   expect(markup).not.toContain('Pickup arrived');
-  expect(markup.match(/<button\b/g)).toHaveLength(4);
+  expect(markup).toContain('data-tv-size="normal"');
+  expect(markup).toContain('data-tv-fit="auto"');
+  expect(markup).toContain('Text: Standard');
+  expect(markup).toContain('Screen settings');
+  expect(markup).toContain('aria-controls="tv-screen-settings"');
+  expect(markup).toMatch(/id="tv-screen-settings"[^>]*hidden/);
+  expect(markup).toContain('Safe margins');
+  expect(markup).toContain('Fill width');
   expect(markup).toContain('Switch to 24-hour time');
   expect(markup).toContain('Hide seconds');
   expect(markup).toContain('Dark theme');

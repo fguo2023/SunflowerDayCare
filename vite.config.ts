@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
@@ -20,9 +21,22 @@ function lanPreviewOrigin() {
   return '';
 }
 
+const buildId = randomUUID();
+
 export default defineConfig(({ command, mode }) => ({
   plugins: [
     react(),
+    {
+      name: 'release-marker',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ buildId }),
+        });
+      },
+    },
     {
       name: 'validate-cloud-test',
       apply: 'build',
@@ -40,6 +54,7 @@ export default defineConfig(({ command, mode }) => ({
     },
   ],
   define: {
+    'import.meta.env.VITE_BUILD_ID': JSON.stringify(buildId),
     'import.meta.env.VITE_LAN_PREVIEW_ORIGIN': JSON.stringify(
       command === 'serve' &&
         ['firebase-emulator-lan', 'firebase-emulator-lan-accounts'].includes(

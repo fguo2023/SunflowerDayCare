@@ -14,9 +14,9 @@ export const fontSizes: readonly FontSize[] = [
 ];
 const storageKey = 'sunflower-connect-font-size';
 
-function storedFontSize(): FontSize {
+function storedFontSize(key: string): FontSize {
   try {
-    const value = window.localStorage.getItem(storageKey);
+    const value = window.localStorage.getItem(key);
     return fontSizes.includes(value as FontSize)
       ? (value as FontSize)
       : 'normal';
@@ -25,14 +25,14 @@ function storedFontSize(): FontSize {
   }
 }
 
-export function useFontSize() {
+export function useFontSize(key = storageKey) {
   const [fontSize, setFontSize] = useState<FontSize>(() =>
-    typeof window === 'undefined' ? 'normal' : storedFontSize(),
+    typeof window === 'undefined' ? 'normal' : storedFontSize(key),
   );
   function selectFontSize(next: FontSize) {
     setFontSize(next);
     try {
-      window.localStorage.setItem(storageKey, next);
+      window.localStorage.setItem(key, next);
     } catch {
       // Private browsing: the choice lasts for this visit only.
     }

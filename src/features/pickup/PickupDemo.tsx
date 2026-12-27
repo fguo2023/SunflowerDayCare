@@ -306,7 +306,11 @@ function ParentPickupCard({
   const busy = actionStatus === 'saving' || actionStatus === 'waiting';
 
   return (
-    <section className="panel parent-panel" aria-labelledby={childHeadingId}>
+    <section
+      className="panel parent-panel"
+      aria-labelledby={childHeadingId}
+      aria-busy={busy}
+    >
       <header className="parent-child-heading">
         <ChildIdentity child={child} headingId={childHeadingId} />
         {canUpdatePickup && (

@@ -1,5 +1,7 @@
 import { DeviceClock } from '../../app/DeviceClock';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { FontSizeToggle, useFontSize } from '../../app/fontSize';
+import { DisplaySettings, useDisplayFit } from './DisplaySettings';
 import {
   ClockFormatToggle,
   ClockSecondsToggle,
@@ -80,6 +82,9 @@ export function AttendanceDisplay({
 }) {
   const { t, localize, displayClockSeconds, displayTheme } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
+  const [size, changeSize] = useFontSize('sunflower-connect-display-font-size');
+  const [fit, changeFit] = useDisplayFit();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const now = usePickupClock();
   const notArrivedLabel = isAbsenceTime(absenceWindow, now)
     ? absentLabel
@@ -151,6 +156,8 @@ export function AttendanceDisplay({
   return (
     <section
       className="tv-attendance"
+      data-tv-size={embedded ? undefined : size}
+      data-tv-fit={embedded ? undefined : fit}
       data-theme={embedded ? 'light' : displayTheme}
       aria-labelledby="tv-attendance-heading"
       data-stale={staleSince !== undefined || undefined}
@@ -251,14 +258,30 @@ export function AttendanceDisplay({
                   : t('Turn on voice', '开启语音')}
               </button>
             )}
-            <ClockFormatToggle />
-            <ClockSecondsToggle />
-            <DisplayThemeToggle />
+            <FontSizeToggle fontSize={size} onChange={changeSize} />
+            <button
+              className="secondary-button language-toggle tv-screen-toggle"
+              type="button"
+              aria-expanded={settingsOpen}
+              aria-controls="tv-screen-settings"
+              onClick={() => setSettingsOpen(!settingsOpen)}
+            >
+              {settingsOpen
+                ? t('Close settings', '收起设置')
+                : t('Screen settings', '屏幕设置')}
+            </button>
             <LanguageToggle />
-            {signOutButton}
           </div>
         )}
       </header>
+      {!embedded && (
+        <DisplaySettings open={settingsOpen} fit={fit} onChange={changeFit}>
+          <ClockFormatToggle />
+          <ClockSecondsToggle />
+          <DisplayThemeToggle />
+          {signOutButton}
+        </DisplaySettings>
+      )}
       {(chime?.status === 'waiting' || speech?.status === 'waiting') && (
         <p className="tv-sync-notice" role="status">
           {t(
@@ -315,6 +338,9 @@ export function AttendanceDisplay({
       ) : (
         <ul
           className="tv-roster"
+          data-grouped-only={
+            (detailedRows.length === 0 && waiting.length === 0) || undefined
+          }
           role="list"
           aria-label={t('Attendance roster', '出勤名单')}
         >

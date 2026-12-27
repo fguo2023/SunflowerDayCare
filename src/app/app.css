@@ -164,8 +164,38 @@ h4 {
 }
 
 .workspace-display {
-  width: min(calc(100% - 2 * clamp(0.6rem, 2.5vw, 2.5rem)), 112rem);
-  padding-block: clamp(0.55rem, 2vh, 1.75rem);
+  width: 100%;
+  padding-block: 0;
+}
+
+.update-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--yellow-edge);
+  border-radius: 0.85rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.update-notice p {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.update-notice button {
+  min-height: 2.75rem;
+}
+
+.workspace-display .update-notice {
+  margin-inline: 4vw;
+}
+
+.workspace-display .content:has(.display-access-hero) {
+  padding: 1rem;
 }
 
 .content {
@@ -272,6 +302,18 @@ h4 {
   mask-image: linear-gradient(#000 92%, transparent);
 }
 
+.display-access-hero {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+}
+
+.display-access-hero .account-access-illustration {
+  block-size: clamp(4rem, 12vw, 6rem);
+}
+
 .admin-access-hero {
   --admin-art-size: clamp(5rem, 20vw, 8rem);
   position: relative;
@@ -295,6 +337,7 @@ h4 {
 }
 
 .admin-access-hero:not(.admin-signed-in-hero),
+.display-access-hero,
 .teacher-access-hero,
 .parent-access-hero,
 .account-access-panel,
@@ -308,6 +351,69 @@ h4 {
 
 .panel.account-access-panel {
   padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.account-access-panel .login-actions > button {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.account-access-panel .login-actions > .primary-button {
+  flex-basis: 100%;
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+}
+
+.account-access-panel .family-field input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Use the existing artwork, with no video download or moving form fields.
+   Two short waves finish even if the sign-in page is left open. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-login-art] .account-access-illustration,
+  .admin-access-hero[data-login-art]::after {
+    transform-origin: 50% 90%;
+    animation: login-greeting 2.25s ease-in-out 2;
+  }
+
+  .account-access-panel[aria-busy='true']
+    .login-actions
+    .primary-button::before {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.5em;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.12em;
+    animation: login-busy 0.8s linear infinite;
+    content: '';
+  }
+}
+
+@keyframes login-greeting {
+  0%,
+  100% {
+    rotate: 0deg;
+    scale: 1;
+  }
+  28% {
+    rotate: -4deg;
+    scale: 1.035;
+  }
+  65% {
+    rotate: 3deg;
+    scale: 1.015;
+  }
+}
+
+@keyframes login-busy {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 .workspace:has(.account-access-panel) {
@@ -3298,7 +3404,10 @@ button.teacher-student-action:hover {
 }
 
 .tv-attendance {
+  --tv-font-scale: 1;
+  --tv-unit: min(1vh, 0.7rem);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(0.25rem, 1vh, 0.85rem);
 }
 
@@ -3313,6 +3422,37 @@ button.teacher-student-action:hover {
 
 .tv-attendance :is(.primary-button, .secondary-button) {
   font-weight: var(--weight-medium);
+}
+
+.workspace-display .tv-attendance {
+  /* Keep the browser's native text rasterization, including on UHD screens. */
+  --tv-unit: min(1vh, 0.8vw);
+  --tv-inset: clamp(0.55rem, 1.3vmin, 2rem);
+  min-width: 0;
+  padding: var(--tv-inset);
+  padding-inline: max(var(--tv-inset), env(safe-area-inset-left, 0px))
+    max(var(--tv-inset), env(safe-area-inset-right, 0px));
+}
+
+.tv-attendance[data-tv-fit='wide'] {
+  --tv-inset: 0.25rem;
+}
+
+.tv-attendance[data-tv-fit='safe'] {
+  --tv-inset: 4vw;
+  padding-block: 4vh;
+}
+
+.tv-attendance[data-tv-size='small'] {
+  --tv-font-scale: 0.86;
+}
+
+.tv-attendance[data-tv-size='large'] {
+  --tv-font-scale: 1.22;
+}
+
+.tv-attendance[data-tv-size='larger'] {
+  --tv-font-scale: 1.48;
 }
 
 .tv-attendance-heading {
@@ -3335,7 +3475,7 @@ button.teacher-student-action:hover {
 }
 
 .tv-attendance-heading h1 {
-  font-size: clamp(1.35rem, min(5vh, 5.5vw), 3.5rem);
+  font-size: calc(max(1.35rem, 4.5 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-attendance-counts,
@@ -3350,7 +3490,7 @@ button.teacher-student-action:hover {
   grid-area: counts;
   flex-wrap: wrap;
   gap: 0.3rem 0.45rem;
-  font-size: clamp(0.75rem, 1.8vh, 1.15rem);
+  font-size: calc(max(0.875rem, 2.1 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-attendance-counts li,
@@ -3372,7 +3512,8 @@ button.teacher-student-action:hover {
 
 .tv-attendance-counts li {
   border-radius: 2rem;
-  padding: 0.2rem 0.55rem;
+  padding: 0.18em 0.67em;
+  overflow-wrap: anywhere;
 }
 
 /* Headcount: neutral colours, set apart by weight and a stronger outline. */
@@ -3436,6 +3577,7 @@ button.teacher-student-action:hover {
   justify-content: end;
   gap: 0.5rem;
   grid-area: tools;
+  min-width: 0;
 }
 
 .tv-attendance-heading > .device-clock {
@@ -3443,18 +3585,81 @@ button.teacher-student-action:hover {
   justify-self: end;
   gap: 0.35rem;
   text-align: end;
-  font-size: clamp(0.8rem, 2.2vh, 1.35rem);
+  font-size: calc(max(0.8rem, 2.1 * var(--tv-unit)) * var(--tv-font-scale));
   line-height: 1.25;
 }
 
 .tv-attendance-heading > .device-clock strong {
-  font-size: clamp(1.4rem, min(4.8vh, 7vw), 3rem);
+  font-size: calc(max(1.4rem, 4.5 * var(--tv-unit)) * var(--tv-font-scale));
   line-height: 1.1;
 }
 
 .tv-header-tools .language-toggle {
   min-height: 2.75rem;
   padding-inline: 0.7rem;
+}
+
+.tv-settings:not([hidden]),
+.tv-fit-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: max(0.4rem, 0.6vw);
+  min-width: 0;
+}
+
+.tv-settings:not([hidden]) {
+  padding: max(0.65rem, 1.2vmin);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0.8rem;
+}
+
+.tv-settings :is(button, .tv-fit-options),
+.tv-header-tools button {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tv-settings .secondary-button,
+.tv-header-tools .secondary-button {
+  min-height: max(2.75rem, 4.7 * var(--tv-unit));
+  padding: 0.45em 0.75em;
+  font-size: max(0.9375rem, 1.9 * var(--tv-unit));
+  line-height: 1.2;
+}
+
+.tv-settings [aria-pressed='true'],
+.tv-screen-toggle[aria-expanded='true'] {
+  border-color: var(--yellow-edge);
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+
+.tv-screen-info {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: max(0.875rem, 1.8 * var(--tv-unit));
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tv-attendance button:focus-visible {
+  outline: max(3px, 0.25vmin) solid currentColor;
+  outline-offset: 3px;
+}
+
+.workspace-display .tv-attendance > .pickup-status {
+  justify-self: center;
+  align-self: center;
+  margin-block: 10vh;
+  font-size: calc(max(1rem, 3.3 * var(--tv-unit)) * var(--tv-font-scale));
+  text-align: center;
+}
+
+.tv-attendance[data-theme='dark'] > .pickup-status {
+  color: #d6e1eb;
 }
 
 .tv-header-tools .tv-sound-toggle[data-active='true'] {
@@ -3470,7 +3675,7 @@ button.teacher-student-action:hover {
   padding: 0.45rem 0.8rem;
   background: #fff4d6;
   color: #4d3a0c;
-  font-size: clamp(0.85rem, 2.2vh, 1.35rem);
+  font-size: calc(max(0.875rem, 2.2 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-stale-notice {
@@ -3508,7 +3713,7 @@ button.teacher-student-action:hover {
   align-items: center;
   gap: 0.4rem;
   padding-block: clamp(0.2rem, 0.45vh, 0.35rem);
-  font-size: clamp(0.8rem, 2.1vh, 1.4rem);
+  font-size: calc(max(0.875rem, 2.1 * var(--tv-unit)) * var(--tv-font-scale));
   font-weight: var(--weight-bold);
   line-height: 1.2;
 }
@@ -3530,10 +3735,28 @@ button.teacher-student-action:hover {
   border: 1px solid #d9ddd8;
   border-radius: 0.45rem;
   background: #fafbf9;
-  font-size: clamp(0.75rem, 1.95vh, 1.3rem);
+  font-size: calc(max(0.85rem, 2.1 * var(--tv-unit)) * var(--tv-font-scale));
   font-weight: var(--weight-semibold);
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+/* When there are only grouped names, use the empty space for people
+   reading the board across the room. Never shrink a pickup row to fit. */
+@media (min-width: 44rem) {
+  .workspace-display .tv-roster[data-grouped-only] .tv-absent-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+    gap: 0.45em;
+    font-size: calc(max(1.2rem, 3.3 * var(--tv-unit)) * var(--tv-font-scale));
+  }
+
+  .workspace-display .tv-roster[data-grouped-only] .tv-absent-student {
+    padding: 0.5em;
+    font-size: inherit;
+    text-align: center;
+    text-wrap: balance;
+  }
 }
 
 .tv-student {
@@ -3541,7 +3764,7 @@ button.teacher-student-action:hover {
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.4fr) minmax(0, 1.45fr);
   align-items: center;
   column-gap: clamp(0.3rem, 1.3vw, 1.4rem);
-  min-height: clamp(1.4rem, 6.15vh, 4.2rem);
+  min-height: max(1.4rem, 6.15 * var(--tv-unit));
   padding: clamp(0.1rem, 0.5vh, 0.32rem) clamp(0.45rem, 1.2vw, 1.1rem);
   border-inline-start: clamp(0.2rem, 0.55vw, 0.55rem) solid var(--status-accent);
   border-radius: clamp(0.25rem, 0.65vw, 0.55rem);
@@ -3550,36 +3773,36 @@ button.teacher-student-action:hover {
 }
 
 .tv-student[data-status='pickedUp'] {
-  min-height: clamp(1.2rem, 4.3vh, 3rem);
+  min-height: max(1.2rem, 4.3 * var(--tv-unit));
 }
 
 .tv-student-name {
-  font-size: clamp(1rem, 3.55vh, 2.4rem);
+  font-size: calc(max(1rem, 3.55 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 /* Keep handoffs most prominent, then estimates, then ordinary check-ins. */
 .tv-student[data-status='awaitingClockOut'] {
-  min-height: clamp(3.75rem, 8.2vh, 6.5rem);
+  min-height: max(3.75rem, 8.2 * var(--tv-unit));
 }
 
 .tv-student[data-status='awaitingClockOut'] .tv-student-name {
-  font-size: clamp(1.35rem, 5.2vh, 3.75rem);
+  font-size: calc(max(1.35rem, 5.2 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-student[data-status='awaitingClockOut'] .tv-student-status,
 .tv-student[data-status='awaitingClockOut'] .tv-pickup-arrival {
-  font-size: clamp(0.95rem, 2.85vh, 2rem);
+  font-size: calc(max(0.95rem, 2.85 * var(--tv-unit)) * var(--tv-font-scale));
   font-weight: var(--weight-bold);
 }
 
 .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail)) {
-  min-height: clamp(1.8rem, 4.65vh, 3.3rem);
+  min-height: max(1.8rem, 4.65 * var(--tv-unit));
   padding-block: 0.18rem;
 }
 
 .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
   .tv-student-name {
-  font-size: clamp(0.95rem, 2.8vh, 1.9rem);
+  font-size: calc(max(0.95rem, 2.8 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
@@ -3602,12 +3825,12 @@ button.teacher-student-action:hover {
 }
 
 .tv-student[data-status='pickedUp'] .tv-student-name {
-  font-size: clamp(0.8rem, 2.65vh, 1.8rem);
+  font-size: calc(max(0.8rem, 2.65 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-student-status,
 .tv-pickup-detail {
-  font-size: clamp(0.7rem, 2.25vh, 1.5rem);
+  font-size: calc(max(0.8rem, 2.25 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-attendance-info {
@@ -3626,7 +3849,7 @@ button.teacher-student-action:hover {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.15rem 0.75rem;
-  font-size: clamp(0.65rem, 1.6vh, 1.1rem);
+  font-size: calc(max(0.75rem, 1.7 * var(--tv-unit)) * var(--tv-font-scale));
   font-weight: 400;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
@@ -3657,7 +3880,7 @@ button.teacher-student-action:hover {
   flex: 0 1 auto;
   gap: 0.12rem;
   text-align: end;
-  font-size: clamp(0.7rem, 1.9vh, 1.25rem);
+  font-size: calc(max(0.8rem, 1.95 * var(--tv-unit)) * var(--tv-font-scale));
   font-variant-numeric: tabular-nums;
 }
 
@@ -3675,7 +3898,7 @@ button.teacher-student-action:hover {
 
 .tv-countdown {
   min-inline-size: 3.3em;
-  font-size: clamp(1rem, 3.65vh, 2.55rem);
+  font-size: calc(max(1rem, 3.65 * var(--tv-unit)) * var(--tv-font-scale));
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
@@ -3753,16 +3976,16 @@ button.teacher-student-action:hover {
 
   .tv-student-name {
     grid-column: 1;
-    font-size: clamp(1.05rem, 5vw, 2rem);
+    font-size: calc(clamp(1.05rem, 5vw, 2rem) * var(--tv-font-scale));
   }
 
   .tv-student[data-status='awaitingClockOut'] .tv-student-name {
-    font-size: clamp(1.3rem, 6.2vw, 2.5rem);
+    font-size: calc(clamp(1.3rem, 6.2vw, 2.5rem) * var(--tv-font-scale));
   }
 
   .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
     .tv-student-name {
-    font-size: clamp(0.95rem, 4.25vw, 1.7rem);
+    font-size: calc(clamp(0.95rem, 4.25vw, 1.7rem) * var(--tv-font-scale));
   }
 
   .tv-student .tv-attendance-info,
@@ -3781,11 +4004,11 @@ button.teacher-student-action:hover {
   }
 
   .tv-expected-time {
-    font-size: clamp(0.75rem, 3.5vw, 1rem);
+    font-size: calc(clamp(0.75rem, 3.5vw, 1rem) * var(--tv-font-scale));
   }
 
   .tv-countdown {
-    font-size: clamp(1.1rem, 5.4vw, 2rem);
+    font-size: calc(clamp(1.1rem, 5.4vw, 2rem) * var(--tv-font-scale));
   }
 }
 
@@ -3810,8 +4033,72 @@ button.teacher-student-action:hover {
 }
 
 @media (min-width: 60rem) and (min-aspect-ratio: 4/3) {
-  .tv-attendance-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .workspace-display .tv-attendance-heading {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title tools clock'
+      'counts counts counts';
+    gap: 0.5em 1em;
+    padding: max(0.4rem, 0.9vh) max(0.55rem, 1vw);
+  }
+
+  .tv-header-tools {
+    justify-content: center;
+  }
+
+  .tv-attendance-counts {
+    gap: 0.35em;
+  }
+
+  .workspace-display .tv-attendance-counts li {
+    flex: 1 1 auto;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .workspace-display .tv-attendance-counts strong {
+    font-size: 1.25em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .workspace-display .tv-roster {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-display .tv-student {
+    border-inline-start-width: 0.55vw;
+    padding-inline: 1.2vw;
+    column-gap: 1.25vw;
+    border-radius: 0.5vw;
+  }
+
+  /* Stack the date above the time to keep remote controls in one row. */
+  .tv-attendance[data-tv-size='larger'] .tv-attendance-heading > .device-clock {
+    display: grid;
+    gap: 0;
+  }
+
+  .tv-attendance[data-tv-size='larger'] .device-clock strong {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+
+  .workspace-display .tv-attendance[data-tv-size='larger'] .tv-roster {
+    gap: 0.22vh;
+  }
+
+  .tv-attendance[data-tv-size='larger']
+    .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail)) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2.6fr);
+    padding-block: 0.1rem;
+  }
+
+  .tv-attendance[data-tv-size='larger'] .tv-header-tools {
+    gap: 0.35rem;
+  }
+
+  .tv-attendance[data-tv-size='larger'] .tv-header-tools button {
+    padding-inline: 0.45em;
   }
 }
 
@@ -3844,7 +4131,7 @@ button.teacher-student-action:hover {
 
   .tv-student-status,
   .tv-pickup-detail {
-    font-size: 0.7rem;
+    font-size: calc(0.7rem * var(--tv-font-scale));
   }
 }
 

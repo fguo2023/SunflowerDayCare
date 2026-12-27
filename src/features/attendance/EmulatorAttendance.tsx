@@ -407,6 +407,7 @@ function DayAttendance({
     <div
       className="family-panel"
       ref={reviewClockOuts ? focusClockOuts : attendanceRef}
+      aria-busy={pendingActions.size > 0}
     >
       {pendingActions.size > 0 &&
         (role === 'teacher' ? teacherTab : adminView) === 'attendance' && (
