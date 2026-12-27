@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   arrivalAnnouncement,
+  estimateAnnouncements,
   localArrivalVoice,
   waitForVoices,
 } from '../../src/features/pickup/arrivalSpeech';
@@ -76,4 +77,56 @@ test('still uses only on-device voices', async () => {
   expect(localArrivalVoice(await waitForVoices(fake.synth), 'zh-CN')).toBe(
     undefined,
   );
+});
+
+test('a parent on the way is read with the minutes left', () => {
+  const father = { relationship: 'father', relationshipNote: '' } as const;
+  expect(
+    arrivalAnnouncement(
+      { label: 'Sample A', relationship: father, minutesAway: 15 },
+      'zh-CN',
+    ),
+  ).toBe('Sample A：爸爸还有15分钟到园。请准备。');
+  expect(
+    arrivalAnnouncement(
+      { label: 'Sample A', relationship: father, minutesAway: 1 },
+      'en',
+    ),
+  ).toBe('Sample A: Father will arrive in 1 minute. Please get ready.');
+});
+
+test('only new or moved estimates are announced', () => {
+  const now = Date.UTC(2026, 11, 27, 16);
+  const father = { relationship: 'father', relationshipNote: '' } as const;
+  const at = (minutes: number) => ({
+    expectedAt: new Date(now + minutes * 60_000),
+    relationship: father,
+  });
+  const labels = new Map([
+    ['a', 'Sample A'],
+    ['b', 'Sample B'],
+    ['c', 'Sample C'],
+    ['d', 'Sample D'],
+  ]);
+  const previous = new Map([['a', now + 10 * 60_000]]);
+  const current = new Map([
+    ['a', at(10)], // unchanged
+    ['b', at(15)], // new
+    ['c', at(20)], // already arrived
+    ['d', at(0)], // already due
+    ['x', at(5)], // not on the board
+  ]);
+  expect(
+    estimateAnnouncements(previous, current, labels, new Set(['c']), now),
+  ).toEqual([{ label: 'Sample B', relationship: father, minutesAway: 15 }]);
+  // A changed time is read again.
+  expect(
+    estimateAnnouncements(
+      previous,
+      new Map([['a', at(25)]]),
+      labels,
+      new Set(),
+      now,
+    ),
+  ).toEqual([{ label: 'Sample A', relationship: father, minutesAway: 25 }]);
 });

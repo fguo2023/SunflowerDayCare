@@ -25,6 +25,13 @@ textarea {
   outline-offset: 4px;
 }
 
+/* The main area is focusable only as the skip link's target. Safari moves
+   focus there on a tap and back there when a dialog closes, and then drew
+   this ring around the whole page as a large dark frame. */
+#main-content:focus {
+  outline: none;
+}
+
 h1,
 h2,
 h3,

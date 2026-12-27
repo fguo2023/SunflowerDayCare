@@ -37,19 +37,58 @@ export type ArrivalAnnouncement = {
   label: string;
   /** Only the relationship is read aloud, never the adult's name. */
   relationship?: RelationshipChoice;
+  /** Set for a parent on the way: whole minutes until the expected arrival. */
+  minutesAway?: number;
 };
 
 export function arrivalAnnouncement(
-  { label, relationship = legacyRelationship }: ArrivalAnnouncement,
+  {
+    label,
+    relationship = legacyRelationship,
+    minutesAway,
+  }: ArrivalAnnouncement,
   locale: Locale,
 ) {
   const who = relationshipLabel(
     relationship,
     (text) => text[locale === 'en' ? 0 : 1],
   );
+  if (minutesAway !== undefined)
+    return locale === 'zh-CN'
+      ? `${label}：${who}还有${minutesAway}分钟到园。请准备。`
+      : `${label}: ${who} will arrive in ${minutesAway} ${minutesAway === 1 ? 'minute' : 'minutes'}. Please get ready.`;
   return locale === 'zh-CN'
     ? `${label}，${who}到园接领，请准备离园。`
     : `${label}, ${who} has arrived for pickup. Please get ready to go home.`;
+}
+
+export type AnnouncedEstimate = {
+  expectedAt: Date;
+  relationship: RelationshipChoice;
+};
+
+/**
+ * Estimates that are new or moved since the last confirmed snapshot, as
+ * announcements. A child whose adult has already arrived, a child not on the
+ * board and an estimate already due are skipped.
+ */
+export function estimateAnnouncements(
+  previous: ReadonlyMap<string, number>,
+  current: ReadonlyMap<string, AnnouncedEstimate>,
+  labels: ReadonlyMap<string, string>,
+  arrived: ReadonlySet<string>,
+  now: number,
+): ArrivalAnnouncement[] {
+  const announcements: ArrivalAnnouncement[] = [];
+  for (const [studentId, { expectedAt, relationship }] of current) {
+    if (previous.get(studentId) === expectedAt.getTime()) continue;
+    const label = labels.get(studentId);
+    const minutesAway = Math.round((expectedAt.getTime() - now) / 60_000);
+    if (label === undefined || arrived.has(studentId) || minutesAway < 1)
+      continue;
+    announcements.push({ label, relationship, minutesAway });
+  }
+  return announcements;
 }
 
 const voiceWaitMs = 3000;

@@ -646,6 +646,10 @@ const teacherSections: readonly Section[] = [
         'Turn on sound and voice only on a display used by staff. People nearby may hear abbreviated names. After a reload, tap the screen once to bring back sound and voice.',
         '只在工作人员使用的显示屏上开启提示音和语音，附近人员可能听到姓名简写。刷新后点击屏幕一次即可恢复提示音和语音。',
       ],
+      [
+        'With voice on, the display reads each new or changed pickup estimate, such as "Sam: Father will arrive in 15 minutes. Please get ready.", and reads arrivals after the arrival tune. An estimate or arrival notice is never proof of identity: staff still check the adult in person.',
+        '开启语音后，家长发出或更改预计到园时间时，显示屏会读出例如「小满：爸爸还有15分钟到园。请准备。」；家长到园时，先播放提示音再读出。预计时间和到园通知都不能作为交接依据，仍须当面核验接领人身份。',
+      ],
     ],
   },
 ];

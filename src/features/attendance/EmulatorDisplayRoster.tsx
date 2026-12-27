@@ -3,7 +3,7 @@ import {
   signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { useBrowserOnline } from '../../app/useBrowserOnline';
 import {
@@ -19,6 +19,7 @@ import {
   type ArrivalChimeStatus,
 } from '../pickup/arrivalChime';
 import {
+  estimateAnnouncements,
   useArrivalSpeech,
   type ArrivalAnnouncement,
   type ArrivalSpeechStatus,
@@ -213,6 +214,9 @@ function DayDisplayRoster({
   const [failedFeeds, setFailedFeeds] = useState(noFeeds);
   const [attempt, setAttempt] = useState(0);
   const [tracker] = useState(createArrivalChimeTracker);
+  // Read inside the feed callbacks, which keep their first render's state.
+  const labels = useRef<ReadonlyMap<string, string>>(new Map());
+  const arrived = useRef<ReadonlySet<string>>(new Set());
   const stale = !online || offlineFeeds.size > 0;
   const [staleSince, setStaleSince] = useState<number>();
   const absenceWindow = useAbsenceWindow(
@@ -229,6 +233,10 @@ function DayDisplayRoster({
   useEffect(() => {
     setStaleSince(stale ? Date.now() : undefined);
   }, [stale]);
+
+  useEffect(() => {
+    labels.current = new Map(students?.map(({ id, label }) => [id, label]));
+  }, [students]);
 
   function markOffline(name: FeedName, offline: boolean) {
     setOfflineFeeds((current) => toggleInSet(current, name, offline));
@@ -250,6 +258,8 @@ function DayDisplayRoster({
     let stopEstimates: (() => void) | undefined;
     // A new subscription's first snapshot is a baseline, never a new arrival.
     tracker.pause();
+    // Expected times already read; undefined until a confirmed baseline.
+    let announcedEstimates: Map<string, number> | undefined;
 
     void connectDisplayAccount()
       .then(() => {
@@ -291,6 +301,7 @@ function DayDisplayRoster({
               return;
             }
             setPickups(active);
+            arrived.current = new Set(active.map(({ studentId }) => studentId));
             const fresh = new Set(tracker.update(active));
             if (fresh.size > 0) {
               // The announcement starts once the tune has played.
@@ -316,7 +327,28 @@ function DayDisplayRoster({
           (values) => {
             if (!mounted) return;
             markOffline('estimates', values === undefined);
-            if (values) setEstimates(values);
+            if (!values) {
+              // After a gap the next confirmed snapshot is a new baseline.
+              announcedEstimates = undefined;
+              return;
+            }
+            setEstimates(values);
+            if (announcedEstimates) {
+              const onTheWay = estimateAnnouncements(
+                announcedEstimates,
+                values,
+                labels.current,
+                arrived.current,
+                Date.now(),
+              );
+              if (onTheWay.length > 0) announceArrivals(onTheWay);
+            }
+            announcedEstimates = new Map(
+              [...values].map(([studentId, { expectedAt }]) => [
+                studentId,
+                expectedAt.getTime(),
+              ]),
+            );
           },
           () => {
             if (mounted) markFailed('estimates');
