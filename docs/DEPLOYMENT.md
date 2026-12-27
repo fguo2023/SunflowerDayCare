@@ -23,6 +23,23 @@ firebase emulators:start --only hosting --project demo-sunflower-ui-preview
 
 园方确认目标项目使用 Spark 免费套餐并明确批准后，可发布有效期七天的 `ui-preview` Hosting 预览频道。发布时用 `--project` 指定已批准的项目 ID，只上传静态界面。记录 CLI 返回的 URL、到期时间及设备验证结果。该预览用于界面测试，正式发布与试点仍按开发计划审批。
 
+## Spark 云端联调（2026-12-26）
+
+园方批准在独立的 `sunflower-connect` Spark 项目使用邮箱密码登录和洛杉矶（`us-west2`）默认 Firestore 测试库。仅使用合成测试数据。测试项目与本机模拟器分别保存数据。预览网址公开，业务数据按本园成员资格和角色授权。
+
+管理员、家长、教师和电视分别访问 `/admin`、`/parent`、`/teacher`、`/display`。教师使用登录名，其他角色使用邮箱。电视使用独立的 DISPLAY 只读账号，关闭标签页后需要重新登录。预览导航和测试工作台限本机。
+
+重建时，在 Git 忽略的 `.env.cloud.local` 中设置测试 Web SDK 配置 `VITE_TEST_WEB_KEY` 和 `VITE_TEST_WEB_APP_ID`。先验证登录、权限和构建。仅向已批准的测试频道发布。
+
+```powershell
+npm run build:cloud
+firebase hosting:channel:deploy ui-preview --project sunflower-connect --expires 7d --non-interactive
+```
+
+普通 `npm run build` 用于静态演示，重新发布该产物会使各端回到演示模式。预览频道和同项目的其他网页共用 Firebase 后端，规则按项目部署。频道到期只停止网页访问，测试账号和云端数据仍会保留。
+
+本次频道 `ui-preview` 网址为 https://sunflower-connect--ui-preview-d3zips1m.web.app ，到期时间为洛杉矶时间 2027-01-02 20:10。目标电视、扬声器和断线恢复仍待真机验证。
+
 ## 生产环境
 
 获得明确批准后方可执行以下操作。创建 Spark 项目（拟用 ID 为 `sunflower-connect`，以可用性为准），与园方共同选择 Firestore 区域，启用邮箱和密码登录，配置获授权的网域，部署经审查的安全规则、索引及 Hosting 的单页应用路由重写规则。
