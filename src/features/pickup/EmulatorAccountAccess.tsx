@@ -348,12 +348,12 @@ export default function EmulatorAccountAccess({
     role === 'display'
       ? t('Display sign-in', '显示屏登录')
       : role === 'parent'
-      ? t('Sunflower Gardeners', '向日葵园丁')
-      : role === 'teacher'
-        ? t('Teacher access', '教师入口')
-        : account
-          ? t('School administration', '园所管理')
-          : t('Admin access', '管理员入口');
+        ? t('Sunflower Gardeners', '向日葵园丁')
+        : role === 'teacher'
+          ? t('Teacher access', '教师入口')
+          : account
+            ? t('School administration', '园所管理')
+            : t('Admin access', '管理员入口');
   const parentRegistration = role === 'parent' && registering;
   const registrationMessages = {
     displayName: {
@@ -843,7 +843,9 @@ export default function EmulatorAccountAccess({
               )}
             </div>
           </form>
-          {role === 'admin' && !cloudTest && <AdminRecoveryGuidance auth={auth} />}
+          {role === 'admin' && !cloudTest && (
+            <AdminRecoveryGuidance auth={auth} />
+          )}
         </section>
       )}
       {account === null &&
@@ -867,12 +869,14 @@ export default function EmulatorAccountAccess({
               '请输入登录邮箱并提交，系统会向该邮箱发送重置密码链接。',
             )}
           </p>
-          {!cloudTest && <p className="pickup-status">
-            {t(
-              'Test version: the emulator sends no real email; the link appears in the emulator terminal.',
-              '测试版：模拟器不会发送真实邮件，链接显示在模拟器终端。',
-            )}
-          </p>}
+          {!cloudTest && (
+            <p className="pickup-status">
+              {t(
+                'Test version: the emulator sends no real email; the link appears in the emulator terminal.',
+                '测试版：模拟器不会发送真实邮件，链接显示在模拟器终端。',
+              )}
+            </p>
+          )}
           <form
             className="family-form"
             onSubmit={(event) => {
@@ -920,10 +924,15 @@ export default function EmulatorAccountAccess({
         <section className="panel family-panel account-access-panel">
           <h2>{t('Verify your email', '验证邮箱')}</h2>
           <p>
-            {cloudTest ? t('Open the verification email and then check again here.', '请打开验证邮件中的链接，然后回到这里检查验证状态。') : t(
-              'Open the verification link printed in the Auth emulator terminal, then check again here.',
-              '请打开 Auth 模拟器终端打印的验证链接，然后回到此页检查验证状态。',
-            )}
+            {cloudTest
+              ? t(
+                  'Open the verification email and then check again here.',
+                  '请打开验证邮件中的链接，然后回到这里检查验证状态。',
+                )
+              : t(
+                  'Open the verification link printed in the Auth emulator terminal, then check again here.',
+                  '请打开 Auth 模拟器终端打印的验证链接，然后回到此页检查验证状态。',
+                )}
           </p>
           <div className="board-links">
             <button
@@ -1009,8 +1018,8 @@ export default function EmulatorAccountAccess({
       {feedback === 'reset-error' && account === null && resettingPassword && (
         <p role="alert">
           {t(
-            'Could not submit the reset request. Check the emulator connection and try again. If requests are limited, try later.',
-            '无法提交重置请求，请检查模拟器连接后重试；如果请求过多，请稍后再试。',
+            'Could not submit the reset request. Check your connection and try again. If requests are limited, try later.',
+            '无法提交重置请求，请检查网络连接后重试；如果请求过多，请稍后再试。',
           )}
         </p>
       )}

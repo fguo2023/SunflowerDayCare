@@ -142,8 +142,8 @@ function ParentHome({
         <section className="panel family-panel">
           <p role="alert">
             {t(
-              'Could not load access. Check the emulator connection.',
-              '无法读取账号权限，请检查模拟器连接。',
+              'Could not load access. Check your connection.',
+              '无法读取账号权限，请检查网络连接。',
             )}
           </p>
           <div className="board-links">
@@ -677,8 +677,8 @@ function ParentChildren({
       {contactFailed && (
         <p role="alert">
           {t(
-            'Contact details are unavailable. Check the emulator rules and connection.',
-            '无法读取联系方式，请检查模拟器规则和连接。',
+            'Contact details are unavailable. Check your access and connection.',
+            '无法读取联系方式，请检查账号权限和网络连接。',
           )}
         </p>
       )}

@@ -68,7 +68,8 @@ export const manualAttendanceResetEnabled =
     firebaseEmulator.firestorePort !== 8080 &&
     firebaseEmulator.authPort !== 9099);
 
-export const cloudTest = import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
+export const cloudTest =
+  import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
 export const demoEmulatorPassword =
   import.meta.env.MODE === 'cloud' ? '' : 'sunflower-emulator-fixture';
 export const defaultSchoolId = 'school-01';

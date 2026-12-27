@@ -1,4 +1,7 @@
-import { browserSessionPersistence, signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  browserSessionPersistence,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useLocale } from '../../app/locale';
@@ -88,7 +91,9 @@ function ConfirmedAbsentName({ id, displayName }: DisplayChild) {
 
 function connectDisplayAccount() {
   if (cloudTest) {
-    return auth.currentUser ? Promise.resolve() : Promise.reject(new Error('Display sign-in required.'));
+    return auth.currentUser
+      ? Promise.resolve()
+      : Promise.reject(new Error('Display sign-in required.'));
   }
   if (auth.currentUser?.email === displayEmail) return Promise.resolve();
   signingIn ??= signInWithEmailAndPassword(
@@ -112,21 +117,43 @@ export default function EmulatorDisplayRoster() {
   );
 }
 
-function DisplayMembership({uid, signOutButton}: {uid:string; signOutButton:React.ReactNode}) {
+function DisplayMembership({
+  uid,
+  signOutButton,
+}: {
+  uid: string;
+  signOutButton: React.ReactNode;
+}) {
   const { t } = useLocale();
   const [allowed, setAllowed] = useState<boolean>();
-  useEffect(() => onSnapshot(doc(school, 'members', uid), (snapshot) => {
-    const member = snapshot.data();
-    setAllowed(member?.role === 'DISPLAY' && member.active === true);
-  }, () => setAllowed(false)), [uid]);
-  if (allowed) return <DisplayBoard />;
-  return <section className="panel">
-    <p role="status">{allowed === undefined ? t('Checking access…', '正在检查权限…') : t('A display account is required.', '请使用显示屏专用账号。')}</p>
-    {signOutButton}
-  </section>;
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(school, 'members', uid),
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          if (snapshot.metadata.fromCache) return;
+          const member = snapshot.data();
+          setAllowed(member?.role === 'DISPLAY' && member.active === true);
+        },
+        () => setAllowed(false),
+      ),
+    [uid],
+  );
+  if (allowed) return <DisplayBoard signOutButton={signOutButton} />;
+  return (
+    <section className="panel">
+      <p role="status">
+        {allowed === undefined
+          ? t('Checking access…', '正在检查权限…')
+          : t('A display account is required.', '请使用显示屏专用账号。')}
+      </p>
+      {signOutButton}
+    </section>
+  );
 }
 
-function DisplayBoard() {
+function DisplayBoard({ signOutButton }: { signOutButton?: React.ReactNode }) {
   const day = useSchoolDay();
   const { locale } = useLocale();
   // Sound stays enabled across the midnight day change.
@@ -135,6 +162,7 @@ function DisplayBoard() {
   return (
     <DayDisplayRoster
       key={day}
+      signOutButton={signOutButton}
       day={day}
       chimeStatus={chime.status}
       onToggleChime={chime.toggle}
@@ -148,6 +176,7 @@ function DisplayBoard() {
 }
 
 function DayDisplayRoster({
+  signOutButton,
   day,
   chimeStatus,
   onToggleChime,
@@ -157,6 +186,7 @@ function DayDisplayRoster({
   announceArrivals,
   stopSpeech,
 }: {
+  signOutButton?: React.ReactNode;
   day: string;
   chimeStatus: ArrivalChimeStatus;
   onToggleChime: () => void;
@@ -371,12 +401,13 @@ function DayDisplayRoster({
         aria-labelledby="tv-roster-heading"
       >
         <h1 id="tv-roster-heading">{t('Attendance', '出勤')}</h1>
+        {signOutButton}
         {failedFeeds.has('roster') ? (
           <div className="family-panel">
             <p role="alert">
               {t(
-                'The read-only attendance board could not connect. Check the emulator and try again.',
-                '无法连接只读出勤看板，请检查模拟器后重试。',
+                'The read-only attendance board could not connect. Check your connection and try again.',
+                '无法连接只读出勤看板，请检查网络后重试。',
               )}
             </p>
             <button
@@ -447,6 +478,7 @@ function DayDisplayRoster({
 
   return (
     <AttendanceDisplay
+      signOutButton={signOutButton}
       roster={roster}
       records={attendanceRecords}
       arrivals={arrivals}

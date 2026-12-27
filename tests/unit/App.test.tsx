@@ -778,11 +778,17 @@ test('cloud admin loads only the account gate and keeps demo tools private', () 
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={[path]}>
         <LocaleProvider initialLocale="en">
-          <App allowManagementPreviews={false} adminAccount={<p>Admin access</p>} previewOrigin="https://example.test" />
+          <App
+            allowManagementPreviews={false}
+            adminAccount={<p>Admin access</p>}
+            previewOrigin="https://example.test"
+          />
         </LocaleProvider>
       </MemoryRouter>,
     );
-    expect(html).toContain(path === '/admin' ? 'Admin access' : 'Management preview is unavailable');
+    expect(html).toContain(
+      path === '/admin' ? 'Admin access' : 'Management preview is unavailable',
+    );
     expect(html).not.toContain('Directory category');
   }
 });

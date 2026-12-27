@@ -43,8 +43,8 @@ export function RoleAccess({ initialOrigin }: { initialOrigin: string }) {
             '家长和教师二维码使用 5176 登录，显示屏继续使用 5175。',
           )
         : t(
-            'Use this preview address on the same network as the phones and TV.',
-            '请让手机和电视连接到能够访问此预览地址的网络。',
+            'Open the links on connected devices and sign in with the corresponding accounts.',
+            '请在联网的手机和电视上打开对应入口，用各自的账号登录。',
           );
 
   return (

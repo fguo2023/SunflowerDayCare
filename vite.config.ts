@@ -33,7 +33,9 @@ export default defineConfig(({ command, mode }) => ({
           !env.VITE_TEST_WEB_KEY ||
           !env.VITE_TEST_WEB_APP_ID?.startsWith('1:402419200980:web:')
         )
-          throw new Error('Missing sunflower-connect test Web SDK configuration.');
+          throw new Error(
+            'Missing sunflower-connect test Web SDK configuration.',
+          );
       },
     },
   ],

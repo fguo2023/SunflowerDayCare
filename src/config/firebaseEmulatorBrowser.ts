@@ -1,8 +1,10 @@
 import { browserSessionPersistence } from 'firebase/auth';
-import { createEmulatorClient } from './firebaseEmulator';
+import { cloudTest, createEmulatorClient } from './firebaseEmulator';
 
 export { defaultSchoolId, localSchoolId } from './firebaseEmulator';
 export const emulatorBrowser = createEmulatorClient(
-  'sunflower-local-accounts',
+  cloudTest && /^\/admin\/?$/i.test(window.location.pathname)
+    ? 'sunflower-test-admin'
+    : 'sunflower-local-accounts',
   browserSessionPersistence,
 );

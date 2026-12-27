@@ -1,10 +1,4 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  onSnapshot,
-  Timestamp,
-} from 'firebase/firestore';
+import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { cloudTest } from '../../config/firebaseEmulator';
@@ -178,11 +172,12 @@ function AdminHome({
   const [schoolName, setSchoolName] = useState<string | null>();
   const [tool, setTool] = useState<AdminTool>();
   useEffect(() => {
-    let current = true;
     // The one school's own membership decides: no list, no other schools.
-    getDoc(doc(school, 'members', reviewerUid)).then(
+    return onSnapshot(
+      doc(school, 'members', reviewerUid),
+      { includeMetadataChanges: true },
       (member) => {
-        if (!current) return;
+        if (member.metadata.fromCache) return;
         const data = member.data();
         setAccess(
           data?.role === 'ADMIN' && data.active === true ? 'admin' : 'none',
@@ -190,12 +185,8 @@ function AdminHome({
       },
       // A refused read means this account is no member of the school.
       (error: { code?: string }) =>
-        current &&
         setAccess(error.code === 'permission-denied' ? 'none' : 'failed'),
     );
-    return () => {
-      current = false;
-    };
   }, [reviewerUid]);
 
   const manual = tool === 'manual';
@@ -579,17 +570,19 @@ function Approvals({
             window.location.origin
           }
         />
-        {!cloudTest && <p className="pickup-status">
-          {import.meta.env.VITE_LAN_PREVIEW_ORIGIN
-            ? t(
-                'For parent and teacher sign-in, start the account site (npm run dev:lan:accounts) and use the same Wi-Fi. The display uses port 5175. Use synthetic accounts only.',
-                '手机与电脑需连接同一 Wi-Fi。家长和教师登录请先运行 npm run dev:lan:accounts（5176），显示屏使用 5175。仅限合成测试账号。',
-              )
-            : t(
-                'This emulator connects only to services on this computer; links for other devices cannot connect to these local emulators.',
-                '此模拟器仅连接本机服务；其他设备无法通过这些入口连接本机模拟器。',
-              )}
-        </p>}
+        {!cloudTest && (
+          <p className="pickup-status">
+            {import.meta.env.VITE_LAN_PREVIEW_ORIGIN
+              ? t(
+                  'For parent and teacher sign-in, start the account site (npm run dev:lan:accounts) and use the same Wi-Fi. The display uses port 5175. Use synthetic accounts only.',
+                  '手机与电脑需连接同一 Wi-Fi。家长和教师登录请先运行 npm run dev:lan:accounts（5176），显示屏使用 5175。仅限合成测试账号。',
+                )
+              : t(
+                  'This emulator connects only to services on this computer; links for other devices cannot connect to these local emulators.',
+                  '此模拟器仅连接本机服务；其他设备无法通过这些入口连接本机模拟器。',
+                )}
+          </p>
+        )}
       </div>
       <div className="admin-school-settings" hidden={view !== 'settings'}>
         {view === 'settings' && (

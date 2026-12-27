@@ -34,6 +34,7 @@ import type { DisplayAttendanceTimes } from './firebaseAttendance';
 export type DisplayChild = { id: string; displayName: string };
 
 export function AttendanceDisplay({
+  signOutButton,
   roster,
   records,
   arrivals,
@@ -49,6 +50,7 @@ export function AttendanceDisplay({
   renderAbsentName,
   absenceWindow,
 }: {
+  signOutButton?: ReactNode;
   roster: DisplayChild[];
   records: DemoAttendance;
   arrivals: {
@@ -253,6 +255,7 @@ export function AttendanceDisplay({
             <ClockSecondsToggle />
             <DisplayThemeToggle />
             <LanguageToggle />
+            {signOutButton}
           </div>
         )}
       </header>
