@@ -911,10 +911,10 @@ test('summarizes a leap month in the calendar and chart, counting each student o
   const chart = markup.slice(markup.indexOf('id="attendance-chart"'));
   // Each bar's name selects that student in the report filter.
   expect(chart).toMatch(
-    /class="attendance-bar-name"[^>]*>Avery Lane<\/button><span class="attendance-bar-count">Attended 2 days<span class="attendance-bar-absent"> · absent 1<\/span>/,
+    /class="attendance-bar-name"[^>]*>Avery Lane<\/button><span class="attendance-bar-count"><span class="attendance-bar-stat">Attended 2 days<\/span><span class="attendance-bar-absent"> · <span class="attendance-bar-stat">absent 1<\/span><\/span>/,
   );
   expect(chart).toMatch(
-    /class="attendance-bar-name"[^>]*>Casey Rivers<\/button><span class="attendance-bar-count">Attended 1 day<span class="attendance-bar-absent"> · absent 2<\/span>/,
+    /class="attendance-bar-name"[^>]*>Casey Rivers<\/button><span class="attendance-bar-count"><span class="attendance-bar-stat">Attended 1 day<\/span><span class="attendance-bar-absent"> · <span class="attendance-bar-stat">absent 2<\/span><\/span>/,
   );
 });
 

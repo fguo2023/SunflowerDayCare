@@ -94,10 +94,10 @@ test('past closure days since the start day show read-only, up to a year back', 
     '2025-12-24',
   );
   // Years go back to the start day's year.
-  expect(markup).toContain('<option value="2025">2025 年</option>');
+  expect(markup).toMatch(/aria-pressed="false"[^>]*>2025 年<\/button>/);
   // The selected past holiday shows as past and cannot be unticked.
   expect(markup).toMatch(
-    /data-past="true"><label class="school-calendar-check"><input type="checkbox" disabled="" checked=""\/><span>感恩节<\/span>/,
+    /data-past="true"><label class="school-calendar-check"><input type="checkbox" disabled="" checked=""\/><span>感恩节<span class="school-calendar-past">已过<\/span><\/span>/,
   );
   // An unselected past holiday stays hidden.
   expect(markup).not.toContain('平安夜');
@@ -124,11 +124,11 @@ test('closure days end 14 months after the opening day', () => {
     '2025-12-01',
     '2028-02-28',
   );
-  expect(markup).toContain('<option value="2028">2028 年</option>');
+  expect(markup).toContain('>2028 年</button>');
   expect(markup).not.toContain('2029');
   expect(markup).toContain('可设置到');
-  expect(markup).toContain('max="2026-12-31"');
-  expect(markup).toContain('max="2028-02-28"');
+  // Dates read without the weekday.
+  expect(markup).toContain('可设置到2028年2月28日。');
   // A closure saved after the window stays in the data but is not listed.
   expect(markup).not.toContain('春假');
   // Long after the opening day, adding a holiday needs the next opening day.
@@ -140,10 +140,12 @@ test('closure days end 14 months after the opening day', () => {
     '2026-12-24',
   );
   expect(late).toContain('请先在「新学期开园」中重新设置开园日与结束日');
-  expect(late).not.toContain('<option value="2027">');
+  expect(late).not.toContain('2027 年</button>');
+  // No new closure days can be added past the term.
+  expect(late).not.toContain('添加闭园日</button>');
 });
 
-test('other closure days keep date fields and actions available with help closed', () => {
+test('other closure days list their actions, with the add form and help closed', () => {
   const markup = holidayList('2026-12-24T10:00:00-08:00', '07:30', {
     closures: {
       '2026-12-28': '合成培训',
@@ -156,7 +158,26 @@ test('other closure days keep date fields and actions available with help closed
   const custom = markup.split('其他闭园日').at(-1)!;
   expect(custom).toContain('合成培训');
   expect(custom).toContain('2026-12-29');
-  expect(custom).toContain('开始日期');
-  expect(custom).toContain('结束日期');
-  expect(custom).toContain('添加闭园日');
+  expect(custom).toContain('设置开园');
+  // A day that stays closed shows no chip.
+  expect(custom).not.toContain('school-calendar-hours');
+  // The add form opens on Add closure days.
+  expect(custom).not.toContain('开始日期');
+  expect(custom).toContain('添加闭园日</button>');
+});
+
+test('a closure day that opens shows its hours', () => {
+  const markup = holidayList('2026-12-24T10:00:00-08:00', '07:30', {
+    closures: { '2026-12-28': '合成培训' },
+    closureHours: {
+      '2026-12-28': {
+        source: 'custom',
+        openingTime: '09:00',
+        closingTime: '15:00',
+      },
+    },
+    holidayPrograms: {},
+  });
+  expect(markup).toContain('开园 09:00–15:00 · 自定义时间');
+  expect(markup).not.toContain('周一');
 });

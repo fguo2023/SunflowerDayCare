@@ -689,8 +689,11 @@ export function AttendanceHistory({
                               {clockOutAt !== undefined ? (
                                 <>
                                   <SchoolTime at={clockOutAt} />
-                                  {clockOutByName !== undefined &&
-                                    ` · ${clockOutStaffLabel(clockOutByName, t)}`}
+                                  {clockOutByName !== undefined && (
+                                    <span className="history-staff">
+                                      {clockOutStaffLabel(clockOutByName, t)}
+                                    </span>
+                                  )}
                                 </>
                               ) : date < today ? (
                                 t('Not recorded', '未记录')
@@ -855,8 +858,11 @@ function StudentDayStatus({
               {entry.clockOutAt !== undefined ? (
                 <>
                   <SchoolTime at={entry.clockOutAt} />
-                  {entry.clockOutByName !== undefined &&
-                    ` · ${clockOutStaffLabel(entry.clockOutByName, t)}`}
+                  {entry.clockOutByName !== undefined && (
+                    <span className="history-staff">
+                      {clockOutStaffLabel(entry.clockOutByName, t)}
+                    </span>
+                  )}
                 </>
               ) : (
                 '—'
@@ -1077,15 +1083,18 @@ function AllStudentsDay({
                           : t('Absent', '缺席')}
                   </span>
                 </td>
-                <td>
+                <td data-label={t('Check-in', '签到')}>
                   {entry ? <SchoolTime at={entry.firstClockInAt} /> : '—'}
                 </td>
-                <td>
+                <td data-label={t('Clock-out', '签退')}>
                   {entry?.clockOutAt !== undefined ? (
                     <>
                       <SchoolTime at={entry.clockOutAt} />
-                      {entry.clockOutByName !== undefined &&
-                        ` · ${clockOutStaffLabel(entry.clockOutByName, t)}`}
+                      {entry.clockOutByName !== undefined && (
+                        <span className="history-staff">
+                          {clockOutStaffLabel(entry.clockOutByName, t)}
+                        </span>
+                      )}
                     </>
                   ) : (
                     '—'

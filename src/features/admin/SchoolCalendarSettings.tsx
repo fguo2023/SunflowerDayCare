@@ -79,13 +79,11 @@ const dayFormats = {
   en: new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
-    weekday: 'short',
     timeZone: 'UTC',
   }),
   'zh-CN': new Intl.DateTimeFormat('zh-CN', {
     month: 'long',
     day: 'numeric',
-    weekday: 'short',
     timeZone: 'UTC',
   }),
 };
@@ -148,6 +146,9 @@ export function ClosureDaysSettings({
     name: string;
   }>();
   const [editingRange, setEditingRange] = useState<ClosureRange>();
+  // The form for other closure days opens on Add and closes once added
+  // (owner, 2026-12-26).
+  const [rangeFormOpen, setRangeFormOpen] = useState(false);
   const [customStartDay, setCustomStartDay] = useState('');
   const [customEndDay, setCustomEndDay] = useState('');
   const [customName, setCustomName] = useState('');
@@ -158,6 +159,7 @@ export function ClosureDaysSettings({
     | 'saving'
     | 'saved'
     | 'custom-invalid'
+    | 'custom-after-term'
     | 'holiday-duplicate'
     | 'hours-invalid'
   >();
@@ -204,6 +206,8 @@ export function ClosureDaysSettings({
   const yearClosures = Object.keys(closures).filter((day) =>
     day.startsWith(`${year}-`),
   ).length;
+  // New closure days start today or later, within the term.
+  const canAddRange = year >= thisYear && windowEnd > today;
   const busy = status === 'saving';
   const dirty =
     draft !== undefined ||
@@ -221,6 +225,7 @@ export function ClosureDaysSettings({
 
   function clearRangeEditor() {
     setEditingRange(undefined);
+    setRangeFormOpen(false);
     setCustomStartDay('');
     setCustomEndDay('');
     setCustomName('');
@@ -257,16 +262,16 @@ export function ClosureDaysSettings({
         hours?.openingTime === first?.openingTime &&
         hours?.closingTime === first?.closingTime,
     );
+    // Staying closed is the default and needs no chip.
+    if (same && !first) return null;
     return (
       <span
         className="school-calendar-hours"
-        data-open={first && same ? 'true' : same ? 'false' : 'mixed'}
+        data-open={same ? 'true' : 'mixed'}
       >
-        {!same
-          ? t('Hours differ by day', '各日时间不同')
-          : first
-            ? `${t('Open', '开园')} ${first.openingTime}–${first.closingTime} · ${sourceName(first.source)}`
-            : t('Closed', '闭园')}
+        {!same || !first
+          ? t('Some days open', '部分日期开园')
+          : `${t('Open', '开园')} ${first.openingTime}–${first.closingTime} · ${sourceName(first.source)}`}
       </span>
     );
   }
@@ -317,7 +322,9 @@ export function ClosureDaysSettings({
         closingTime: editor.closingTime,
       };
     }
-    setHoursDraft(next);
+    // Keeping the same hours is no change to save.
+    if (JSON.stringify(next) !== JSON.stringify(closureHours))
+      setHoursDraft(next);
     return true;
   }
 
@@ -364,8 +371,14 @@ export function ClosureDaysSettings({
                 checked={editor.choice === value}
                 disabled={disabled}
                 onChange={() => {
-                  setHoursEditor({ ...editor, choice: value });
                   setStatus(undefined);
+                  // Staying closed needs nothing more: apply and close.
+                  if (value === 'closed') {
+                    applyHours({ ...editor, choice: value });
+                    setHoursEditor(undefined);
+                    return;
+                  }
+                  setHoursEditor({ ...editor, choice: value });
                 }}
               />
               {label}
@@ -546,25 +559,28 @@ export function ClosureDaysSettings({
         )}
       </SettingsHeading>
       <div className="school-calendar-toolbar">
-        <label className="family-field school-calendar-year">
-          {t('Year', '年份')}
-          <select
-            value={year}
-            disabled={busy}
-            onChange={(event) => {
-              setYear(Number(event.currentTarget.value));
-              clearRangeEditor();
-              setHoursEditor(undefined);
-              setStatus(undefined);
-            }}
-          >
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {t(String(value), `${value} 年`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div
+          className="school-calendar-years"
+          role="group"
+          aria-label={t('Year', '年份')}
+        >
+          {years.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={value === year}
+              disabled={busy}
+              onClick={() => {
+                setYear(value);
+                clearRangeEditor();
+                setHoursEditor(undefined);
+                setStatus(undefined);
+              }}
+            >
+              {t(String(value), `${value} 年`)}
+            </button>
+          ))}
+        </div>
         <p className="pickup-status school-calendar-count">
           {t(
             `${yearClosures} closure day${yearClosures === 1 ? '' : 's'} in ${year}`,
@@ -617,7 +633,14 @@ export function ClosureDaysSettings({
                         change(next);
                       }}
                     />
-                    <span>{t(name[0], name[1])}</span>
+                    <span>
+                      {t(name[0], name[1])}
+                      {past && (
+                        <span className="school-calendar-past">
+                          {t('Past', '已过')}
+                        </span>
+                      )}
+                    </span>
                     <time dateTime={isCalendarDay(day) ? day : customDate}>
                       {isCalendarDay(day)
                         ? formatDay(day)
@@ -626,11 +649,6 @@ export function ClosureDaysSettings({
                             '2月29日（本年无此日）',
                           )}
                     </time>
-                    {past && (
-                      <span className="school-calendar-past">
-                        {t('Past', '已过')}
-                      </span>
-                    )}
                   </label>
                   {day in closures && hoursChip([day])}
                   {!past && (day in closures || customDate) && (
@@ -893,8 +911,11 @@ export function ClosureDaysSettings({
                           setCustomStartDay(range.startDate);
                           setCustomEndDay(range.endDate);
                           setCustomName(range.name);
+                          setRangeFormOpen(true);
                           setStatus(undefined);
-                          rangeStartInput.current?.focus();
+                          requestAnimationFrame(() =>
+                            rangeStartInput.current?.focus(),
+                          );
                         }}
                       >
                         {t('Edit', '更改')}
@@ -921,123 +942,162 @@ export function ClosureDaysSettings({
             })}
           </div>
         )}
-        <div
-          className="school-calendar-add school-range-fields"
-          hidden={year < thisYear && !editingRange}
-        >
-          <label className="family-field">
-            {t('From', '开始日期')}
-            <input
-              ref={rangeStartInput}
-              type="date"
-              value={customStartDay}
-              min={
-                editingRange && editingRange.startDate < today
-                  ? editingRange.startDate
-                  : maxDay(today, `${editingRange ? thisYear : year}-01-01`)
-              }
-              max={
-                editingRange || `${year}-12-31` > windowEnd
-                  ? windowEnd
-                  : `${year}-12-31`
-              }
+        {canAddRange && !rangeFormOpen && (
+          <div className="school-settings-actions">
+            <button
+              type="button"
+              className="secondary-button"
               disabled={busy}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                setCustomStartDay(value);
-                setCustomEndDay((current) =>
-                  !value || !current || current < value ? value : current,
-                );
+              onClick={() => {
+                setRangeFormOpen(true);
                 setStatus(undefined);
+                requestAnimationFrame(() => rangeStartInput.current?.focus());
               }}
-            />
-          </label>
-          <label className="family-field">
-            {t('To', '结束日期')}
-            <input
-              type="date"
-              value={customEndDay}
-              min={customStartDay || maxDay(today, `${year}-01-01`)}
-              max={windowEnd}
-              disabled={busy}
-              onChange={(event) => {
-                setCustomEndDay(event.currentTarget.value);
-                setStatus(undefined);
-              }}
-            />
-          </label>
-          <label className="family-field">
-            {t('Name', '名称')}
-            <input
-              value={customName}
-              maxLength={maxProgramNameLength}
-              placeholder={t('e.g. Staff training', '例如：教师培训')}
-              disabled={busy}
-              onChange={(event) => {
-                setCustomName(event.currentTarget.value);
-                setStatus(undefined);
-              }}
-            />
-          </label>
-          <button
-            className="secondary-button"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              // Past days are read-only: no new closure may start before
-              // today, except an ongoing range that keeps its first day.
-              if (
-                (editingRange
-                  ? customStartDay < `${thisYear}-01-01`
-                  : !customStartDay.startsWith(`${year}-`)) ||
-                (customStartDay < today &&
-                  customStartDay !== editingRange?.startDate) ||
-                customEndDay < today ||
-                customEndDay > windowEnd
-              ) {
-                setStatus('custom-invalid');
-                return;
-              }
-              const next = addClosureRange(
-                editingRange ? removeRange(editingRange) : closures,
-                customStartDay,
-                customEndDay,
-                customName,
-              );
-              if (typeof next === 'string') {
-                setStatus(next === 'invalid' ? 'custom-invalid' : next);
-                return;
-              }
-              // An edited range keeps the opening hours it had.
-              const kept = editingRange && closureHours[editingRange.startDate];
-              if (kept) {
-                const hours = { ...closureHours };
-                for (const day of daysBetween(customStartDay, customEndDay))
-                  hours[day] = { ...kept };
-                setHoursDraft(hours);
-              }
-              setHoursEditor(undefined);
-              change(next);
-              clearRangeEditor();
-            }}
-          >
-            {editingRange
-              ? t('Confirm changes', '确认更改')
-              : t('Add closure days', '添加闭园日')}
-          </button>
-        </div>
-        {editingRange && (
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={busy}
-            onClick={() => {
-              clearRangeEditor();
-              setStatus(undefined);
-            }}
-          >
-            {t('Cancel editing', '取消更改')}
-          </button>
+            >
+              {t('Add closure days', '添加闭园日')}
+            </button>
+          </div>
+        )}
+        {rangeFormOpen && (
+          <div className="school-calendar-range-form">
+            <h4>
+              {editingRange
+                ? t('Edit closure days', '更改闭园日')
+                : t('Add closure days', '添加闭园日')}
+            </h4>
+            <p className="pickup-status">
+              {t(
+                `Within this term, up to ${formatDay(windowEnd, true)}. For one day, use the same date twice.`,
+                `须在本周期内，最晚到${formatDay(windowEnd, true)}。只闭园一天时，开始和结束选同一天。`,
+              )}
+            </p>
+            <div className="school-calendar-add school-range-fields">
+              <label className="family-field">
+                {t('From', '开始日期')}
+                <input
+                  ref={rangeStartInput}
+                  type="date"
+                  value={customStartDay}
+                  min={
+                    editingRange && editingRange.startDate < today
+                      ? editingRange.startDate
+                      : maxDay(today, `${editingRange ? thisYear : year}-01-01`)
+                  }
+                  max={
+                    editingRange || `${year}-12-31` > windowEnd
+                      ? windowEnd
+                      : `${year}-12-31`
+                  }
+                  disabled={busy}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setCustomStartDay(value);
+                    setCustomEndDay((current) =>
+                      !value || !current || current < value ? value : current,
+                    );
+                    setStatus(undefined);
+                  }}
+                />
+              </label>
+              <label className="family-field">
+                {t('To', '结束日期')}
+                <input
+                  type="date"
+                  value={customEndDay}
+                  min={customStartDay || maxDay(today, `${year}-01-01`)}
+                  max={windowEnd}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setCustomEndDay(event.currentTarget.value);
+                    setStatus(undefined);
+                  }}
+                />
+              </label>
+              <label className="family-field">
+                {t('Name', '名称')}
+                <input
+                  value={customName}
+                  maxLength={maxProgramNameLength}
+                  placeholder={t('e.g. Staff training', '例如：教师培训')}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setCustomName(event.currentTarget.value);
+                    setStatus(undefined);
+                  }}
+                />
+              </label>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  // Past days are read-only: no new closure may start before
+                  // today, except an ongoing range that keeps its first day.
+                  if (
+                    (editingRange
+                      ? customStartDay < `${thisYear}-01-01`
+                      : !customStartDay.startsWith(`${year}-`)) ||
+                    (customStartDay < today &&
+                      customStartDay !== editingRange?.startDate) ||
+                    customEndDay < today
+                  ) {
+                    setStatus('custom-invalid');
+                    return;
+                  }
+                  // Not past the term (owner, 2026-12-26).
+                  if (customEndDay > windowEnd) {
+                    setStatus('custom-after-term');
+                    return;
+                  }
+                  const next = addClosureRange(
+                    editingRange ? removeRange(editingRange) : closures,
+                    customStartDay,
+                    customEndDay,
+                    customName,
+                  );
+                  if (typeof next === 'string') {
+                    setStatus(next === 'invalid' ? 'custom-invalid' : next);
+                    return;
+                  }
+                  // An edited range keeps the opening hours it had.
+                  const kept =
+                    editingRange && closureHours[editingRange.startDate];
+                  if (kept) {
+                    const hours = { ...closureHours };
+                    for (const day of daysBetween(customStartDay, customEndDay))
+                      hours[day] = { ...kept };
+                    setHoursDraft(hours);
+                  }
+                  setHoursEditor(undefined);
+                  change(next);
+                  clearRangeEditor();
+                }}
+              >
+                {editingRange
+                  ? t('Confirm changes', '确认更改')
+                  : t('Add', '添加')}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={busy}
+                onClick={() => {
+                  clearRangeEditor();
+                  setStatus(undefined);
+                }}
+              >
+                {t('Cancel', '取消')}
+              </button>
+            </div>
+          </div>
+        )}
+        {status === 'custom-after-term' && (
+          <p role="alert">
+            {t(
+              `Closure days must be within this term, up to ${formatDay(windowEnd, true)}. For later days, set the next term under New term first.`,
+              `闭园日须在本周期内，最晚到${formatDay(windowEnd, true)}。更晚的日期请先在「新学期开园」中设置下一个周期。`,
+            )}
+          </p>
         )}
         {status === 'custom-invalid' && (
           <p role="alert">
@@ -1086,7 +1146,8 @@ export function ClosureDaysSettings({
           (status !== 'custom-holiday-invalid' &&
             status !== 'too-many-custom-holidays')) &&
         status !== 'too-many-closures' &&
-        status !== 'custom-invalid' && (
+        status !== 'custom-invalid' &&
+        status !== 'custom-after-term' && (
           <p role="alert">{problemText(status)}</p>
         )}
       {status === 'saved' && (

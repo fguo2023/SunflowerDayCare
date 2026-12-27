@@ -409,28 +409,41 @@ export function AttendanceMonthSummary({
                                 />
                               </span>
                             )}
+                            {/* Each total stays whole; lines break only
+                              between them (owner, 2026-12-26). */}
                             <span className="attendance-bar-count">
-                              {monthStatuses
-                                ? t(
-                                    `Attended ${count} ${count === 1 ? 'day' : 'days'}`,
-                                    `出勤 ${count} 天`,
-                                  )
-                                : t(
-                                    `${count} ${count === 1 ? 'day' : 'days'}`,
-                                    `${count} 天`,
-                                  )}
+                              <span className="attendance-bar-stat">
+                                {monthStatuses
+                                  ? t(
+                                      `Attended ${count} ${count === 1 ? 'day' : 'days'}`,
+                                      `出勤 ${count} 天`,
+                                    )
+                                  : t(
+                                      `${count} ${count === 1 ? 'day' : 'days'}`,
+                                      `${count} 天`,
+                                    )}
+                              </span>
                               {monthStatuses?.get(id) && (
                                 <span className="attendance-bar-absent">
-                                  {t(
-                                    ` · absent ${monthStatuses.get(id)?.absent.length ?? 0}`,
-                                    ` · 缺席 ${monthStatuses.get(id)?.absent.length ?? 0} 天`,
-                                  )}
-                                  {(monthStatuses.get(id)?.leave.length ?? 0) >
-                                    0 &&
-                                    t(
-                                      ` · leave ${monthStatuses.get(id)?.leave.length}`,
-                                      ` · 请假 ${monthStatuses.get(id)?.leave.length} 天`,
+                                  {' · '}
+                                  <span className="attendance-bar-stat">
+                                    {t(
+                                      `absent ${monthStatuses.get(id)?.absent.length ?? 0}`,
+                                      `缺席 ${monthStatuses.get(id)?.absent.length ?? 0} 天`,
                                     )}
+                                  </span>
+                                  {(monthStatuses.get(id)?.leave.length ?? 0) >
+                                    0 && (
+                                    <>
+                                      {' · '}
+                                      <span className="attendance-bar-stat">
+                                        {t(
+                                          `leave ${monthStatuses.get(id)?.leave.length}`,
+                                          `请假 ${monthStatuses.get(id)?.leave.length} 天`,
+                                        )}
+                                      </span>
+                                    </>
+                                  )}
                                 </span>
                               )}
                             </span>
