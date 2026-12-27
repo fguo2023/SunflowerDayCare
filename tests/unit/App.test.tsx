@@ -1560,19 +1560,18 @@ test('admin preview separates pickup, attendance and management into navigable v
   const navigation = admin.match(
     /<nav class="admin-views"[\s\S]*?<\/nav>/,
   )?.[0];
-  expect(navigation?.match(/<option[^>]*>[^<]+<\/option>/g)).toEqual([
-    '<option value="settings">School settings</option>',
-    '<option value="attendance">Attendance</option>',
-    '<option value="pickup" selected="">Pickup</option>',
-    '<option value="directory">Directory</option>',
-    '<option value="reports">Reports</option>',
-    '<option value="activity">Activity log</option>',
-  ]);
-  expect(
-    [...(navigation?.matchAll(/<button[^>]*>([^<]+)<\/button>/g) ?? [])].map(
-      (match) => match[1],
-    ),
-  ).toEqual([
+  // Check the names and pressed state independently of the decorative paths.
+  expect(navigation).not.toContain('<select');
+  const views = [
+    ...(navigation?.matchAll(/<button([^>]*)>(.*?)<\/button>/g) ?? []),
+  ].map(([, attributes, body]) => ({
+    name: body.replace(/<[^>]+>/g, ''),
+    pressed: attributes.includes('aria-pressed="true"'),
+  }));
+  expect(views.filter((view) => view.pressed).map((view) => view.name)).toEqual(
+    ['Pickup'],
+  );
+  expect(views.map((view) => view.name)).toEqual([
     'School settings',
     'Attendance',
     'Pickup',
@@ -1591,12 +1590,7 @@ test('admin preview separates pickup, attendance and management into navigable v
   expect(admin.indexOf('class="admin-tools"')).toBeLessThan(
     admin.indexOf('class="admin-views"'),
   );
-  expect(admin).toMatch(/aria-pressed="true"[^>]*>Pickup<\/button>/);
-  expect(admin).toMatch(/aria-pressed="false"[^>]*>Attendance<\/button>/);
-  expect(admin).toContain('>Directory</button>');
   expect(admin).toContain('>Print role links</button>');
-  expect(admin).toContain('>School settings</button>');
-  expect(admin).toContain('>Reports</button>');
   expect(admin).toMatch(
     /<div hidden=""><section class="panel attendance-panel"/,
   );
@@ -2132,7 +2126,7 @@ test('a slow pickup update only blocks submissions for the child being saved', (
   for (const card of [savingCard, otherCard]) {
     expect(card).toContain('<fieldset class="pickup-presets"');
     expect(card).toMatch(
-      /<button class="secondary-button pickup-custom-button" type="button">自定义分钟数<\/button>/,
+      /<button class="secondary-button pickup-custom-button" type="button" aria-label="自定义分钟数">自定义<\/button>/,
     );
     expect(card).not.toContain('90 分钟');
     expect(card.indexOf('60 分钟')).toBeLessThan(card.indexOf('自定义分钟数'));

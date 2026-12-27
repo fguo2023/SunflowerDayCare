@@ -79,6 +79,7 @@ import {
   type AdminTool,
 } from './AdminNavigation';
 import { AdminPasswordChange } from './AdminPasswordChange';
+import { AdminTodoCard, usePendingCount, usePendingTitle } from './AdminTodos';
 import { StudentAddedTime, StudentTenure } from './StudentAddedTime';
 import { RoleAccess } from './RoleAccess';
 import { SchoolSettings } from './SchoolSettings';
@@ -359,6 +360,19 @@ function Approvals({
       ),
     [],
   );
+  // What waits for the administrator (owner, 2026-12-26): counted here so
+  // every view shows it, in the card, on the view buttons and in the title.
+  const teacherApplications = usePendingCount(school, 'teacherApplications');
+  const teacherRecoveries = usePendingCount(school, 'teacherRecoveryRequests');
+  const pendingParents =
+    applications?.filter(({ status }) => status === 'pending').length ?? 0;
+  const waitingLeaves = pendingLeaveRequestCount(leaveRequests);
+  const totalWaiting =
+    waitingLeaves +
+    pendingParents +
+    (teacherApplications ?? 0) +
+    (teacherRecoveries ?? 0);
+  usePendingTitle(totalWaiting);
 
   if (failed || students === 'denied' || schoolName === null) {
     return (
@@ -389,7 +403,8 @@ function Approvals({
   const view = tool ?? (!added ? 'settings' : dailyView);
   const pending = sorted('pending');
   const linked = sorted('linked');
-  const pendingLeaves = pendingLeaveRequestCount(leaveRequests);
+  const pendingLeaves = waitingLeaves;
+  const teacherWaiting = (teacherApplications ?? 0) + (teacherRecoveries ?? 0);
 
   function changeView(next: DailyView | 'clockOuts') {
     if (next !== 'reports') setTermDataOpen(false);
@@ -412,6 +427,7 @@ function Approvals({
 
   return (
     <>
+      {!tool && schoolSelected && <AdminTodoCard total={totalWaiting} />}
       {!tool && schoolSelected && (
         <AdminNavigation
           active={dailyView}
@@ -422,18 +438,21 @@ function Approvals({
             { id: 'attendance', label: t('Attendance', '出勤') },
             {
               id: 'leaveRequests',
-              label:
-                pendingLeaves > 0
-                  ? t(
-                      `Leave requests (${pendingLeaves})`,
-                      `请假消息（${pendingLeaves}）`,
-                    )
-                  : t('Leave requests', '请假消息'),
+              label: t('Leave requests', '请假消息'),
+              badge: pendingLeaves,
             },
             { id: 'pickup', label: t('Pickup', '接领队列') },
-            { id: 'teachers', label: t('Teachers', '教师名单') },
+            {
+              id: 'teachers',
+              label: t('Teachers', '教师名单'),
+              badge: teacherWaiting,
+            },
             { id: 'students', label: t('Students', '学生名册') },
-            { id: 'pending', label: t('Pending parents', '待关联家长') },
+            {
+              id: 'pending',
+              label: t('Pending parents', '待关联家长'),
+              badge: pending.length,
+            },
             { id: 'linked', label: t('Linked parents', '已关联家长') },
             { id: 'reports', label: t('Reports', '出勤报表') },
             { id: 'activity', label: t('Activity log', '操作记录') },

@@ -304,6 +304,14 @@ test('a forgotten teacher login is replaced by a new account and the old one dis
       where('status', 'in', ['pending', 'issued']),
     ),
   );
+  // The administrator's to-do count reads only the pending ones.
+  const waiting = await getDocsFromServer(
+    query(
+      collection(school, 'teacherRecoveryRequests'),
+      where('status', '==', 'pending'),
+    ),
+  );
+  expect(waiting.docs.map(({ id }) => id)).toContain(request.id);
   expect(
     pendingList.docs.find((record) => record.id === request.id)?.data(),
   ).toMatchObject({
@@ -569,6 +577,17 @@ test('teacher applications require atomic approval by the correct school adminis
   const adminApplication = doc(
     adminSchool,
     'teacherApplications',
+    applicant.user.uid,
+  );
+  // The administrator's to-do count (owner, 2026-12-26) reads the pending
+  // applications.
+  const pendingApplications = await getDocsFromServer(
+    query(
+      collection(adminSchool, 'teacherApplications'),
+      where('status', '==', 'pending'),
+    ),
+  );
+  expect(pendingApplications.docs.map(({ id }) => id)).toContain(
     applicant.user.uid,
   );
   const unverifiedAdminDb = environment

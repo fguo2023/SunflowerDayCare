@@ -58,8 +58,12 @@ const adminSections: readonly Section[] = [
         '在页面顶部点击「更改密码」设置新密码。请勿与他人共用管理员账号。',
       ],
       [
-        'On a phone, choose a page from the menu at the top; on a wide screen, use the tabs.',
-        '手机上从顶部下拉菜单选择页面；宽屏使用标签切换。',
+        'Choose a page with the buttons at the top: three to a row on a phone, one row on a wide screen.',
+        '用顶部的按钮切换页面：手机上每行三个，宽屏排成一行。',
+      ],
+      [
+        'When something waits for you (leave requests, teacher account applications, teachers who forgot their sign-in or password, parents waiting to be linked), a Waiting for you line above the page buttons shows the total, which drops as each is handled. The page buttons Leave requests, Teachers and Pending parents show their counts in red, and the browser tab shows the total, e.g. (3) Sunflower Connect. The line disappears when everything is handled. It only shows while this page is open: there is no notification on a locked phone, so open the page each morning and afternoon.',
+        '有待处理的事项（请假申请、教师账号申请、教师忘记登录名或密码、待关联家长）时，页面按钮上方会出现「待处理」一行，显示总数，每处理一项就减少。「请假消息」「教师名单」「待关联家长」按钮上用红色数字显示各自的数量，浏览器标签显示总数，如「(3) Sunflower Connect」。全部处理完后这一行自动消失。只有打开本页面时才能看到，手机锁屏时不会通知，请每天早上和下午各打开一次。',
       ],
     ],
   },

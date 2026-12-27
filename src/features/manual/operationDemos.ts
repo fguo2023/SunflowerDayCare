@@ -73,12 +73,30 @@ const adminBar = bar('School admin', '园所管理');
 const teacherBar = bar('Teacher', '教师端');
 const parentBar = bar('Parent', '家长端');
 
-const view = (en: string, zh: string, id?: string): DemoNode => ({
-  kind: 'select',
-  label: x('Admin views', '管理视图'),
-  value: x(en, zh),
-  id,
-});
+/**
+ * The admin views are buttons (three to a row on a phone): the demo shows
+ * a few of them with the chosen one selected.
+ */
+const view = (en: string, zh: string, id?: string): DemoNode => {
+  const shown: [string, string][] = [
+    ['School settings', '园所设置'],
+    ['Attendance', '出勤'],
+    ['Student roster', '学生名册'],
+  ];
+  let index = shown.findIndex(([, name]) => name === zh);
+  if (index < 0) {
+    shown[2] = [en, zh];
+    index = 2;
+  }
+  return {
+    kind: 'tabs',
+    items: shown.map(([e, z], at) => ({
+      text: x(e, z),
+      ...(at === index && id !== undefined && { id }),
+    })),
+    active: index,
+  };
+};
 const heading = (en: string, zh: string): DemoNode => ({
   kind: 'heading',
   text: x(en, zh),

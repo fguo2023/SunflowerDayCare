@@ -209,12 +209,15 @@ export function PickupTimePicker({
                 ref={customButtonRef}
                 className="secondary-button pickup-custom-button"
                 type="button"
+                // A short label stays on one line in every column width
+                // (owner, 2026-12-26); the full name is for screen readers.
+                aria-label={t('Custom minutes', '自定义分钟数')}
                 onClick={() => {
                   presetButtonRef.current = null;
                   setSelection('custom');
                 }}
               >
-                {t('Custom minutes', '自定义分钟数')}
+                {t('Custom', '自定义')}
               </button>
             </div>
           </fieldset>

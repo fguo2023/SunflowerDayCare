@@ -455,6 +455,13 @@
   font-size: 0.75rem;
 }
 
+/* On a phone the enrollment date always sits under the name. */
+@media (max-width: 41.99rem) {
+  .student-roster-name .pickup-status {
+    flex-basis: 100%;
+  }
+}
+
 /* Teacher roster: guidance and request queues fold away until needed. */
 .teacher-fold {
   margin-block: 0.5rem;

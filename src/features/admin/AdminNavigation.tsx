@@ -80,13 +80,36 @@ export function AdminToolBack({
   );
 }
 
+// The same pictograms identify a view in both languages. The button text
+// remains its accessible name, even when the pending count changes.
+const viewIcons: Record<string, string> = {
+  settings:
+    'M3 6h3m5 0h10M3 17h10m5 0h3M6 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m7 11a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+  attendance:
+    'M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6',
+  leaveRequests:
+    'M7 3v4m10-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM8 15h8',
+  pickup: 'M3 11l2.5-6h13l2.5 6v7H3zM3 11h18M6 14.5h2m8 0h2M5 18v2m14-2v2',
+  teachers:
+    'M3 3h18v13h-6m-4-9h6m-4 4h3M4 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M2 21a5 5 0 0 1 10 0',
+  students: 'M2 8l10-5 10 5-10 5zM6 10v6q6 5 12 0v-6M22 8v8',
+  directory:
+    'M5 3h15v18H5zM3 7h3m-3 5h3m-3 5h3M10 9a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M9 16q3.5-5 7 0',
+  pending: 'M5 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M2 20a7 6 0 0 1 14 0m3-12v6m-3-3h6',
+  linked:
+    'M4 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M2 20a6 6 0 0 1 12 0m1-8 2.5 2.5L22 9',
+  reports: 'M3 3v17h18M8 16v-5m5 5V5m5 11V8',
+  activity: 'M3 5v5h5M3 10a9 9 0 1 1 1.5 7M12 7v5l3 2',
+};
+
 export function AdminNavigation<T extends string>({
   items,
   active,
   onChange,
   label,
 }: {
-  items: readonly { id: T; label: string }[];
+  /** A badge counts what waits in that view (e.g. pending requests). */
+  items: readonly { id: T; label: string; badge?: number }[];
   active: T;
   onChange: (id: T) => void;
   /** Names the menu; defaults to the admin views. */
@@ -97,7 +120,7 @@ export function AdminNavigation<T extends string>({
   return (
     <nav className="admin-views" aria-label={name}>
       <div className="admin-view-tabs">
-        {items.map(({ id, label }) => (
+        {items.map(({ id, label, badge }) => (
           <button
             key={id}
             type="button"
@@ -105,26 +128,29 @@ export function AdminNavigation<T extends string>({
             aria-pressed={active === id}
             onClick={() => onChange(id)}
           >
-            {label}
+            {viewIcons[id] && (
+              <svg
+                className="admin-view-icon"
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+              >
+                <path d={viewIcons[id]} />
+              </svg>
+            )}
+            <span className="admin-view-label">{label}</span>
+            {badge !== undefined && badge > 0 && (
+              <span
+                className="admin-view-badge"
+                aria-label={t(`, ${badge} waiting`, `，${badge} 项待处理`)}
+              >
+                {badge}
+              </span>
+            )}
           </button>
         ))}
       </div>
-      <label className="family-field admin-view-select">
-        {name}
-        <select
-          value={active}
-          onChange={(event) => {
-            const selected = items.find(({ id }) => id === event.target.value);
-            if (selected) onChange(selected.id);
-          }}
-        >
-          {items.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
     </nav>
   );
 }

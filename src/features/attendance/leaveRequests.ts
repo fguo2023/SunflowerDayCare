@@ -3,7 +3,6 @@ import {
   doc,
   getDocsFromServer,
   onSnapshot,
-  or,
   query,
   runTransaction,
   serverTimestamp,
@@ -128,24 +127,63 @@ export function watchOwnLeaveRequests(
   );
 }
 
-/** A pending request still needs a decision even after the retention year. */
+/**
+ * Every pending request (it still needs a decision, even after the
+ * retention year) and every request within the retention year.
+ *
+ * Two queries merged here, not one `or()` query: the range on endDate
+ * orders the whole query by endDate, so the pending half would need a
+ * composite index (status, endDate). The emulator does not check indexes,
+ * but the cloud project has none, so that query failed there and the
+ * administrator saw no requests (2026-12-26). Each query below uses only
+ * the automatic single-field index.
+ */
 export function watchLeaveRequests(
   school: DocumentReference,
   today: string,
   onRequests: (requests: LeaveRequest[]) => void,
   onError: () => void,
 ) {
-  return watchRequests(
-    query(
-      collection(school, 'leaveRequests'),
-      or(
-        where('status', '==', 'pending'),
-        where('endDate', '>', leaveRetentionCutoff(today)),
-      ),
-    ),
-    onRequests,
-    onError,
+  let pending: LeaveRequest[] | undefined;
+  let recent: LeaveRequest[] | undefined;
+  let failed = false;
+  const publish = () => {
+    if (failed || !pending || !recent) return;
+    const byId = new Map<string, LeaveRequest>();
+    // A request only moves from pending to answered, so while the two
+    // listeners catch up, the answered copy is the newer one.
+    for (const request of [...pending, ...recent]) {
+      const seen = byId.get(request.id);
+      if (!seen || seen.status === 'pending') byId.set(request.id, request);
+    }
+    onRequests(sortLeaveRequests([...byId.values()]));
+  };
+  const fail = () => {
+    if (failed) return;
+    failed = true;
+    onError();
+  };
+  const requests = collection(school, 'leaveRequests');
+  const stopPending = watchRequests(
+    query(requests, where('status', '==', 'pending')),
+    (list) => {
+      pending = list;
+      publish();
+    },
+    fail,
   );
+  const stopRecent = watchRequests(
+    query(requests, where('endDate', '>', leaveRetentionCutoff(today))),
+    (list) => {
+      recent = list;
+      publish();
+    },
+    fail,
+  );
+  return () => {
+    stopPending();
+    stopRecent();
+  };
 }
 
 /**
