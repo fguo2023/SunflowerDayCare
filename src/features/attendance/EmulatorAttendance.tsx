@@ -2,6 +2,7 @@ import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
+  adminAttendanceResetEnabled,
   attendanceArchiveEnabled,
   manualAttendanceResetEnabled,
 } from '../../config/firebaseEmulator';
@@ -564,7 +565,7 @@ function DayAttendance({
             onClockOut={(id) => void update(id, 'out')}
             onClockInAll={clockInAll}
             onArchiveAndResetToday={
-              attendanceArchiveEnabled ? resetToday : undefined
+              adminAttendanceResetEnabled ? resetToday : undefined
             }
           />
           {/* The program calendar follows the attendance list. */}

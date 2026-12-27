@@ -70,6 +70,13 @@ export const manualAttendanceResetEnabled =
 
 export const cloudTest =
   import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
+
+// The administrator's "Reset today's attendance" (archive, then everyone back
+// to not checked in), for testing: also on the owner's LAN emulator set and
+// the cloud test project (owner, 2026-12-27). Never on the shared loopback
+// emulator. Before launch this goes off again.
+export const adminAttendanceResetEnabled =
+  manualAttendanceResetEnabled || cloudTest;
 export const demoEmulatorPassword =
   import.meta.env.MODE === 'cloud' ? '' : 'sunflower-emulator-fixture';
 export const defaultSchoolId = 'school-01';

@@ -557,3 +557,41 @@ test('a list saved with nobody keeps a marker, which only staff write as specifi
     rawEnrollment(teacher, fields('TEACHER'), dayListMarkerId(today)),
   );
 });
+
+test('an admin edits a saved list for today or a closure day, including former students', async () => {
+  const admin = schoolFor('ADMIN');
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(
+      doc(school, 'settings', 'opening'),
+      { closures: { [regularDay]: 'Sample holiday' } },
+      { merge: true },
+    );
+    // Lists saved before the marker existed, one with a student who left.
+    const batch = writeBatch(context.firestore());
+    for (const day of [today, regularDay])
+      for (const studentId of [...kids.slice(0, 11), 'kid-off'])
+        batch.set(
+          doc(school, 'programEnrollments', enrollmentId(day, studentId)),
+          {
+            day,
+            studentId,
+            addedBy: 'ADMIN',
+            addedAt: serverTimestamp(),
+          },
+        );
+    await batch.commit();
+  });
+  for (const day of [today, regularDay]) {
+    const original = new Set([...kids.slice(0, 11), 'kid-off']);
+    const selected = new Set([...kids.slice(3, 11), 'kid-12']);
+    await expect(
+      saveProgramDayRoster(admin, 'ADMIN', day, original, selected),
+    ).resolves.toBe(5);
+    expect(
+      (
+        await getDoc(doc(admin, 'programEnrollments', dayListMarkerId(day)))
+      ).exists(),
+    ).toBe(true);
+  }
+});
