@@ -60,23 +60,25 @@ export const attendanceArchiveEnabled =
   firebaseEmulator.firestorePort !== 8080 &&
   firebaseEmulator.authPort !== 9099;
 
-// The admin report's manual "save and reset" also runs on the owner's own LAN
-// emulator set, never on the shared loopback emulator.
+export const cloudTest =
+  import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
+
+// "Save today's attendance" (report and teacher page, with the admin's
+// undo) also runs on the owner's own LAN emulator set and the cloud test
+// project, where no 20:50 save runs, so the report would never get a new
+// day (owner, 2026-12-27). Never on the shared loopback emulator.
 export const manualAttendanceResetEnabled =
   attendanceArchiveEnabled ||
+  cloudTest ||
   (lanDisplayMode &&
     firebaseEmulator.firestorePort !== 8080 &&
     firebaseEmulator.authPort !== 9099);
-
-export const cloudTest =
-  import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
 
 // The administrator's "Reset today's attendance" (archive, then everyone back
 // to not checked in), for testing: also on the owner's LAN emulator set and
 // the cloud test project (owner, 2026-12-27). Never on the shared loopback
 // emulator. Before launch this goes off again.
-export const adminAttendanceResetEnabled =
-  manualAttendanceResetEnabled || cloudTest;
+export const adminAttendanceResetEnabled = manualAttendanceResetEnabled;
 export const demoEmulatorPassword =
   import.meta.env.MODE === 'cloud' ? '' : 'sunflower-emulator-fixture';
 export const defaultSchoolId = 'school-01';
