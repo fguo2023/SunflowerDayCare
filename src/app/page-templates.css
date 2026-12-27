@@ -1315,18 +1315,37 @@
     background: #fff;
   }
 
-  body:has(.admin-manual:not(.role-manual)) * {
-    visibility: hidden;
+  /*
+   * Only the guide prints, in the normal flow (2026-12-26): everything
+   * beside it and beside each of its ancestors is taken out of the layout.
+   * Hiding the rest and placing the guide absolutely, as before, is paged
+   * badly by Safari (and so every iPhone browser), which can print only
+   * the first page or cut the guide off.
+   */
+  body:has(.admin-manual:not(.role-manual))
+    :has(.admin-manual)
+    > :not(.admin-manual, :has(.admin-manual)),
+  body:has(.admin-manual:not(.role-manual))
+    > :not(.admin-manual, :has(.admin-manual)) {
+    display: none !important;
   }
 
-  body:has(.admin-manual:not(.role-manual)) .admin-manual,
-  body:has(.admin-manual:not(.role-manual)) .admin-manual * {
-    visibility: visible;
+  body:has(.admin-manual:not(.role-manual)) :has(> .admin-manual),
+  body:has(.admin-manual:not(.role-manual)) :has(.admin-manual) {
+    display: block;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    overflow: visible;
   }
 
   body:has(.admin-manual:not(.role-manual)) .admin-manual {
-    position: absolute;
-    inset: 0 auto auto 0;
+    position: static;
     width: 100%;
     max-width: none;
     margin: 0;
