@@ -12,6 +12,7 @@ import { doc, type DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { TeacherRecoveryRequest } from './TeacherRecoveryRequest';
 import { useLocale } from '../../app/locale';
+import { cloudTest } from '../../config/firebaseEmulator';
 import parentIllustration from '../../assets/parent-hero.svg';
 import teacherIllustration from '../../assets/teacher-sunflower.png';
 import {
@@ -228,7 +229,7 @@ export default function EmulatorAccountAccess({
   allowAdminSignIn = true,
   children,
 }: {
-  role: 'parent' | 'admin' | 'teacher';
+  role: 'parent' | 'admin' | 'teacher' | 'display';
   auth?: Auth;
   teacherSchool?: DocumentReference;
   allowAdminSignIn?: boolean;
@@ -344,7 +345,9 @@ export default function EmulatorAccountAccess({
   }
 
   const heading =
-    role === 'parent'
+    role === 'display'
+      ? t('Display sign-in', '显示屏登录')
+      : role === 'parent'
       ? t('Sunflower Gardeners', '向日葵园丁')
       : role === 'teacher'
         ? t('Teacher access', '教师入口')
@@ -440,7 +443,7 @@ export default function EmulatorAccountAccess({
     <>
       {(role !== 'parent' || !account) &&
         !(
-          (role === 'teacher' || role === 'admin') &&
+          (role === 'teacher' || role === 'admin' || role === 'display') &&
           account &&
           !awaitingStaffVerification
         ) && (
@@ -463,7 +466,7 @@ export default function EmulatorAccountAccess({
                 {account && <div className="board-links">{signOutButton}</div>}
               </div>
             )}
-            {role !== 'admin' && (
+            {(role === 'parent' || role === 'teacher') && (
               <img
                 className="account-access-illustration"
                 {...accessIllustrations[role]}
@@ -840,7 +843,7 @@ export default function EmulatorAccountAccess({
               )}
             </div>
           </form>
-          {role === 'admin' && <AdminRecoveryGuidance auth={auth} />}
+          {role === 'admin' && !cloudTest && <AdminRecoveryGuidance auth={auth} />}
         </section>
       )}
       {account === null &&
@@ -864,12 +867,12 @@ export default function EmulatorAccountAccess({
               '请输入登录邮箱并提交，系统会向该邮箱发送重置密码链接。',
             )}
           </p>
-          <p className="pickup-status">
+          {!cloudTest && <p className="pickup-status">
             {t(
               'Test version: the emulator sends no real email; the link appears in the emulator terminal.',
               '测试版：模拟器不会发送真实邮件，链接显示在模拟器终端。',
             )}
-          </p>
+          </p>}
           <form
             className="family-form"
             onSubmit={(event) => {
@@ -917,7 +920,7 @@ export default function EmulatorAccountAccess({
         <section className="panel family-panel account-access-panel">
           <h2>{t('Verify your email', '验证邮箱')}</h2>
           <p>
-            {t(
+            {cloudTest ? t('Open the verification email and then check again here.', '请打开验证邮件中的链接，然后回到这里检查验证状态。') : t(
               'Open the verification link printed in the Auth emulator terminal, then check again here.',
               '请打开 Auth 模拟器终端打印的验证链接，然后回到此页检查验证状态。',
             )}

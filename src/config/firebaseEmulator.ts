@@ -68,7 +68,9 @@ export const manualAttendanceResetEnabled =
     firebaseEmulator.firestorePort !== 8080 &&
     firebaseEmulator.authPort !== 9099);
 
-export const demoEmulatorPassword = 'sunflower-emulator-fixture';
+export const cloudTest = import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
+export const demoEmulatorPassword =
+  import.meta.env.MODE === 'cloud' ? '' : 'sunflower-emulator-fixture';
 export const defaultSchoolId = 'school-01';
 
 /**
@@ -103,16 +105,28 @@ export function createEmulatorClient(
     return existing;
   }
   const { projectId, host, authPort, firestorePort } = firebaseEmulator;
-  const app = initializeApp({ projectId, apiKey: 'demo-emulator-only' }, name);
+  const app = initializeApp(
+    cloudTest
+      ? {
+          projectId: 'sunflower-connect',
+          authDomain: 'sunflower-connect.firebaseapp.com',
+          apiKey: import.meta.env.VITE_TEST_WEB_KEY,
+          appId: import.meta.env.VITE_TEST_WEB_APP_ID,
+        }
+      : { projectId, apiKey: 'demo-emulator-only' },
+    name,
+  );
   const auth = initializeAuth(app, { persistence });
-  connectAuthEmulator(auth, `http://${host}:${authPort}`, {
-    disableWarnings: true,
-  });
 
   const firestore = initializeFirestore(app, {
     localCache: memoryLocalCache(),
   });
-  connectFirestoreEmulator(firestore, host, firestorePort);
+  if (!cloudTest) {
+    connectAuthEmulator(auth, `http://${host}:${authPort}`, {
+      disableWarnings: true,
+    });
+    connectFirestoreEmulator(firestore, host, firestorePort);
+  }
   const client = { app, auth, firestore, persistence };
   clients.set(name, client);
   return client;

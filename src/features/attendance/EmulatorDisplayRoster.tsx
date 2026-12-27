@@ -1,13 +1,15 @@
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { browserSessionPersistence, signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { useBrowserOnline } from '../../app/useBrowserOnline';
 import {
+  cloudTest,
   createEmulatorClient,
   demoEmulatorPassword,
   localSchoolId,
 } from '../../config/firebaseEmulator';
+import EmulatorAccountAccess from '../pickup/EmulatorAccountAccess';
 import {
   createArrivalChimeTracker,
   useArrivalChime,
@@ -41,7 +43,10 @@ import {
 import { studentName } from './studentName';
 import { useSchoolDay } from './useSchoolDay';
 
-const { auth, firestore } = createEmulatorClient('sunflower-local-display');
+const { auth, firestore } = createEmulatorClient(
+  'sunflower-local-display',
+  cloudTest ? browserSessionPersistence : undefined,
+);
 const school = doc(firestore, 'schools', localSchoolId);
 const displayEmail = `display.${localSchoolId}@example.test`;
 let signingIn: Promise<unknown> | undefined;
@@ -82,6 +87,9 @@ function ConfirmedAbsentName({ id, displayName }: DisplayChild) {
 }
 
 function connectDisplayAccount() {
+  if (cloudTest) {
+    return auth.currentUser ? Promise.resolve() : Promise.reject(new Error('Display sign-in required.'));
+  }
   if (auth.currentUser?.email === displayEmail) return Promise.resolve();
   signingIn ??= signInWithEmailAndPassword(
     auth,
@@ -94,6 +102,31 @@ function connectDisplayAccount() {
 }
 
 export default function EmulatorDisplayRoster() {
+  if (!cloudTest) return <DisplayBoard />;
+  return (
+    <EmulatorAccountAccess auth={auth} role="display">
+      {(uid, _email, _name, signOutButton) => (
+        <DisplayMembership key={uid} uid={uid} signOutButton={signOutButton} />
+      )}
+    </EmulatorAccountAccess>
+  );
+}
+
+function DisplayMembership({uid, signOutButton}: {uid:string; signOutButton:React.ReactNode}) {
+  const { t } = useLocale();
+  const [allowed, setAllowed] = useState<boolean>();
+  useEffect(() => onSnapshot(doc(school, 'members', uid), (snapshot) => {
+    const member = snapshot.data();
+    setAllowed(member?.role === 'DISPLAY' && member.active === true);
+  }, () => setAllowed(false)), [uid]);
+  if (allowed) return <DisplayBoard />;
+  return <section className="panel">
+    <p role="status">{allowed === undefined ? t('Checking access…', '正在检查权限…') : t('A display account is required.', '请使用显示屏专用账号。')}</p>
+    {signOutButton}
+  </section>;
+}
+
+function DisplayBoard() {
   const day = useSchoolDay();
   const { locale } = useLocale();
   // Sound stays enabled across the midnight day change.

@@ -773,6 +773,20 @@ test('role views have no navigation to other roles or management previews', () =
   }
 });
 
+test('cloud admin loads only the account gate and keeps demo tools private', () => {
+  for (const path of ['/admin', '/preview', '/test']) {
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={[path]}>
+        <LocaleProvider initialLocale="en">
+          <App allowManagementPreviews={false} adminAccount={<p>Admin access</p>} previewOrigin="https://example.test" />
+        </LocaleProvider>
+      </MemoryRouter>,
+    );
+    expect(html).toContain(path === '/admin' ? 'Admin access' : 'Management preview is unavailable');
+    expect(html).not.toContain('Directory category');
+  }
+});
+
 test('the shared preview host does not open the management routes directly', () => {
   for (const route of ['/admin', '/preview', '/login', '/profile', '/test']) {
     const markup = renderRoute(route, 'en', false);

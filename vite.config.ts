@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { networkInterfaces } from 'node:os';
 import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
 import { isPrivateLanIPv4 } from './src/app/previewAccess.ts';
 
 // The administrator uses loopback, but a phone scanning a QR code needs the
@@ -20,6 +21,22 @@ function lanPreviewOrigin() {
 }
 
 export default defineConfig(({ command, mode }) => ({
+  plugins: [
+    react(),
+    {
+      name: 'validate-cloud-test',
+      apply: 'build',
+      configResolved(config) {
+        if (mode !== 'cloud') return;
+        const env = loadEnv(mode, config.envDir, 'VITE_TEST_');
+        if (
+          !env.VITE_TEST_WEB_KEY ||
+          !env.VITE_TEST_WEB_APP_ID?.startsWith('1:402419200980:web:')
+        )
+          throw new Error('Missing sunflower-connect test Web SDK configuration.');
+      },
+    },
+  ],
   define: {
     'import.meta.env.VITE_LAN_PREVIEW_ORIGIN': JSON.stringify(
       command === 'serve' &&
@@ -30,7 +47,6 @@ export default defineConfig(({ command, mode }) => ({
         : '',
     ),
   },
-  plugins: [react()],
   server: {
     fs: {
       deny: [

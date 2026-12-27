@@ -5,6 +5,19 @@ import {
 } from '../../src/app/previewAccess';
 import { firebaseEmulator } from '../../src/config/firebaseEmulator';
 
+test('cloud builds require account-backed pages and keep internal previews closed', () => {
+  const host = 'sunflower-connect--ui-preview-d3zips1m.web.app';
+  expect(emulatorPreviewAccess(false, 'cloud', host)).toEqual({
+    management: false,
+    admin: true,
+    accounts: true,
+    display: true,
+    lanAccounts: false,
+  });
+  expect(emulatorPreviewAccess(false, 'production', host).admin).toBe(false);
+  expect(emulatorPreviewAccess(true, 'cloud', host).admin).toBe(false);
+});
+
 test('accepts only private network IPv4 addresses for the LAN display', () => {
   for (const host of ['192.168.1.20', '10.0.0.5', '172.16.0.1', '172.31.9.9'])
     expect(isPrivateLanIPv4(host)).toBe(true);

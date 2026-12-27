@@ -784,7 +784,7 @@ function DemoApp({
             <Route path="/display" element={firebaseDisplay ?? displayView} />
             <Route
               element={
-                allowManagementPreviews ? (
+                allowManagementPreviews || (isAdmin && adminAccount) ? (
                   <Outlet />
                 ) : (
                   <h1>

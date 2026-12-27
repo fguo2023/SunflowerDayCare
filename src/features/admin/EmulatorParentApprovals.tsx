@@ -7,6 +7,7 @@ import {
 } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
+import { cloudTest } from '../../config/firebaseEmulator';
 import {
   emulatorBrowser,
   localSchoolId,
@@ -578,7 +579,7 @@ function Approvals({
             window.location.origin
           }
         />
-        <p className="pickup-status">
+        {!cloudTest && <p className="pickup-status">
           {import.meta.env.VITE_LAN_PREVIEW_ORIGIN
             ? t(
                 'For parent and teacher sign-in, start the account site (npm run dev:lan:accounts) and use the same Wi-Fi. The display uses port 5175. Use synthetic accounts only.',
@@ -588,7 +589,7 @@ function Approvals({
                 'This emulator connects only to services on this computer; links for other devices cannot connect to these local emulators.',
                 '此模拟器仅连接本机服务；其他设备无法通过这些入口连接本机模拟器。',
               )}
-        </p>
+        </p>}
       </div>
       <div className="admin-school-settings" hidden={view !== 'settings'}>
         {view === 'settings' && (

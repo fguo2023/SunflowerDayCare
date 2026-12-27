@@ -18,6 +18,15 @@ export function emulatorPreviewAccess(
   mode: string,
   hostname: string,
 ) {
+  if (!development && mode === 'cloud') {
+    return {
+      management: false,
+      admin: true,
+      accounts: true,
+      display: true,
+      lanAccounts: false,
+    };
+  }
   const loopback = isLoopbackHost(hostname);
   const lan = isPrivateLanIPv4(hostname);
   const lanDisplay =
