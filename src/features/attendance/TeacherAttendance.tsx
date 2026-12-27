@@ -57,13 +57,16 @@ export function TeacherAttendance({
   // The roster builder also adds students from arrivals, even off the roster.
   const onLeave = absenceWindow?.onLeave;
   const shownArrivals = arrivals.filter(({ child }) => !onLeave?.has(child.id));
-  const shownRoster = roster.filter(
-    ({ id }) =>
-      !onLeave?.has(id) &&
-      (isExpectedToday(absenceWindow, id) ||
+  // A student on leave is left off, unless already checked in today: then
+  // the card stays to clock out, but no new check-in until the leave is
+  // deleted (owner, 2026-12-27).
+  const shownRoster = roster.filter(({ id }) =>
+    onLeave?.has(id)
+      ? records[id]?.clockInAt !== undefined
+      : isExpectedToday(absenceWindow, id) ||
         records[id] !== undefined ||
         shownArrivals.some(({ child }) => child.id === id) ||
-        upcoming.some(({ child }) => child.id === id)),
+        upcoming.some(({ child }) => child.id === id),
   );
   const { rows, byStatus } = buildAttendanceRoster(
     shownRoster,
@@ -158,6 +161,17 @@ export function TeacherAttendance({
                       {t('Confirm pickup and clock out', '确认接领并签退')}
                     </span>
                   </ClockOutAction>
+                ) : group.key === 'pickedUp' && onLeave?.has(child.id) ? (
+                  <div className="teacher-student-action">
+                    <strong>{child.name}</strong>
+                    <span>{localize(group.label)}</span>
+                    <span>
+                      {t(
+                        'On leave: no check-in until the leave is deleted',
+                        '请假中：删除请假后才能再次签到',
+                      )}
+                    </span>
+                  </div>
                 ) : group.key === 'pickedUp' && rosterIds.has(child.id) ? (
                   <ClockInAction
                     child={child}

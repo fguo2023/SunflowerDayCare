@@ -187,9 +187,11 @@ function DayAttendance({
         confirmedClockOuts.get(studentId) === expected.clockInAt)
     )
       return;
+    // No check-in, first or again, while on leave (owner, 2026-12-27).
     if (
       action === 'in' &&
-      !students.some(({ id, active }) => id === studentId && active)
+      (!students.some(({ id, active }) => id === studentId && active) ||
+        absenceWindow.onLeave?.has(studentId) === true)
     )
       return;
     saving.current.add(studentId);

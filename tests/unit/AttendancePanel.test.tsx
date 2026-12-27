@@ -109,7 +109,11 @@ test('admin lists checked-in and waiting students above leave, with repeat check
   expect(markup).toContain('On leave <strong>1</strong>');
 });
 
-test('teacher roster excludes leave from every group, including pickup arrivals', () => {
+test('teacher roster leaves out students on leave unless they were checked in, and never checks them in again', () => {
+  const leaves = new Map([
+    ...attendance.leaves,
+    ['done', leave('done', today, today, '')],
+  ]);
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <TeacherAttendance
@@ -126,21 +130,42 @@ test('teacher roster excludes leave from every group, including pickup arrivals'
           },
         ]}
         upcoming={[]}
-        absenceWindow={{ onLeave: new Set(attendance.leaves.keys()) }}
+        absenceWindow={{ onLeave: new Set(leaves.keys()) }}
       />
     </LocaleProvider>,
   );
+  // early (checked in) stays to be clocked out; done (picked up) stays
+  // without a new check-in; away and the arrival are left out.
   expect(
     Array.from(
       markup.matchAll(/class="teacher-student" data-status="([^"]+)"/g),
       (m) => m[1],
-    ),
-  ).toEqual(['checkedIn', 'pickedUp', 'notArrived']);
-  expect(markup).toContain('All <strong>3</strong>');
-  expect(markup).toContain('Checked in <strong>1</strong>');
-  expect(markup).not.toMatch(
-    /data-status="onLeave"|On leave|>Away<|>away<|>early</,
-  );
+    ).sort(),
+  ).toEqual(['checkedIn', 'checkedIn', 'notArrived', 'pickedUp']);
+  expect(markup).toContain('>early<');
+  expect(markup).not.toMatch(/>away<|>Away</);
+  expect(markup).not.toContain('Clock in again');
+  expect(markup).toContain('On leave: no check-in until the leave is deleted');
+});
+
+test('admin offers no repeat check-in while a picked-up student is on leave', () => {
+  const render = (onLeave: boolean) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <AttendancePanel
+          {...attendance}
+          leaves={
+            onLeave
+              ? new Map([['done', leave('done', today, today, '')]])
+              : new Map()
+          }
+          today={today}
+        />
+      </LocaleProvider>,
+    );
+  expect(render(false)).toContain('再次签到');
+  expect(render(true)).not.toContain('再次签到 done');
+  expect(render(true)).toContain('请假中：删除请假后才能再次签到。');
 });
 
 test('default teacher view offers the remaining check-ins, including make-ups but excluding leave and off-roster arrivals', () => {

@@ -261,11 +261,22 @@ export function AttendancePanel({
                 )}
               </div>
               {entry?.clockOut ? (
-                <ClockInAction
-                  child={child}
-                  onClockIn={onClockIn}
-                  mode="again"
-                />
+                // Leave recorded after a pickup: no new check-in until the
+                // leave is deleted (owner, 2026-12-27).
+                leave ? (
+                  <p className="pickup-status attendance-leave-locked">
+                    {t(
+                      'On leave: delete the leave to clock in again.',
+                      '请假中：删除请假后才能再次签到。',
+                    )}
+                  </p>
+                ) : (
+                  <ClockInAction
+                    child={child}
+                    onClockIn={onClockIn}
+                    mode="again"
+                  />
+                )
               ) : clockedIn ? (
                 <ClockOutAction
                   child={child}
