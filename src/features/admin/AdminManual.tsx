@@ -1,5 +1,10 @@
 import { useLocale } from '../../app/locale';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { OperationDemo } from '../manual/OperationDemo';
+import {
+  operationDemos,
+  type OperationDemoData,
+} from '../manual/operationDemos';
 
 type Text = readonly [en: string, zh: string];
 type Section = {
@@ -377,8 +382,8 @@ const adminSections: readonly Section[] = [
         '一个应用只管理一个园所、一个管理员。登录后直接显示本园的出勤、园所设置等管理导航。打印各端入口与使用手册按钮位于页首退出登录按钮之前。',
       ],
       [
-        'New term: under New term in School settings, choose Set the term and enter the opening day (from a year back up to 400 days ahead) and the end day (after the opening day, not before today, at most 400 days later; it defaults to a year after the opening day), for example 28 December 2026 to 28 December 2027. The card shows the Current term; Change current term adjusts it. Closure days and the weekend program follow this term. From 15 days before the end day (and after it, until a new term is set) a reminder shows the days left: Export and clear opens Export and clear term data at the bottom of Reports, Set new term opens this card; the reminder also links to the student roster and to waiting and linked parents. After clearing, set the new opening and end day here (the opening day defaults to the old end day). Export and clear term data in School settings also opens that section in Reports.',
-        '新学期开园：在园所设置的「新学期开园」中点「设置周期」，填写开园日（最早一年前，最晚 400 天后）和结束日（晚于开园日、不早于今天、开园日后 400 天以内；默认为开园日一年后），例如 2026 年 12 月 28 日开园、2027 年 12 月 28 日结束。卡片显示「当前周期」，「更改当前周期」可调整。假期（闭园日）和周末班都按这个周期。结束日前 15 天起（过了结束日、设置新周期之前也会继续）会出现提醒并显示还剩几天：「导出并清除」打开「出勤报表」底部的「导出与清除周期数据」，「设置新周期」打开本卡片；提醒中也有学生名册、待关联家长和已关联家长的快捷按钮。清除后回到本卡片设置新的开园日与结束日（开园日默认为原结束日）。园所设置中的「导出与清除周期数据」也可直达报表中的该区域。',
+        'New term: under New term in School settings, choose Set the term and enter the opening day (from a year back up to 400 days ahead) and the end day (after the opening day, not before today, at most 18 months later; it defaults to a year after the opening day), for example 28 December 2026 to 28 December 2027. The card shows the Current term; Change current term adjusts it. Closure days and the weekend program follow this term. From 15 days before the end day (and after it, until a new term is set) a reminder shows the days left: Export and clear opens Export and clear term data at the bottom of Reports, Set new term opens this card; the reminder also links to the student roster and to waiting and linked parents. After clearing, set the new opening and end day here (the opening day defaults to the old end day). Export and clear term data in School settings also opens that section in Reports.',
+        '新学期开园：在园所设置的「新学期开园」中点「设置周期」，填写开园日（最早一年前，最晚 400 天后）和结束日（晚于开园日、不早于今天、开园日后 18 个月以内；默认为开园日一年后），例如 2026 年 12 月 28 日开园、2027 年 12 月 28 日结束。卡片显示「当前周期」，「更改当前周期」可调整。假期（闭园日）和周末班都按这个周期。结束日前 15 天起（过了结束日、设置新周期之前也会继续）会出现提醒并显示还剩几天：「导出并清除」打开「出勤报表」底部的「导出与清除周期数据」，「设置新周期」打开本卡片；提醒中也有学生名册、待关联家长和已关联家长的快捷按钮。清除后回到本卡片设置新的开园日与结束日（开园日默认为原结束日）。园所设置中的「导出与清除周期数据」也可直达报表中的该区域。',
       ],
       [
         'Export and clear term data (bottom of Reports) has three steps; Help explains them. Step 1, Export attendance: Export attendance PDF makes one file from the last clearing (or the first day of use) to yesterday, or to the end day in the last 15 days of the term. Its first page shows the totals and attendance bars by program; then one page per student with each month’s expected days (regular days for the regular program, weekend days for the weekend program), regular, weekend and holiday attendance, absences and leave, monthly bars (attended / expected), and the absent and leave dates (leave dates without the weekday). Check the PDF and keep it safe.',
@@ -776,14 +781,114 @@ const manuals: readonly {
   },
 ];
 
-export function AdminManual() {
-  const { t, locale } = useLocale();
-  const bilingual = ([en, zh]: Text): ReactNode => (
+function bilingual([en, zh]: Text): ReactNode {
+  return (
     <span className="admin-manual-bilingual">
       <span lang="en">{en}</span>
       <span lang="zh-CN">{zh}</span>
     </span>
   );
+}
+
+/** One demo, started only when it is opened. */
+function DemoFold({ demo }: { demo: OperationDemoData }) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="operation-demo-fold"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>{t(demo.title[0], demo.title[1])}</summary>
+      {open && <OperationDemo demo={demo} />}
+    </details>
+  );
+}
+
+function SectionDemos({ demos }: { demos?: readonly OperationDemoData[] }) {
+  const { t } = useLocale();
+  if (!demos?.length) return null;
+  return (
+    <div className="operation-demos">
+      <h5>{t('Watch how', '操作演示')}</h5>
+      {demos.map((demo) => (
+        <DemoFold key={demo.id} demo={demo} />
+      ))}
+    </div>
+  );
+}
+
+function ManualModule({ manual }: { manual: (typeof manuals)[number] }) {
+  const { t, locale } = useLocale();
+  return (
+    <section
+      className="admin-manual-module"
+      id={`manual-${manual.id}`}
+      aria-labelledby={`manual-${manual.id}-title`}
+    >
+      <h3 id={`manual-${manual.id}-title`}>{bilingual(manual.title)}</h3>
+      <nav aria-label={locale === 'en' ? manual.title[0] : manual.title[1]}>
+        <ol className="admin-manual-contents">
+          {manual.sections.map(({ id, title }) => (
+            <li key={id}>
+              <a href={`#manual-${manual.id}-${id}`}>{bilingual(title)}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {manual.sections.map(({ id, title, intro, steps, points, warning }) => (
+        <section
+          className="admin-manual-section"
+          key={id}
+          id={`manual-${manual.id}-${id}`}
+          aria-labelledby={`manual-${manual.id}-${id}-title`}
+        >
+          <h4 id={`manual-${manual.id}-${id}-title`}>{bilingual(title)}</h4>
+          {intro && <p>{bilingual(intro)}</p>}
+          <SectionDemos demos={operationDemos[`${manual.id}-${id}`]} />
+          {steps && (
+            <ol>
+              {steps.map((step) => (
+                <li key={step[0]}>{bilingual(step)}</li>
+              ))}
+            </ol>
+          )}
+          {points && (
+            <ul>
+              {points.map((point) => (
+                <li key={point[0]}>{bilingual(point)}</li>
+              ))}
+            </ul>
+          )}
+          {warning && (
+            <p className="admin-manual-warning">
+              <strong>{t('Important: ', '注意：')}</strong>
+              {bilingual(warning)}
+            </p>
+          )}
+        </section>
+      ))}
+    </section>
+  );
+}
+
+/**
+ * The teacher's or parent's own guide, with its demos, folded at the end of
+ * their page (owner, 2026-12-26).
+ */
+export function RoleGuide({ role }: { role: 'teacher' | 'parent' }) {
+  const { t } = useLocale();
+  const manual = manuals.find(({ id }) => id === role)!;
+  return (
+    <details className="panel admin-manual role-guide">
+      <summary>{t('How to use', '使用说明')}</summary>
+      <ManualModule manual={manual} />
+    </details>
+  );
+}
+
+export function AdminManual() {
+  const { t } = useLocale();
 
   return (
     <article
@@ -816,58 +921,7 @@ export function AdminManual() {
         </ol>
       </nav>
       {manuals.map((manual) => (
-        <section
-          className="admin-manual-module"
-          key={manual.id}
-          id={`manual-${manual.id}`}
-          aria-labelledby={`manual-${manual.id}-title`}
-        >
-          <h3 id={`manual-${manual.id}-title`}>{bilingual(manual.title)}</h3>
-          <nav aria-label={locale === 'en' ? manual.title[0] : manual.title[1]}>
-            <ol className="admin-manual-contents">
-              {manual.sections.map(({ id, title }) => (
-                <li key={id}>
-                  <a href={`#manual-${manual.id}-${id}`}>{bilingual(title)}</a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          {manual.sections.map(
-            ({ id, title, intro, steps, points, warning }) => (
-              <section
-                className="admin-manual-section"
-                key={id}
-                id={`manual-${manual.id}-${id}`}
-                aria-labelledby={`manual-${manual.id}-${id}-title`}
-              >
-                <h4 id={`manual-${manual.id}-${id}-title`}>
-                  {bilingual(title)}
-                </h4>
-                {intro && <p>{bilingual(intro)}</p>}
-                {steps && (
-                  <ol>
-                    {steps.map((step) => (
-                      <li key={step[0]}>{bilingual(step)}</li>
-                    ))}
-                  </ol>
-                )}
-                {points && (
-                  <ul>
-                    {points.map((point) => (
-                      <li key={point[0]}>{bilingual(point)}</li>
-                    ))}
-                  </ul>
-                )}
-                {warning && (
-                  <p className="admin-manual-warning">
-                    <strong>{t('Important: ', '注意：')}</strong>
-                    {bilingual(warning)}
-                  </p>
-                )}
-              </section>
-            ),
-          )}
-        </section>
+        <ManualModule key={manual.id} manual={manual} />
       ))}
     </article>
   );

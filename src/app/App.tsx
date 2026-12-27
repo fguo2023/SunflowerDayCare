@@ -16,7 +16,7 @@ import {
   type DirectoryDetails,
 } from '../features/admin/demoDirectory';
 import { RoleAccess } from '../features/admin/RoleAccess';
-import { AdminManual } from '../features/admin/AdminManual';
+import { AdminManual, RoleGuide } from '../features/admin/AdminManual';
 import { SchoolSettings } from '../features/admin/SchoolSettings';
 import { OpeningTimeSettings } from '../features/admin/OpeningTimeSettings';
 import { isWithinSchoolHours } from '../features/admin/openingTime';
@@ -1010,6 +1010,8 @@ function DemoApp({
             />
           </Routes>
           {isAdmin && allowManagementPreviews && <ProductStatement />}
+          {isTeacher && <RoleGuide role="teacher" />}
+          {isParent && <RoleGuide role="parent" />}
         </main>
       </div>
     </div>

@@ -177,10 +177,14 @@ export function createTermArchive(
   );
 }
 
+/** A term runs at most 18 months, about 550 days; a little room above. */
+const termArchiveMaxDays = 600;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): value is number =>
-  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 400;
+  Number.isInteger(value) &&
+  (value as number) >= 0 &&
+  (value as number) <= termArchiveMaxDays;
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= max;
 
@@ -194,7 +198,7 @@ function counts(value: unknown): YearCounts | undefined {
 
 function days(value: unknown) {
   return Array.isArray(value) &&
-    value.length <= 400 &&
+    value.length <= termArchiveMaxDays &&
     value.every((day) => typeof day === 'string' && dayPattern.test(day))
     ? (value as string[])
     : undefined;

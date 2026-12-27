@@ -23,7 +23,7 @@ import {
   saveTerm,
   schoolTermStatus,
   shiftDay,
-  termMaxDays,
+  latestTermEnd,
   termProblem,
   termStartMaxDays,
   yearAfter,
@@ -211,8 +211,8 @@ export function SchoolTermSettings({
       <SettingsHeading id={`${id}-heading`} title={t('New term', '新学期开园')}>
         <p className="pickup-status">
           {t(
-            'Choose an opening day up to one year ago or 400 days ahead. The end day defaults to a year later. The weekend program and closure dates follow the term. From 15 days before the end, export and save both files, clear the history, then set the new dates here.',
-            '开园日最早可选一年前，最晚可选 400 天后。结束日默认在一年后。周末班和闭园日按这个周期设置。周期结束前 15 天起，按提醒导出并保存两个文件，清除历史数据，再回到这里设置新周期。',
+            'Choose an opening day up to one year ago or 400 days ahead. The end day defaults to a year later and can be up to 18 months later. The weekend program and closure dates follow the term. From 15 days before the end, export and save both files, clear the history, then set the new dates here.',
+            '开园日最早可选一年前，最晚可选 400 天后。结束日默认在一年后，最长可到 18 个月后。周末班和闭园日按这个周期设置。周期结束前 15 天起，按提醒导出并保存两个文件，清除历史数据，再回到这里设置新周期。',
           )}
         </p>
       </SettingsHeading>
@@ -278,7 +278,7 @@ export function SchoolTermSettings({
                     type="date"
                     value={end}
                     min={start && start >= today ? shiftDay(start, 1) : today}
-                    max={start ? shiftDay(start, termMaxDays) : undefined}
+                    max={start ? latestTermEnd(start) : undefined}
                     disabled={busy}
                     onChange={(event) => {
                       setEnd(event.currentTarget.value);
@@ -354,8 +354,8 @@ export function SchoolTermSettings({
       {saving === 'end' && (
         <p role="alert">
           {t(
-            'The end day must come after the opening day, not before today, and at most 400 days after the opening day.',
-            '结束日须晚于开园日、不早于今天，且在开园日后 400 天以内。',
+            'The end day must come after the opening day, not before today, and at most 18 months after the opening day.',
+            '结束日须晚于开园日、不早于今天，且在开园日后 18 个月以内。',
           )}
         </p>
       )}

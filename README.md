@@ -131,3 +131,4 @@ npm run build
 - [界面设计](docs/UI_DESIGN.md)和 [PWA 设计](docs/PWA_DESIGN.md) · 用户体验与安装方式
 - [部署](docs/DEPLOYMENT.md)和[开发计划](docs/DEVELOPMENT_PLAN.md) · 发布流程与测试要求
 - [决策记录](docs/DECISIONS.md) · 项目假设与待定事项
+- [将来可能的付费优化](docs/FUTURE_PAID_OPTIONS.md) · 应用商店、推送通知、云端备份等需要绑定信用卡的措施

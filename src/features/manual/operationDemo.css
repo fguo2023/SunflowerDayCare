@@ -1,0 +1,377 @@
+/* Operation demos in the user guides (owner, 2026-12-26): a small drawing
+   of the screen with a pointer that taps the next button. */
+.operation-demos {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.operation-demos > h5 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.operation-demo-fold {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.operation-demo-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+}
+
+.operation-demo-fold > summary::before {
+  content: '▶';
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--leaf-light);
+  color: var(--green);
+  font-size: 0.7rem;
+}
+
+.operation-demo-fold[open] > summary::before {
+  content: '■';
+}
+
+.operation-demo {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0 0.75rem 0.75rem;
+}
+
+.operation-demo-stage {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 22rem);
+  min-height: 15rem;
+  margin-inline: auto;
+  border: 2px solid var(--border-warm, var(--border));
+  border-radius: 1.1rem;
+  background: var(--paper, var(--surface));
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.operation-demo-screen {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 0.55rem;
+  animation: operation-demo-in 260ms ease-out;
+}
+
+.operation-demo-stage[data-dialog] .operation-demo-screen {
+  opacity: 0.45;
+}
+
+@keyframes operation-demo-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.operation-demo-bar {
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.6rem;
+  background: var(--pollen, var(--surface-soft));
+  font-weight: var(--weight-semibold);
+}
+
+.operation-demo-select,
+.operation-demo-field {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.operation-demo-select small,
+.operation-demo-field small,
+.operation-demo-row small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.operation-demo-select span,
+.operation-demo-field span {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border-warm, var(--border));
+  border-radius: 0.45rem;
+  background: var(--field, var(--surface));
+}
+
+.operation-demo-select span::after {
+  content: ' ▾';
+  color: var(--muted);
+}
+
+.operation-demo-field span[data-empty] {
+  min-height: 1.75rem;
+  color: var(--muted);
+}
+
+.operation-demo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.operation-demo-tab {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.operation-demo-tab[data-selected] {
+  border-color: var(--leaf-border);
+  background: var(--leaf-light);
+  font-weight: var(--weight-bold);
+}
+
+.operation-demo-heading {
+  font-size: 0.875rem;
+}
+
+.operation-demo-text {
+  margin: 0;
+  color: var(--muted);
+}
+
+.operation-demo-note {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.45rem;
+  background: var(--leaf-light);
+  color: var(--green);
+  font-weight: var(--weight-semibold);
+}
+
+.operation-demo-note[data-tone='warn'] {
+  background: var(--pollen, var(--surface-soft));
+  color: var(--ink);
+}
+
+.operation-demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-inline-start-width: 4px;
+  border-radius: 0.5rem;
+  background: var(--field, var(--surface));
+}
+
+.operation-demo-row > div {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.operation-demo-row[data-status='in'] {
+  border-inline-start-color: var(--leaf);
+}
+
+.operation-demo-row[data-status='out'] {
+  border-inline-start-color: #91639e;
+}
+
+.operation-demo-row[data-status='leave'] {
+  border-inline-start-color: #2f7f78;
+}
+
+.operation-demo-row[data-status='wait'] {
+  border-inline-start-color: #9da49f;
+}
+
+.operation-demo-row-title {
+  font-weight: var(--weight-semibold);
+}
+
+.operation-demo-badge {
+  margin-inline-start: 0.3rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--leaf-border);
+  border-radius: 999px;
+  color: var(--green);
+  font-size: 0.68rem;
+  font-weight: normal;
+}
+
+.operation-demo-checks {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.operation-demo-check {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.4rem;
+}
+
+.operation-demo-check::before {
+  content: '';
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+  border: 1.5px solid var(--muted);
+  border-radius: 0.2rem;
+}
+
+.operation-demo-check[data-checked]::before {
+  border-color: var(--leaf);
+  background: var(--leaf)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E")
+    center / 80% no-repeat;
+}
+
+.operation-demo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.operation-demo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--yellow-edge, var(--border-warm));
+  border-radius: 0.5rem;
+  background: var(--yellow, #f6c548);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+
+.operation-demo-button[data-tone='secondary'] {
+  background: var(--surface);
+}
+
+/* The button the step taps: outlined, and pulsing while the pointer moves. */
+[data-demo-target][data-active] {
+  outline: 3px solid #c4512d;
+  outline-offset: 2px;
+  animation: operation-demo-pulse 1s ease-in-out infinite;
+}
+
+@keyframes operation-demo-pulse {
+  50% {
+    outline-color: rgb(196 81 45 / 35%);
+  }
+}
+
+.operation-demo-dialog {
+  position: absolute;
+  inset-inline: 0.75rem;
+  top: 50%;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  transform: translateY(-50%);
+  animation: operation-demo-in 260ms ease-out;
+}
+
+.operation-demo-dialog p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The pointer: a fingertip circle that slides to the button and taps. */
+.operation-demo-pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin: -0.8rem 0 0 -0.8rem;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: rgb(66 43 25 / 55%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+  pointer-events: none;
+  transition: transform 800ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.operation-demo-pointer[data-tapping]::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+  border: 2px solid #c4512d;
+  border-radius: 50%;
+  animation: operation-demo-tap 600ms ease-out forwards;
+}
+
+.operation-demo-pointer[data-tapping] {
+  background: rgb(196 81 45 / 70%);
+}
+
+@keyframes operation-demo-tap {
+  from {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+.operation-demo-caption {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 3.2rem;
+  margin: 0;
+}
+
+.operation-demo-count {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.operation-demo-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.operation-demo-controls button {
+  min-height: 2.75rem;
+  padding-inline: 0.3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .operation-demo-screen,
+  .operation-demo-dialog,
+  [data-demo-target][data-active] {
+    animation: none;
+  }
+}
+
+/* Printed guides keep the written steps; the demos are for the screen. */
+@media print {
+  .operation-demos {
+    display: none;
+  }
+}

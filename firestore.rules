@@ -68,6 +68,12 @@ service cloud.firestore {
       return string(at.year()) + '-' + twoDigits(at.month()) + '-' + twoDigits(at.day());
     }
 
+    // The start of a YYYY-MM-DD day, for adding days to it.
+    function dayStart(day) {
+      let parts = day.split('-');
+      return timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+    }
+
     function isSchoolToday(day) {
       return day == schoolDate(schoolLocalTimeAt(request.time));
     }
@@ -855,8 +861,9 @@ service cloud.firestore {
       // A term (owner's decisions, 2026-12-24): the school's administrator
       // sets its opening day, from a year ago to 400 days ahead and not
       // before an earlier clearing, and its end day, after the opening day
-      // and not before today. The app also keeps the term within 400 days;
-      // the rules bound the end day to 800 days ahead.
+      // and not before today. A term runs at most 18 months (owner,
+      // 2026-12-26): the app ends it by the same date 18 months later, the
+      // rules within 550 days of the opening day (the longest 18 months).
       allow update: if schoolAdmin(schoolId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['termStart', 'termEnd'])
         && request.resource.data.termStart is string
@@ -868,7 +875,7 @@ service cloud.firestore {
         && request.resource.data.termEnd.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
         && request.resource.data.termEnd > request.resource.data.termStart
         && request.resource.data.termEnd >= schoolDate(schoolLocalTimeAt(request.time))
-        && request.resource.data.termEnd <= schoolDate(schoolLocalTimeAt(request.time + duration.value(800, 'd')))
+        && request.resource.data.termEnd <= schoolDate(dayStart(request.resource.data.termStart) + duration.value(550, 'd'))
         && recordsManagementActivity(schoolId, ['term-start-saved'], 'school');
       // With a term set, the administrator clears the data before today at
       // any time (owner, 2026-12-26): resetBefore becomes today. It only

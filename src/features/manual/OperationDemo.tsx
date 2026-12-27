@@ -1,0 +1,353 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocale } from '../../app/locale';
+import type {
+  DemoButton,
+  DemoNode,
+  DemoText,
+  OperationDemoData,
+} from './operationDemos';
+import './operationDemo.css';
+
+type Phase = 'show' | 'move' | 'tap';
+
+// How long each part of a step lasts, in milliseconds.
+const showTime = 1300;
+const moveTime = 850;
+const tapTime = 650;
+const readTime = 3200;
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/**
+ * Plays one operation as a short animation: each step shows a drawing of
+ * the screen, the pointer moves to the button and taps it, then the next
+ * screen follows. With reduced motion it waits for Next, and the button is
+ * outlined instead.
+ */
+export function OperationDemo({ demo }: { demo: OperationDemoData }) {
+  const { t } = useLocale();
+  const tr = ([en, zh]: DemoText) => t(en, zh);
+  const [step, setStep] = useState(0);
+  const [phase, setPhase] = useState<Phase>('show');
+  const [still] = useState(prefersReducedMotion);
+  const [playing, setPlaying] = useState(!still);
+  const stage = useRef<HTMLDivElement>(null);
+  const [pointer, setPointer] = useState<{ x: number; y: number }>();
+  const current = demo.steps[step];
+  const last = step === demo.steps.length - 1;
+  const finished = last && !playing;
+
+  // Where the step's button is, inside the drawing. The pointer starts at
+  // the lower right and stays where it last tapped between steps.
+  useLayoutEffect(() => {
+    if (!stage.current) return;
+    const area = stage.current.getBoundingClientRect();
+    setPointer(
+      (value) => value ?? { x: area.width * 0.82, y: area.height * 0.9 },
+    );
+    if (!current.tap) return;
+    const target = stage.current.querySelector<HTMLElement>(
+      `[data-demo-target="${current.tap}"]`,
+    );
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    if (phase === 'move' || phase === 'tap')
+      setPointer({
+        x: box.left - area.left + box.width / 2,
+        y: box.top - area.top + box.height / 2,
+      });
+  }, [current.tap, phase, step]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const advance = () => {
+      if (last) {
+        setPlaying(false);
+        return;
+      }
+      setStep((value) => value + 1);
+      setPhase('show');
+    };
+    const timer = window.setTimeout(
+      () => {
+        if (phase === 'show') {
+          if (current.tap) setPhase('move');
+          else advance();
+        } else if (phase === 'move') setPhase('tap');
+        else advance();
+      },
+      phase === 'show'
+        ? current.tap
+          ? showTime
+          : readTime
+        : phase === 'move'
+          ? moveTime
+          : tapTime,
+    );
+    return () => window.clearTimeout(timer);
+  }, [current.tap, last, phase, playing]);
+
+  function go(next: number) {
+    setPlaying(false);
+    setStep(Math.max(0, Math.min(demo.steps.length - 1, next)));
+    setPhase('show');
+  }
+
+  function replay() {
+    setStep(0);
+    setPhase('show');
+    setPointer(undefined);
+    setPlaying(!still);
+  }
+
+  const active =
+    current.tap && (still || !playing || phase !== 'show')
+      ? current.tap
+      : undefined;
+  const dialog = current.screen.find(
+    (node): node is Extract<DemoNode, { kind: 'dialog' }> =>
+      node.kind === 'dialog',
+  );
+
+  return (
+    <div className="operation-demo">
+      <div
+        className="operation-demo-stage"
+        ref={stage}
+        aria-hidden="true"
+        data-dialog={dialog ? 'true' : undefined}
+      >
+        <div className="operation-demo-screen" key={step}>
+          {current.screen.map((node, index) =>
+            node.kind === 'dialog' ? null : (
+              <DemoNodeView key={index} node={node} active={active} tr={tr} />
+            ),
+          )}
+        </div>
+        {dialog && (
+          <div className="operation-demo-dialog">
+            <strong>{tr(dialog.title)}</strong>
+            {dialog.lines?.map((line) => (
+              <p key={line[0]}>{tr(line)}</p>
+            ))}
+            <DemoButtons items={dialog.buttons} active={active} tr={tr} />
+          </div>
+        )}
+        {!still && playing && pointer && (
+          <span
+            className="operation-demo-pointer"
+            data-tapping={phase === 'tap' || undefined}
+            style={{ transform: `translate(${pointer.x}px, ${pointer.y}px)` }}
+          />
+        )}
+      </div>
+      <p className="operation-demo-caption" aria-live="polite">
+        <span className="operation-demo-count">
+          {t(
+            `Step ${step + 1} of ${demo.steps.length}`,
+            `第 ${step + 1} / ${demo.steps.length} 步`,
+          )}
+        </span>
+        {tr(current.caption)}
+      </p>
+      <div className="operation-demo-controls">
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={step === 0}
+          onClick={() => go(step - 1)}
+        >
+          {t('Back', '上一步')}
+        </button>
+        {finished ? (
+          <button type="button" className="secondary-button" onClick={replay}>
+            {t('Play again', '重新播放')}
+          </button>
+        ) : (
+          !still && (
+            <button
+              type="button"
+              className="secondary-button"
+              aria-pressed={playing}
+              onClick={() => {
+                setPhase('show');
+                setPlaying(!playing);
+              }}
+            >
+              {playing ? t('Pause', '暂停') : t('Play', '播放')}
+            </button>
+          )
+        )}
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={last}
+          onClick={() => go(step + 1)}
+        >
+          {t('Next', '下一步')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DemoButtons({
+  items,
+  active,
+  tr,
+}: {
+  items: readonly DemoButton[];
+  active?: string;
+  tr: (text: DemoText) => string;
+}) {
+  return (
+    <div className="operation-demo-buttons">
+      {items.map((item, index) => (
+        <DemoButtonView key={index} item={item} active={active} tr={tr} />
+      ))}
+    </div>
+  );
+}
+
+function DemoButtonView({
+  item,
+  active,
+  tr,
+}: {
+  item: DemoButton;
+  active?: string;
+  tr: (text: DemoText) => string;
+}) {
+  return (
+    <span
+      className="operation-demo-button"
+      data-tone={item.tone ?? 'primary'}
+      data-demo-target={item.id}
+      data-active={(item.id !== undefined && item.id === active) || undefined}
+    >
+      {tr(item.text)}
+    </span>
+  );
+}
+
+function DemoNodeView({
+  node,
+  active,
+  tr,
+}: {
+  node: DemoNode;
+  active?: string;
+  tr: (text: DemoText) => string;
+}) {
+  switch (node.kind) {
+    case 'bar':
+      return <div className="operation-demo-bar">{tr(node.text)}</div>;
+    case 'select':
+      return (
+        <div
+          className="operation-demo-select"
+          data-demo-target={node.id}
+          data-active={
+            (node.id !== undefined && node.id === active) || undefined
+          }
+        >
+          <small>{tr(node.label)}</small>
+          <span>{tr(node.value)}</span>
+        </div>
+      );
+    case 'tabs':
+      return (
+        <div className="operation-demo-tabs">
+          {node.items.map((item, index) => (
+            <span
+              key={index}
+              className="operation-demo-tab"
+              data-selected={index === node.active || undefined}
+              data-demo-target={item.id}
+              data-active={
+                (item.id !== undefined && item.id === active) || undefined
+              }
+            >
+              {tr(item.text)}
+            </span>
+          ))}
+        </div>
+      );
+    case 'heading':
+      return (
+        <strong className="operation-demo-heading">{tr(node.text)}</strong>
+      );
+    case 'text':
+      return <p className="operation-demo-text">{tr(node.text)}</p>;
+    case 'note':
+      return (
+        <p className="operation-demo-note" data-tone={node.tone ?? 'ok'}>
+          {tr(node.text)}
+        </p>
+      );
+    case 'row':
+      return (
+        <div className="operation-demo-row" data-status={node.status}>
+          <div>
+            <span className="operation-demo-row-title">
+              {tr(node.title)}
+              {node.badge && (
+                <span className="operation-demo-badge">{tr(node.badge)}</span>
+              )}
+            </span>
+            {node.lines?.map((line) => (
+              <small key={line[0]}>{tr(line)}</small>
+            ))}
+          </div>
+          {node.button && (
+            <DemoButtonView item={node.button} active={active} tr={tr} />
+          )}
+        </div>
+      );
+    case 'field':
+      return (
+        <div
+          className="operation-demo-field"
+          data-demo-target={node.id}
+          data-active={
+            (node.id !== undefined && node.id === active) || undefined
+          }
+        >
+          <small>{tr(node.label)}</small>
+          <span data-empty={!node.value || undefined}>
+            {node.value
+              ? tr(node.value)
+              : (node.placeholder && tr(node.placeholder)) || ' '}
+          </span>
+        </div>
+      );
+    case 'checks':
+      return (
+        <div className="operation-demo-checks">
+          {node.items.map((item, index) => (
+            <span
+              key={index}
+              className="operation-demo-check"
+              data-checked={item.checked || undefined}
+              data-demo-target={item.id}
+              data-active={
+                (item.id !== undefined && item.id === active) || undefined
+              }
+            >
+              {tr(item.text)}
+            </span>
+          ))}
+        </div>
+      );
+    case 'buttons':
+      return <DemoButtons items={node.items} active={active} tr={tr} />;
+    case 'dialog':
+      return null;
+  }
+}

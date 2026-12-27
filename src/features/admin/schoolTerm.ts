@@ -20,7 +20,7 @@ import {
   parseSchoolCalendar,
   programKind,
 } from './schoolCalendar';
-import { schoolStartDay, yearBefore } from './schoolStart';
+import { monthsAfter, schoolStartDay, yearBefore } from './schoolStart';
 
 /**
  * A term (owner's decisions, 2026-12-24): one opening day and one end day.
@@ -54,8 +54,13 @@ export type Period = { startDate: string; endDate: string };
 
 /** How far ahead an opening day can be set. */
 export const termStartMaxDays = 400;
-/** How long a term can run, from its opening day to its end day. */
-export const termMaxDays = 400;
+/**
+ * How long a term can run (owner, 2026-12-26): its end day is at most the
+ * same date 18 months after its opening day.
+ */
+export const termMaxMonths = 18;
+export const latestTermEnd = (start: string) =>
+  monthsAfter(start, termMaxMonths);
 /** Archived attendance stays readable this long; exports start no earlier. */
 const readableDays = 790;
 
@@ -75,7 +80,7 @@ const validDay = (value: unknown): value is string =>
 /**
  * An opening day can be set from a year ago to 400 days ahead, not before
  * an earlier clearing; the end day comes after it, not before today and at
- * most 400 days after the opening day.
+ * most 18 months after the opening day.
  */
 export function termProblem(
   start: string,
@@ -87,8 +92,7 @@ export function termProblem(
   if (start < yearBefore(today) || start > shiftDay(today, termStartMaxDays))
     return 'range';
   if (resetBefore && start < resetBefore) return 'range';
-  if (end <= start || end < today || end > shiftDay(start, termMaxDays))
-    return 'end';
+  if (end <= start || end < today || end > latestTermEnd(start)) return 'end';
   return undefined;
 }
 

@@ -191,7 +191,8 @@ test('the administrator sets the term, from up to a year back, with an activity 
     [next, next],
     [next, shiftDay(next, -1)],
     [shiftDay(today, -10), old],
-    [next, shiftDay(today, 801)],
+    // Past 18 months (550 days at most) after the opening day.
+    [next, shiftDay(next, 551)],
   ])
     await assertFails(term(start, termEnd));
   await assertFails(
@@ -218,6 +219,19 @@ test('the administrator sets the term, from up to a year back, with an activity 
     ),
   );
   await assertSucceeds(term(next, end));
+  // An 18-month term, even one opening 400 days ahead.
+  const far = shiftDay(today, 400);
+  const farEnd = shiftDay(far, 550);
+  await assertSucceeds(
+    withActivity(
+      'ADMIN',
+      'term-start-saved',
+      { termStart: far, termEnd: farEnd },
+      far,
+      next,
+      farEnd,
+    ),
+  );
 });
 
 test('saving the term moves the weekend program onto it, and nothing else', async () => {

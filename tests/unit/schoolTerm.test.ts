@@ -26,7 +26,11 @@ test('a term opens up to a year back and ends after it, not before today', () =>
   ).toBeUndefined();
   expect(termProblem('2027-01-08', '2027-01-08', today)).toBe('end');
   expect(termProblem('2026-01-08', '2026-12-23', today)).toBe('end');
-  expect(termProblem('2027-01-08', '2028-02-13', today)).toBe('end');
+  // At most 18 months: to the same date, clamped to a shorter month.
+  expect(termProblem('2027-01-08', '2028-07-08', today)).toBeUndefined();
+  expect(termProblem('2027-01-08', '2028-07-09', today)).toBe('end');
+  expect(termProblem('2026-08-31', '2028-02-29', today)).toBeUndefined();
+  expect(termProblem('2026-08-31', '2028-03-01', today)).toBe('end');
   expect(yearAfter('2026-12-28')).toBe('2027-12-28');
   expect(yearAfter('2028-02-29')).toBe('2029-02-28');
   expect(
