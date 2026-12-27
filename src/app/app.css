@@ -291,6 +291,7 @@ h4 {
 .teacher-access-hero,
 .parent-access-hero,
 .account-access-panel,
+.content:has(.account-access-panel) > .role-manual,
 .admin-shell
   .content:has(.admin-access-hero:not(.admin-signed-in-hero))
   > .product-statement {

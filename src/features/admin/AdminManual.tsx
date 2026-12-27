@@ -880,7 +880,7 @@ export function RoleGuide({ role }: { role: 'teacher' | 'parent' }) {
   const { t } = useLocale();
   const manual = manuals.find(({ id }) => id === role)!;
   return (
-    <details className="panel admin-manual role-guide">
+    <details className="panel admin-manual role-manual">
       <summary>{t('How to use', '使用说明')}</summary>
       <ManualModule manual={manual} />
     </details>

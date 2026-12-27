@@ -1232,6 +1232,14 @@
   line-height: 1.6;
 }
 
+/*
+ * The teacher's and parent's guide is a card on their page: as wide as the
+ * cards around it, and not printed (the page prints as it is).
+ */
+.admin-manual.role-manual {
+  max-width: none;
+}
+
 .admin-manual-header {
   display: flex;
   flex-wrap: wrap;
@@ -1295,21 +1303,21 @@
 }
 
 @media print {
-  html:has(.admin-manual),
-  body:has(.admin-manual) {
+  html:has(.admin-manual:not(.role-manual)),
+  body:has(.admin-manual:not(.role-manual)) {
     background: #fff;
   }
 
-  body:has(.admin-manual) * {
+  body:has(.admin-manual:not(.role-manual)) * {
     visibility: hidden;
   }
 
-  body:has(.admin-manual) .admin-manual,
-  body:has(.admin-manual) .admin-manual * {
+  body:has(.admin-manual:not(.role-manual)) .admin-manual,
+  body:has(.admin-manual:not(.role-manual)) .admin-manual * {
     visibility: visible;
   }
 
-  body:has(.admin-manual) .admin-manual {
+  body:has(.admin-manual:not(.role-manual)) .admin-manual {
     position: absolute;
     inset: 0 auto auto 0;
     width: 100%;
@@ -1324,7 +1332,8 @@
   }
 
   .admin-manual-print,
-  .admin-manual-print-hint {
+  .admin-manual-print-hint,
+  .role-manual {
     display: none;
   }
 
