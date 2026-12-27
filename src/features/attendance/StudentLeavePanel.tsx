@@ -3,10 +3,8 @@ import type { DocumentReference } from 'firebase/firestore';
 import { useLocale } from '../../app/locale';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
-import { EarlyReturnAction } from './EarlyReturnAction';
 import { useSchoolDay } from './useSchoolDay';
 import {
-  cancelStudentLeave,
   createStudentLeave,
   deleteExpiredLeave,
   deleteLeave,
@@ -16,15 +14,13 @@ import {
   leaveProblem,
   leaveWindow,
   maxLeaveReasonLength,
-  onLeaveDay,
-  returnFromLeave,
   updateLeaveDates,
   updateLeaveReason,
   watchStudentLeaves,
   type StudentLeave,
 } from './studentLeaves';
 
-/** Staff only. The admin review list also needs the previous 29 days. */
+/** Staff only. The admin review list also needs the previous year. */
 export function useStudentLeaves(school: DocumentReference, since?: string) {
   const today = useSchoolDay();
   const from = since ?? today;
@@ -51,102 +47,49 @@ function formatRange(leave: { startDate: string; endDate: string }) {
 export function StudentLeavePanel({
   school,
   actorUid,
-  students,
   studentId,
-  leaves,
+  studentName,
   onClose,
-  admin = false,
+  onSaving,
+  onSaved,
 }: {
   school: DocumentReference;
   actorUid: string;
-  /** Current students to choose from when no student is fixed. */
-  students: { id: string; name: string }[];
-  /** When set, the leave is for this student and no selector is shown. */
-  studentId?: string;
-  leaves: StudentLeave[] | 'failed' | undefined;
-  /** When set, a Back button leaves the panel. */
-  onClose?: () => void;
-  /**
-   * The administrator (owner's request, 2026-12-25): past leave is listed
-   * too, any reason can be corrected, and Delete also removes the parent's
-   * approved request. `leaves` should then reach back a year.
-   */
-  admin?: boolean;
+  studentId: string;
+  studentName: string | undefined;
+  onClose: () => void;
+  onSaving: (saving: boolean) => void;
+  onSaved: () => void;
 }) {
   const { t } = useLocale();
   const id = useId();
   const today = useSchoolDay();
   const { earliest, latest } = leaveWindow(today);
-  const [chosen, setChosen] = useState('');
-  const selected = studentId ?? chosen;
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [reason, setReason] = useState('');
-  const [status, setStatus] = useState<
-    'saving' | 'saved' | 'failed' | 'cancelled' | 'cancel-failed' | 'deleted'
-  >();
+  const [status, setStatus] = useState<'saving' | 'failed'>();
   const problem = leaveProblem({ startDate, endDate, reason }, today);
-  const nameOf = (studentId: string) =>
-    students.find((student) => student.id === studentId)?.name ??
-    t('Former student', '已不在名册的学员');
-  const shown =
-    leaves instanceof Array
-      ? leaves.filter(
-          (leave) =>
-            leave.endDate >= today &&
-            (!selected || leave.studentId === selected),
-        )
-      : [];
-  // Newest first: the administrator usually corrects recent leave.
-  const past =
-    admin && leaves instanceof Array
-      ? leaves
-          .filter(
-            (leave) =>
-              leave.endDate < today &&
-              (!selected || leave.studentId === selected),
-          )
-          .reverse()
-      : [];
   const durationDays =
     !problem && (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000 + 1;
 
   async function save() {
-    if (!selected || problem || status === 'saving') return;
+    if (problem || status === 'saving') return;
+    onSaving(true);
     setStatus('saving');
     try {
       await createStudentLeave(school, actorUid, {
-        studentId: selected,
+        studentId,
         startDate,
         endDate,
         reason,
       });
-      setReason('');
-      setStatus('saved');
+      onSaved();
     } catch {
       setStatus('failed');
+    } finally {
+      onSaving(false);
     }
-  }
-
-  async function cancel(leaveId: string) {
-    try {
-      await cancelStudentLeave(school, leaveId);
-      setStatus('cancelled');
-    } catch {
-      setStatus('cancel-failed');
-    }
-  }
-
-  function adminActions(leave: StudentLeave) {
-    return (
-      <AdminLeaveActions
-        school={school}
-        actorUid={actorUid}
-        leave={leave}
-        studentName={nameOf(leave.studentId)}
-        onDeleted={() => setStatus('deleted')}
-      />
-    );
   }
 
   return (
@@ -158,32 +101,7 @@ export function StudentLeavePanel({
           void save();
         }}
       >
-        {!studentId && (
-          <label className="family-field">
-            {t('Student', '学员')}
-            <select
-              value={chosen}
-              required
-              onChange={(event) => {
-                setChosen(event.currentTarget.value);
-                setStatus(undefined);
-              }}
-            >
-              <option value="">{t('Choose a student', '选择学员')}</option>
-              {students.map((student) => (
-                <option key={student.id} value={student.id}>
-                  {student.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <p className="pickup-status">
-          {t(
-            'Choose Early return to set the first day back. Leave continues through the previous day. Check in on arrival. Only inactive students need Restore.',
-            '点击「提前返园」可预设返园日期，请假保留至返园前一天。到园后再签到。只有停用学员才需要「恢复」。',
-          )}
-        </p>
+        <strong className="student-leave-name">{studentName}</strong>
         <div className="student-leave-dates">
           <label className="family-field">
             {t('From', '开始日期')}
@@ -233,12 +151,13 @@ export function StudentLeavePanel({
             onChange={(event) => setReason(event.currentTarget.value)}
           />
         </label>
-        <p className="pickup-status" id={`${id}-reason`}>
+        <details className="pickup-status" id={`${id}-reason`}>
+          <summary>{t('Who can see this?', '谁能看到请假原因？')}</summary>
           {t(
             'Only staff can read the reason. The TV shows “On leave” without it. Students on leave are not counted as absent.',
             '原因仅工作人员可见，显示屏只显示「请假」。请假的学员不计为缺席。',
           )}
-        </p>
+        </details>
         {problem === 'order' && (
           <p role="alert">
             {t(
@@ -259,14 +178,13 @@ export function StudentLeavePanel({
           <button
             className="primary-button"
             type="submit"
-            disabled={!selected || problem !== undefined || status === 'saving'}
+            disabled={problem !== undefined || status === 'saving'}
           >
             {status === 'saving'
               ? t('Saving…', '正在保存…')
               : t('Save leave', '保存请假')}
           </button>
-          {onClose && (
-            <button
+              <button
               className="secondary-button"
               type="button"
               disabled={status === 'saving'}
@@ -274,11 +192,7 @@ export function StudentLeavePanel({
             >
               {t('Back', '返回')}
             </button>
-          )}
         </div>
-        {status === 'saved' && (
-          <p role="status">{t('Leave saved.', '请假已保存。')}</p>
-        )}
         {status === 'failed' && (
           <p role="alert">
             {t(
@@ -287,124 +201,7 @@ export function StudentLeavePanel({
             )}
           </p>
         )}
-        {status === 'cancelled' && (
-          <p role="status">{t('Leave cancelled.', '请假已取消。')}</p>
-        )}
-        {status === 'cancel-failed' && (
-          <p role="alert">
-            {t(
-              'Could not cancel the leave. Please try again.',
-              '无法取消请假，请重试。',
-            )}
-          </p>
-        )}
-        {status === 'deleted' && (
-          <p role="status">{t('Leave deleted.', '请假已删除。')}</p>
-        )}
       </form>
-      <section aria-labelledby={`${id}-list`} className="student-leave-list">
-        <h4 id={`${id}-list`}>
-          {t('Current and upcoming leave', '当前及之后的请假')}
-        </h4>
-        {leaves === 'failed' ? (
-          <p role="alert">
-            {t('Could not read leave records.', '无法读取请假记录。')}
-          </p>
-        ) : leaves === undefined ? (
-          <p role="status">{t('Loading…', '正在读取…')}</p>
-        ) : shown.length === 0 ? (
-          <p className="pickup-status">{t('None', '暂无')}</p>
-        ) : (
-          <ul>
-            {shown.map((leave) => (
-              <li key={leave.id} data-today={onLeaveDay(leave, today)}>
-                <div>
-                  {!selected && <strong>{nameOf(leave.studentId)}</strong>}
-                  <span>{formatRange(leave)}</span>
-                  {leave.reason && (
-                    <span className="student-leave-reason">{leave.reason}</span>
-                  )}
-                </div>
-                <span className="leave-actions">
-                  {students.some(({ id }) => id === leave.studentId) && (
-                    <EarlyReturnAction
-                      className="leave-action-button"
-                      name={nameOf(leave.studentId)}
-                      leave={leave}
-                      today={today}
-                      onReturn={(returnDay) =>
-                        returnFromLeave(
-                          school,
-                          leave.studentId,
-                          shown,
-                          today,
-                          returnDay,
-                        )
-                      }
-                    />
-                  )}
-                  {admin ? (
-                    adminActions(leave)
-                  ) : (
-                    <AttendanceConfirmationAction
-                      className="leave-action-button leave-action-danger"
-                      label={t(
-                        `Cancel leave ${formatRange(leave)} for ${nameOf(leave.studentId)}`,
-                        `取消 ${nameOf(leave.studentId)} ${formatRange(leave)} 的请假`,
-                      )}
-                      question={t(
-                        'Cancel this entire leave?',
-                        '取消整次请假？',
-                      )}
-                      instruction={
-                        leave.startDate < today
-                          ? t(
-                              'This removes past days too. For an early return, use Early return to keep them.',
-                              '取消会一并移除过去的请假日期。提前返园请改选「提前返园」，保留之前的假期。',
-                            )
-                          : undefined
-                      }
-                      confirmLabel={t('Cancel leave', '取消请假')}
-                      onConfirm={() => void cancel(leave.id)}
-                    >
-                      {t('Cancel leave', '取消请假')}
-                    </AttendanceConfirmationAction>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {admin && (
-        <section
-          aria-labelledby={`${id}-past`}
-          className="student-leave-list student-leave-past"
-        >
-          <h4 id={`${id}-past`}>{t('Past leave', '过去的请假')}</h4>
-          {leaves instanceof Array &&
-            (past.length === 0 ? (
-              <p className="pickup-status">{t('None', '暂无')}</p>
-            ) : (
-              <ul>
-                {past.map((leave) => (
-                  <li key={leave.id}>
-                    <div>
-                      {!selected && <strong>{nameOf(leave.studentId)}</strong>}
-                      <span>{formatRange(leave)}</span>
-                      {leave.reason && (
-                        <span className="student-leave-reason">
-                          {leave.reason}
-                        </span>
-                      )}
-                    </div>
-                    {adminActions(leave)}
-                  </li>
-                ))}
-              </ul>
-            ))}
-        </section>
-      )}
     </div>
   );
 }

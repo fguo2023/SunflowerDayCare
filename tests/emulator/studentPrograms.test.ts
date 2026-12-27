@@ -22,10 +22,13 @@ import { createStudent } from '../../src/features/admin/studentRoster';
 import {
   addDayListEntries,
   addProgramEnrollments,
+  dayListMarkerId,
   enrollmentId,
   removeProgramEnrollment,
   saveProgramDayRoster,
   setStudentEnrollment,
+  watchProgramEnrollments,
+  type ProgramEnrollment,
 } from '../../src/features/attendance/studentPrograms';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
@@ -236,7 +239,9 @@ test('staff add many students to a holiday program day at once', async () => {
   await assertSucceeds(
     addProgramEnrollments(schoolFor('ADMIN'), 'ADMIN', today, ['kid-1']),
   );
-  await assertSucceeds(removeProgramEnrollment(teacher, tomorrow, 'kid-3'));
+  await assertSucceeds(
+    removeProgramEnrollment(teacher, 'TEACHER', tomorrow, 'kid-3'),
+  );
   expect(
     (
       await getDoc(doc(teacher, 'programEnrollments', `${tomorrow}_kid-3`))
@@ -334,9 +339,11 @@ test('saving and editing one day roster preserves independent staff changes and 
     saveProgramDayRoster(admin, 'ADMIN', tomorrow, first, edited),
   ).resolves.toBe(2);
   const roster = await getDocs(collection(admin, 'programEnrollments'));
-  expect(roster.docs.map((entry) => entry.data().studentId).sort()).toEqual(
-    [...edited, 'kid-11'].sort(),
-  );
+  // The students, plus the one marker that says the day has a saved list.
+  expect(
+    roster.docs.flatMap((entry) => entry.data().studentId ?? []).sort(),
+  ).toEqual([...edited, 'kid-11'].sort());
+  expect(roster.docs.map(({ id }) => id)).toContain(dayListMarkerId(tomorrow));
   // The display cannot change a list; the save wraps the denial in its own
   // error, so check that nothing was confirmed and the entry is still there.
   await expect(
@@ -376,8 +383,9 @@ test('partially confirmed list changes can be retried without duplicating entrie
       new Set(kids),
     ),
   ).resolves.toBe(2);
+  // Twelve students and the day's marker, nothing written twice.
   expect((await getDocs(collection(admin, 'programEnrollments'))).size).toBe(
-    12,
+    13,
   );
 });
 
@@ -425,5 +433,127 @@ test('a closure day that is not a program day still takes a list', async () => {
   // Still only current students.
   await assertFails(
     rawEnrollment(teacher, enrollment('TEACHER', regularDay, 'kid-off')),
+  );
+});
+
+test('a list saved with nobody keeps a marker, which only staff write as specified', async () => {
+  const teacher = schoolFor('TEACHER');
+  const marker = doc(teacher, 'programEnrollments', dayListMarkerId(tomorrow));
+  // Unticking everyone on a day without a list saves no entry, only the marker.
+  await expect(
+    saveProgramDayRoster(teacher, 'TEACHER', tomorrow, new Set(), new Set()),
+  ).resolves.toBe(0);
+  expect((await getDoc(marker)).data()).toMatchObject({
+    day: tomorrow,
+    listSaved: true,
+    addedBy: 'TEACHER',
+  });
+  const entries = await new Promise<ProgramEnrollment[]>((resolve, reject) => {
+    const stop = watchProgramEnrollments(
+      schoolFor('DISPLAY'),
+      tomorrow,
+      (value) => {
+        stop();
+        resolve(value);
+      },
+      reject,
+      true,
+    );
+  });
+  expect(entries).toEqual([{ day: tomorrow, studentId: '' }]);
+  // Saving again keeps the one marker; removing the last student keeps it.
+  await assertSucceeds(
+    saveProgramDayRoster(
+      teacher,
+      'TEACHER',
+      tomorrow,
+      new Set(),
+      new Set(['kid-1']),
+    ),
+  );
+  await assertSucceeds(
+    removeProgramEnrollment(teacher, 'TEACHER', tomorrow, 'kid-1'),
+  );
+  expect((await getDoc(marker)).exists()).toBe(true);
+  // Removing from a list that never had a marker adds one.
+  await assertSucceeds(
+    addProgramEnrollments(teacher, 'TEACHER', inWindow, ['kid-2']),
+  );
+  await assertSucceeds(
+    removeProgramEnrollment(teacher, 'TEACHER', inWindow, 'kid-2'),
+  );
+  expect(
+    (
+      await getDoc(
+        doc(teacher, 'programEnrollments', dayListMarkerId(inWindow)),
+      )
+    ).exists(),
+  ).toBe(true);
+
+  const fields = (uid: string, day = today) => ({
+    day,
+    listSaved: true,
+    addedBy: uid,
+    addedAt: serverTimestamp(),
+  });
+  // Direct SDK requests: a rewrite, the wrong id, someone else's name, extra
+  // fields, a past or a regular day, a parent or the display.
+  await assertFails(
+    rawEnrollment(
+      teacher,
+      fields('TEACHER', tomorrow),
+      dayListMarkerId(tomorrow),
+    ),
+  );
+  await assertFails(
+    rawEnrollment(teacher, fields('TEACHER'), `${today}_kid-1`),
+  );
+  await assertFails(
+    rawEnrollment(teacher, fields('ADMIN'), dayListMarkerId(today)),
+  );
+  await assertFails(
+    rawEnrollment(
+      teacher,
+      { ...fields('TEACHER'), studentId: 'kid-1' },
+      dayListMarkerId(today),
+    ),
+  );
+  await assertFails(
+    rawEnrollment(
+      teacher,
+      { ...fields('TEACHER'), listSaved: false },
+      dayListMarkerId(today),
+    ),
+  );
+  await assertFails(
+    rawEnrollment(
+      teacher,
+      fields('TEACHER', yesterday),
+      dayListMarkerId(yesterday),
+    ),
+  );
+  await assertFails(
+    rawEnrollment(
+      teacher,
+      fields('TEACHER', regularDay),
+      dayListMarkerId(regularDay),
+    ),
+  );
+  await assertFails(
+    rawEnrollment(
+      schoolFor('DISPLAY'),
+      fields('DISPLAY'),
+      dayListMarkerId(today),
+    ),
+  );
+  await assertFails(
+    rawEnrollment(
+      schoolFor('PARENT'),
+      fields('PARENT'),
+      dayListMarkerId(today),
+    ),
+  );
+  await assertSucceeds(
+    rawEnrollment(teacher, fields('TEACHER'), dayListMarkerId(today)),
   );
 });

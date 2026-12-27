@@ -12,6 +12,7 @@ import {
   addDayListEntries,
   enrollmentOf,
   programWindowEnd,
+  listedStudents,
   removeProgramEnrollment,
   watchProgramEnrollments,
   watchStudentEnrollments,
@@ -115,8 +116,11 @@ export function ProgramDayPanel({
   const listed = enrollments instanceof Array ? enrollments : [];
   const isListed = (day: string, studentId: string) =>
     listed.some((entry) => entry.day === day && entry.studentId === studentId);
+  // Students on a day's list; the marker is not a student.
   const countOn = (day: string) =>
-    listed.filter((entry) => entry.day === day).length;
+    listedStudents(listed).filter((entry) => entry.day === day).length;
+  // A saved list, even an empty one, decides who comes.
+  const hasList = (day: string) => listed.some((entry) => entry.day === day);
   // The days students are added to: today on the attendance page, otherwise
   // the chosen days that are still in the window.
   const targetDays = fixedDay
@@ -127,7 +131,7 @@ export function ProgramDayPanel({
     (days.some((entry) => entry.day === listDay)
       ? listDay
       : (targetDays[0] ?? days[0]?.day ?? ''));
-  const onShownDay = listed
+  const onShownDay = listedStudents(listed)
     .filter((entry) => entry.day === shownDay)
     .map((entry) => entry.studentId);
   const nameOf = (studentId: string) =>
@@ -175,7 +179,7 @@ export function ProgramDayPanel({
       : [];
   const newEntries = targetDays.flatMap((day) => {
     const ids = new Set(chosen);
-    if (kindOf(day) === 'weekend' && countOn(day) === 0)
+    if (kindOf(day) === 'weekend' && !hasList(day))
       for (const id of weekendStudentIds) ids.add(id);
     return [...ids]
       .filter((studentId) => !isListed(day, studentId))
@@ -225,7 +229,7 @@ export function ProgramDayPanel({
 
   async function remove(studentId: string) {
     try {
-      await removeProgramEnrollment(school, shownDay, studentId);
+      await removeProgramEnrollment(school, actorUid, shownDay, studentId);
       setStatus({ kind: 'removed' });
     } catch {
       setStatus({ kind: 'remove-failed' });

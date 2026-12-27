@@ -2079,6 +2079,17 @@ service cloud.firestore {
           && activeStudent(schoolId, request.resource.data.studentId)
           && request.resource.data.addedBy == request.auth.uid
           && request.resource.data.addedAt == request.time;
+        // The day's list marker: a list was saved for this day, even if
+        // everyone was then taken off, so a weekend day does not fall back
+        // to all weekend students (owner, 2026-12-27). Never rewritten.
+        allow create: if schoolStaff(schoolId)
+          && request.resource.data.keys().hasOnly(['day', 'listSaved', 'addedBy', 'addedAt'])
+          && request.resource.data.listSaved == true
+          && editableProgramDay(enrollmentDay())
+          && enrollmentId == enrollmentDay() + '_list-saved'
+          && activeProgramDay(enrollmentDay())
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.addedAt == request.time;
         allow delete: if schoolStaff(schoolId) && editableProgramDay(resource.data.day);
       }
 

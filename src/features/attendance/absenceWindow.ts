@@ -11,6 +11,7 @@ import { hoursOnDay, type ProgramKind } from '../admin/schoolCalendar';
 import { studentsOnLeave, watchDisplayLeaves } from './studentLeaves';
 import {
   enrollmentOf,
+  listedStudents,
   watchProgramEnrollments,
   watchStudentEnrollments,
   type EnrollmentMap,
@@ -30,6 +31,8 @@ export type AbsenceWindow = {
   programs?: EnrollmentMap;
   /** On a weekend or holiday program day: the students on that day's list. */
   enrolled?: ReadonlySet<string>;
+  /** A list was saved for the day, even one with nobody on it. */
+  listSaved?: boolean;
 };
 
 /**
@@ -76,7 +79,7 @@ export function isExpectedToday(
       hours.programKind ?? 'holiday',
       enrollmentOf(window.programs, studentId),
       window.enrolled.has(studentId),
-      window.enrolled.size > 0,
+      window.listSaved ?? window.enrolled.size > 0,
     );
   }
   if (window?.day !== undefined && !isWeekday(window.day)) return false;
@@ -135,6 +138,7 @@ export function useAbsenceWindow(
   const [onLeave, setOnLeave] = useState<ReadonlySet<string>>();
   const [programs, setPrograms] = useState<EnrollmentMap>();
   const [enrolled, setEnrolled] = useState<ReadonlySet<string>>();
+  const [listSaved, setListSaved] = useState<boolean>();
 
   useEffect(() => {
     let mounted = true;
@@ -147,6 +151,7 @@ export function useAbsenceWindow(
     setOnLeave(undefined);
     setPrograms(undefined);
     setEnrolled(undefined);
+    setListSaved(undefined);
     void connect().then(
       () => {
         if (!mounted) return;
@@ -177,9 +182,16 @@ export function useAbsenceWindow(
         stopEnrollments = watchProgramEnrollments(
           school,
           day,
-          (list) =>
-            setEnrolled(new Set(list.map(({ studentId }) => studentId))),
-          () => setEnrolled(undefined),
+          (list) => {
+            setEnrolled(
+              new Set(listedStudents(list).map(({ studentId }) => studentId)),
+            );
+            setListSaved(list.length > 0);
+          },
+          () => {
+            setEnrolled(undefined);
+            setListSaved(undefined);
+          },
           true,
         );
       },
@@ -203,5 +215,6 @@ export function useAbsenceWindow(
     onLeave,
     programs,
     enrolled,
+    listSaved,
   } satisfies AbsenceWindow;
 }

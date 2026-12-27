@@ -4632,6 +4632,8 @@ button.teacher-student-action:hover {
 
 .student-leave-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.75rem;
   margin-block-end: 1rem;
 }
@@ -4655,13 +4657,15 @@ button.teacher-student-action:hover {
 
 .student-leave-dates {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.6rem;
 }
 
-.student-leave-dates input {
-  width: 100%;
+.student-leave-form,
+.student-leave-dates,
+.student-leave-dates .family-field {
   min-width: 0;
+  max-width: 100%;
 }
 
 .student-leave-form textarea {
@@ -4787,8 +4791,7 @@ button.teacher-student-action:hover {
   min-width: 0;
 }
 
-.student-leave-reason {
-  color: var(--muted, inherit);
+.student-leave-name {
   overflow-wrap: anywhere;
 }
 
@@ -5655,7 +5658,9 @@ button.teacher-student-action:hover {
 
 /* iOS Safari sizes date fields to their own content and lets them spill
    out of the card; keep them inside their column. */
-.parent-leave-dates input[type='date'] {
+:is(.parent-leave-dates, .student-leave-dates, .leave-return) input[type='date'] {
+  box-sizing: border-box;
+  min-width: 0;
   display: block;
   width: 100%;
   max-width: 100%;
@@ -5664,7 +5669,7 @@ button.teacher-student-action:hover {
   line-height: 3rem;
 }
 
-.parent-leave-dates input[type='date']::-webkit-date-and-time-value {
+:is(.parent-leave-dates, .student-leave-dates, .leave-return) input[type='date']::-webkit-date-and-time-value {
   text-align: start;
 }
 
@@ -5819,13 +5824,15 @@ button.teacher-student-action:hover {
 
 /* Approved or declined, within the answered list (owner, 2026-12-25). */
 .leave-status-filter {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   margin-block: 0.5rem;
 }
 
 .leave-status-filter-button {
+  flex: 1 0 auto;
+  max-width: 100%;
   min-width: 0;
   min-height: 2.75rem;
   padding: 0.4rem 0.5rem;
@@ -5845,6 +5852,8 @@ button.teacher-student-action:hover {
 
 .leave-dates-edit {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   flex-basis: 100%;
   margin-top: 0.3rem;
@@ -5857,7 +5866,7 @@ button.teacher-student-action:hover {
 /* Same layout as the parent leave dates: side by side while they fit. */
 .leave-dates-edit-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.6rem;
 }
 
@@ -5871,6 +5880,8 @@ button.teacher-student-action:hover {
 
 /* iOS Safari sizes date fields to their content; keep them in the column. */
 .leave-dates-edit-fields input[type='date'] {
+  box-sizing: border-box;
+  min-width: 0;
   display: block;
   width: 100%;
   max-width: 100%;
@@ -6194,6 +6205,18 @@ button.teacher-student-action:hover {
 
 .leave-request-recorded p {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.leave-request-recorded .admin-leave-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.leave-retention > summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  font-weight: var(--weight-semibold);
 }
 
 /* Attendance made up after saving: a compact form, two fields a row. */

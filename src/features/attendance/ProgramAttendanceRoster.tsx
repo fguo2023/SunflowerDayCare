@@ -15,6 +15,7 @@ import {
 import { useStudentEnrollments } from './ProgramDayPanel';
 import {
   enrollmentOf,
+  isDayListMarker,
   programWindowEnd,
   saveProgramDayRoster,
   watchProgramEnrollments,
@@ -25,7 +26,10 @@ type ListDay = { kind: 'weekend' | 'holiday' | 'closed'; name: string };
 
 type RosterDraft = {
   day: string;
+  /** The students saved on the day's list. */
   original: ReadonlySet<string>;
+  /** Who was expected when editing began (weekend default included). */
+  shown: ReadonlySet<string>;
   selected: ReadonlySet<string>;
 };
 
@@ -47,7 +51,7 @@ export function ProgramAttendanceRoster({
   const [chosenDay, setChosenDay] = useState('');
   const [browsedMonth, setBrowsedMonth] = useState<string>();
   const [snapshot, setSnapshot] = useState<
-    { day: string; ids: ReadonlySet<string> } | 'failed'
+    { day: string; ids: ReadonlySet<string>; listSaved: boolean } | 'failed'
   >();
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<RosterDraft>();
@@ -118,7 +122,12 @@ export function ProgramAttendanceRoster({
       (entries) =>
         setSnapshot({
           day: selectedDay,
-          ids: new Set(entries.map(({ studentId }) => studentId)),
+          ids: new Set(
+            entries
+              .filter((entry) => !isDayListMarker(entry))
+              .map(({ studentId }) => studentId),
+          ),
+          listSaved: entries.length > 0,
         }),
       () => setSnapshot('failed'),
       true,
@@ -147,7 +156,12 @@ export function ProgramAttendanceRoster({
           .map(({ id }) => id)
       : [],
   );
-  const usesDefault = weekendDay && saved !== undefined && saved.size === 0;
+  const usesDefault =
+    weekendDay &&
+    snapshot !== undefined &&
+    snapshot !== 'failed' &&
+    snapshot.day === selectedDay &&
+    !snapshot.listSaved;
   // Who is expected, as the attendance page will show it.
   const expectedIds = saved && (usesDefault ? weekendIds : saved);
   const selectedIds = editing?.selected ?? expectedIds;
@@ -163,10 +177,12 @@ export function ProgramAttendanceRoster({
           })),
       ]
     : [];
+  // Compared with what was shown, so unticking every weekend student on a
+  // day without a list counts as a change.
   const changed =
     editing !== undefined &&
-    (editing.original.size !== editing.selected.size ||
-      [...editing.selected].some((id) => !editing.original.has(id)));
+    (editing.shown.size !== editing.selected.size ||
+      [...editing.selected].some((id) => !editing.shown.has(id)));
 
   /**
    * One student on the day's list, the same card in the list and the
@@ -429,6 +445,7 @@ export function ProgramAttendanceRoster({
                 setDraft({
                   day: selectedDay,
                   original: saved,
+                  shown: expectedIds,
                   selected: new Set(expectedIds),
                 });
                 setStatus(undefined);

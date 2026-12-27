@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
 import {
   AdminLeaveRequests,
+  combineLeaveRecords,
   filterLeaveRequests,
   groupLeaveRequests,
   leaveRequestDays,
@@ -66,7 +67,7 @@ test('waiting requests show at once with the two review sections closed', () => 
   expect(markup.match(/>同意</g)).toHaveLength(1);
   expect(markup.match(/>不同意</g)).toHaveLength(1);
   expect(markup).toContain(
-    '查看已处理请假</span><span class="leave-review-count">2</span>',
+    '请假记录</span><span class="leave-review-count">2</span>',
   );
   expect(markup).toContain('查看到期申请');
   expect(
@@ -126,6 +127,30 @@ test('month and student filters narrow the list; a request across months shows i
   expect(ids('', 'sample-b')).toEqual(['span']);
 
   expect(render(requests).match(/>同意</g)).toHaveLength(2);
+});
+
+test('manual and approved leave share a single row per registration and use corrected months', () => {
+  const approved = request('parent', 'approved', { leaveId: 'registered' });
+  const recorded = {
+    id: 'registered',
+    studentId: approved.studentId,
+    startDate: '2027-01-31',
+    endDate: '2027-02-02',
+    reason: 'Updated',
+    createdBy: 'admin',
+  };
+  const manual = { ...recorded, id: 'manual', studentId: 'sample-b' };
+  const rows = combineLeaveRecords([approved], [recorded, manual]);
+  expect(rows).toHaveLength(2);
+  expect(filterLeaveRequests(rows, '2026-12', '')).toHaveLength(0);
+  expect(filterLeaveRequests(rows, '2027-01', '')).toHaveLength(2);
+  expect(filterLeaveRequests(rows, '2027-02', 'sample-a')).toMatchObject([
+    { request: approved, recorded, status: 'approved' },
+  ]);
+  expect(filterLeaveRequests(rows, '', 'sample-b')).toMatchObject([
+    { recorded: manual, status: 'staff' },
+  ]);
+  expect(leaveRequestDays(rows[0])).toBe(3);
 });
 
 test('only pending requests past their inclusive end date move into overdue review', () => {

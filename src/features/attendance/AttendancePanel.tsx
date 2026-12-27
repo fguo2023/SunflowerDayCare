@@ -148,18 +148,22 @@ export function AttendancePanel({
         >
           {t('All', '全部')} <strong>{countFor('all')}</strong>
         </button>
-        {statusFilters.map(([status, en, zh]) => (
-          <button
-            key={status}
-            type="button"
-            data-status={status}
-            aria-pressed={activeFilter === status}
-            disabled={countFor(status) === 0}
-            onClick={() => setFilter(status)}
-          >
-            {t(en, zh)} <strong>{countFor(status)}</strong>
-          </button>
-        ))}
+        {/* Students on leave are left off the admin list, so the leave
+            filter shows only when a roster still has one. */}
+        {statusFilters
+          .filter(([status]) => status !== 'onLeave' || countFor(status) > 0)
+          .map(([status, en, zh]) => (
+            <button
+              key={status}
+              type="button"
+              data-status={status}
+              aria-pressed={activeFilter === status}
+              disabled={countFor(status) === 0}
+              onClick={() => setFilter(status)}
+            >
+              {t(en, zh)} <strong>{countFor(status)}</strong>
+            </button>
+          ))}
       </div>
       {onClockInAll && activeFilter === 'awaiting' && (
         <ClockInAllAction students={orderedRoster} onConfirm={onClockInAll} />

@@ -47,12 +47,10 @@ import { formatUsPhoneForDisplay, PhoneInput } from '../pickup/PhoneInput';
 import type { PickupLocation } from '../pickup/pickupLocation';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
 import {
-  ExpiredLeavesPanel,
   StudentLeavePanel,
   useStudentLeaves,
 } from '../attendance/StudentLeavePanel';
 import { useStudentEnrollments } from '../attendance/ProgramDayPanel';
-import { leaveRetentionCutoff } from '../attendance/studentLeaves';
 import { StudentPicker } from './StudentPicker';
 import {
   defaultEnrollment,
@@ -496,7 +494,7 @@ function Approvals({
           adminUid={reviewerUid}
           today={today}
           requests={leaveRequests}
-          students={students.filter(({ active }) => active)}
+          students={students}
           studentName={(id) =>
             students.find((student) => student.id === id)?.name ??
             t('Removed student', '已删除的学生')
@@ -973,9 +971,10 @@ function StudentRoster({
   // One toolbar picks an action, then the student it applies to.
   const [action, setAction] = useState<RosterAction>('');
   const [actionStudentId, setActionStudentId] = useState('');
+  const [savingLeave, setSavingLeave] = useState(false);
+  const [leaveSaved, setLeaveSaved] = useState(false);
   const today = useSchoolDay();
-  // A year back, so the administrator can correct or delete past leave.
-  const leaves = useStudentLeaves(school, leaveRetentionCutoff(today));
+  const leaves = useStudentLeaves(school);
   const programs = useStudentEnrollments(school);
   const [classFilter, setClassFilter] = useState<ClassFilter>('regular');
   // Unset until the admin picks a program for the new student.
@@ -987,7 +986,7 @@ function StudentRoster({
     | { kind: 'saving' | 'failed'; student: Student }
     | { kind: 'deactivated' | 'restored' | 'graduated'; student: Student }
   >();
-  const saving = status === 'saving' || activeStatus?.kind === 'saving';
+  const saving = savingLeave || status === 'saving' || activeStatus?.kind === 'saving';
   const editing = editor && editor !== 'add' ? editor.student : undefined;
   // Inactive and graduated students keep their recorded names: close the
   // editor if the student stops being active while it is open.
@@ -1033,6 +1032,7 @@ function StudentRoster({
   );
 
   function openEditor(next: typeof editor) {
+    setLeaveSaved(false);
     setEditor(next);
     setStatus(undefined);
     setConfirming(undefined);
@@ -1042,6 +1042,7 @@ function StudentRoster({
   }
 
   function chooseAction(next: RosterAction, studentId: string) {
+    setLeaveSaved(false);
     const student = actionCandidates(next).find(({ id }) => id === studentId);
     setAction(next);
     setActionStudentId(student?.id ?? '');
@@ -1349,15 +1350,18 @@ function StudentRoster({
             key={actionStudentId}
             school={school}
             actorUid={reviewerUid}
-            students={studentGroups[0].students}
             studentId={actionStudentId}
-            leaves={leaves}
-            admin
+            studentName={students.find(({ id }) => id === actionStudentId)?.name}
+            onSaving={setSavingLeave}
+            onSaved={() => {
+              chooseAction('', '');
+              setLeaveSaved(true);
+            }}
             onClose={() => chooseAction('', '')}
           />
         )}
-        {action === 'leave' && (
-          <ExpiredLeavesPanel school={school} actorUid={reviewerUid} />
+        {leaveSaved && (
+          <p role="status" className="pickup-status">{t('Leave saved.', '请假已保存。')}</p>
         )}
         {confirming && (
           <div

@@ -161,6 +161,29 @@ test('the attendance plan separates regular, weekend and registered holidays wit
   expect(plannedAttendanceTotal(plannedDays(plan, 'regular'))).toBe(20);
 });
 
+test('a weekend day saved with nobody on its list expects nobody in the report', () => {
+  const calendar: SchoolCalendar = {
+    closures: {},
+    holidayPrograms: {
+      weekends: {
+        name: 'Weekend',
+        kind: 'weekend',
+        startDate: '2027-02-06',
+        endDate: '2027-02-07',
+        openingTime: '09:00',
+        closingTime: '15:00',
+        weekdays: [0, 6],
+      },
+    },
+  };
+  // Saturday has no list; Sunday has only the marker of a saved empty list.
+  const plan = createAttendancePlan(calendar, programs, [
+    { day: '2027-02-07', studentId: '' },
+  ]);
+  expect(plan('weekend', '2027-02-06')).toBe('weekend');
+  expect(plan('weekend', '2027-02-07')).toBeUndefined();
+});
+
 test('attended days split into regular, weekend and holiday by the kind of day', () => {
   const report = summarizeAttendanceMonth(
     '2027-02',

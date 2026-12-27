@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   where,
   type DocumentReference,
+  type Transaction,
 } from 'firebase/firestore';
 import { writeManagementActivity } from '../admin/managementActivity';
 import {
@@ -111,10 +112,50 @@ export async function setStudentEnrollment(
     });
   });
 }
+/**
+ * One student on a day's list. An entry with `studentId` '' is the day's
+ * list marker (see dayListMarkerId): no student, it only says a list was
+ * saved for that day.
+ */
 export type ProgramEnrollment = { day: string; studentId: string };
 
 export function enrollmentId(day: string, studentId: string) {
   return `${day}_${studentId}`;
+}
+
+/**
+ * A weekend day without a list expects every weekend student, so a list
+ * saved with nobody on it would read as no list at all. Saving or removing
+ * on a day's list also writes this marker, so the day keeps a saved list
+ * once everyone is taken off (owner, 2026-12-27).
+ */
+export function dayListMarkerId(day: string) {
+  return `${day}_list-saved`;
+}
+
+export function isDayListMarker({ studentId }: ProgramEnrollment) {
+  return studentId === '';
+}
+
+/** The students on a day's list, without the marker. */
+export function listedStudents(entries: readonly ProgramEnrollment[]) {
+  return entries.filter((entry) => !isDayListMarker(entry));
+}
+
+function markListSaved(
+  transaction: Transaction,
+  marker: DocumentReference,
+  exists: boolean,
+  day: string,
+  actorUid: string,
+) {
+  if (exists) return;
+  transaction.set(marker, {
+    day,
+    listSaved: true,
+    addedBy: actorUid,
+    addedAt: serverTimestamp(),
+  });
 }
 
 /** Holiday program day lists from `fromDay` on (staff and display). */
@@ -136,9 +177,11 @@ export function watchProgramEnrollments(
         return;
       onEnrollments(
         snapshot.docs.flatMap((entry) => {
-          const { day, studentId } = entry.data();
-          return typeof day === 'string' && typeof studentId === 'string'
-            ? [{ day, studentId }]
+          const { day, studentId, listSaved } = entry.data();
+          if (typeof day !== 'string') return [];
+          if (typeof studentId === 'string') return [{ day, studentId }];
+          return listSaved === true && entry.id === dayListMarkerId(day)
+            ? [{ day, studentId: '' }]
             : [];
         }),
       );
@@ -219,13 +262,17 @@ export async function addDayListEntries(
 
 export async function removeProgramEnrollment(
   school: DocumentReference,
+  actorUid: string,
   day: string,
   studentId: string,
 ) {
+  const marker = doc(school, 'programEnrollments', dayListMarkerId(day));
   await runTransaction(school.firestore, async (transaction) => {
+    const saved = (await transaction.get(marker)).exists();
     transaction.delete(
       doc(school, 'programEnrollments', enrollmentId(day, studentId)),
     );
+    markListSaved(transaction, marker, saved, day, actorUid);
   });
 }
 
@@ -247,10 +294,22 @@ export async function saveProgramDayRoster(
   ];
   let confirmed = 0;
   const confirmedRoster = new Set(original);
+  const marker = doc(school, 'programEnrollments', dayListMarkerId(day));
+  // Nobody added or removed, as when every weekend student is unticked on a
+  // day without a list: saving still fixes the list as it is.
+  if (changes.length === 0) {
+    await runTransaction(school.firestore, async (transaction) => {
+      const saved = (await transaction.get(marker)).exists();
+      markListSaved(transaction, marker, saved, day, actorUid);
+    });
+    return 0;
+  }
   for (let start = 0; start < changes.length; start += enrollmentGroupSize) {
     const group = changes.slice(start, start + enrollmentGroupSize);
     try {
       await runTransaction(school.firestore, async (transaction) => {
+        // The first group marks the day as having a saved list.
+        const saved = start > 0 || (await transaction.get(marker)).exists();
         const entries = await Promise.all(
           group.map(async ({ studentId, included }) => {
             const reference = doc(
@@ -278,6 +337,7 @@ export async function saveProgramDayRoster(
             transaction.delete(reference);
           }
         }
+        markListSaved(transaction, marker, saved, day, actorUid);
       });
     } catch (error) {
       throw Object.assign(new Error('The day list could not be fully saved.'), {
@@ -315,11 +375,12 @@ export async function addToSavedWeekendLists(
   const listed = await getDocsFromServer(
     query(collection(school, 'programEnrollments'), where('day', '>=', today)),
   );
+  // A day saved with nobody on it (only the marker) stays empty.
   const savedDays = new Set<string>();
   const alreadyOn = new Set<string>();
   for (const entry of listed.docs) {
     const { day, studentId: listedId } = entry.data();
-    if (typeof day !== 'string') continue;
+    if (typeof day !== 'string' || typeof listedId !== 'string') continue;
     savedDays.add(day);
     if (listedId === studentId) alreadyOn.add(day);
   }

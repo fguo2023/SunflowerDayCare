@@ -56,6 +56,16 @@ test('regular students are expected on weekdays without being added, never on an
   };
   expect(isExpectedToday(programDay, 'weekend')).toBe(true);
   expect(isExpectedToday(programDay, 'regular')).toBe(false);
+  // Everyone unticked and saved: the empty list decides, nobody comes.
+  expect(isExpectedToday({ ...programDay, listSaved: true }, 'weekend')).toBe(
+    false,
+  );
+  expect(
+    isExpectedToday(
+      { ...programDay, enrolled: new Set(['regular']), listSaved: true },
+      'regular',
+    ),
+  ).toBe(true);
   // A closure day expects only the students listed for it.
   const closed = {
     day: '2026-12-25',

@@ -349,3 +349,20 @@ test('administrators see who checked a child in and out; others and old records 
   expect(render(false)).not.toContain('签退人');
   expect(render(false)).not.toContain('签到人');
 });
+
+test('the leave filter is hidden when no student on the list is on leave', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendancePanel
+        roster={[{ id: 'sample-a', name: 'Sample A', classroom: '' }]}
+        records={{}}
+        today="2026-12-24"
+        onClockIn={() => undefined}
+        onClockOut={() => undefined}
+        leaves={new Map()}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('等待签到');
+  expect(markup).not.toContain('data-status="onLeave"');
+});

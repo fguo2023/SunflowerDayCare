@@ -531,10 +531,14 @@ function DayAttendance({
             initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}
             showClockOutStaff
             adminUid={actorUid}
+            // Students on leave leave the list, as on the teacher's page
+            // (owner, 2026-12-27), until the leave is deleted. One who
+            // still came and was checked in stays, to be clocked out.
             roster={roster
               .filter(
                 ({ id }) =>
-                  isExpectedToday(absenceWindow, id) ||
+                  (isExpectedToday(absenceWindow, id) &&
+                    absenceWindow.onLeave?.has(id) !== true) ||
                   records[id] !== undefined,
               )
               .map((student) => ({ ...student, classroom: '' }))}
