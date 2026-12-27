@@ -8,6 +8,7 @@ import {
 } from '../../config/firebaseEmulator';
 import { AttendanceDaySave } from './EmulatorAttendanceReports';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
+import { clearTodayForTesting } from './testDayClear';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
 import { ClockOutAllAction } from './ClockOutAllAction';
@@ -215,6 +216,19 @@ function DayAttendance({
         next.delete(studentId);
         return next;
       });
+    }
+  }
+
+  // TEST ONLY, remove before launch (owner, 2026-12-27).
+  async function clearToday() {
+    if (resetting.current || saving.current.size > 0)
+      throw new Error('Attendance is busy.');
+    resetting.current = true;
+    try {
+      await clearTodayForTesting(school, day);
+      setConfirmedClockOuts(new Map());
+    } finally {
+      resetting.current = false;
     }
   }
 
@@ -566,6 +580,10 @@ function DayAttendance({
             onClockInAll={clockInAll}
             onArchiveAndResetToday={
               adminAttendanceResetEnabled ? resetToday : undefined
+            }
+            // TEST ONLY, remove before launch (owner, 2026-12-27).
+            onClearTodayForTesting={
+              adminAttendanceResetEnabled ? clearToday : undefined
             }
           />
           {/* The program calendar follows the attendance list. */}

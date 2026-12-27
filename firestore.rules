@@ -575,10 +575,24 @@ service cloud.firestore {
         && day < data.get('resetCompletedBefore', '');
     }
 
+    // TEST ONLY, remove before launch (owner, 2026-12-27): "Clear today for
+    // testing" deletes today's attendance and pickup records with no archive,
+    // so a day can be tried again from before opening. It works only while
+    // the school record has testTools == true, which the app never writes
+    // (the school rules below allow no such field): set it by hand in the
+    // console or the emulator. Never set it on a production school.
+    function testWipeDay(schoolId, day) {
+      return schoolAdmin(schoolId) && day is string && isSchoolToday(day)
+        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('testTools', false) == true;
+    }
+
     match /schools/{schoolId}/{parent}/{day}/{child}/{recordId} {
       allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
           'displayClockOutDays', 'pickupEstimateDays', 'managementActivityDays']
         && resetDay(schoolId, day);
+      allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
+          'displayClockOutDays', 'pickupEstimateDays']
+        && testWipeDay(schoolId, day);
       allow create: if recordId.matches('^[A-Za-z0-9_-]{1,120}$')
         && ((parent in ['attendanceDays', 'displayAttendanceDays', 'displayClockOutDays'] && child == 'records')
           || (parent == 'pickupEstimateDays' && child in ['records', 'owners'])
@@ -589,6 +603,9 @@ service cloud.firestore {
 
     match /schools/{schoolId}/{parent}/{recordId} {
       allow get, delete: if parent in ['attendanceDays', 'attendanceArchives'] && resetDay(schoolId, recordId);
+      // TEST ONLY (see testWipeDay).
+      allow get, delete: if parent in ['attendanceDays', 'attendanceArchives'] && testWipeDay(schoolId, recordId);
+      allow list, delete: if parent in ['pickupRequests', 'activePickups'] && testWipeDay(schoolId, resource.data.day);
       allow list, delete: if parent in ['studentLeaves', 'displayLeaves', 'leaveRequests']
         && resetDay(schoolId, resource.data.endDate);
       allow list, delete: if parent == 'programEnrollments' && resetDay(schoolId, resource.data.day);

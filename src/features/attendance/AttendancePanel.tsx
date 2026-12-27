@@ -2,7 +2,10 @@ import { attendanceStaffLabel } from './clockOutStaff';
 import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
-import { AttendanceResetAction } from './AttendanceResetAction';
+import {
+  AttendanceResetAction,
+  TestDayClearAction,
+} from './AttendanceResetAction';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ClockInAction } from './ClockInAction';
 import { ClockInAllAction } from './ClockInAllAction';
@@ -72,6 +75,7 @@ export function AttendancePanel({
   today,
   onResetToday,
   onArchiveAndResetToday,
+  onClearTodayForTesting,
   programs,
   leaves,
   onSaveLeaveReason,
@@ -105,6 +109,8 @@ export function AttendancePanel({
   today: string;
   onResetToday?: () => boolean;
   onArchiveAndResetToday?: () => Promise<void>;
+  /** TEST ONLY, remove before launch: clears today with no archive. */
+  onClearTodayForTesting?: () => Promise<unknown>;
 }) {
   const { t } = useLocale();
   const [filter, setFilter] = useState<'all' | RosterStatus>(initialFilter);
@@ -130,6 +136,9 @@ export function AttendancePanel({
       id="attendance"
       aria-label={t('Attendance', '出勤')}
     >
+      {onClearTodayForTesting && (
+        <TestDayClearAction onClear={onClearTodayForTesting} />
+      )}
       {onArchiveAndResetToday && (
         <AttendanceResetAction onReset={onArchiveAndResetToday} />
       )}

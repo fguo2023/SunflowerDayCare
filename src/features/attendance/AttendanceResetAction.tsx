@@ -62,3 +62,89 @@ export function AttendanceResetAction({
     </div>
   );
 }
+
+/**
+ * TEST ONLY, remove before launch (owner, 2026-12-27): clears today's
+ * attendance and pickups with no archive, back to before opening.
+ */
+export function TestDayClearAction({
+  onClear,
+}: {
+  onClear: () => Promise<unknown>;
+}) {
+  const { t } = useLocale();
+  const [outcome, setOutcome] = useState<
+    'clearing' | 'success' | 'off' | 'failure'
+  >();
+  const label = t('Test: reset student attendance', '测试重置学生出勤');
+
+  function clear() {
+    setOutcome('clearing');
+    void onClear().then(
+      () => setOutcome('success'),
+      (error: unknown) =>
+        setOutcome(
+          error instanceof Error && error.name === 'TestToolsOffError'
+            ? 'off'
+            : 'failure',
+        ),
+    );
+  }
+
+  return (
+    <div className="board-links test-only-action">
+      <AttendanceConfirmationAction
+        className="secondary-button"
+        label={label}
+        question={t(
+          'Test: reset today’s student attendance and pickups?',
+          '测试重置今天的学生出勤和接领状态？',
+        )}
+        instruction={t(
+          'Deletes today’s check-ins, clock-outs, saved or reset report, arrival notices and pickup estimates, with no archive and no undo. Every student goes back to awaiting check-in, as before opening. For testing only.',
+          '删除今天的签到、签退、已保存或重置的报表、到园通知和预计到园时间，不归档，不能撤销。所有学员回到开园前的待签到状态。仅用于测试。',
+        )}
+        confirmLabel={t('Reset for testing', '确认测试重置')}
+        onConfirm={clear}
+        disabled={outcome === 'clearing'}
+      >
+        {label}
+      </AttendanceConfirmationAction>
+      <p className="pickup-status test-only-note">
+        {t(
+          'For testing only. Remove before real use.',
+          '仅用于测试，正式使用时删除。',
+        )}
+      </p>
+      {outcome === 'clearing' && (
+        <p className="pickup-status" role="status">
+          {t('Resetting for testing…', '正在测试重置…')}
+        </p>
+      )}
+      {outcome === 'success' && (
+        <p className="pickup-status" role="status">
+          {t(
+            'Reset for testing. Every student is awaiting check-in.',
+            '测试重置完成，所有学员回到待签到。',
+          )}
+        </p>
+      )}
+      {outcome === 'off' && (
+        <p className="pickup-status" role="alert">
+          {t(
+            'Test tools are off for this school. Set testTools to true on the school record in the console first.',
+            '本园未开启测试工具。请先在控制台把园所记录的 testTools 设为 true。',
+          )}
+        </p>
+      )}
+      {outcome === 'failure' && (
+        <p className="pickup-status" role="alert">
+          {t(
+            'The test reset did not finish; part of today may already be cleared. Refresh and try again.',
+            '测试重置未完成，部分数据可能已删除。请刷新后重试。',
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

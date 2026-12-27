@@ -7819,3 +7819,9 @@ html {
   margin: 0;
   font-size: var(--text-small);
 }
+
+/* TEST ONLY, remove before launch: the note beside "Clear today (testing)". */
+.test-only-note {
+  color: #b3261e;
+  font-weight: var(--weight-bold);
+}
