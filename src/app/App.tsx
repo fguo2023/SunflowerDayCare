@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { useRoleManifest } from './roleManifest';
 import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router';
 import { AdminDirectory } from '../features/admin/AdminDirectory';
 import {
@@ -108,6 +109,7 @@ function DemoApp({
   onResetTest,
 }: AppProps & { onResetTest?: () => void }) {
   const { t } = useLocale();
+  useRoleManifest();
   const isDisplay = useMatch('/display') !== null;
   const isAdmin = useMatch('/admin') !== null;
   const isTeacher = useMatch('/teacher') !== null;

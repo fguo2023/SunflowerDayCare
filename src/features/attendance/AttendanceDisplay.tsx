@@ -357,6 +357,8 @@ export function AttendanceDisplay({
                 : 0;
               const lastClockOut = lastClockOutFor(id);
               const latestClockIn = latestClockInFor(id);
+              const showCheckInLabel =
+                key !== 'checkedIn' || lastClockOut !== undefined;
               return (
                 <li className="tv-student" data-status={key} key={id}>
                   <strong className="tv-student-name">{displayName}</strong>
@@ -370,7 +372,13 @@ export function AttendanceDisplay({
                       <div className="tv-attendance-times">
                         {latestClockIn !== undefined && (
                           <span>
-                            {t('Latest check-in', '最新签到')}{' '}
+                            <span
+                              className={
+                                showCheckInLabel ? undefined : 'visually-hidden'
+                              }
+                            >
+                              {t('Latest check-in', '最新签到')}
+                            </span>{' '}
                             <SchoolTime at={latestClockIn} shortZone />
                           </span>
                         )}

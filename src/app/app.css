@@ -3405,10 +3405,16 @@ button.teacher-student-action:hover {
 
 .tv-attendance {
   --tv-font-scale: 1;
+  --tv-label-scale: 1;
   --tv-unit: min(1vh, 0.7rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(0.25rem, 1vh, 0.85rem);
+}
+
+/* Longer English status phrases need more space at the same TV size. */
+.tv-attendance:lang(en) {
+  --tv-label-scale: 0.92;
 }
 
 .app-shell:has(.workspace-display .tv-attendance[data-theme='dark']) {
@@ -3490,7 +3496,10 @@ button.teacher-student-action:hover {
   grid-area: counts;
   flex-wrap: wrap;
   gap: 0.3rem 0.45rem;
-  font-size: calc(max(0.875rem, 2.1 * var(--tv-unit)) * var(--tv-font-scale));
+  font-size: calc(
+    max(0.875rem, 2.1 * var(--tv-unit) * var(--tv-label-scale)) *
+      var(--tv-font-scale)
+  );
 }
 
 .tv-attendance-counts li,
@@ -3511,9 +3520,11 @@ button.teacher-student-action:hover {
 }
 
 .tv-attendance-counts li {
+  max-width: 100%;
   border-radius: 2rem;
   padding: 0.18em 0.67em;
-  overflow-wrap: anywhere;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 /* Headcount: neutral colours, set apart by weight and a stronger outline. */
@@ -3708,12 +3719,16 @@ button.teacher-student-action:hover {
 }
 
 .tv-absent-heading {
-  flex: none;
+  flex: 0 0 auto;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding-block: clamp(0.2rem, 0.45vh, 0.35rem);
-  font-size: calc(max(0.875rem, 2.1 * var(--tv-unit)) * var(--tv-font-scale));
+  font-size: calc(
+    max(0.875rem, 2.1 * var(--tv-unit) * var(--tv-label-scale)) *
+      var(--tv-font-scale)
+  );
   font-weight: var(--weight-bold);
   line-height: 1.2;
 }
@@ -3761,7 +3776,7 @@ button.teacher-student-action:hover {
 
 .tv-student {
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.4fr) minmax(0, 1.45fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr) minmax(0, 1.45fr);
   align-items: center;
   column-gap: clamp(0.3rem, 1.3vw, 1.4rem);
   min-height: max(1.4rem, 6.15 * var(--tv-unit));
@@ -3791,7 +3806,10 @@ button.teacher-student-action:hover {
 
 .tv-student[data-status='awaitingClockOut'] .tv-student-status,
 .tv-student[data-status='awaitingClockOut'] .tv-pickup-arrival {
-  font-size: calc(max(0.95rem, 2.85 * var(--tv-unit)) * var(--tv-font-scale));
+  font-size: calc(
+    max(0.95rem, 2.85 * var(--tv-unit) * var(--tv-label-scale)) *
+      var(--tv-font-scale)
+  );
   font-weight: var(--weight-bold);
 }
 
@@ -3803,14 +3821,6 @@ button.teacher-student-action:hover {
 .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
   .tv-student-name {
   font-size: calc(max(0.95rem, 2.8 * var(--tv-unit)) * var(--tv-font-scale));
-}
-
-.tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail))
-  .tv-attendance-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 1rem;
 }
 
 .tv-roster-only .tv-student {
@@ -3828,16 +3838,37 @@ button.teacher-student-action:hover {
   font-size: calc(max(0.8rem, 2.65 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
-.tv-student-status,
+.tv-student-status {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.07em 0.5em;
+  border-radius: 0.38em;
+  background: rgb(255 255 255 / 55%);
+  font-size: calc(
+    max(0.875rem, 2.25 * var(--tv-unit) * var(--tv-label-scale)) *
+      var(--tv-font-scale)
+  );
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+.tv-attendance[data-theme='dark'] .tv-student-status {
+  background: rgb(0 0 0 / 20%);
+}
+
 .tv-pickup-detail {
   font-size: calc(max(0.8rem, 2.25 * var(--tv-unit)) * var(--tv-font-scale));
 }
 
 .tv-attendance-info {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   grid-column: 2;
   min-width: 0;
-  gap: 0.18rem;
+  gap: 0.22rem max(0.8rem, 1.2vw);
 }
 
 .tv-student:not(:has(.tv-pickup-detail)) .tv-attendance-info {
@@ -3849,10 +3880,28 @@ button.teacher-student-action:hover {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.15rem 0.75rem;
-  font-size: calc(max(0.75rem, 1.7 * var(--tv-unit)) * var(--tv-font-scale));
+  font-size: calc(
+    max(0.8rem, 1.8 * var(--tv-unit) * var(--tv-label-scale)) *
+      var(--tv-font-scale)
+  );
   font-weight: 400;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
+}
+
+.tv-student[data-status='checkedIn'] .tv-attendance-times {
+  font-size: calc(
+    max(0.875rem, 2 * var(--tv-unit) * var(--tv-label-scale)) *
+      var(--tv-font-scale)
+  );
+}
+
+.tv-attendance-times > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
+  overflow-wrap: normal;
 }
 
 .tv-attendance-times time {
@@ -4020,6 +4069,23 @@ button.teacher-student-action:hover {
       'counts tools';
   }
 
+  /* Give attendance labels the full row even in narrow TV viewports. */
+  .workspace-display .tv-attendance-heading {
+    grid-template-areas:
+      'title clock'
+      'tools tools'
+      'counts counts';
+  }
+
+  .workspace-display .tv-attendance-counts li {
+    flex: 1 0 auto;
+    text-align: center;
+  }
+
+  .tv-header-tools {
+    justify-content: center;
+  }
+
   .tv-attendance-heading > .device-clock {
     display: flex;
     align-items: baseline;
@@ -4042,18 +4108,8 @@ button.teacher-student-action:hover {
     padding: max(0.4rem, 0.9vh) max(0.55rem, 1vw);
   }
 
-  .tv-header-tools {
-    justify-content: center;
-  }
-
   .tv-attendance-counts {
     gap: 0.35em;
-  }
-
-  .workspace-display .tv-attendance-counts li {
-    flex: 1 1 auto;
-    text-align: center;
-    text-wrap: balance;
   }
 
   .workspace-display .tv-attendance-counts strong {
@@ -4087,9 +4143,12 @@ button.teacher-student-action:hover {
     gap: 0.22vh;
   }
 
+  .workspace-display .tv-attendance[data-tv-size='larger'] .tv-student {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 1.45fr);
+  }
+
   .tv-attendance[data-tv-size='larger']
     .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail)) {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2.6fr);
     padding-block: 0.1rem;
   }
 
@@ -4129,7 +4188,6 @@ button.teacher-student-action:hover {
     padding-block: 0.1rem;
   }
 
-  .tv-student-status,
   .tv-pickup-detail {
     font-size: calc(0.7rem * var(--tv-font-scale));
   }

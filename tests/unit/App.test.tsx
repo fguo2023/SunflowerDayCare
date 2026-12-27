@@ -1925,6 +1925,22 @@ test('pickup board hides signed-out students even if pickup feeds are stale', ()
   expect(markup).toContain('Waiting Child');
 });
 
+test('a single check-in on the TV keeps the time without repeating the status label', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <AttendanceDisplay
+        roster={[{ id: 'one', displayName: 'Sample One' }]}
+        records={clockInChild({}, 'one', 1000)}
+        arrivals={[]}
+        upcoming={[]}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('class="tv-student-status">Checked in</p>');
+  expect(markup).toContain('class="visually-hidden">Latest check-in</span>');
+  expect(markup).toContain('dateTime="1970-01-01T00:00:01.000Z"');
+});
+
 test('display shows only the latest check-in and last clock-out, including after check-in', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
@@ -1944,6 +1960,7 @@ test('display shows only the latest check-in and last clock-out, including after
   );
   expect(markup).toContain('Last clock-out');
   expect(markup).toContain('Latest check-in');
+  expect(markup).not.toContain('class="visually-hidden">Latest check-in');
   expect(markup).toContain('dateTime="1970-01-01T00:00:02.000Z"');
   expect(markup).toContain('dateTime="1970-01-01T00:00:03.000Z"');
   expect(markup).not.toContain('dateTime="1970-01-01T00:00:00.001Z"');
