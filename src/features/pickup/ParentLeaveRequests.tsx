@@ -404,7 +404,7 @@ export function ParentLeaveRequests({
               void send();
             }}
           >
-            <FamilyHelp label={t("How leave requests work","请假审批说明")}>
+            <FamilyHelp label={t('How leave requests work', '请假审批说明')}>
               {t(
                 'The school reviews each request. Once approved, your child shows as on leave instead of absent.',
                 '园所核对后会审批。同意后，孩子在这些日期显示为请假，不算缺席。',
@@ -432,7 +432,7 @@ export function ParentLeaveRequests({
             )}
             <div className="parent-leave-dates">
               <label className="family-field">
-                {t('From', '从')}
+                {t('From', '开始日期')}
                 <input
                   type="date"
                   value={startDate}
@@ -448,7 +448,7 @@ export function ParentLeaveRequests({
                 />
               </label>
               <label className="family-field">
-                {t('To', '至')}
+                {t('To', '结束日期')}
                 <input
                   type="date"
                   value={endDate}

@@ -415,8 +415,21 @@ test('both rosters offer notes only after check-in, including after clock-out', 
   }
 });
 
-test('the administrator has ready, clock-out with confirmation and a note in the same action group',()=>{
- const markup=renderToStaticMarkup(<LocaleProvider initialLocale="zh-CN"><AttendancePanel {...attendance} today={today} onToggleReady={async()=>{}} evaluationAction={child=><button type="button">{'note-'+child.id}</button>}/></LocaleProvider>);
- const group=markup.split('class="attendance-actions"')[1].split('</li>')[0];
- expect(group).toMatch(/pickup-ready[^]*?aria-haspopup="dialog"[^]*?note-here<\/button><\/div>/);
+test('the administrator has ready, clock-out with confirmation and a note in the same action group', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendancePanel
+        {...attendance}
+        today={today}
+        onToggleReady={async () => {}}
+        evaluationAction={(child) => (
+          <button type="button">{'note-' + child.id}</button>
+        )}
+      />
+    </LocaleProvider>,
+  );
+  const group = markup.split('class="attendance-actions"')[1].split('</li>')[0];
+  expect(group).toMatch(
+    /pickup-ready[^]*?aria-haspopup="dialog"[^]*?note-here<\/button><\/div>/,
+  );
 });

@@ -289,9 +289,18 @@ test('a child has at most two notes a day, listed oldest first', () => {
   );
   expect(full).toContain('留言 2/2 已满');
   expect(full).not.toContain('<button');
-  const adminFull = zh(<RosterEvaluation {...access} isAdmin student={student} notes={[first, second]} />);
+  const adminFull = zh(
+    <RosterEvaluation
+      {...access}
+      isAdmin
+      student={student}
+      notes={[first, second]}
+    />,
+  );
   expect(adminFull).toMatch(/<button[^>]*roster-note-button[^>]*disabled/);
-  expect(adminFull).toContain('写留言</span><span class="roster-note-count">留言已满</span></button>');
+  expect(adminFull).toContain(
+    '写留言</span><span class="roster-note-count">留言已满</span></button>',
+  );
   expect(adminFull).not.toContain('evaluation-count');
   const none = zh(
     <RosterEvaluation {...access} student={student} notes={[]} />,

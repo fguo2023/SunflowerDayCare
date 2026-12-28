@@ -8608,7 +8608,7 @@ html {
   content: ' · ';
 }
 
-/* Two actions in one row under the status, the ready note above them. */
+/* Default actions while the note subscription loads. Ready feedback goes above them. */
 .admin-shell .attendance-row > .attendance-actions,
 .admin-shell .attendance-row > .attendance-leave-locked {
   grid-column: 1 / -1;
@@ -8726,86 +8726,89 @@ html {
   }
 }
 
-
 /* Keep the three admin actions level. Extra status and the editor span the row. */
 .admin-shell .attendance-actions:has(> .roster-evaluation) {
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap:0 .4rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 0.4rem;
 }
 
 .admin-shell .attendance-actions > .roster-evaluation {
-  display:contents;
+  display: contents;
 }
 .admin-shell .attendance-actions:has(> .roster-evaluation) > button {
-  grid-column:2;
-  grid-row:2;
+  grid-column: 2;
+  grid-row: 2;
 }
 .admin-shell .attendance-actions > .roster-evaluation > .roster-note-button {
-  grid-column:3;
-  grid-row:2;
-  flex-direction:column;
-  gap:.15rem;
+  grid-column: 3;
+  grid-row: 2;
+  flex-direction: column;
+  gap: 0.15rem;
 }
-.admin-shell .attendance-actions .roster-note-button svg{
-  display:none;
+.admin-shell .attendance-actions .roster-note-button svg {
+  display: none;
 }
-.admin-shell .attendance-actions:has(> .roster-evaluation)
-  :is(.pickup-ready > button,.roster-note-button),
+.admin-shell
+  .attendance-actions:has(> .roster-evaluation)
+  :is(.pickup-ready > button, .roster-note-button),
 .admin-shell .attendance-actions:has(> .roster-evaluation) > button {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  box-sizing:border-box;
-  width:100%;
-  height:100%;
-  min-height:3.15rem;
-  min-width:0;
-  margin:0;
-  padding:.4rem .16rem;
-  font-size:var(--text-small);
-  font-weight:var(--weight-semibold);
-  line-height:1.22;
-  overflow-wrap:anywhere;
-  text-wrap:balance;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 3.15rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.4rem 0.16rem;
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .admin-shell .attendance-actions .roster-note-count {
-  background:transparent;
-  font-size:var(--text-caption);
-  padding:0;
-  font-weight:var(--weight-semibold);
+  background: transparent;
+  font-size: var(--text-caption);
+  padding: 0;
+  font-weight: var(--weight-semibold);
 }
 .admin-shell .roster-evaluation .roster-note-button:disabled {
-  background:var(--neutral-surface);
-  border-color:var(--border);
-  color:var(--muted);
-  opacity:1;
-  cursor:default;
+  background: var(--neutral-surface);
+  border-color: var(--border);
+  color: var(--muted);
+  opacity: 1;
+  cursor: default;
 }
 .admin-shell .attendance-actions .roster-evaluation .board-form {
-  grid-column:1/-1;
-  grid-row:4;
-  padding-top:.6rem;
+  grid-column: 1/-1;
+  grid-row: 4;
+  padding-top: 0.6rem;
 }
-.admin-shell .attendance-actions:has(> .roster-evaluation) .pickup-ready [role="alert"]{
-  grid-row:3;
-  margin-block-start:.3rem;
+.admin-shell
+  .attendance-actions:has(> .roster-evaluation)
+  .pickup-ready
+  [role='alert'] {
+  grid-row: 3;
+  margin-block-start: 0.3rem;
 }
 .admin-shell .attendance-actions:has(> .roster-evaluation) .pickup-ready-note {
-  margin-block-end:.3rem;
+  margin-block-end: 0.3rem;
 }
 
-@media (min-width:42rem) and (max-width:55.99rem){
-  .admin-shell .attendance-row:has(> .attendance-actions > .roster-evaluation){
-    grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+@media (min-width: 42rem) and (max-width: 55.99rem) {
+  .admin-shell .attendance-row:has(> .attendance-actions > .roster-evaluation) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
-  .admin-shell .attendance-row > .attendance-actions:has(> .roster-evaluation){
-    grid-column:1/-1;
-    grid-row:2;
+  .admin-shell .attendance-row > .attendance-actions:has(> .roster-evaluation) {
+    grid-column: 1/-1;
+    grid-row: 2;
   }
 }
-@media (min-width:56rem){
-  .admin-shell .attendance-row:has(> .attendance-actions > .roster-evaluation){
-    grid-template-columns:minmax(0,2fr) minmax(0,3fr) min(48%,29rem);
+@media (min-width: 56rem) {
+  .admin-shell .attendance-row:has(> .attendance-actions > .roster-evaluation) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) min(48%, 29rem);
   }
 }
 
@@ -9242,228 +9245,235 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   font-weight: normal;
 }
 
-
 /* Family updates: one row of shortcuts and one control for the whole card. */
 .parent-board {
-  container-type:inline-size;
+  container-type: inline-size;
 }
 .parent-board-strip {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  align-items:stretch;
-  background:var(--surface-soft);
-  border-radius:1rem;
-  padding:.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  background: var(--surface-soft);
+  border-radius: 1rem;
+  padding: 0.25rem;
 }
 .parent-board-strip > div {
-  min-width:0;
-  grid-column:1;
-  grid-row:1;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1;
 }
 .parent-board-fold {
-  grid-column:2;
-  grid-row:1;
-  display:flex;
-  gap:.5rem;
-  align-items:center;
-  justify-content:center;
-  min-width:2.75rem;
-  min-height:2.75rem;
-  padding:.2rem;
-  border:0;
-  color:var(--muted);
-  background:transparent;
-  border-radius:.75rem;
-  font:inherit;
-  cursor:pointer;
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.2rem;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 0.75rem;
+  font: inherit;
+  cursor: pointer;
 }
 .parent-board-fold svg {
-  width:1.1rem;
-  height:1.1rem;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:2.2;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-  flex:none;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
 }
 .parent-board-fold[aria-expanded='true'] svg {
-  transform:rotate(180deg);
+  transform: rotate(180deg);
 }
-.parent-board-strip[data-folded="true"] .parent-board-fold {
-  grid-column:1/-1;
-  padding-inline:.75rem;
-  color:var(--ink);
-  font-weight:var(--weight-semibold);
+.parent-board-strip[data-folded='true'] .parent-board-fold {
+  grid-column: 1/-1;
+  padding-inline: 0.75rem;
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
 }
 .parent-board-fold > span:first-child {
-  margin-inline-end:auto;
+  margin-inline-end: auto;
 }
 .parent-board-tabs {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  height:100%;
-  gap:.25rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 100%;
+  gap: 0.25rem;
 }
 .parent-board-tabs button {
-  position:relative;
-  display:flex;
-  flex-direction:column;
-  gap:.32rem;
-  align-items:center;
-  justify-content:center;
-  padding:.55rem .08rem;
-  min-width:0;
-  min-height:3.75rem;
-  border:1px solid transparent;
-  border-radius:.8rem;
-  background:transparent;
-  color:inherit;
-  font-weight:var(--weight-semibold);
-  font-size:var(--text-small);
-  line-height:1.25;
-  cursor:pointer;
-  overflow-wrap:anywhere;
-  text-wrap:balance;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 0.08rem;
+  min-width: 0;
+  min-height: 3.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: inherit;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-small);
+  line-height: 1.25;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .parent-board-tabs svg {
-  width:1.4rem;
-  height:1.4rem;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.75;
-  stroke-linejoin:round;
-  stroke-linecap:round;
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-.parent-board-tabs button[aria-expanded=true] {
-  background:var(--yellow);
-  border-color:var(--yellow-edge);
-  color:var(--on-yellow);
-  font-weight:var(--weight-bold);
+.parent-board-tabs button[aria-expanded='true'] {
+  background: var(--yellow);
+  border-color: var(--yellow-edge);
+  color: var(--on-yellow);
+  font-weight: var(--weight-bold);
 }
 .parent-board-strip button:focus-visible,
 .board-info-toggle:focus-visible {
-  outline:2px solid currentColor;
-  outline-offset:-3px;
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 .parent-board-tabs .board-unread {
-  position:absolute;
-  top:.1rem;
-  inset-inline-end:.1rem;
-  padding-inline:.23rem;
-  min-width:1.15rem;
-  font-size:.75rem;
+  position: absolute;
+  top: 0.1rem;
+  inset-inline-end: 0.1rem;
+  padding-inline: 0.23rem;
+  min-width: 1.15rem;
+  font-size: 0.75rem;
 }
-.parent-board-body:not([hidden]),.parent-leave-body .parent-leave-form {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  gap:.65rem .25rem;
-  align-items:end;
+.parent-board-body:not([hidden]),
+.parent-leave-body .parent-leave-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem 0.25rem;
+  align-items: end;
 }
-.parent-board-body:not([hidden]){
-  margin-block-start:.75rem;
+.parent-board-body:not([hidden]) {
+  margin-block-start: 0.75rem;
 }
-.parent-board-body > :not(.family-help),.parent-leave-form > :not(.family-help) {
-  grid-column:1/-1;
-  min-width:0;
+.parent-board-body > :not(.family-help),
+.parent-leave-form > :not(.family-help) {
+  grid-column: 1/-1;
+  min-width: 0;
 }
 .parent-board-body > .board-filters,
 .parent-board-body > .family-help + p,
-.parent-leave-form > .family-help + :is(label,.parent-leave-dates) {
-  grid-column:1;
-  grid-row:1;
+.parent-leave-form > .family-help + :is(label, .parent-leave-dates) {
+  grid-column: 1;
+  grid-row: 1;
 }
-.parent-board-body > p,.parent-leave-form > p {margin:0}
+.parent-board-body > p,
+.parent-leave-form > p {
+  margin: 0;
+}
 .parent-board-body .board-filters {
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
-  align-items:end;
-  gap:.45rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  align-items: end;
+  gap: 0.45rem;
 }
 .parent-board-body .board-filters select {
-  min-height:2.75rem;
+  min-height: 2.75rem;
 }
 .parent-board-body .board-empty {
-  padding:1rem .5rem;
-  text-align:center;
-  background:var(--surface-soft);
-  border-radius:.75rem;
-  margin:0;
+  padding: 1rem 0.5rem;
+  text-align: center;
+  background: var(--surface-soft);
+  border-radius: 0.75rem;
+  margin: 0;
 }
 .parent-board-body .board-item {
-  padding:.75rem;
-  border-color:var(--border);
-  border-inline-start:3px solid var(--leaf);
+  padding: 0.75rem;
+  border-color: var(--border);
+  border-inline-start: 3px solid var(--leaf);
 }
 .parent-board-body .board-item:has(.board-new) {
-  border-inline-start-color:var(--yellow-edge);
+  border-inline-start-color: var(--yellow-edge);
 }
 .parent-board-body .board-meta {
-  line-height:1.45;
+  line-height: 1.45;
 }
 .parent-board-body .board-preview {
-  margin-top:.18rem;
+  margin-top: 0.18rem;
 }
-.parent-leave-body h3{
-  padding-top:.7rem;
-  border-top:1px solid var(--border);
-  font-size:var(--text-card-title);
+.parent-leave-body h3 {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-card-title);
 }
 .parent-leave-body .parent-leave-form-actions > button {
-  flex:1 1 7rem;
+  flex: 1 1 7rem;
 }
 
 /* The icon sits beside the first field. Its explanation overlays the content. */
 .family-help {
-  position:relative;
-  grid-column:2;
-  grid-row:1;
-  justify-self:end;
-  align-self:end;
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: end;
 }
 .board-info-toggle {
-  display:grid;
-  place-items:center;
-  width:2.75rem;
-  height:2.75rem;
-  padding:0;
-  border:0;
-  border-radius:50%;
-  background:transparent;
-  color:var(--muted);
-  cursor:pointer;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
 }
 .board-info-toggle svg {
-  width:1rem;
-  height:1rem;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.8;
-  stroke-linecap:round;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
-.board-info-toggle[aria-expanded=true] {
-  color:var(--green);
-  background:var(--leaf-light);
+.board-info-toggle[aria-expanded='true'] {
+  color: var(--green);
+  background: var(--leaf-light);
 }
 .family-help-bubble {
-  position:absolute;
-  inset-inline-end:0;
-  bottom:calc(100% + .25rem);
-  z-index:3;
-  box-sizing:border-box;
-  width:min(17rem,100cqi);
-  margin:0;
-  padding:.7rem .85rem;
-  border-radius:.85rem;
-  background:var(--ink);
-  color:var(--surface);
-  box-shadow:0 .3rem 1rem var(--warm-shadow);
-  font-size:var(--text-small);
-  line-height:1.45;
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + 0.25rem);
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(17rem, 100cqi);
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.85rem;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: 0 0.3rem 1rem var(--warm-shadow);
+  font-size: var(--text-small);
+  line-height: 1.45;
 }
-@container (max-width: 21rem){
-  .parent-board-tabs button{font-size:min(var(--text-small),.82rem)}
-  .parent-board-body .board-filters{
-    grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr));
+@container (max-width: 21rem) {
+  .parent-board-tabs button {
+    hyphens: auto;
+    font-size: var(--text-small);
+  }
+  .parent-board-body .board-filters {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
   }
 }
 

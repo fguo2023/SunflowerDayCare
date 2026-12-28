@@ -89,7 +89,9 @@ test('the family headings start folded and keep the note filters and leave form 
   expect(markup).not.toContain('family-help-bubble');
   expect(markup).not.toContain('role="tab"');
   expect(markup).toMatch(/aria-expanded="true"[^>]*-sections/);
-  expect(markup.match(/aria-expanded="false"[^>]*aria-controls="[^"]*-panel-/g)).toHaveLength(3);
+  expect(
+    markup.match(/aria-expanded="false"[^>]*aria-controls="[^"]*-panel-/g),
+  ).toHaveLength(3);
   expect(markup).toMatch(/aria-expanded="false"[^>]*aria-label="园所公告"/);
   expect(markup).toContain('老师留言');
   expect(markup).toContain('申请请假');
