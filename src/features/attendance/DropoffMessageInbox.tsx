@@ -163,7 +163,10 @@ export function DropoffMessageInbox({
                     void sendReply(entry);
                   }}
                 >
+                  {/* size 1: Safari otherwise gives the field a width of
+                      about 20 characters that can push past a narrow card. */}
                   <input
+                    size={1}
                     value={draft}
                     maxLength={maximumReplyCharacters}
                     disabled={sending}

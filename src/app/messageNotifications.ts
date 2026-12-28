@@ -15,6 +15,11 @@ const storagePrefix = 'sunflower-connect-message-notifications';
 
 export type NotificationStatus = 'unsupported' | 'off' | 'on' | 'blocked';
 
+/** Notifications need https; the LAN test server is plain http. */
+export function insecureConnection() {
+  return typeof window !== 'undefined' && window.isSecureContext === false;
+}
+
 export function notificationsSupported() {
   return (
     typeof window !== 'undefined' &&
@@ -38,6 +43,20 @@ export function iosHomeScreenApp() {
     (navigator as Navigator & { standalone?: boolean }).standalone === true ||
     window.matchMedia?.('(display-mode: standalone)').matches === true;
   return ios && standalone;
+}
+
+/**
+ * Whether a system notification may show now. On an iPhone Home Screen app a
+ * notification banner while the app is open can leave the keyboard unable
+ * to type Chinese (reported 2026-12-28), so there it shows only while the
+ * app is in the background; the open page already shows the message.
+ */
+export function systemNotificationAllowed(
+  ios = iosHomeScreenApp(),
+  visible = typeof document !== 'undefined' &&
+    document.visibilityState === 'visible',
+) {
+  return !(ios && visible);
 }
 
 function storageKey(accountId: string) {
@@ -89,6 +108,8 @@ export function useNotificationChoice(accountId: string) {
     await navigator.serviceWorker.register(workerUrl);
     writeChoice(accountId, true);
     setStatus('on');
+    // Shows at once that notifications reach this device.
+    await showTestNotification().catch(() => undefined);
   }
   function turnOff() {
     writeChoice(accountId, false);
@@ -128,15 +149,44 @@ export function notificationText(kind: MessageKind, count: number) {
   }
 }
 
-async function show(kind: MessageKind, count: number, url: string) {
+async function notify(tag: string, body: string, url: string) {
   const registration = await navigator.serviceWorker.ready;
-  await registration.showNotification('Sunflower Connect', {
-    body: notificationText(kind, count),
-    tag: `sunflower-messages-${kind}`,
+  // renotify: a later notification with the same tag alerts again instead
+  // of quietly replacing the first one (Android, 2026-12-28).
+  const options: NotificationOptions & { renotify?: boolean } = {
+    body,
+    tag,
+    renotify: true,
     icon: '/icons/sunflower-192.png',
     badge: '/icons/sunflower-64.png',
     data: { url },
-  });
+  };
+  await registration.showNotification('Sunflower Connect', options);
+}
+
+async function show(kind: MessageKind, count: number, url: string) {
+  if (!systemNotificationAllowed()) return;
+  await notify(
+    `sunflower-messages-${kind}`,
+    notificationText(kind, count),
+    url,
+  );
+}
+
+export const testNotificationText = '通知已开启，有新消息时会这样提醒您。';
+
+/**
+ * A test notification, so the reader sees that notifications reach this
+ * device. Not on an iPhone Home Screen app while open (see above).
+ */
+export async function showTestNotification() {
+  if (!systemNotificationAllowed()) return false;
+  await notify(
+    'sunflower-messages-test',
+    testNotificationText,
+    window.location.pathname,
+  );
+  return true;
 }
 
 /** Read, deleted or cleared at clock-out: the shown notification goes too. */

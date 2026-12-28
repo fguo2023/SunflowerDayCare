@@ -8126,14 +8126,20 @@ html {
   background: var(--leaf-light);
 }
 
+/* The reply field on its own line and the two buttons under it at the
+   right, like the card's actions, wrapping when narrow; nothing in it can
+   widen the card (owner, 2026-12-28). */
 .dropoff-reply-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
 }
 
 .dropoff-reply-form input {
+  flex: 1 1 100%;
   min-width: 0;
   width: 100%;
   min-height: 2.5rem;
@@ -8146,18 +8152,13 @@ html {
 }
 
 .dropoff-reply-form p {
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
   margin: 0;
 }
 
-@media (max-width: 29.99rem) {
-  .dropoff-reply-form {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .dropoff-reply-form input {
-    grid-column: 1 / -1;
-  }
+.dropoff-reply-form button {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* In a narrow attendance card, keep the bubble compact but whole. */
@@ -8253,6 +8254,8 @@ html {
 
 .dropoff-inbox-list li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   align-content: start;
   gap: 0.35rem;
   padding: 0.55rem 0.65rem;
@@ -8418,6 +8421,21 @@ html {
   margin: 0;
 }
 
+/* Test notification (owner, 2026-12-28): shows the reader that notifications
+   reach this device. */
+.message-notify-test {
+  display: grid;
+  flex-basis: 100%;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.message-notify-test button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.85rem;
+  font-size: var(--text-small);
+}
+
 /* Administrators-only choice and tag (owner, 2026-12-28). */
 .admin-only-choice {
   grid-column: 1 / -1;
@@ -8534,4 +8552,174 @@ html {
 .parent-shell .parent-pickup-hero .board-links button {
   min-height: max(2.5rem, 3.2em);
   padding-block: 0.35em;
+}
+
+/* Admin attendance list, compact (owner, 2026-12-28): a single action on
+   the name's line, the status under them across the row, who checked in on
+   the same line as the time, and two actions side by side, so each student
+   takes less of the screen. */
+.admin-shell .attendance-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.6rem;
+}
+
+.admin-shell .attendance-row > .attendance-child {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.admin-shell .attendance-child h3 {
+  margin: 0;
+}
+
+.admin-shell .attendance-row > .attendance-status {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+}
+
+.admin-shell .attendance-status > p {
+  margin: 0;
+}
+
+/* One action: on the name's line. */
+.admin-shell .attendance-row > button {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+}
+
+/* A time and who checked in or out each stay whole. */
+.admin-shell .attendance-status time {
+  white-space: nowrap;
+}
+
+/* Who checked in or out: after the time, kept whole. */
+.admin-shell .attendance-staff {
+  display: inline;
+  white-space: nowrap;
+}
+
+.admin-shell .attendance-staff::before {
+  content: ' · ';
+}
+
+/* Two actions in one row under the status, the ready note above them. */
+.admin-shell .attendance-row > .attendance-actions,
+.admin-shell .attendance-row > .attendance-leave-locked {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+
+.admin-shell .attendance-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.5rem;
+}
+
+.admin-shell .attendance-actions .pickup-ready {
+  display: contents;
+}
+
+.admin-shell .attendance-actions .pickup-ready-note {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.admin-shell .attendance-actions .pickup-ready > button {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.admin-shell .attendance-actions > button {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.admin-shell .attendance-actions .pickup-ready [role='alert'] {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin: 0;
+}
+
+.admin-shell .attendance-actions button {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* Wide screens: name, status and actions in three columns; the action
+   column keeps one width so every row's times start at the same place. */
+@media (min-width: 42rem) {
+  .admin-shell .attendance-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 11rem;
+    align-items: center;
+    gap: 0.35rem 1rem;
+  }
+
+  .admin-shell .attendance-row > .attendance-child,
+  .admin-shell .attendance-row > .attendance-status,
+  .admin-shell .attendance-row > button,
+  .admin-shell .attendance-row > .attendance-actions,
+  .admin-shell .attendance-row > .attendance-leave-locked {
+    grid-row: 1;
+  }
+
+  .admin-shell .attendance-row > .attendance-status {
+    grid-column: 2;
+  }
+
+  /* No action (on leave): the leave details take the rest of the row. */
+
+  .admin-shell
+    .attendance-row:not(:has(> button, > .attendance-actions))
+    > .attendance-status {
+    grid-column: 2 / -1;
+  }
+
+  .admin-shell .attendance-row > button,
+  .admin-shell .attendance-row > .attendance-actions,
+  .admin-shell .attendance-row > .attendance-leave-locked {
+    grid-column: 3;
+  }
+
+  .admin-shell .attendance-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-shell .attendance-actions .pickup-ready > button,
+  .admin-shell .attendance-actions > button {
+    grid-column: 1;
+  }
+
+  .admin-shell .attendance-actions > button {
+    grid-row: 3;
+  }
+
+  .admin-shell .attendance-actions .pickup-ready [role='alert'] {
+    grid-row: 4;
+  }
+}
+
+/* Wider still: the two actions side by side. */
+@media (min-width: 56rem) {
+  .admin-shell .attendance-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 19rem;
+  }
+
+  .admin-shell .attendance-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-shell .attendance-actions > button {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .admin-shell .attendance-actions .pickup-ready [role='alert'] {
+    grid-row: 3;
+  }
 }

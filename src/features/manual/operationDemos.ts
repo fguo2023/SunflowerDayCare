@@ -209,9 +209,12 @@ const row = (
 ): DemoNode => ({ kind: 'row', title, badge, lines, button: action, status });
 
 const waiting = x('Awaiting clock-in', '等待签到');
+// One line, as the admin attendance list shows it (owner, 2026-12-28).
 const checkedIn = (time: string, by = x('Ms. Wang', '王老师')) => [
-  x(`Clocked in at ${time}`, `签到时间 ${time}`),
-  x(`checked in by ${by[0]}`, `签到人：${by[1]}`),
+  x(
+    `Clocked in at ${time} · checked in by ${by[0]}`,
+    `签到时间 ${time} · 签到人：${by[1]}`,
+  ),
 ];
 const clockOutButton = (id?: string) =>
   button(id, 'Confirm pickup and clock out', '确认接领并签退', 'secondary');
@@ -322,8 +325,10 @@ const adminAttendance: OperationDemoData[] = [
             ming,
             [
               ...checkedIn('8:05 AM'),
-              x('Clocked out at 4:30 PM', '签退时间 4:30 PM'),
-              x('by Ms. Wang', '签退人：王老师'),
+              x(
+                'Clocked out at 4:30 PM · by Ms. Wang',
+                '签退时间 4:30 PM · 签退人：王老师',
+              ),
             ],
             'out',
             button(undefined, 'Clock in again', '再次签到'),

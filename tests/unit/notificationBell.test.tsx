@@ -86,3 +86,51 @@ test('on an iPhone Home Screen app the panel says how to get the keyboard back',
     zh(<MessageNotificationToggle {...props} ios={false} />),
   ).not.toContain('键盘');
 });
+
+test('iPhone Home Screen apps show no system notification while open', async () => {
+  const { systemNotificationAllowed } =
+    await import('../../src/app/messageNotifications');
+  expect(systemNotificationAllowed(true, true)).toBe(false);
+  expect(systemNotificationAllowed(true, false)).toBe(true);
+  expect(systemNotificationAllowed(false, true)).toBe(true);
+  const ios = zh(
+    <MessageNotificationToggle
+      audience="parent"
+      status="on"
+      onTurnOn={turnOn}
+      onTurnOff={() => {}}
+      ios
+    />,
+  );
+  expect(ios).toContain('应用打开时不弹通知，新消息直接显示在页面上');
+  expect(ios).not.toContain('发送测试通知');
+});
+
+test('once on, other devices can send a test notification', () => {
+  const props = {
+    audience: 'staff' as const,
+    onTurnOn: turnOn,
+    onTurnOff: () => {},
+    ios: false,
+  };
+  expect(zh(<MessageNotificationToggle {...props} status="on" />)).toContain(
+    '发送测试通知',
+  );
+  expect(
+    zh(<MessageNotificationToggle {...props} status="off" />),
+  ).not.toContain('发送测试通知');
+});
+
+test('plain http (the LAN test version) says notifications need https', () => {
+  const lan = zh(
+    <MessageNotificationToggle
+      audience="parent"
+      status="unsupported"
+      onTurnOn={turnOn}
+      onTurnOff={() => {}}
+      insecure
+    />,
+  );
+  expect(lan).toContain('局域网测试版无法弹出通知');
+  expect(lan).not.toContain('iPhone 请先把应用添加到主屏幕');
+});

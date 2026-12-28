@@ -9,7 +9,9 @@ import {
 } from 'react';
 import { useLocale } from './locale';
 import {
+  insecureConnection,
   iosHomeScreenApp,
+  showTestNotification,
   useNotificationChoice,
   type NotificationStatus,
 } from './messageNotifications';
@@ -152,6 +154,8 @@ export function MessageNotificationToggle({
   onTurnOn,
   onTurnOff,
   ios = iosHomeScreenApp(),
+  insecure = insecureConnection(),
+  onTest = showTestNotification,
 }: {
   audience: NotificationAudience;
   status: NotificationStatus;
@@ -159,11 +163,16 @@ export function MessageNotificationToggle({
   onTurnOff: () => void;
   /** An iPhone Home Screen app, where iOS has a keyboard problem. */
   ios?: boolean;
+  /** Plain http (the LAN test server), where browsers allow no notifications. */
+  insecure?: boolean;
+  /** Sends a test notification; false when none may show now. */
+  onTest?: () => Promise<boolean>;
 }) {
   const { t } = useLocale();
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [test, setTest] = useState<'sent' | 'failed' | null>(null);
   const purpose =
     audience === 'staff'
       ? t(
@@ -183,10 +192,15 @@ export function MessageNotificationToggle({
       <div className="message-notify">
         <p className="message-notify-note">{purpose}</p>
         <p className="message-notify-note">
-          {t(
-            'This browser cannot show notifications. On iPhone, add the app to the Home Screen first.',
-            '此浏览器不支持通知。iPhone 请先把应用添加到主屏幕。',
-          )}
+          {insecure
+            ? t(
+                'Notifications need a secure (https) connection; the LAN test version cannot show them.',
+                '通知需要安全连接（https），局域网测试版无法弹出通知。',
+              )
+            : t(
+                'This browser cannot show notifications. On iPhone, add the app to the Home Screen first.',
+                '此浏览器不支持通知。iPhone 请先把应用添加到主屏幕。',
+              )}
         </p>
       </div>
     );
@@ -223,13 +237,48 @@ export function MessageNotificationToggle({
             : limits}
         </span>
       </label>
-      {ios && (
+      {ios ? (
         <p className="message-notify-note">
           {t(
-            'iPhone: if the keyboard types only English after the permission prompt, close the app from the app switcher and open it again. This is an iOS problem.',
-            'iPhone 提示：允许通知的对话框出现后，若键盘只能打英文，请从多任务界面关掉本应用再重新打开即可恢复（iOS 系统问题）。',
+            'iPhone: to keep the Chinese keyboard working, notifications show only while the app is in the background; while it is open, new messages show on the page. If the keyboard types only English, close the app from the app switcher and open it again (an iOS problem).',
+            'iPhone 提示：为避免中文键盘失灵，应用打开时不弹通知，新消息直接显示在页面上；切到后台时才弹通知。若键盘只能打英文，请从多任务界面关掉本应用再重新打开（iOS 系统问题）。',
           )}
         </p>
+      ) : (
+        status === 'on' && (
+          <div className="message-notify-test">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={async () => {
+                setTest(null);
+                try {
+                  setTest((await onTest()) ? 'sent' : null);
+                } catch {
+                  setTest('failed');
+                }
+              }}
+            >
+              {t('Send a test notification', '发送测试通知')}
+            </button>
+            {test && (
+              <p
+                className="message-notify-note"
+                role={test === 'failed' ? 'alert' : 'status'}
+              >
+                {test === 'sent'
+                  ? t(
+                      'Sent. If nothing appeared, allow notifications for this app (or Chrome) in the phone’s Settings, and check that Do Not Disturb is off.',
+                      '已发送。如果没有看到，请在手机「设置」里允许本应用（或 Chrome）的通知，并确认没有开勿扰模式。',
+                    )
+                  : t(
+                      'The test notification could not be sent. Turn notifications off and on again.',
+                      '测试通知未能发出，请关闭后重新开启通知。',
+                    )}
+              </p>
+            )}
+          </div>
+        )
       )}
       {failed && (
         <p role="alert">

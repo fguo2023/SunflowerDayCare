@@ -96,8 +96,8 @@ const adminSections: readonly Section[] = [
         '孩子到园时点击签到；只有在孩子交给授权接领人之后才点击签退。',
       ],
       [
-        'Who checked a child in and out: in Attendance, the staff name shows under the check-in time (“checked in by Ms. Wang”) and under the clock-out time (“by Ms. Wang”); the daily records in Reports show who clocked out. Check-ins and clock-outs made with the administrator account read “Administrator”. Names are saved at that moment, so a teacher reissued under the same name reads the same, and a later rename does not change past records. Records from before this feature show no name. Only administrators see it.',
-        '谁签到、谁签退：「出勤」中签到时间下显示「签到人：王老师」，签退时间下显示「签退人：王老师」；「出勤报表」的每日记录显示签退人。管理员账号操作的显示「管理员」。姓名在操作时记录，重新开通的同名教师显示相同姓名，之后改名也不会改变以前的记录。此功能启用前的记录不显示姓名。只有管理员端显示。',
+        'Who checked a child in and out: in Attendance, the staff name follows the check-in time (“checked in by Ms. Wang”) and the clock-out time (“by Ms. Wang”); the daily records in Reports show who clocked out. Check-ins and clock-outs made with the administrator account read “Administrator”. Names are saved at that moment, so a teacher reissued under the same name reads the same, and a later rename does not change past records. Records from before this feature show no name. Only administrators see it.',
+        '谁签到、谁签退：「出勤」中签到时间后面显示「签到人：王老师」，签退时间后面显示「签退人：王老师」；「出勤报表」的每日记录显示签退人。管理员账号操作的显示「管理员」。姓名在操作时记录，重新开通的同名教师显示相同姓名，之后改名也不会改变以前的记录。此功能启用前的记录不显示姓名。只有管理员端显示。',
       ],
       [
         'Clock out all remaining students: use it when every remaining family has picked up together. Check each child in person first; the dialog lists their names.',
@@ -528,8 +528,16 @@ const adminSections: readonly Section[] = [
         '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。未读留言也会计入浏览器标签标题和应用图标上的数字。',
       ],
       [
-        'On iPhone, if the keyboard types only English after the notification prompt, close the app from the app switcher (swipe it away) and open it again. Refreshing the page is not enough. This is an iOS problem.',
-        'iPhone 上开启通知后，如果键盘只能打英文：从多任务界面把本应用划掉，再重新打开即可恢复，只刷新页面不够。这是 iOS 系统的问题。',
+        'On iPhone, a notification banner while the app is open can stop the Chinese keyboard working, so there notifications show only while the app is in the background; while it is open, new messages show on the page. If the keyboard still types only English, close the app from the app switcher (swipe it away) and open it again; refreshing is not enough. This is an iOS problem.',
+        'iPhone：应用打开时弹出通知可能让中文键盘失灵，所以 iPhone 上应用打开时不弹通知，新消息直接显示在页面上，切到后台时才弹通知。若键盘仍只能打英文，请从多任务界面把本应用划掉再重新打开，只刷新页面不够。这是 iOS 系统的问题。',
+      ],
+      [
+        'iOS users, please note: with the bell on, swipe each notification away once you have read it. Otherwise the Chinese keyboard may stop working, among other problems.',
+        'iOS 用户注意：开启小铃铛后，收到通知看完请把通知划掉，否则可能导致中文键盘失灵等问题。',
+      ],
+      [
+        'Android and computers: turning the bell on sends a test notification at once, and the panel has Send a test notification. If none appears, allow notifications for this app (or Chrome) in the phone’s Settings and check Do Not Disturb. The LAN test version (http) cannot show notifications.',
+        'Android 和电脑：打开铃铛时会立即发一条测试通知，面板里也有「发送测试通知」。若没有弹出，请在手机「设置」里允许本应用（或 Chrome）的通知，并检查勿扰模式。局域网测试版（http）无法弹出通知。',
       ],
       [
         'A dark New version bar appears at the bottom of the page: finish and save what you are doing, then tap Refresh. Tap × to hide it for now. The page does not refresh by itself while a form or dialog is open.',
@@ -645,8 +653,16 @@ const teacherSections: readonly Section[] = [
         '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。',
       ],
       [
-        'On iPhone, if the keyboard types only English after the notification prompt, close the app from the app switcher (swipe it away) and open it again. Refreshing the page is not enough. This is an iOS problem.',
-        'iPhone 上开启通知后，如果键盘只能打英文：从多任务界面把本应用划掉，再重新打开即可恢复，只刷新页面不够。这是 iOS 系统的问题。',
+        'On iPhone, a notification banner while the app is open can stop the Chinese keyboard working, so there notifications show only while the app is in the background; while it is open, new messages show on the page. If the keyboard still types only English, close the app from the app switcher (swipe it away) and open it again; refreshing is not enough. This is an iOS problem.',
+        'iPhone：应用打开时弹出通知可能让中文键盘失灵，所以 iPhone 上应用打开时不弹通知，新消息直接显示在页面上，切到后台时才弹通知。若键盘仍只能打英文，请从多任务界面把本应用划掉再重新打开，只刷新页面不够。这是 iOS 系统的问题。',
+      ],
+      [
+        'iOS users, please note: with the bell on, swipe each notification away once you have read it. Otherwise the Chinese keyboard may stop working, among other problems.',
+        'iOS 用户注意：开启小铃铛后，收到通知看完请把通知划掉，否则可能导致中文键盘失灵等问题。',
+      ],
+      [
+        'Android and computers: turning the bell on sends a test notification at once, and the panel has Send a test notification. If none appears, allow notifications for this app (or Chrome) in the phone’s Settings and check Do Not Disturb. The LAN test version (http) cannot show notifications.',
+        'Android 和电脑：打开铃铛时会立即发一条测试通知，面板里也有「发送测试通知」。若没有弹出，请在手机「设置」里允许本应用（或 Chrome）的通知，并检查勿扰模式。局域网测试版（http）无法弹出通知。',
       ],
       [
         'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents see “(name) is ready for pickup (time)” in the app, and parents who turned on the bell get a notification. Tap Undo ready to take it back; clock-out clears it.',
@@ -873,8 +889,16 @@ const parentSections: readonly Section[] = [
         '想收到已就绪、园方回复和请假结果的通知，需要在本浏览器打开铃铛。iPhone 请先把应用添加到主屏幕。应用完全关闭后收不到通知。',
       ],
       [
-        'On iPhone, if the keyboard types only English after the notification prompt, close the app from the app switcher (swipe it away) and open it again. Refreshing the page is not enough. This is an iOS problem.',
-        'iPhone 上开启通知后，如果键盘只能打英文：从多任务界面把本应用划掉，再重新打开即可恢复，只刷新页面不够。这是 iOS 系统的问题。',
+        'On iPhone, a notification banner while the app is open can stop the Chinese keyboard working, so there notifications show only while the app is in the background; while it is open, new messages show on the page. If the keyboard still types only English, close the app from the app switcher (swipe it away) and open it again; refreshing is not enough. This is an iOS problem.',
+        'iPhone：应用打开时弹出通知可能让中文键盘失灵，所以 iPhone 上应用打开时不弹通知，新消息直接显示在页面上，切到后台时才弹通知。若键盘仍只能打英文，请从多任务界面把本应用划掉再重新打开，只刷新页面不够。这是 iOS 系统的问题。',
+      ],
+      [
+        'iOS users, please note: with the bell on, swipe each notification away once you have read it. Otherwise the Chinese keyboard may stop working, among other problems.',
+        'iOS 用户注意：开启小铃铛后，收到通知看完请把通知划掉，否则可能导致中文键盘失灵等问题。',
+      ],
+      [
+        'Android and computers: turning the bell on sends a test notification at once, and the panel has Send a test notification. If none appears, allow notifications for this app (or Chrome) in the phone’s Settings and check Do Not Disturb. The LAN test version (http) cannot show notifications.',
+        'Android 和电脑：打开铃铛时会立即发一条测试通知，面板里也有「发送测试通知」。若没有弹出，请在手机「设置」里允许本应用（或 Chrome）的通知，并检查勿扰模式。局域网测试版（http）无法弹出通知。',
       ],
     ],
   },

@@ -113,6 +113,10 @@ test('the pickup card offers the message once the child is in school, not before
 test('the parent guide highlights staff-only visibility for both messages', () => {
   const guide = zh(<RoleGuide role="parent" />);
   expect(guide).toContain('出勤留言和接领留言只有本园的老师和管理员可见');
+  // Owner, 2026-12-28: iOS users swipe read notifications away.
+  expect(guide).toContain(
+    'iOS 用户注意：开启小铃铛后，收到通知看完请把通知划掉',
+  );
   expect(guide).toContain('同一孩子的其他关联家长');
   expect(guide).toContain('园内显示屏不会显示或播报留言');
   expect(guide).toContain('Only teachers and administrators at this school');
