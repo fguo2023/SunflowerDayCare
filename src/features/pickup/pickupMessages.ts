@@ -84,7 +84,7 @@ export function watchPickupMessages(
   );
 }
 
-/** Parents can watch their own delivery receipt, never the message. */
+/** The sender watches their own receipt, with a copy of their message. */
 export function watchChildPickupMessage(
   school: DocumentReference,
   day: string,

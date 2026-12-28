@@ -3,6 +3,7 @@ import { Timestamp } from 'firebase/firestore';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 import { RoleGuide } from '../../src/features/admin/AdminManual';
+import { DropoffMessageInbox } from '../../src/features/attendance/DropoffMessageInbox';
 import { LocaleProvider } from '../../src/app/locale';
 import {
   PickupMessageField,
@@ -61,10 +62,19 @@ test('the parent sends one pickup message; once sent it folds with change and de
   const sent = zh(<PickupMessageField saved={saved} onSave={save} />);
   expect(sent).toContain('data-folded="true"');
   expect(sent).toContain('接领留言已发送');
-  expect(sent).not.toContain(saved.message);
+  // The sender reads back their own copy (owner, 2026-12-28).
+  expect(sent).toContain('您的留言：');
+  expect(sent).toContain(saved.message);
   expect(sent).toContain('修改留言');
   expect(sent).toContain('删除留言');
   expect(sent).not.toContain('<input');
+
+  // A receipt without a copy shows only that it was sent.
+  const bare = zh(
+    <PickupMessageField saved={{ submittedAt: at }} onSave={save} />,
+  );
+  expect(bare).toContain('接领留言已发送');
+  expect(bare).not.toContain('您的留言：');
 });
 
 function parent(pickup: Omit<ParentPickupChild, 'child' | 'pickupTime'>) {
@@ -120,4 +130,22 @@ test('the parent guide highlights staff-only visibility for both messages', () =
   expect(guide).toContain('同一孩子的其他关联家长');
   expect(guide).toContain('园内显示屏不会显示或播报留言');
   expect(guide).toContain('Only teachers and administrators at this school');
+});
+
+test('unread pickup messages have their own heading and a read button', () => {
+  const markup = zh(
+    <DropoffMessageInbox
+      names={new Map([['kid', 'Sample Kid']])}
+      unread={[
+        ['kid', { message: saved.message, relationship: saved.relationship }],
+      ]}
+      markSeen={() => {}}
+      kind="pickup"
+      compact
+    />,
+  );
+  expect(markup).toContain('待读接领留言');
+  expect(markup).toContain(saved.message);
+  expect(markup).toContain('>已读</button>');
+  expect(markup).not.toContain('全部已读');
 });

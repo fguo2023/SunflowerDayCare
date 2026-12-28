@@ -139,7 +139,22 @@ function DayAttendance({
     dropoffs,
     students,
   );
-  const unreadCount = inbox.unread.length;
+  // Pickup messages share the read button and the count (owner, 2026-12-28).
+  const pickupInbox = useDropoffMessages(
+    school.path,
+    actorUid,
+    day,
+    pickupMessages &&
+      new Map(
+        [...pickupMessages].map(([id, { message, relationship }]) => [
+          id,
+          { message, relationship },
+        ]),
+      ),
+    students,
+    'pickup',
+  );
+  const unreadCount = inbox.unread.length + pickupInbox.unread.length;
   useEffect(() => {
     onUnreadDropoffs?.(unreadCount);
   }, [onUnreadDropoffs, unreadCount]);
@@ -511,17 +526,25 @@ function DayAttendance({
   const dropoffInbox = (
     <DropoffMessageInbox {...inbox} compact={role === 'teacher'} />
   );
-  // Shown on both the pickup and the attendance pages, so staff see a
-  // parent's pickup message wherever they are (owner, 2026-12-28).
-  const pickupMessageList = pickupMessagesFailed ? (
+  const pickupMessagesAlert = pickupMessagesFailed && (
     <p role="alert">
       {t(
         'Could not load pickup messages. Refresh to retry.',
         '无法读取接领留言，请刷新重试。',
       )}
     </p>
-  ) : (
+  );
+  // The pickup page keeps the full list for the handoff; the attendance page
+  // shows unread ones with a Read button (owner, 2026-12-28).
+  const pickupMessageList = pickupMessagesAlert || (
     <PickupMessageList messages={pickupMessages} students={students} />
+  );
+  const pickupMessageInbox = pickupMessagesAlert || (
+    <DropoffMessageInbox
+      {...pickupInbox}
+      compact={role === 'teacher'}
+      kind="pickup"
+    />
   );
 
   return (
@@ -600,7 +623,7 @@ function DayAttendance({
           {teacherTab === 'attendance' && (
             <>
               {dropoffInbox}
-              {pickupMessageList}
+              {pickupMessageInbox}
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
@@ -664,7 +687,7 @@ function DayAttendance({
       ) : (
         <>
           {dropoffInbox}
-          {pickupMessageList}
+          {pickupMessageInbox}
           {clockOutAllAction}
           {dropoffNotices}
           <AttendancePanel

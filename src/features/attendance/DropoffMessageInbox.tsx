@@ -60,7 +60,8 @@ export function DropoffMessageInbox({
   unread,
   markSeen,
   compact = false,
-}: DropoffInbox & { compact?: boolean }) {
+  kind = 'dropoff',
+}: DropoffInbox & { compact?: boolean; kind?: 'dropoff' | 'pickup' }) {
   const { t, localize } = useLocale();
   if (unread.length === 0) return null;
   return (
@@ -68,10 +69,17 @@ export function DropoffMessageInbox({
       className={
         compact ? 'panel dropoff-inbox dropoff-compact' : 'panel dropoff-inbox'
       }
-      aria-label={t('Unread drop-off messages', '待读留言')}
+      aria-label={
+        kind === 'pickup'
+          ? t('Unread pickup messages', '待读接领留言')
+          : t('Unread drop-off messages', '待读留言')
+      }
     >
       <h2>
-        {t('Unread messages', '待读留言')} <strong>{unread.length}</strong>
+        {kind === 'pickup'
+          ? t('Unread pickup messages', '待读接领留言')
+          : t('Unread messages', '待读留言')}{' '}
+        <strong>{unread.length}</strong>
       </h2>
       <ul className="dropoff-inbox-list">
         {unread.map(([id, estimate]) => {

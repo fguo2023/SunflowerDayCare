@@ -128,6 +128,12 @@ export function DropoffTimePanel({
             )}
           </p>
         )}
+        {estimate?.receipt?.message && (
+          <p className="dropoff-message">
+            {t('Your message: ', '您的留言：')}
+            <bdi>{estimate.receipt.message}</bdi>
+          </p>
+        )}
         {!estimate && (
           <p className="pickup-status" role="status">
             {t('Sent.', '已发送。')}
@@ -150,7 +156,7 @@ export function DropoffTimePanel({
             type="button"
             disabled={busy}
             onClick={() => {
-              setDraft(undefined);
+              setDraft(estimate?.receipt?.message);
               setEditing(true);
               setState('idle');
             }}
@@ -257,8 +263,8 @@ export function DropoffTimePanel({
               )}
             </strong>
             {t(
-              ' Other guardians and the school display cannot see it. You will see only a confirmation. Up to 20 characters. You can replace or delete it.',
-              '其他家长和园内显示屏都看不到留言。发送后只显示发送状态。最多20个字，可更新或删除。',
+              ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it.',
+              '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。',
             )}
           </p>
           {!valid && (

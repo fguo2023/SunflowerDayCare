@@ -108,8 +108,8 @@ const adminSections: readonly Section[] = [
         '签到前，家长可发送预计到园时间、送园留言或两者。本园老师和管理员可在出勤页阅读留言。显示屏只显示预计到园时间。签到时自动清除这两项。',
       ],
       [
-        'Teachers and administrators see their own unread message count under Attendance. Open Attendance to read the messages and mark one or all as read. Administrators can also read them in Pickup. Read marks are local to this browser and account. Edited messages appear again. Check-in clears the message. Parents see a receipt only and can write a replacement or delete their message.',
-        '管理员和老师可在「出勤」按钮下看到各自的待读留言数。打开「出勤」，可逐条点「已读」或点「全部已读」。管理员也可在「接领」页处理。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒，孩子签到后留言自动消失。家长端只显示发送状态，可重新填写或删除本人留言。',
+        'Teachers and administrators see their own unread message count, for drop-off and pickup messages, under Attendance. Open Attendance to read the messages and mark one or all as read; read messages close. The Pickup page still lists all pickup messages for today. Administrators can also read them in Pickup. Read marks are local to this browser and account. Edited messages appear again. Check-in clears the message. The parent who sent a message can see it and change or delete it; other parents cannot.',
+        '管理员和老师可在「出勤」按钮下看到各自的待读留言数，送园留言和接领留言都计入。打开「出勤」，可逐条点「已读」或点「全部已读」，已读的留言会收起。「接领」页仍列出当天全部接领留言。管理员也可在「接领」页处理。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒，孩子签到后留言自动消失。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。',
       ],
       [
         'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',
@@ -683,8 +683,8 @@ const parentSections: readonly Section[] = [
         '孩子签到前使用「送园留言」，签到后使用「接领留言」。只发留言也可以，无需选时间。预计到园时间可在园内显示屏显示，请把需要保密的内容写在留言栏。',
       ],
       [
-        'Check your wording before sending. Once sent, even you see only a confirmation. To change a message, enter its replacement or delete it. A pickup message cannot authorize a handoff. Staff must still verify the pickup person in person.',
-        '请在发送前核对内容。发送后，您本人也只能看到发送状态。要修改，请重新输入新留言，或删除原留言。接领留言不能代替当面核验接领人身份。',
+        'Check your wording before sending. Once sent, you can see your own message and change or delete it. Other guardians of your child cannot see it. A pickup message cannot authorize a handoff. Staff must still verify the pickup person in person.',
+        '请在发送前核对内容。发送后，您本人可以看到自己的留言，并可修改或删除；孩子的其他关联家长看不到。接领留言不能代替当面核验接领人身份。',
       ],
     ],
   },

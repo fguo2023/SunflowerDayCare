@@ -46,15 +46,23 @@ export type DropoffInbox = {
   markSeen: (entries: Entry[]) => void;
 };
 
-/** The reminder and list share the same read marks for this account and day. */
+/**
+ * The reminder and list share the same read marks for this account and day.
+ * Pickup messages (owner, 2026-12-28) keep their own marks.
+ */
 export function useDropoffMessages(
   schoolPath: string,
   actorUid: string,
   day: string,
   dropoffs: ReadonlyMap<string, DropoffEstimate> | undefined,
   students: readonly { id: string; name: string }[],
+  kind: 'dropoff' | 'pickup' = 'dropoff',
 ): DropoffInbox {
-  const storageKey = JSON.stringify([storagePrefix, schoolPath, actorUid]);
+  const storageKey = JSON.stringify(
+    kind === 'dropoff'
+      ? [storagePrefix, schoolPath, actorUid]
+      : [storagePrefix, schoolPath, actorUid, kind],
+  );
   const [seen, setSeen] = useState(() => readSeen(storageKey, day));
   const names = new Map(students.map(({ id, name }) => [id, name]));
   const unread = [...(dropoffs ?? [])].filter(

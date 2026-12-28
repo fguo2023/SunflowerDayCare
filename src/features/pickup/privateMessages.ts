@@ -9,7 +9,8 @@ import {
 import { pickupRelationship } from './firebasePickupRequests';
 
 export type MessageDay = 'dropoffEstimateDays' | 'pickupMessageDays';
-export type MessageReceipt = { submittedAt: number };
+/** The sender's own copy of the text (owner, 2026-12-28); only they read it. */
+export type MessageReceipt = { submittedAt: number; message?: string };
 
 export function messageOwnerDocument(
   school: DocumentReference,
@@ -20,7 +21,8 @@ export function messageOwnerDocument(
   return doc(school, kind, day, 'owners', studentId);
 }
 
-/** The sender sees a confirmation timestamp, never the staff document. */
+/** The sender reads their own receipt with a copy of the text, never the
+ * staff document. Another guardian of the child cannot read it. */
 export function watchMessageReceipt(
   school: DocumentReference,
   kind: MessageDay,
@@ -35,11 +37,17 @@ export function watchMessageReceipt(
     (snapshot) => {
       if (snapshot.metadata.hasPendingWrites) return;
       const submittedAt = snapshot.get('submittedAt');
+      const message: unknown = snapshot.get('message');
       onReceipt(
         snapshot.metadata.fromCache
           ? undefined
           : submittedAt instanceof Timestamp
-            ? { submittedAt: submittedAt.toMillis() }
+            ? {
+                submittedAt: submittedAt.toMillis(),
+                ...(typeof message === 'string' && message !== ''
+                  ? { message }
+                  : {}),
+              }
             : null,
       );
     },
@@ -47,7 +55,7 @@ export function watchMessageReceipt(
   );
 }
 
-/** Compare the text-free receipt before replacing or withdrawing a message. */
+/** Compare the receipt's time before replacing or withdrawing a message. */
 export async function writePrivateMessage(
   school: DocumentReference,
   kind: MessageDay,
@@ -84,6 +92,6 @@ export async function writePrivateMessage(
       message,
       submittedAt,
     });
-    transaction.set(owner, { guardianUid, submittedAt });
+    transaction.set(owner, { guardianUid, submittedAt, message });
   });
 }

@@ -246,6 +246,18 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   expect(sent).toContain('送园留言已发送');
   expect(sent).not.toContain(dropoff.message);
   expect(sent).toContain('>修改</button>');
+  // The sender's receipt carries their own copy (owner, 2026-12-28).
+  const ownCopy = parent({
+    status: undefined,
+    inSchool: false,
+    awaitingCheckIn: true,
+    dropoff: {
+      expectedAt: at,
+      receipt: { submittedAt: at, message: dropoff.message },
+    },
+  });
+  expect(ownCopy).toContain('您的留言：');
+  expect(ownCopy).toContain(dropoff.message);
   expect(sent).toContain('撤回预计时间');
   expect(sent).not.toContain('更新留言');
   expect(sent).not.toContain('pickup-minute-options');

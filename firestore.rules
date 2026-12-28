@@ -1761,16 +1761,19 @@ service cloud.firestore {
               && !existsAfter(messageReceipt(parent, day, studentId))));
       }
 
-      // This receipt contains only the sender and write time, never text.
+      // The sender's receipt: sender, write time and a copy of the text,
+      // so the sender alone can read back what was sent (owner, 2026-12-28).
+      // Other guardians of the child cannot read it.
       match /{parent}/{day}/owners/{studentId} {
         allow get: if messageDay(parent) && isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && (resource == null || resource.data.guardianUid == request.auth.uid);
         allow create, update: if canSendMessage(parent, day, studentId)
           && (resource == null || resource.data.guardianUid == request.auth.uid)
-          && request.resource.data.keys().hasOnly(['guardianUid', 'submittedAt'])
+          && request.resource.data.keys().hasOnly(['guardianUid', 'submittedAt', 'message'])
           && request.resource.data.guardianUid == request.auth.uid
           && request.resource.data.submittedAt == request.time
-          && getAfter(privateMessage(parent, day, studentId)).data.submittedAt == request.time;
+          && getAfter(privateMessage(parent, day, studentId)).data.submittedAt == request.time
+          && request.resource.data.message == getAfter(privateMessage(parent, day, studentId)).data.message;
         allow delete: if messageDay(parent) && isSchoolToday(day)
           && (schoolStaff(schoolId)
             || (canPlanPickup(schoolId, studentId) && resource.data.guardianUid == request.auth.uid

@@ -71,6 +71,12 @@ export function PickupMessageField({
             '接领留言已发送，仅本园老师和管理员可见。',
           )}
         </p>
+        {saved.message && (
+          <p className="dropoff-message">
+            {t('Your message: ', '您的留言：')}
+            <bdi>{saved.message}</bdi>
+          </p>
+        )}
         <div className="board-links">
           <button
             ref={changeButton}
@@ -78,6 +84,7 @@ export function PickupMessageField({
             type="button"
             disabled={busy}
             onClick={() => {
+              setDraft(saved.message);
               setEditing(true);
               setState('idle');
             }}
@@ -149,8 +156,8 @@ export function PickupMessageField({
           )}
         </strong>
         {t(
-          ' Other guardians and the school display cannot see it. You will see only a confirmation. Up to 20 characters. You can replace or delete it. Staff still verify the pickup person in person.',
-          '其他家长和园内显示屏都看不到留言。发送后只显示发送状态。最多20个字，可更新或删除。接领时仍须当面核验身份。',
+          ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it. Staff still verify the pickup person in person.',
+          '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。接领时仍须当面核验身份。',
         )}
       </p>
       {!valid && (

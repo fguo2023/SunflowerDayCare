@@ -461,6 +461,14 @@ test('only staff can read private drop-off text, even with a shared student and 
     '迟到5分钟',
   );
   expect((await getDoc(time('DISPLAY'))).data()).toEqual(original);
+  // The sender, and only the sender, reads back the text (owner, 2026-12-28).
+  expect(
+    (
+      await getDoc(
+        messageOwnerDocument(parent, 'dropoffEstimateDays', today, 'kid-1'),
+      )
+    ).get('message'),
+  ).toBe('迟到5分钟');
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 20);
   expect((await getDoc(time('DISPLAY'))).data()).toMatchObject({ minutes: 20 });
   expect((await getDoc(message('TEACHER'))).get('message')).toBe('迟到5分钟');

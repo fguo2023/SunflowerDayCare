@@ -164,8 +164,14 @@ test('a parent sends one pickup message with no countdown, updates and deletes i
     today,
     'kid-1',
   );
+  // The sender reads back their own copy of the text (owner, 2026-12-28).
+  expect((await getDoc(owner)).data()).toMatchObject({
+    guardianUid: 'PARENT',
+    message: '奶奶来接',
+  });
   expect(Object.keys((await getDoc(owner)).data()!).sort()).toEqual([
     'guardianUid',
+    'message',
     'submittedAt',
   ]);
   for (const role of ['PARENT', 'LINKED', 'DISPLAY', 'OTHER_PARENT']) {
@@ -200,7 +206,8 @@ test('a parent sends one pickup message with no countdown, updates and deletes i
   await assertFails(
     getDocs(collection(parent, 'pickupMessageDays', today, 'owners')),
   );
-  await assertFails(updateDoc(owner, { message: '内容不应进入回执' }));
+  // The copy must match the staff text; it cannot be edited on its own.
+  await assertFails(updateDoc(owner, { message: '与正文不同' }));
   // Only one: a new message must start from the one there.
   await expect(
     savePickupMessage(parent, today, 'kid-1', 'PARENT', undefined, '另一条'),
