@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 /**
  * Message notifications (owner, 2026-12-28): staff hear of new messages,
- * parents of replies to their messages and decided leave requests (owner,
- * 2026-12-28). While the app is open
+ * parents of replies to their messages, decided leave requests and a child
+ * marked ready for pickup (owner, 2026-12-28). While the app is open
  * or recently in the background, a new unread message shows a system
  * notification through a worker that caches nothing. The text never names a
  * child or quotes a message, as it may show on a lock screen. Nothing is sent
@@ -88,7 +88,7 @@ export function newMessageKeys(
   return [...current].filter((key) => !previous.has(key));
 }
 
-export type MessageKind = 'attendance' | 'pickup' | 'reply' | 'leave';
+export type MessageKind = 'attendance' | 'pickup' | 'reply' | 'leave' | 'ready';
 
 export function notificationText(kind: MessageKind, count: number) {
   switch (kind) {
@@ -98,6 +98,10 @@ export function notificationText(kind: MessageKind, count: number) {
       return count === 1
         ? '园方回复了您的留言'
         : `园方回复了您的 ${count} 条留言`;
+    case 'ready':
+      return count === 1
+        ? '孩子已准备好，可以来接了'
+        : `${count} 个孩子已准备好，可以来接了`;
     case 'leave':
       return count === 1
         ? '您的请假申请有回复了'

@@ -2224,8 +2224,8 @@ const readyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
     },
     {
       caption: x(
-        'Linked parents now see that Ming is ready when they open the app. Tap Undo ready to take it back; clock-out clears it.',
-        '关联家长打开应用就能看到小明已准备好。点「取消就绪」可撤回，签退后自动清除。',
+        'Linked parents now see that Ming is ready in the app, and get a notification if they turned on the bell. Tap Undo ready to take it back; clock-out clears it.',
+        '关联家长在应用里就能看到小明已准备好，打开了铃铛通知的还会收到通知。点「取消就绪」可撤回，签退后自动清除。',
       ),
       screen: [
         ...top,
@@ -2437,8 +2437,8 @@ const notifyDemo = (
               '开启后，家长发来新的出勤留言或接领留言时，本机会弹出通知。',
             )
           : text(
-              'When the school replies to your message or decides a leave request, this device shows a notification.',
-              '开启后，园方回复您的留言或处理您的请假申请时，本机会弹出通知。',
+              'When your child is marked ready for pickup, the school replies to your message or decides a leave request, this device shows a notification.',
+              '开启后，孩子被标记为已就绪、园方回复您的留言或处理您的请假申请时，本机会弹出通知。',
             ),
         notifySwitch(false, 'switch'),
         ...top,
@@ -2607,8 +2607,8 @@ const parentAdditions: OperationDemoData[] = [
     steps: [
       {
         caption: x(
-          'Open the app. When staff mark your child ready, the page says so; there is no push notification.',
-          '打开应用。老师标记已就绪后，页面会显示提示；不会推送通知。',
+          'When staff mark your child ready, the page says so. With the bell turned on, a notification also appears while the app is open or in the background.',
+          '老师标记已就绪后，页面会显示提示；打开铃铛通知后还会弹出通知。',
         ),
         screen: [
           parentBar,

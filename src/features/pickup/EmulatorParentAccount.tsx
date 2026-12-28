@@ -406,8 +406,8 @@ function ParentChildren({
   const [pickupMessages, setPickupMessages] = useState<
     ReadonlyMap<string, MessageReceipt>
   >(new Map());
-  // Replies count as new only after every receipt was first heard.
-  const [repliesHeard, setRepliesHeard] = useState(false);
+  // Replies and ready marks count as new only after each was first heard.
+  const [updatesHeard, setUpdatesHeard] = useState(false);
   const [onLeave, setOnLeave] = useState<ReadonlyMap<string, boolean>>();
   const [reopenedRequests, setReopenedRequests] = useState<
     ReadonlyMap<string, string>
@@ -533,6 +533,12 @@ function ParentChildren({
         () => setFailed(true),
       ),
     );
+    const heard = new Set<string>();
+    setUpdatesHeard(studentIds.length === 0);
+    function hear(key: string) {
+      heard.add(key);
+      if (heard.size === studentIds.length * 3) setUpdatesHeard(true);
+    }
     const ready = new Map<string, number>();
     const stopReady = studentIds.map((id) =>
       watchChildPickupReady(
@@ -540,21 +546,17 @@ function ParentChildren({
         day,
         id,
         (at) => {
+          if (at !== undefined) hear(`ready/${id}`);
           if (typeof at === 'number') ready.set(id, at);
           else if (!ready.delete(id)) return;
           setReadyTimes(new Map(ready));
         },
         () => {
+          hear(`ready/${id}`);
           if (ready.delete(id)) setReadyTimes(new Map(ready));
         },
       ),
     );
-    const heard = new Set<string>();
-    setRepliesHeard(studentIds.length === 0);
-    function hear(key: string) {
-      heard.add(key);
-      if (heard.size === studentIds.length * 2) setRepliesHeard(true);
-    }
     const dropoffs = new Map<string, ParentDropoff>();
     const stopDropoffs = studentIds.map((id) =>
       watchChildDropoffEstimate(
@@ -616,13 +618,21 @@ function ParentChildren({
     };
   }, [studentIdsKey, day, uid]);
 
-  // The header bell (owner, 2026-12-28): a new reply from the school
-  // notifies, without names or text.
+  // The header bell (owner, 2026-12-28): a new reply from the school, or a
+  // child marked ready for pickup, notifies without names or text.
   const notifyOn = useNotificationBell(uid, 'parent');
   useMessageNotifications(
     notifyOn,
+    'ready',
+    updatesHeard
+      ? [...readyTimes].map(([id, at]) => `${id}\n${at}`)
+      : undefined,
+    '/parent',
+  );
+  useMessageNotifications(
+    notifyOn,
     'reply',
-    repliesHeard
+    updatesHeard
       ? [
           ...[...dropoffEstimates].flatMap(([id, { receipt }]) =>
             receipt?.reply ? [`dropoff\n${id}\n${receipt.submittedAt}`] : [],

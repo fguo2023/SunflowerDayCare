@@ -167,8 +167,8 @@ export function MessageNotificationToggle({
           '开启后，家长发来新的出勤留言或接领留言时，本机会弹出通知。',
         )
       : t(
-          'When the school replies to your message or decides a leave request, this device shows a notification.',
-          '开启后，园方回复您的留言或处理您的请假申请时，本机会弹出通知。',
+          'When your child is marked ready for pickup, the school replies to your message or decides a leave request, this device shows a notification.',
+          '开启后，孩子被标记为已就绪、园方回复您的留言或处理您的请假申请时，本机会弹出通知。',
         );
   const limits = t(
     'Notifications show no names or text, and work only while the app is open or in the background.',

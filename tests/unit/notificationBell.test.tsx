@@ -47,6 +47,7 @@ test('the bell panel says what staff and parents are notified of', () => {
     />,
   );
   expect(parent).toContain('园方回复您的留言或处理您的请假申请时');
+  expect(parent).toContain('孩子被标记为已就绪');
 
   const blocked = zh(
     <MessageNotificationToggle

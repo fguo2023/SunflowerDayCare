@@ -36,3 +36,8 @@ test('a staff reply is one line of at most twenty characters', () => {
   expect(validReply('   ')).toBe(false);
   expect(validReply('收到\n谢谢')).toBe(false);
 });
+
+test('a child marked ready notifies the parent without the name', () => {
+  expect(notificationText('ready', 1)).toBe('孩子已准备好，可以来接了');
+  expect(notificationText('ready', 2)).toBe('2 个孩子已准备好，可以来接了');
+});

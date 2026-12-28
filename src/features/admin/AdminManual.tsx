@@ -100,8 +100,8 @@ const adminSections: readonly Section[] = [
         '「签退剩余所有学员」：所有剩余家长同时来接时使用。请先逐一当面确认，确认框会列出这些孩子的姓名。',
       ],
       [
-        'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents then see “(name) is ready for pickup (time)” when they open the app; there is no push notification. Tap Undo ready to take it back. Clocking the child out clears it. It is a notice only: still verify the caregiver in person.',
-        '已就绪：已签到学员旁点「标记已就绪」，关联家长打开应用即可看到「（姓名）已准备好，可以来接了（时间）」，不会推送通知。点「取消就绪」可撤回；签退后自动清除。这只是提示，交接仍须当面核验接领人。',
+        'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents then see “(name) is ready for pickup (time)” in the app, and parents who turned on the bell get a notification. Tap Undo ready to take it back. Clocking the child out clears it. It is a notice only: still verify the caregiver in person.',
+        '已就绪：已签到学员旁点「标记已就绪」，关联家长打开应用即可看到「（姓名）已准备好，可以来接了（时间）」；打开了铃铛通知的家长还会收到通知。点「取消就绪」可撤回；签退后自动清除。这只是提示，交接仍须当面核验接领人。',
       ],
       [
         'Before check-in, families may send an arrival time, a private attendance message, or both. Only this school’s teachers and administrators can read the message in Attendance. The school display shows the estimated time only. Check-in clears both.',
@@ -637,8 +637,8 @@ const teacherSections: readonly Section[] = [
         '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。',
       ],
       [
-        'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents see “(name) is ready for pickup (time)” when they open the app. Tap Undo ready to take it back; clock-out clears it.',
-        '已就绪：已签到的学员旁点「标记已就绪」，关联家长打开应用就能看到「（姓名）已准备好，可以来接了（时间）」。点「取消就绪」可撤回，签退后自动清除。',
+        'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents see “(name) is ready for pickup (time)” in the app, and parents who turned on the bell get a notification. Tap Undo ready to take it back; clock-out clears it.',
+        '已就绪：已签到的学员旁点「标记已就绪」，关联家长打开应用就能看到「（姓名）已准备好，可以来接了（时间）」，打开了铃铛通知的家长还会收到通知。点「取消就绪」可撤回，签退后自动清除。',
       ],
     ],
   },
@@ -723,8 +723,8 @@ const parentSections: readonly Section[] = [
         '老师或管理员可回复一次，最多 20 字，显示在您的留言下方「园方回复」。修改或删除留言后，原回复会删除；签到或签退时留言和回复一并清除。',
       ],
       [
-        'Notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, then turn on Notifications and allow them when the browser asks. You are notified when the school replies to your message or decides a leave request, without names or text. It works only while the app is open or in the background. On iPhone, add the app to the Home Screen first.',
-        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。园方回复您的留言或处理您的请假申请时会弹出通知，不显示姓名和内容。只在应用打开或在后台时有效；iPhone 请先把应用添加到主屏幕。',
+        'Notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, then turn on Notifications and allow them when the browser asks. You are notified when your child is marked ready for pickup, the school replies to your message or decides a leave request, without names or text. It works only while the app is open or in the background. On iPhone, add the app to the Home Screen first.',
+        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。孩子被标记为已就绪、园方回复您的留言或处理您的请假申请时会弹出通知，不显示姓名和内容。只在应用打开或在后台时有效；iPhone 请先把应用添加到主屏幕。',
       ],
     ],
   },
@@ -796,8 +796,8 @@ const parentSections: readonly Section[] = [
         '早上孩子签到前：在「送园」区选择还有几分钟到园，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
       ],
       [
-        'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. Open the app to check; there is no push notification.',
-        '老师标记孩子已就绪后，页面会显示「（姓名）已准备好，可以来接了（时间）」。需要打开应用查看，不会推送通知。',
+        'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. With the bell turned on, you also get a notification while the app is open or in the background.',
+        '老师标记孩子已就绪后，页面会显示「（姓名）已准备好，可以来接了（时间）」。打开铃铛通知后，应用打开或在后台时还会弹出通知。',
       ],
       [
         'After check-in, you can leave one Pickup message of up to 20 characters, such as “Grandma will pick up”. It shows under Pickup message as Your message, and you can change or delete it. A reply from the school shows below it as School reply.',
