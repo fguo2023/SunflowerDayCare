@@ -74,10 +74,7 @@ export const manualAttendanceResetEnabled =
     firebaseEmulator.firestorePort !== 8080 &&
     firebaseEmulator.authPort !== 9099);
 
-// The administrator's "Reset today's attendance" (archive, then everyone back
-// to not checked in), for testing: also on the owner's LAN emulator set and
-// the cloud test project (owner, 2026-12-27). Never on the shared loopback
-// emulator. Before launch this goes off again.
+// Test-only student attendance clearing. Remove before launch.
 export const adminAttendanceResetEnabled = manualAttendanceResetEnabled;
 export const demoEmulatorPassword =
   import.meta.env.MODE === 'cloud' ? '' : 'sunflower-emulator-fixture';

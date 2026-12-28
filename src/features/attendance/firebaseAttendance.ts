@@ -18,6 +18,8 @@ import {
   pickupEstimateOwnerDocument,
 } from '../pickup/firebasePickupEstimates';
 import { pickupRequestDocument } from '../pickup/firebasePickupRequests';
+import { dropoffEstimateDocument } from '../pickup/dropoffEstimates';
+import { pickupReadyDocument } from './pickupReady';
 import type { DemoAttendance } from './demoAttendance';
 import { hoursOnDay, parseSchoolCalendar } from '../admin/schoolCalendar';
 
@@ -370,6 +372,8 @@ export async function saveAttendance(
       });
       transaction.delete(pickupEstimateDocument(school, day, studentId));
       transaction.delete(pickupEstimateOwnerDocument(school, day, studentId));
+      // Ready for pickup ends with the clock-out.
+      transaction.delete(pickupReadyDocument(school, day, studentId));
       if (pickupRequest) {
         // The locked request must still be active for Firestore to accept this update.
         transaction.update(pickupRequest, {
@@ -388,6 +392,8 @@ export async function saveAttendance(
         clockInByName: staffName,
       });
       transaction.set(displayRecord, { status: 'checkedIn' });
+      // The drop-off estimate ends with the check-in.
+      transaction.delete(dropoffEstimateDocument(school, day, studentId));
       transaction.set(
         displayClockOut,
         { clockInAt: serverTimestamp() },
@@ -571,6 +577,7 @@ async function archiveAndReset(
         transaction.delete(student.attendance);
         transaction.delete(student.display);
         transaction.delete(student.clockOut);
+        transaction.delete(pickupReadyDocument(school, day, student.studentId));
       }
     }
     for (const record of earlier) {

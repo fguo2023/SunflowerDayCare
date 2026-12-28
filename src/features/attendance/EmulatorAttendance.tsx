@@ -9,6 +9,15 @@ import {
 import { AttendanceDaySave } from './EmulatorAttendanceReports';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
 import { clearTodayForTesting } from './testDayClear';
+import {
+  clearPickupReady,
+  markPickupReady,
+  watchPickupReady,
+} from './pickupReady';
+import {
+  watchDropoffEstimates,
+  type DropoffEstimate,
+} from '../pickup/dropoffEstimates';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
 import { ClockOutAllAction } from './ClockOutAllAction';
@@ -97,6 +106,11 @@ function DayAttendance({
     useState<ReadonlyMap<string, { guardianName: string }>>();
   const [estimates, setEstimates] =
     useState<ReadonlyMap<string, DisplayPickupEstimate>>();
+  // Ready for pickup and parents' drop-off estimates (owner, 2026-12-27).
+  // Neither blocks the page if it cannot be read.
+  const [ready, setReady] = useState<ReadonlyMap<string, number>>();
+  const [dropoffs, setDropoffs] =
+    useState<ReadonlyMap<string, DropoffEstimate>>();
   const [denied, setDenied] = useState(false);
   const [programListOpen, setProgramListOpen] = useState<boolean>();
   const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
@@ -146,11 +160,19 @@ function DayAttendance({
       setEstimates,
       fail,
     );
+    const stopReady = watchPickupReady(school, day, setReady, () =>
+      setReady(undefined),
+    );
+    const stopDropoffs = watchDropoffEstimates(school, day, setDropoffs, () =>
+      setDropoffs(undefined),
+    );
     return () => {
       stopAttendance();
       stopPickups();
       stopGuardians();
       stopEstimates();
+      stopReady();
+      stopDropoffs();
     };
   }, [school, day]);
 
@@ -178,6 +200,11 @@ function DayAttendance({
       }
     })();
   }, [records, school, day]);
+
+  async function toggleReady(studentId: string, mark: boolean) {
+    if (mark) await markPickupReady(school, day, studentId, actorUid);
+    else await clearPickupReady(school, day, studentId);
+  }
 
   async function update(studentId: string, action: 'in' | 'out') {
     if (resetting.current || saving.current.has(studentId) || !records) return;
@@ -509,6 +536,9 @@ function DayAttendance({
                 }
                 absenceWindow={absenceWindow}
                 programs={programs}
+                ready={ready}
+                onToggleReady={toggleReady}
+                dropoffs={dropoffs}
               />
               {/* Teachers save today too (owner, 2026-12-25); only an
                   administrator can reset the save. */}
@@ -578,9 +608,9 @@ function DayAttendance({
             onClockIn={(id) => void update(id, 'in')}
             onClockOut={(id) => void update(id, 'out')}
             onClockInAll={clockInAll}
-            onArchiveAndResetToday={
-              adminAttendanceResetEnabled ? resetToday : undefined
-            }
+            ready={ready}
+            onToggleReady={toggleReady}
+            dropoffs={dropoffs}
             // TEST ONLY, remove before launch (owner, 2026-12-27).
             onClearTodayForTesting={
               adminAttendanceResetEnabled ? clearToday : undefined

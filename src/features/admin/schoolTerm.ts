@@ -384,6 +384,8 @@ const dayCollections = [
   ['displayClockOutDays', 'records'],
   ['pickupEstimateDays', 'records'],
   ['pickupEstimateDays', 'owners'],
+  ['pickupReadyDays', 'records'],
+  ['dropoffEstimateDays', 'records'],
   ['managementActivityDays', 'events'],
   ['attendanceArchives', 'records'],
   ['attendanceArchives', 'corrections'],

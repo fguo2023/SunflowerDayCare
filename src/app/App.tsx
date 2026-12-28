@@ -123,10 +123,7 @@ function DemoApp({
   const [appTheme, selectAppTheme] = useAppTheme(!isDisplay);
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
-  const { version: resetVersion, resetToday } = useDemoDayReset(
-    schoolDay,
-    !isTest,
-  );
+  const resetVersion = useDemoDayReset(schoolDay, !isTest);
   const [{ pickups, pickupPlans }, setPickupState] = useDemoPickups(
     schoolDay,
     () => ({
@@ -907,7 +904,6 @@ function DemoApp({
                           onClockIn={clockIn}
                           onClockOut={clockOut}
                           today={schoolDay}
-                          onResetToday={resetToday}
                         />
                       </div>
                       {adminTab === 'activity' && (

@@ -19,6 +19,8 @@ import { ClockInAllAction } from './ClockInAllAction';
 import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
 import { ProgramBadge } from './ProgramBadge';
+import { DropoffEstimateNote, PickupReadyAction } from './PickupReadyAction';
+import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 import type { EnrollmentMap } from './studentPrograms';
 
 export function TeacherAttendance({
@@ -31,7 +33,16 @@ export function TeacherAttendance({
   absenceWindow,
   programs,
   onClockInAll,
+  ready,
+  onToggleReady,
+  dropoffs,
 }: {
+  /** When each checked-in child was marked ready for pickup. */
+  ready?: ReadonlyMap<string, number>;
+  /** Marks or undoes ready; resolves once the server has it. */
+  onToggleReady?: (childId: string, ready: boolean) => Promise<void>;
+  /** Parents' drop-off estimates before check-in, by student. */
+  dropoffs?: ReadonlyMap<string, DropoffEstimate>;
   /** Checks in each student in the confirmed list individually. */
   onClockInAll?: (ids: string[]) => Promise<void>;
   /** Enrollments for the program badge; no badge while undefined. */
@@ -142,6 +153,12 @@ export function TeacherAttendance({
         >
           {visibleRows.map((row) => {
             const { group, child } = row;
+            const checkedIn =
+              group.key === 'awaitingClockOut' || group.key === 'checkedIn';
+            const dropoff =
+              records[child.id] === undefined
+                ? dropoffs?.get(child.id)
+                : undefined;
             return (
               <li
                 className="teacher-student"
@@ -190,6 +207,20 @@ export function TeacherAttendance({
                   <div className="teacher-student-action">
                     <strong>{child.name}</strong>
                     <span>{localize(group.label)}</span>
+                  </div>
+                )}
+                {dropoff && (
+                  <div className="teacher-student-extra">
+                    <DropoffEstimateNote estimate={dropoff} />
+                  </div>
+                )}
+                {checkedIn && onToggleReady && rosterIds.has(child.id) && (
+                  <div className="teacher-student-extra">
+                    <PickupReadyAction
+                      child={child}
+                      readyAt={ready?.get(child.id)}
+                      onToggle={onToggleReady}
+                    />
                   </div>
                 )}
                 {programs && (

@@ -100,6 +100,14 @@ const adminSections: readonly Section[] = [
         '「签退剩余所有学员」：所有剩余家长同时来接时使用。请先逐一当面确认，确认框会列出这些孩子的姓名。',
       ],
       [
+        'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents then see “(name) is ready for pickup (time)” when they open the app; there is no push notification. Tap Undo ready to take it back. Clocking the child out clears it. It is a notice only: still verify the caregiver in person.',
+        '已就绪：已签到学员旁点「标记已就绪」，关联家长打开应用即可看到「（姓名）已准备好，可以来接了（时间）」，不会推送通知。点「取消就绪」可撤回；签退后自动清除。这只是提示，交接仍须当面核验接领人。',
+      ],
+      [
+        'Drop-off estimates: before check-in, a parent can tell you how many minutes until they arrive. Attendance shows “Mother expects to arrive at 8:15” under the child; the display shows nothing and nothing is read aloud. Checking the child in clears it.',
+        '入园预计：签到前家长可告知还有几分钟到园，出勤列表在该学员下显示「妈妈预计 8:15 到园」。显示屏不显示，也不会语音播报。签到后自动清除。',
+      ],
+      [
         'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',
         '教师端可切换「接领」「出勤」「请假」。今日请假的学员只列在「请假」页。默认只显示姓名，点姓名可展开或收起日期、原因和登记时间，也可点「全部展开」或「全部收起」。请假审批及变更由管理员处理。「出勤」页可筛选在园、已签退或未到园的学员。',
       ],
@@ -398,8 +406,8 @@ const adminSections: readonly Section[] = [
         '第 2 步「存档并清除」：设置周期后「清除今天以前的历史数据」一直显示，删除今天以前的记录。点后先提示距周期结束日还有几天（周期尚未结束时还会提醒本周期今天以前的记录也会被删除），再问「是否已经导出数据并保存 PDF？」。点「生成存档文件」，应用找出将删除的全部记录，生成周期存档文件（JSON，每周期一个，含这些记录和 PDF 的汇总）。必须先点「下载周期存档文件」并妥善保存，「已保存，开始删除」才可点，随后开始删除。下载后未删除就离开，或删除因免费套餐每日上限中断时，会出现「继续清除」，并按剩余记录重新生成存档。',
       ],
       [
-        'Deleted by clearing: attendance and archives (with make-ups), leave and parents’ leave requests, daily lists, pickup estimates and the activity log before the cutoff. Kept: students, accounts, parent links, teachers, closure days and school settings; graduate records follow the 10-year rule. Deleted records can only come back from the term archive file, so keep it with the PDF.',
-        '清除删除截止日以前的：出勤及归档（含补记出勤）、请假、家长请假申请、当日名单、接领预估和操作记录。保留：学员、账号、家长关联、教师、闭园日和园所设置；毕业学员记录仍按 10 年规则保存。删除的记录只能用周期存档文件恢复，请与 PDF 一起妥善保存。',
+        'Deleted by clearing: attendance and archives (with make-ups), leave and parents’ leave requests, daily lists, pickup and drop-off estimates, ready-for-pickup notices and the activity log before the cutoff. Kept: students, accounts, parent links, teachers, closure days and school settings; graduate records follow the 10-year rule. Deleted records can only come back from the term archive file, so keep it with the PDF.',
+        '清除删除截止日以前的：出勤及归档（含补记出勤）、请假、家长请假申请、当日名单、接领及入园预估、已就绪提示和操作记录。保留：学员、账号、家长关联、教师、闭园日和园所设置；毕业学员记录仍按 10 年规则保存。删除的记录只能用周期存档文件恢复，请与 PDF 一起妥善保存。',
       ],
       [
         'Step 3, Earlier terms: tap Choose a term archive file, or drop the .json file onto it; the file name then shows with Change file. The file is read on this device only and never uploaded; a file that is not this app’s archive, or was changed, is refused. Recreate the PDF makes that term’s PDF again. Restore the records (after a clearing has finished) writes the archive’s records back to the cleared days once you confirm; records that are there are not overwritten. Only this school’s archives from about the last two years can be restored, and not while a clearing is unfinished. If it stops (for example at the daily limit), open the file again later; what was written is skipped. The next clearing deletes restored records again. Archives exported before restoring was added can only recreate the PDF.',

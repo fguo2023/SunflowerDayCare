@@ -19,6 +19,7 @@ import {
 import { ParentProfileForm, type ParentProfileDetails } from './ParentProfile';
 import { pickupMapUrl, type PickupLocation } from './pickupLocation';
 import { PickupTimePicker } from './PickupTimePicker';
+import { DropoffTimePanel } from './DropoffTimePanel';
 import { SchoolTime } from './SchoolTime';
 import {
   formatPickupCountdown,
@@ -275,6 +276,12 @@ export type ParentPickupChild = {
   inSchool?: boolean;
   /** On leave today: pickup pauses until staff end or cancel the leave. */
   onLeave?: boolean;
+  /** Not checked in yet today, so a drop-off estimate can be sent. */
+  awaitingCheckIn?: boolean;
+  /** When staff marked the child ready for pickup, if they did. */
+  readyAt?: number;
+  /** The drop-off estimate the server holds, if any. */
+  dropoffAt?: number;
 };
 
 function ParentPickupCard({
@@ -290,12 +297,19 @@ function ParentPickupCard({
   onLeave,
   maxMinutes,
   closingSoon,
+  awaitingCheckIn,
+  readyAt,
+  dropoffAt,
+  onSendDropoff,
+  onCancelDropoff,
 }: ParentPickupChild & {
   onArrive: () => void;
   onCancel: () => void;
   onSavePickupTime: (time: Date, minutes: number) => void;
   maxMinutes?: number;
   closingSoon: boolean;
+  onSendDropoff?: (minutes: number) => Promise<void>;
+  onCancelDropoff?: () => Promise<void>;
 }) {
   const { t, localize } = useLocale();
   const childHeadingId = useId();
@@ -304,6 +318,13 @@ function ParentPickupCard({
   const canUpdatePickup =
     status !== 'completed' && status !== 'collected' && !pausedForLeave;
   const busy = actionStatus === 'saving' || actionStatus === 'waiting';
+  // Before check-in the card offers the drop-off estimate instead of the
+  // pickup countdown (owner, 2026-12-27).
+  const offersDropoff =
+    Boolean(awaitingCheckIn) &&
+    !onLeave &&
+    onSendDropoff !== undefined &&
+    onCancelDropoff !== undefined;
 
   return (
     <section
@@ -358,6 +379,25 @@ function ParentPickupCard({
               )}
         </p>
       )}
+      {/* A notice only: staff still check the adult in person. */}
+      {readyAt !== undefined && inSchool && !pausedForLeave && (
+        <p className="pickup-ready-notice" role="status">
+          {t(
+            `${child.name} is ready for pickup (`,
+            `${child.name}已准备好，可以来接了（`,
+          )}
+          <SchoolTime at={readyAt} />
+          {t(')', '）')}
+        </p>
+      )}
+      {offersDropoff && (
+        <DropoffTimePanel
+          childName={child.name}
+          expectedAt={dropoffAt}
+          onSend={onSendDropoff!}
+          onCancel={onCancelDropoff!}
+        />
+      )}
       <div className="parent-actions">
         <p className="pickup-status" role="status">
           {otherGuardianPickup === 'arrived'
@@ -379,7 +419,7 @@ function ParentPickupCard({
           </p>
         )}
       </div>
-      {canUpdatePickup && (
+      {canUpdatePickup && !offersDropoff && (
         <PickupTimePicker
           value={status === 'arrived' ? null : pickupTime}
           arrived={status === 'arrived'}
@@ -410,7 +450,12 @@ export function ParentView({
   accountActions,
   signedInEmail,
   passwordChange,
+  onSendDropoff,
+  onCancelDropoff,
 }: {
+  /** Sends a drop-off estimate; resolves once the server has it. */
+  onSendDropoff?: (child: DemoChild, minutes: number) => Promise<void>;
+  onCancelDropoff?: (childId: string) => Promise<void>;
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
   pickupLocation: PickupLocation;
@@ -566,6 +611,12 @@ export function ParentView({
                 }
                 maxMinutes={maxPickupMinutes}
                 closingSoon={closingSoon}
+                onSendDropoff={
+                  onSendDropoff && ((minutes) => onSendDropoff(child, minutes))
+                }
+                onCancelDropoff={
+                  onCancelDropoff && (() => onCancelDropoff(child.id))
+                }
               />
             );
           })}

@@ -588,14 +588,16 @@ service cloud.firestore {
 
     match /schools/{schoolId}/{parent}/{day}/{child}/{recordId} {
       allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
-          'displayClockOutDays', 'pickupEstimateDays', 'managementActivityDays']
+          'displayClockOutDays', 'pickupEstimateDays', 'managementActivityDays', 'pickupReadyDays',
+          'dropoffEstimateDays']
         && resetDay(schoolId, day);
       allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
-          'displayClockOutDays', 'pickupEstimateDays']
+          'displayClockOutDays', 'pickupEstimateDays', 'pickupReadyDays', 'dropoffEstimateDays']
         && testWipeDay(schoolId, day);
       allow create: if recordId.matches('^[A-Za-z0-9_-]{1,120}$')
         && ((parent in ['attendanceDays', 'displayAttendanceDays', 'displayClockOutDays'] && child == 'records')
           || (parent == 'pickupEstimateDays' && child in ['records', 'owners'])
+          || (parent in ['pickupReadyDays', 'dropoffEstimateDays'] && child == 'records')
           || (parent == 'managementActivityDays' && child == 'events')
           || (parent == 'attendanceArchives' && child in ['records', 'corrections', 'scheduledRecords', 'makeups']))
         && restoreDay(schoolId, day);
@@ -1690,6 +1692,44 @@ service cloud.firestore {
         allow delete: if isSchoolToday(day) && schoolStaff(schoolId)
           && !existsAfter(/databases/$(database)/documents/schools/$(schoolId)/pickupEstimateDays/$(day)/records/$(studentId))
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == request.time;
+      }
+
+      // Ready for pickup (owner, 2026-12-27): a teacher or the administrator
+      // marks a checked-in child ready so a linked parent sees it on opening
+      // the app. It is a notice only, never proof for a handoff; staff still
+      // check the adult in person. Clock-out deletes it.
+      match /pickupReadyDays/{day}/records/{studentId} {
+        allow get: if isSchoolToday(day)
+          && (schoolStaff(schoolId) || canPlanPickup(schoolId, studentId));
+        allow list: if isSchoolToday(day) && schoolStaff(schoolId);
+        allow create: if isSchoolToday(day) && schoolStaff(schoolId)
+          && activeStudent(schoolId, studentId)
+          && exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
+          && get(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)).data.clockOutAt == null
+          && request.resource.data.keys().hasOnly(['readyAt', 'readyBy'])
+          && request.resource.data.readyBy == request.auth.uid
+          && request.resource.data.readyAt == request.time;
+        allow delete: if isSchoolToday(day) && schoolStaff(schoolId);
+      }
+
+      // Drop-off estimate (owner, 2026-12-27): before check-in a linked
+      // parent tells staff how many minutes until arrival. Only the
+      // attendance list shows it; check-in deletes it.
+      match /dropoffEstimateDays/{day}/records/{studentId} {
+        allow get: if isSchoolToday(day)
+          && (schoolStaff(schoolId) || canPlanPickup(schoolId, studentId));
+        allow list: if isSchoolToday(day) && schoolStaff(schoolId);
+        allow create, update: if isSchoolToday(day) && canPlanPickup(schoolId, studentId)
+          && !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
+          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'guardianUid', 'relationship', 'relationshipNote'])
+          && request.resource.data.guardianUid == request.auth.uid
+          && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
+          && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
+          && request.resource.data.minutes is int
+          && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240
+          && request.resource.data.submittedAt == request.time;
+        allow delete: if isSchoolToday(day)
+          && (schoolStaff(schoolId) || canPlanPickup(schoolId, studentId));
       }
 
       match /pickupRequests/{requestId} {

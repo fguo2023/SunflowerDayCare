@@ -2,17 +2,15 @@ import { attendanceStaffLabel } from './clockOutStaff';
 import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
-import {
-  AttendanceResetAction,
-  TestDayClearAction,
-} from './AttendanceResetAction';
-import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
+import { TestDayClearAction } from './AttendanceResetAction';
 import { ClockInAction } from './ClockInAction';
 import { ClockInAllAction } from './ClockInAllAction';
 import { ClockOutAction } from './ClockOutAction';
 import { canConfirmPickup, type DemoAttendance } from './demoAttendance';
 import { LeaveDetails } from './LeaveDetails';
 import { ProgramBadge } from './ProgramBadge';
+import { DropoffEstimateNote, PickupReadyAction } from './PickupReadyAction';
+import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 import type { StudentLeave } from './studentLeaves';
 import type { EnrollmentMap } from './studentPrograms';
 
@@ -33,48 +31,12 @@ const statusFilters = [
   ['onLeave', 'On leave', '请假'],
 ] as const;
 
-function ResetAttendanceAction({ onReset }: { onReset: () => boolean }) {
-  const { t } = useLocale();
-  const [outcome, setOutcome] = useState<'success' | 'failure'>();
-  const label = t('Reset today’s attendance', '重置今日出勤');
-
-  return (
-    <div className="board-links">
-      <AttendanceConfirmationAction
-        className="secondary-button"
-        label={label}
-        question={t('Reset today’s attendance?', '确定重置今日出勤吗？')}
-        instruction={t(
-          'This clears today’s attendance and pickups and marks every student as awaiting check-in. The roster and earlier dates will be preserved.',
-          '这会清除今天的签到、签退和接领状态，所有学生回到待签到。学生名册和以往日期的出勤会保留。',
-        )}
-        confirmLabel={t('Confirm reset', '确认重置')}
-        onConfirm={() => setOutcome(onReset() ? 'success' : 'failure')}
-      >
-        {label}
-      </AttendanceConfirmationAction>
-      {outcome && (
-        <p className="pickup-status" role="status">
-          {outcome === 'success'
-            ? t('Today’s attendance was reset.', '今日出勤已重置。')
-            : t(
-                'Could not save the reset. Try again.',
-                '无法保存本次重置，请重试。',
-              )}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function AttendancePanel({
   roster,
   records,
   onClockIn,
   onClockOut,
   today,
-  onResetToday,
-  onArchiveAndResetToday,
   onClearTodayForTesting,
   programs,
   leaves,
@@ -85,7 +47,16 @@ export function AttendancePanel({
   initialFilter = 'all',
   showClockOutStaff = false,
   adminUid,
+  ready,
+  onToggleReady,
+  dropoffs,
 }: {
+  /** When each checked-in child was marked ready for pickup. */
+  ready?: ReadonlyMap<string, number>;
+  /** Marks or undoes ready; resolves once the server has it. */
+  onToggleReady?: (childId: string, ready: boolean) => Promise<void>;
+  /** Parents' drop-off estimates before check-in, by student. */
+  dropoffs?: ReadonlyMap<string, DropoffEstimate>;
   /** The administrator's account, whose check-ins read "Administrator". */
   adminUid?: string;
   initialFilter?: 'all' | RosterStatus;
@@ -107,8 +78,6 @@ export function AttendancePanel({
   onClockIn: (childId: string) => void;
   onClockOut: (childId: string) => void;
   today: string;
-  onResetToday?: () => boolean;
-  onArchiveAndResetToday?: () => Promise<void>;
   /** TEST ONLY, remove before launch: clears today with no archive. */
   onClearTodayForTesting?: () => Promise<unknown>;
 }) {
@@ -138,12 +107,6 @@ export function AttendancePanel({
     >
       {onClearTodayForTesting && (
         <TestDayClearAction onClear={onClearTodayForTesting} />
-      )}
-      {onArchiveAndResetToday && (
-        <AttendanceResetAction onReset={onArchiveAndResetToday} />
-      )}
-      {!onArchiveAndResetToday && onResetToday && (
-        <ResetAttendanceAction key={today} onReset={onResetToday} />
       )}
       <div
         className="attendance-filters"
@@ -220,6 +183,9 @@ export function AttendancePanel({
                   // The leave details below already read "On leave".
                   <p>{t('Awaiting clock-in', '等待签到')}</p>
                 )}
+                {entry === undefined && !leave && dropoffs?.get(child.id) && (
+                  <DropoffEstimateNote estimate={dropoffs.get(child.id)!} />
+                )}
                 {/* Shown even after a check-in, so staff see the leave. */}
                 {leave && (
                   <LeaveDetails
@@ -287,11 +253,20 @@ export function AttendancePanel({
                   />
                 )
               ) : clockedIn ? (
-                <ClockOutAction
-                  child={child}
-                  onClockOut={onClockOut}
-                  className="secondary-button"
-                />
+                <div className="attendance-actions">
+                  {onToggleReady && (
+                    <PickupReadyAction
+                      child={child}
+                      readyAt={ready?.get(child.id)}
+                      onToggle={onToggleReady}
+                    />
+                  )}
+                  <ClockOutAction
+                    child={child}
+                    onClockOut={onClockOut}
+                    className="secondary-button"
+                  />
+                </div>
               ) : leave ? null : (
                 // On leave: no check-in. Cancel the leave first if the
                 // student comes after all.

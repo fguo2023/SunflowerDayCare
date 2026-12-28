@@ -7825,3 +7825,46 @@ html {
   color: #b3261e;
   font-weight: var(--weight-bold);
 }
+
+/* Ready for pickup and drop-off estimates (owner, 2026-12-27). */
+.attendance-actions {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: stretch;
+  min-width: 0;
+}
+
+.pickup-ready {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.pickup-ready-note,
+.dropoff-estimate {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.teacher-student-extra {
+  padding: 0 0.75rem 0.5rem;
+}
+
+.pickup-ready-notice {
+  padding: 0.6rem;
+  border: 1px solid #9fcfa8;
+  border-radius: 0.65rem;
+  background: #e6f4e8;
+  color: #1d4a26;
+  font-weight: var(--weight-bold);
+}
+
+.dropoff-time-panel {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dropoff-time-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}

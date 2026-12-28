@@ -1664,11 +1664,10 @@ test('parent pickup actions reopen only after the completed request is verified 
   ).toBe('arrived');
 });
 
-test('offers a reset confirmation only in the standalone admin attendance panel', () => {
+test('omits the daily attendance reset button from the admin roster', () => {
   const admin = renderRoute('/admin');
-  expect(admin).toContain(
-    'aria-haspopup="dialog" aria-label="Reset today’s attendance"',
-  );
+  expect(admin).toContain('aria-label="Attendance roster"');
+  expect(admin).not.toContain('Reset today’s attendance');
   expect(admin).not.toContain('Confirm reset');
   for (const route of ['/parent', '/teacher', '/display', '/test']) {
     expect(renderRoute(route)).not.toContain('Reset today’s attendance');

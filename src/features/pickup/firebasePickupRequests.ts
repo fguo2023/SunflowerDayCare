@@ -421,7 +421,7 @@ export async function cancelPickupArrival(
 }
 
 // Snapshot the relationship on the student-specific link at submission.
-function pickupRelationship(grantData: DocumentData) {
+export function pickupRelationship(grantData: DocumentData) {
   return {
     relationship:
       typeof grantData.relationship === 'string'

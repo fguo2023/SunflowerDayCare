@@ -1,0 +1,346 @@
+import { readFileSync } from 'node:fs';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  collection,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  writeBatch,
+} from 'firebase/firestore';
+import { afterAll, beforeEach, expect, test } from 'vitest';
+import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
+import {
+  clearPickupReady,
+  markPickupReady,
+  NotCheckedInError,
+  pickupReadyDocument,
+} from '../../src/features/attendance/pickupReady';
+import {
+  cancelDropoffEstimate,
+  dropoffEstimateDocument,
+  submitDropoffEstimate,
+} from '../../src/features/pickup/dropoffEstimates';
+import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
+
+const projectId = 'demo-sunflower-ready-dropoff';
+const today = schoolDayAt(Date.now());
+const [year, month, date] = today.split('-').map(Number);
+const yesterday = new Date(Date.UTC(year, month - 1, date - 1))
+  .toISOString()
+  .slice(0, 10);
+const [emulatorHost, emulatorPort] = (
+  process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
+).split(':');
+let environment: RulesTestEnvironment | undefined;
+let schoolId = '';
+let schoolCount = 0;
+
+function schoolFor(uid: string) {
+  const db = environment!
+    .authenticatedContext(uid, { email_verified: true })
+    .firestore();
+  return doc(db, 'schools', schoolId);
+}
+
+/** One school: an administrator, a teacher, a display, two parents (one
+ * linked to kid-1 as mother, one linked to kid-2), and two students. */
+async function seed() {
+  schoolId = `ready-school-${++schoolCount}`;
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const batch = writeBatch(context.firestore());
+    batch.set(school, { active: true });
+    for (const [uid, role] of [
+      ['ADMIN', 'ADMIN'],
+      ['TEACHER', 'TEACHER'],
+      ['DISPLAY', 'DISPLAY'],
+      ['PARENT', 'PARENT'],
+      ['OTHER_PARENT', 'PARENT'],
+    ])
+      batch.set(doc(school, 'members', uid), {
+        role,
+        active: true,
+        displayName: `Sample ${uid}`,
+      });
+    for (const id of ['kid-1', 'kid-2'])
+      batch.set(doc(school, 'students', id), { active: true, name: id });
+    batch.set(doc(school, 'guardians', 'kid-1', 'grants', 'PARENT'), {
+      authorized: true,
+      relationship: 'mother',
+      relationshipNote: '',
+    });
+    batch.set(doc(school, 'guardians', 'kid-2', 'grants', 'OTHER_PARENT'), {
+      authorized: true,
+      relationship: 'father',
+      relationshipNote: '',
+    });
+    await batch.commit();
+  });
+}
+
+async function serverDoc(path: string[]) {
+  let data: Record<string, unknown> | undefined;
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const [first, ...rest] = path;
+    data = (
+      await getDoc(
+        doc(doc(context.firestore(), 'schools', schoolId), first, ...rest),
+      )
+    ).data();
+  });
+  return data;
+}
+
+async function checkIn(studentId: string) {
+  const admin = schoolFor('ADMIN');
+  await saveAttendance(admin, today, studentId, 'in', undefined, 'ADMIN');
+  const record = await serverDoc([
+    'attendanceDays',
+    today,
+    'records',
+    studentId,
+  ]);
+  return {
+    clockInAt: (record!.clockInAt as Timestamp).toMillis(),
+  };
+}
+
+beforeEach(async () => {
+  environment ??= await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      host: emulatorHost,
+      port: Number(emulatorPort),
+      rules: readFileSync('firestore.rules', 'utf8'),
+    },
+  });
+  await seed();
+});
+
+afterAll(async () => {
+  await environment?.cleanup();
+});
+
+test('staff mark a checked-in child ready; a linked parent reads it; clock-out ends it', async () => {
+  const teacher = schoolFor('TEACHER');
+  const admin = schoolFor('ADMIN');
+  // Not checked in yet: refused by the app and by the rules.
+  await expect(
+    markPickupReady(teacher, today, 'kid-1', 'TEACHER'),
+  ).rejects.toBeInstanceOf(NotCheckedInError);
+  await assertFails(
+    setDoc(pickupReadyDocument(teacher, today, 'kid-1'), {
+      readyAt: serverTimestamp(),
+      readyBy: 'TEACHER',
+    }),
+  );
+  const expected = await checkIn('kid-1');
+  await markPickupReady(teacher, today, 'kid-1', 'TEACHER');
+  const ready = await serverDoc(['pickupReadyDays', today, 'records', 'kid-1']);
+  expect(ready?.readyBy).toBe('TEACHER');
+  expect(ready?.readyAt).toBeInstanceOf(Timestamp);
+
+  // The linked parent reads it; another parent and the display do not.
+  await assertSucceeds(
+    getDoc(pickupReadyDocument(schoolFor('PARENT'), today, 'kid-1')),
+  );
+  await assertFails(
+    getDoc(pickupReadyDocument(schoolFor('OTHER_PARENT'), today, 'kid-1')),
+  );
+  await assertFails(
+    getDoc(pickupReadyDocument(schoolFor('DISPLAY'), today, 'kid-1')),
+  );
+  await assertFails(
+    getDocs(
+      collection(schoolFor('PARENT'), 'pickupReadyDays', today, 'records'),
+    ),
+  );
+  await assertSucceeds(
+    getDocs(collection(admin, 'pickupReadyDays', today, 'records')),
+  );
+
+  // A parent can neither mark nor clear it.
+  await assertFails(
+    deleteDoc(pickupReadyDocument(schoolFor('PARENT'), today, 'kid-1')),
+  );
+
+  // Undo, then mark again by the administrator.
+  await clearPickupReady(teacher, today, 'kid-1');
+  expect(
+    await serverDoc(['pickupReadyDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+  await markPickupReady(admin, today, 'kid-1', 'ADMIN');
+
+  await saveAttendance(admin, today, 'kid-1', 'out', expected, 'ADMIN');
+  expect(
+    await serverDoc(['pickupReadyDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+  // After clock-out it cannot be marked again.
+  await assertFails(
+    setDoc(pickupReadyDocument(teacher, today, 'kid-1'), {
+      readyAt: serverTimestamp(),
+      readyBy: 'TEACHER',
+    }),
+  );
+});
+
+test('the rules refuse forged ready records', async () => {
+  await checkIn('kid-1');
+  const teacher = schoolFor('TEACHER');
+  const ready = pickupReadyDocument(teacher, today, 'kid-1');
+  // Someone else's uid, a client time, an extra field, another day, a parent.
+  await assertFails(
+    setDoc(ready, { readyAt: serverTimestamp(), readyBy: 'ADMIN' }),
+  );
+  await assertFails(
+    setDoc(ready, { readyAt: Timestamp.now(), readyBy: 'TEACHER' }),
+  );
+  await assertFails(
+    setDoc(ready, {
+      readyAt: serverTimestamp(),
+      readyBy: 'TEACHER',
+      note: 'x',
+    }),
+  );
+  await assertFails(
+    setDoc(pickupReadyDocument(teacher, yesterday, 'kid-1'), {
+      readyAt: serverTimestamp(),
+      readyBy: 'TEACHER',
+    }),
+  );
+  await assertFails(
+    setDoc(pickupReadyDocument(schoolFor('PARENT'), today, 'kid-1'), {
+      readyAt: serverTimestamp(),
+      readyBy: 'PARENT',
+    }),
+  );
+  await assertFails(
+    setDoc(pickupReadyDocument(schoolFor('DISPLAY'), today, 'kid-1'), {
+      readyAt: serverTimestamp(),
+      readyBy: 'DISPLAY',
+    }),
+  );
+  await assertSucceeds(
+    setDoc(ready, { readyAt: serverTimestamp(), readyBy: 'TEACHER' }),
+  );
+});
+
+test('a linked parent sends a drop-off estimate before check-in; check-in ends it', async () => {
+  const parent = schoolFor('PARENT');
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 15);
+  const saved = await serverDoc([
+    'dropoffEstimateDays',
+    today,
+    'records',
+    'kid-1',
+  ]);
+  expect(saved).toMatchObject({
+    minutes: 15,
+    guardianUid: 'PARENT',
+    relationship: 'mother',
+    relationshipNote: '',
+  });
+  // A new estimate replaces it.
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 5);
+  expect(
+    (await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']))
+      ?.minutes,
+  ).toBe(5);
+
+  // Staff read the list; the parent reads only their own child's record.
+  await assertSucceeds(
+    getDocs(
+      collection(schoolFor('TEACHER'), 'dropoffEstimateDays', today, 'records'),
+    ),
+  );
+  await assertFails(
+    getDocs(collection(parent, 'dropoffEstimateDays', today, 'records')),
+  );
+  await assertFails(
+    getDocs(
+      collection(schoolFor('DISPLAY'), 'dropoffEstimateDays', today, 'records'),
+    ),
+  );
+  await assertFails(
+    getDoc(dropoffEstimateDocument(schoolFor('OTHER_PARENT'), today, 'kid-1')),
+  );
+
+  // The parent can withdraw it.
+  await cancelDropoffEstimate(parent, today, 'kid-1');
+  expect(
+    await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 10);
+  const expected = await checkIn('kid-1');
+  expect(
+    await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+  // Once checked in (and after clock-out) no estimate is accepted.
+  await expect(
+    submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 10),
+  ).rejects.toThrow();
+  await saveAttendance(
+    schoolFor('ADMIN'),
+    today,
+    'kid-1',
+    'out',
+    expected,
+    'ADMIN',
+  );
+  await expect(
+    submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 10),
+  ).rejects.toThrow();
+});
+
+test('the rules refuse forged drop-off estimates', async () => {
+  const parent = schoolFor('PARENT');
+  const estimate = (extra: Record<string, unknown> = {}) => ({
+    minutes: 10,
+    submittedAt: serverTimestamp(),
+    guardianUid: 'PARENT',
+    relationship: 'mother',
+    relationshipNote: '',
+    ...extra,
+  });
+  const record = dropoffEstimateDocument(parent, today, 'kid-1');
+  await assertFails(setDoc(record, estimate({ guardianUid: 'OTHER_PARENT' })));
+  await assertFails(setDoc(record, estimate({ relationship: 'father' })));
+  await assertFails(setDoc(record, estimate({ minutes: 0 })));
+  await assertFails(setDoc(record, estimate({ minutes: 241 })));
+  await assertFails(setDoc(record, estimate({ minutes: 2.5 })));
+  await assertFails(setDoc(record, estimate({ submittedAt: Timestamp.now() })));
+  await assertFails(setDoc(record, estimate({ claimed: true })));
+  await assertFails(
+    setDoc(dropoffEstimateDocument(parent, yesterday, 'kid-1'), estimate()),
+  );
+  // A parent of another child, and staff, cannot send one.
+  await assertFails(
+    setDoc(
+      dropoffEstimateDocument(schoolFor('OTHER_PARENT'), today, 'kid-1'),
+      estimate({ guardianUid: 'OTHER_PARENT', relationship: 'father' }),
+    ),
+  );
+  await assertFails(
+    setDoc(
+      dropoffEstimateDocument(schoolFor('TEACHER'), today, 'kid-1'),
+      estimate({ guardianUid: 'TEACHER' }),
+    ),
+  );
+  await assertSucceeds(setDoc(record, estimate()));
+  // Another child's parent cannot delete it.
+  await assertFails(
+    deleteDoc(
+      dropoffEstimateDocument(schoolFor('OTHER_PARENT'), today, 'kid-1'),
+    ),
+  );
+});
