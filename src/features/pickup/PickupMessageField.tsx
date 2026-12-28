@@ -169,18 +169,24 @@ export function PickupMessageField({
           setState('idle');
         }}
       />
-      <p id={hintId} className="pickup-status">
-        <strong>
+      {/* Folded so the form stays short (owner, 2026-12-28). */}
+      <details className="message-hint">
+        <summary>
+          {t('Who can see this message?', '谁能看到这条留言？')}
+        </summary>
+        <p id={hintId}>
+          <strong>
+            {t(
+              'Only teachers and administrators at this school can read your pickup message.',
+              '接领留言仅本园老师和管理员可见。',
+            )}
+          </strong>
           {t(
-            'Only teachers and administrators at this school can read your pickup message.',
-            '接领留言仅本园老师和管理员可见。',
+            ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it. Staff still verify the pickup person in person.',
+            '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。接领时仍须当面核验身份。',
           )}
-        </strong>
-        {t(
-          ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it. Staff still verify the pickup person in person.',
-          '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。接领时仍须当面核验身份。',
-        )}
-      </p>
+        </p>
+      </details>
       {!valid && (
         <p role="alert">
           {t(

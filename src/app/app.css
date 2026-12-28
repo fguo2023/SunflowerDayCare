@@ -8422,15 +8422,16 @@ html {
 .admin-only-choice {
   grid-column: 1 / -1;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.5rem;
+  min-height: 2.75rem;
 }
 
 .admin-only-choice input {
   flex: none;
   width: 1.35rem;
   height: 1.35rem;
-  margin: 0.1rem 0 0;
+  margin: 0;
   accent-color: var(--green);
 }
 
@@ -8439,11 +8440,42 @@ html {
   line-height: 1.4;
 }
 
-/* The hint follows the label on the same line and wraps under it. */
-.admin-only-choice span {
-  margin-inline-start: 0.35rem;
+/* Who can see a message: one small line, opened on request
+   (owner, 2026-12-28). */
+.message-hint {
+  grid-column: 1 / -1;
   color: var(--muted);
   font-size: var(--text-small);
+}
+
+.message-hint summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.message-hint summary::-webkit-details-marker {
+  display: none;
+}
+
+.message-hint summary::before {
+  content: 'i';
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-style: italic;
+  font-weight: var(--weight-bold);
+}
+
+.message-hint p {
+  margin: 0.2rem 0 0;
 }
 
 .admin-only-tag {
@@ -8476,4 +8508,30 @@ html {
   min-height: 2.5rem;
   padding: 0.2rem 0.85rem;
   font-size: var(--text-small);
+}
+
+/* Parent page (owner, 2026-12-28): the header buttons and 个人资料 / 退出登录
+   grow and shrink with the chosen text size, box and text together, not
+   only the text inside a fixed box. Never below 2.5rem to stay tappable. */
+.parent-shell .header-tools .language-toggle {
+  min-height: max(2.5rem, 2.95em);
+}
+
+/* Wide screens only: on phones the two icons keep their width so the text
+   buttons keep the room for one line. */
+@media (min-width: 42rem) {
+  .parent-shell .header-tools .language-toggle.theme-toggle,
+  .parent-shell .header-tools .language-toggle.notify-bell-button {
+    width: max(2.5rem, 2.95em);
+  }
+}
+
+.parent-shell .header-tools :is(.theme-toggle, .notify-bell-button) svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+
+.parent-shell .parent-pickup-hero .board-links button {
+  min-height: max(2.5rem, 3.2em);
+  padding-block: 0.35em;
 }

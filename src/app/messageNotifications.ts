@@ -23,6 +23,23 @@ export function notificationsSupported() {
   );
 }
 
+/**
+ * An iPhone or iPad Home Screen app. After the notification permission
+ * dialog there, iOS may keep the keyboard on English until the app is
+ * closed and opened again (reported 2026-12-28); the page cannot reset the
+ * system keyboard, so the bell panel says how to recover.
+ */
+export function iosHomeScreenApp() {
+  if (typeof window === 'undefined') return false;
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia?.('(display-mode: standalone)').matches === true;
+  return ios && standalone;
+}
+
 function storageKey(accountId: string) {
   return JSON.stringify([storagePrefix, accountId]);
 }

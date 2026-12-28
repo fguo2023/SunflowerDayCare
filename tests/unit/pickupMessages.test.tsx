@@ -55,6 +55,9 @@ test('the parent sends one pickup message; once sent it folds with change and de
   expect(empty).toContain('发送留言');
   expect(empty).toContain('接领留言仅本园老师和管理员可见。');
   expect(empty).toContain('其他家长和园内显示屏都看不到留言');
+  // Folded under one short line.
+  expect(empty).toContain('<summary>谁能看到这条留言？</summary>');
+  expect(empty).not.toContain('<details class="message-hint" open');
 
   const sent = zh(<PickupMessageField saved={saved} onSave={save} />);
   expect(sent).toContain('data-folded="true"');
@@ -142,7 +145,8 @@ test('the parent can tick administrators only; the choice shows once sent', () =
   const form = zh(<PickupMessageField saved={undefined} onSave={save} />);
   expect(form).toContain('type="checkbox"');
   expect(form).toContain('仅管理员可见');
-  expect(form).toContain('勾选后老师看不到这条留言，只有管理员能看到。');
+  // The label alone, without a hint line (owner, 2026-12-28).
+  expect(form).not.toContain('勾选后老师看不到');
 
   const sent = zh(
     <PickupMessageField

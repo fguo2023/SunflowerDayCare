@@ -281,18 +281,23 @@ export function DropoffTimePanel({
               setState('idle');
             }}
           />
-          <p id={hintId} className="pickup-status">
-            <strong>
+          <details className="message-hint">
+            <summary>
+              {t('Who can see this message?', '谁能看到这条留言？')}
+            </summary>
+            <p id={hintId}>
+              <strong>
+                {t(
+                  'Only teachers and administrators at this school can read your attendance message.',
+                  '出勤留言仅本园老师和管理员可见。',
+                )}
+              </strong>
               {t(
-                'Only teachers and administrators at this school can read your attendance message.',
-                '出勤留言仅本园老师和管理员可见。',
+                ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it.',
+                '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。',
               )}
-            </strong>
-            {t(
-              ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it.',
-              '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。',
-            )}
-          </p>
+            </p>
+          </details>
           {!valid && (
             <p role="alert">
               {t(

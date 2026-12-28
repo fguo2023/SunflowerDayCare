@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useLocale } from './locale';
 import {
+  iosHomeScreenApp,
   useNotificationChoice,
   type NotificationStatus,
 } from './messageNotifications';
@@ -150,11 +151,14 @@ export function MessageNotificationToggle({
   status,
   onTurnOn,
   onTurnOff,
+  ios = iosHomeScreenApp(),
 }: {
   audience: NotificationAudience;
   status: NotificationStatus;
   onTurnOn: () => Promise<void>;
   onTurnOff: () => void;
+  /** An iPhone Home Screen app, where iOS has a keyboard problem. */
+  ios?: boolean;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -219,6 +223,14 @@ export function MessageNotificationToggle({
             : limits}
         </span>
       </label>
+      {ios && (
+        <p className="message-notify-note">
+          {t(
+            'iPhone: if the keyboard types only English after the permission prompt, close the app from the app switcher and open it again. This is an iOS problem.',
+            'iPhone 提示：允许通知的对话框出现后，若键盘只能打英文，请从多任务界面关掉本应用再重新打开即可恢复（iOS 系统问题）。',
+          )}
+        </p>
+      )}
       {failed && (
         <p role="alert">
           {t(

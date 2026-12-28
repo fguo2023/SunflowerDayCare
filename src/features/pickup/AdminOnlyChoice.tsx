@@ -25,14 +25,9 @@ export function AdminOnlyChoice({
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
+      {/* The label alone: the hint text was removed (owner, 2026-12-28). */}
       <label htmlFor={id}>
         <strong>{t('Administrators only', '仅管理员可见')}</strong>
-        <span>
-          {t(
-            'Tick to hide this message from teachers.',
-            '勾选后老师看不到这条留言，只有管理员能看到。',
-          )}
-        </span>
       </label>
     </div>
   );

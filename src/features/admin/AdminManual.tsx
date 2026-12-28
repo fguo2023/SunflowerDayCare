@@ -528,6 +528,10 @@ const adminSections: readonly Section[] = [
         '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。未读留言也会计入浏览器标签标题和应用图标上的数字。',
       ],
       [
+        'On iPhone, if the keyboard types only English after the notification prompt, close the app from the app switcher (swipe it away) and open it again. Refreshing the page is not enough. This is an iOS problem.',
+        'iPhone 上开启通知后，如果键盘只能打英文：从多任务界面把本应用划掉，再重新打开即可恢复，只刷新页面不够。这是 iOS 系统的问题。',
+      ],
+      [
         'A dark New version bar appears at the bottom of the page: finish and save what you are doing, then tap Refresh. Tap × to hide it for now. The page does not refresh by itself while a form or dialog is open.',
         '页面底部出现深色的「有新版本」提示：请先完成并保存当前操作，再点「刷新」。点「×」可暂时隐藏。正在填写表单或打开对话框时，页面不会自动刷新。',
       ],
@@ -639,6 +643,10 @@ const teacherSections: readonly Section[] = [
       [
         'Message notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, turn on the Notifications switch and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device.',
         '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。',
+      ],
+      [
+        'On iPhone, if the keyboard types only English after the notification prompt, close the app from the app switcher (swipe it away) and open it again. Refreshing the page is not enough. This is an iOS problem.',
+        'iPhone 上开启通知后，如果键盘只能打英文：从多任务界面把本应用划掉，再重新打开即可恢复，只刷新页面不够。这是 iOS 系统的问题。',
       ],
       [
         'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents see “(name) is ready for pickup (time)” in the app, and parents who turned on the bell get a notification. Tap Undo ready to take it back; clock-out clears it.',
@@ -863,6 +871,10 @@ const parentSections: readonly Section[] = [
       [
         'Notifications (ready for pickup, replies, leave answers) need the bell turned on in this browser. On iPhone, add the app to the Home Screen first. Nothing arrives after the app is fully closed.',
         '想收到已就绪、园方回复和请假结果的通知，需要在本浏览器打开铃铛。iPhone 请先把应用添加到主屏幕。应用完全关闭后收不到通知。',
+      ],
+      [
+        'On iPhone, if the keyboard types only English after the notification prompt, close the app from the app switcher (swipe it away) and open it again. Refreshing the page is not enough. This is an iOS problem.',
+        'iPhone 上开启通知后，如果键盘只能打英文：从多任务界面把本应用划掉，再重新打开即可恢复，只刷新页面不够。这是 iOS 系统的问题。',
       ],
     ],
   },

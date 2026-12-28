@@ -2707,10 +2707,7 @@ const adminOnlyBox = (checked: boolean, id?: string): DemoNode => ({
   kind: 'checks',
   items: [
     {
-      text: x(
-        'Administrators only. Tick to hide this message from teachers.',
-        '仅管理员可见 · 勾选后老师看不到这条留言，只有管理员能看到。',
-      ),
+      text: x('Administrators only', '仅管理员可见'),
       checked,
       id,
     },

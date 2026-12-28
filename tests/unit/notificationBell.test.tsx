@@ -71,3 +71,18 @@ test('the bell panel says what staff and parents are notified of', () => {
   expect(unsupported).not.toContain('role="switch"');
   expect(unsupported).toContain('iPhone 请先把应用添加到主屏幕');
 });
+
+test('on an iPhone Home Screen app the panel says how to get the keyboard back', () => {
+  const props = {
+    audience: 'parent' as const,
+    status: 'off' as const,
+    onTurnOn: turnOn,
+    onTurnOff: () => {},
+  };
+  expect(zh(<MessageNotificationToggle {...props} ios />)).toContain(
+    '若键盘只能打英文，请从多任务界面关掉本应用再重新打开',
+  );
+  expect(
+    zh(<MessageNotificationToggle {...props} ios={false} />),
+  ).not.toContain('键盘');
+});
