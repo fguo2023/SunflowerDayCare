@@ -694,14 +694,13 @@ function DayAttendance({
       }
     />
   );
-  // Teacher notes (owner, 2026-12-28): for every active student on the
-  // list, checked in or not, as the rules allow.
+  // Teacher notes (owner, 2026-12-28): only for a child who came today,
+  // checked in or since clocked out, as the rules require.
+  const cameToday = (id: string) =>
+    studentsById.get(id)?.active === true &&
+    records?.[id]?.clockInAt !== undefined;
   function evaluationAction(student: { id: string; name: string }) {
-    if (
-      evaluationsFailed ||
-      !evaluations ||
-      !studentsById.get(student.id)?.active
-    )
+    if (evaluationsFailed || !evaluations || !cameToday(student.id))
       return null;
     return (
       <RosterEvaluation
@@ -724,7 +723,7 @@ function DayAttendance({
       isAdmin={role === 'admin'}
       students={students}
       writable={
-        new Set(students.flatMap(({ id, active }) => (active ? [id] : [])))
+        new Set(students.flatMap(({ id }) => (cameToday(id) ? [id] : [])))
       }
       evaluations={evaluations}
       failed={evaluationsFailed}

@@ -1,4 +1,5 @@
 import type { DocumentReference } from 'firebase/firestore';
+import { FamilyHelp } from './FamilyHelp';
 import { useEffect, useRef, useState } from 'react';
 import { useMessageNotifications } from '../../app/messageNotifications';
 import { useLocale } from '../../app/locale';
@@ -403,12 +404,12 @@ export function ParentLeaveRequests({
               void send();
             }}
           >
-            <p className="pickup-status">
+            <FamilyHelp label={t("How leave requests work","请假审批说明")}>
               {t(
                 'The school reviews each request. Once approved, your child shows as on leave instead of absent.',
                 '园所核对后会审批。同意后，孩子在这些日期显示为请假，不算缺席。',
               )}
-            </p>
+            </FamilyHelp>
             {familyChildren.length > 1 && (
               <label className="family-field">
                 {t('Child', '孩子')}

@@ -3,7 +3,10 @@ import { doc, getFirestore } from 'firebase/firestore';
 import { initializeApp } from 'firebase/app';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
-import { matchesName,noteStudentName } from '../../src/features/board/AdminNoteFilters';
+import {
+  matchesName,
+  noteStudentName,
+} from '../../src/features/board/AdminNoteFilters';
 import { boardCutoff } from '../../src/features/board/boardRetention';
 import { LocaleProvider } from '../../src/app/locale';
 import {
@@ -275,18 +278,26 @@ test('a child has at most two notes a day, listed oldest first', () => {
   const one = zh(
     <RosterEvaluation {...access} student={student} notes={[first]} />,
   );
-  expect(one).toContain('老师留言 1/2');
-  expect(one).toContain('写老师留言');
+  // One compact button with today's count.
+  expect(one).toContain('写留言');
+  expect(one).toContain('roster-note-count">1/2');
+  expect(one).toContain(
+    'aria-label="给小满写老师留言，今天已写 1 条，最多 2 条"',
+  );
   const full = zh(
     <RosterEvaluation {...access} student={student} notes={[first, second]} />,
   );
-  expect(full).toContain('老师留言 2/2');
-  expect(full).not.toContain('写老师留言');
+  expect(full).toContain('留言 2/2 已满');
+  expect(full).not.toContain('<button');
+  const adminFull = zh(<RosterEvaluation {...access} isAdmin student={student} notes={[first, second]} />);
+  expect(adminFull).toMatch(/<button[^>]*roster-note-button[^>]*disabled/);
+  expect(adminFull).toContain('写留言</span><span class="roster-note-count">留言已满</span></button>');
+  expect(adminFull).not.toContain('evaluation-count');
   const none = zh(
     <RosterEvaluation {...access} student={student} notes={[]} />,
   );
-  expect(none).not.toContain('evaluation-count');
-  expect(none).toContain('写老师留言');
+  expect(none).not.toContain('roster-note-count');
+  expect(none).toContain('写留言');
 });
 
 test('notes are text only, and administrators can edit teacher notes', () => {
@@ -328,10 +339,12 @@ test('notes are text only, and administrators can edit teacher notes', () => {
 });
 
 test('note searches match spaced names, partial names and full-width input', () => {
-  const label=noteStudentName({name:'小 禾',englishName:'Sample One'})
-  expect(matchesName(label,'sampleone')).toBe(true)
-  expect(matchesName(label,'小禾')).toBe(true)
-  expect(noteStudentName({name:'Sample One',englishName:'Sample One'})).toBe('Sample One')
+  const label = noteStudentName({ name: '小 禾', englishName: 'Sample One' });
+  expect(matchesName(label, 'sampleone')).toBe(true);
+  expect(matchesName(label, '小禾')).toBe(true);
+  expect(
+    noteStudentName({ name: 'Sample One', englishName: 'Sample One' }),
+  ).toBe('Sample One');
   expect(matchesName('小 禾', ' 小禾 ')).toBe(true);
   expect(matchesName('Sample One', 'ＳＡＭｐｌｅｏｎｅ')).toBe(true);
   expect(matchesName('王芳老师', '王 芳')).toBe(true);

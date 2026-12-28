@@ -268,13 +268,14 @@ export function AttendancePanel({
                     onClockOut={onClockOut}
                     className="secondary-button"
                   />
+                  {evaluationAction?.(child)}
                 </div>
               ) : leave ? null : (
                 // On leave: no check-in. Cancel the leave first if the
                 // student comes after all.
                 <ClockInAction child={child} onClockIn={onClockIn} />
               )}
-              {evaluationAction?.(child)}
+              {!clockedIn && entry?.clockInAt !== undefined && evaluationAction?.(child)}
             </li>
           );
         })}

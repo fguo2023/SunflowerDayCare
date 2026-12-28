@@ -406,14 +406,31 @@ test('the rules refuse forged notes', async () => {
     await assertFails(
       write(uid, { ...valid, authorUid: uid, authorRole: 'PARENT' }),
     );
-  // Any active student may get a note, checked in or not (kid2 is not), so
-  // it reaches that child's parents.
-  await assertSucceeds(
-    write('TEACHER', { ...valid, studentId: 'kid2' }, `${today}_kid2`),
-  );
+  // Only a child who came today (owner, 2026-12-28): kid2 has no
+  // check-in, so no note; once checked in and clocked out, one is allowed.
   expect(
     await serverDoc(['attendanceDays', today, 'records', 'kid2']),
   ).toBeUndefined();
+  await assertFails(
+    write('TEACHER', { ...valid, studentId: 'kid2' }, `${today}_kid2`),
+  );
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(
+        context.firestore(),
+        'schools',
+        schoolId,
+        'attendanceDays',
+        today,
+        'records',
+        'kid2',
+      ),
+      { clockInAt: Timestamp.now(), clockOutAt: Timestamp.now() },
+    );
+  });
+  await assertSucceeds(
+    write('TEACHER', { ...valid, studentId: 'kid2' }, `${today}_kid2`),
+  );
   await assertSucceeds(
     getDoc(doc(schoolFor('OTHER_PARENT'), 'evaluations', `${today}_kid2`)),
   );

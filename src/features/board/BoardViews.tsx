@@ -13,6 +13,7 @@ import {
   useParentLeaveRequests,
 } from '../pickup/ParentLeaveRequests';
 import type { SchoolStudent } from '../attendance/useStudentRoster';
+import { FamilyHelp } from '../pickup/FamilyHelp';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   AlreadyEvaluatedError,
@@ -722,36 +723,43 @@ export function RosterEvaluation({
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const full = notes.length >= maxNotesPerDay;
-  return (
-    <div className="roster-evaluation">
-      {open && !full ? (
-        <EvaluationForm
+  const form = open && !full ? (<EvaluationForm
           {...access}
           student={student}
           onClose={() => setOpen(false)}
           onSaved={() => setOpen(false)}
-        />
-      ) : (
-        <>
-          {notes.length > 0 && (
-            <span className="evaluation-count">
-              {t(
-                `${notes.length} of ${maxNotesPerDay} notes`,
-                `老师留言 ${notes.length}/${maxNotesPerDay}`,
-              )}
+        />) : null;
+  const action= <button
+          type="button"
+          className="secondary-button roster-note-button"
+          disabled={full || open}
+          aria-expanded={open && !full}
+          aria-label={full ? t(`Note limit reached for ${student.name}, ${maxNotesPerDay} notes today`,`${student.name}今天留言已满，已写 ${maxNotesPerDay} 条`) : t(
+            `Add a note for ${student.name}, ${notes.length} of ${maxNotesPerDay} written today`,
+            `给${student.name}写老师留言，今天已写 ${notes.length} 条，最多 ${maxNotesPerDay} 条`,
+          )}
+          onClick={() => setOpen(true)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h16v11H10l-5 4v-4H4z" />
+          </svg>
+          <span>{t('Note', '写留言')}</span>
+          {full ? <span className="roster-note-count">{t('Limit reached','留言已满')}</span> : notes.length > 0 && (
+            <span className="roster-note-count">
+              {notes.length}/{maxNotesPerDay}
             </span>
           )}
-          {!full && (
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setOpen(true)}
-            >
-              {t('Add a note', '写老师留言')}
-            </button>
+        </button>;
+  if(full && !access.isAdmin) return <div className="roster-evaluation"><span className="evaluation-count">
+          {t(
+            `Notes ${notes.length}/${maxNotesPerDay}, full`,
+            `留言 ${notes.length}/${maxNotesPerDay} 已满`,
           )}
-        </>
-      )}
+        </span>
+    </div>;
+  return (<div className="roster-evaluation">
+    {(access.isAdmin || !form) && action}
+    {form}
     </div>
   );
 }
@@ -888,7 +896,7 @@ export function EvaluationPanel({
   actorUid: string;
   isAdmin: boolean;
   /** Every student, for names. */
-  students: readonly Pick<SchoolStudent,'id'|'name'|'englishName'>[];
+  students: readonly Pick<SchoolStudent, 'id' | 'name' | 'englishName'>[];
   /** Who may get a note today: every active student. */
   writable: ReadonlySet<string>;
   evaluations: ReadonlyMap<string, Evaluation> | undefined;
@@ -924,11 +932,18 @@ export function EvaluationPanel({
     );
   }, [school.path, today, past]);
   const access = { school, actorUid, today, isAdmin };
-  const roster = students.map(student=>({id:student.id,name:isAdmin?noteStudentName(student):student.name})).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
-  const names = new Map(roster.map(({id,name})=>[id,name]));
+  const roster = students
+    .map((student) => ({
+      id: student.id,
+      name: isAdmin ? noteStudentName(student) : student.name,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  const names = new Map(roster.map(({ id, name }) => [id, name]));
   const nameOf = (id: string) => names.get(id) ?? t('Student', '学员');
-  const candidates = adding ? roster.filter(({id})=>writable.has(id)) : [];
-  const matches = search.trim()?candidates.filter(({ name }) => matchesName(name, search)):candidates;
+  const candidates = adding ? roster.filter(({ id }) => writable.has(id)) : [];
+  const matches = search.trim()
+    ? candidates.filter(({ name }) => matchesName(name, search))
+    : candidates;
   const source = !viewing ? undefined : past ? history : evaluations;
   const query = filter.search?.trim();
   const authorQuery = filter.authorSearch?.trim();
@@ -1011,7 +1026,9 @@ export function EvaluationPanel({
             <div className="board-actions note-modes">
               <button
                 type="button"
-                className={isAdmin && viewing ? "secondary-button" : "primary-button"}
+                className={
+                  isAdmin && viewing ? 'secondary-button' : 'primary-button'
+                }
                 disabled={busy}
                 onClick={() => {
                   setStatus(undefined);
@@ -1049,12 +1066,12 @@ export function EvaluationPanel({
             <p className="board-hint">
               {isAdmin
                 ? t(
-                    'Up to 2 notes per student today · 200 characters each · Kept for 7 days',
-                    '每位学生每天最多 2 条，每条 200 字以内，保留 7 天。',
+                    'Only children checked in today (or since clocked out) · up to 2 notes each · 200 characters · kept for 7 days',
+                    '只限今天已签到或已签退的学生，每人每天最多 2 条，每条 200 字以内，保留 7 天。',
                   )
                 : t(
-                    'Choose a child to write to their linked parents. Each child can have up to two notes a day, 200 characters each. Notes expire after 7 days, including today.',
-                    '选择孩子后写给该孩子的关联家长。每位孩子每天最多 2 条，每条 200 字以内。留言保留 7 天，含今天。',
+                    'Choose a child checked in today (or since clocked out) to write to their linked parents. Up to two notes a day, 200 characters each. Notes expire after 7 days, including today.',
+                    '选择今天已签到或已签退的孩子，写给该孩子的关联家长。每人每天最多 2 条，每条 200 字以内。留言保留 7 天，含今天。',
                   )}
             </p>
           )}
@@ -1074,7 +1091,10 @@ export function EvaluationPanel({
                 />
                 {candidates.length === 0 ? (
                   <p className="board-empty">
-                    {t('No students yet.', '还没有在读学员。')}
+                    {t(
+                      'No child has checked in today. A note can be written after check-in.',
+                      '今天还没有签到的孩子，签到后才能写老师留言。',
+                    )}
                   </p>
                 ) : matches.length === 0 ? (
                   <p className="board-empty">
@@ -1154,9 +1174,7 @@ export function EvaluationPanel({
             <>
               <NoteFilters
                 today={today}
-                students={
-                  isAdmin ? roster : filteredStudents
-                }
+                students={isAdmin ? roster : filteredStudents}
                 authors={
                   isAdmin
                     ? noteAuthors([
@@ -1245,8 +1263,8 @@ export function EvaluationPanel({
                                   t('You', '我')
                                 ) : (
                                   <EvaluationAuthor evaluation={evaluation} />
-                                )}{' '}
-                                ·{' '}
+                                )}
+                                {' · '}
                                 {past && (
                                   <BoardDay
                                     day={evaluation.day}
@@ -1363,7 +1381,7 @@ export function ParentBoard({
   // Folded on arrival (owner, 2026-12-28): tap a heading to open it, tap it
   // again to fold it.
   const [active, setActive] = useState<number | null>(null);
-  const [announcementInfo, setAnnouncementInfo] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const requests = useParentLeaveRequests(school, uid, notifyOn);
   const [announcements, setAnnouncements] = useState<Announcement[]>();
   const [announcementsFailed, setAnnouncementsFailed] = useState(false);
@@ -1427,17 +1445,30 @@ export function ParentBoard({
     },
     { label: t('Ask for leave', '申请请假'), count: pending },
   ];
+  const total = tabs.reduce((sum, tab)=>sum + tab.count,0)
   function panel(index: number) {
     return {
       role: 'region',
       id: baseId + '-panel-' + index,
       'aria-labelledby': baseId + '-tab-' + index,
-      hidden: index !== active,
+      hidden: !expanded || index !== active,
       className: 'parent-board-body',
     };
   }
   return (
     <section className="panel family-panel parent-board">
+      <div className="parent-board-strip" data-folded={!expanded}>
+      <button type="button"
+        className="parent-board-fold"
+        aria-expanded={expanded}
+        aria-controls={baseId+'-sections'}
+        aria-label={expanded?t('Collapse family updates and leave','收起家园信息与请假'):t('Expand family updates and leave','展开家园信息与请假') + (total ? t(`, ${total} unread or pending`,`，${total} 条未读或待审批`) : '')}
+        onClick={()=>setExpanded(!expanded)}>
+        {!expanded && <><span>{t('Family updates and leave','家园信息与请假')}</span>
+          {total>0 && <span className="board-unread">{total}</span>}</>}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div hidden={!expanded} id={baseId+'-sections'}>
       <div
         className="parent-board-tabs"
         role="group"
@@ -1453,11 +1484,14 @@ export function ParentBoard({
               type="button"
               key={index}
               id={baseId + '-tab-' + index}
-              aria-expanded={active === index}
+              aria-expanded={expanded && active === index}
               aria-controls={baseId + '-panel-' + index}
               aria-label={count ? label + ', ' + description : label}
               onClick={() => setActive(active === index ? null : index)}
             >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {index===0 ? <path d="M4 8h4l11-4v16L8 16H4z M8 8v8m-3 0 2 5h3l-2-5 M21 10v4"/> : index===1 ? <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 9h8m-8 4h5"/> : <path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M8 3v4m8-4v4M3 10h18m-12 5 2 2 4-4"/>}
+              </svg>
               <span>{label}</span>
               {count > 0 && (
                 <span className="board-unread" aria-hidden="true">
@@ -1468,30 +1502,14 @@ export function ParentBoard({
           );
         })}
       </div>
+      </div>
+      </div>
       <div {...panel(0)}>
-        <div className="board-info">
-          {announcementInfo && (
-            <p className="board-hint" id={baseId + '-info'}>
-              {t(
+        <FamilyHelp label={t('How long announcements show', '公告可查看多久')}>{t(
                 'Announcements from the last 7 days, including today.',
                 '可查看含今天在内的最近 7 天公告。',
-              )}
-            </p>
-          )}
-          <button
-            type="button"
-            className="board-info-toggle"
-            aria-expanded={announcementInfo}
-            aria-label={t('How long announcements show', '公告可查看多久')}
-            onClick={() => setAnnouncementInfo(!announcementInfo)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v6M12 7.6v.1" />
-            </svg>
-          </button>
-        </div>
-        {announcementsFailed ? (
+              )}</FamilyHelp>
+{announcementsFailed ? (
           <p role="alert">
             {t(
               'Announcements are unavailable. Refresh to try again.',
@@ -1516,12 +1534,10 @@ export function ParentBoard({
         )}
       </div>
       <div {...panel(1)}>
-        <p className="board-hint">
-          {t(
+        <FamilyHelp label={t("How long notes are kept","留言保留多久")}>{t(
             'Notes are kept for 7 days, including today.',
             '留言保留 7 天，含今天。',
-          )}
-        </p>
+          )}</FamilyHelp>
         <NoteFilters
           forFamily
           today={today}

@@ -392,7 +392,7 @@ test('the leave filter is hidden when no student on the list is on leave', () =>
   expect(markup).not.toContain('data-status="onLeave"');
 });
 
-test('both rosters offer notes for every listed child, checked in or not', () => {
+test('both rosters offer notes only after check-in, including after clock-out', () => {
   const action = ({ id }: { id: string }) => <span>{'note-' + id}</span>;
   const panels = [
     <AttendancePanel {...attendance} today={today} evaluationAction={action} />,
@@ -409,8 +409,14 @@ test('both rosters offer notes for every listed child, checked in or not', () =>
     );
     expect(html).toContain('note-here');
     expect(html).toContain('note-done');
-    expect(html).toContain('note-waiting');
-    // On leave today too: a note can still reach the parents.
-    expect(html).toContain('note-away');
+    // Not checked in, or on leave: no note (owner, 2026-12-28).
+    expect(html).not.toContain('note-waiting');
+    expect(html).not.toContain('note-away');
   }
+});
+
+test('the administrator has ready, clock-out with confirmation and a note in the same action group',()=>{
+ const markup=renderToStaticMarkup(<LocaleProvider initialLocale="zh-CN"><AttendancePanel {...attendance} today={today} onToggleReady={async()=>{}} evaluationAction={child=><button type="button">{'note-'+child.id}</button>}/></LocaleProvider>);
+ const group=markup.split('class="attendance-actions"')[1].split('</li>')[0];
+ expect(group).toMatch(/pickup-ready[^]*?aria-haspopup="dialog"[^]*?note-here<\/button><\/div>/);
 });

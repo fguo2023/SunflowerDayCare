@@ -6,10 +6,16 @@ type Person = { id: string; name: string };
 
 /** The roster's display name can be a nickname. Keep the registered name
  * searchable and visible for staff who need to distinguish two students. */
-export function noteStudentName(student:Pick<SchoolStudent,'name'|'englishName'>){
- const registered=student.englishName?.trim();
- if(!registered || normalizedName(student.name)===normalizedName(registered))return student.name;
- return student.name+' ('+registered+')';
+export function noteStudentName(
+  student: Pick<SchoolStudent, 'name' | 'englishName'>,
+) {
+  const registered = student.englishName?.trim();
+  if (
+    !registered ||
+    normalizedName(student.name) === normalizedName(registered)
+  )
+    return student.name;
+  return student.name + ' (' + registered + ')';
 }
 type Group = 'student' | 'teacher';
 
@@ -85,11 +91,7 @@ export function AdminNoteFilters({
     }
     // Closing on pointerdown would move the result or reset button before its click.
     document.addEventListener('click', dismiss);
-
-    return () => {
-      document.removeEventListener('click', dismiss);
-
-    };
+    return () => document.removeEventListener('click', dismiss);
   }, [active]);
 
   function close() {
@@ -102,13 +104,17 @@ export function AdminNoteFilters({
   }
   function selector(group: Group, entry: typeof student) {
     const selected = entry.items.find((item) => item.id === entry.id);
-    const value = selected?.name || entry.query.trim() || (entry.id ? entry.label : entry.all);
+    const value =
+      selected?.name ||
+      entry.query.trim() ||
+      (entry.id ? entry.label : entry.all);
     return (
       <div className="note-select">
         <span>{entry.label}</span>
         <button
           type="button"
-          className="note-select-trigger" title={value}
+          className="note-select-trigger"
+          title={value}
           aria-expanded={active === group}
           aria-controls={active === group ? panelId : undefined}
           data-filtered={Boolean(entry.id || entry.query.trim())}
@@ -125,14 +131,22 @@ export function AdminNoteFilters({
   return (
     <div
       className="board-filters note-toolbar"
-      onChange={event=>{if(event.target instanceof HTMLSelectElement) setActive(undefined)}}
+      onChange={(event) => {
+        if (event.target instanceof HTMLSelectElement) setActive(undefined);
+      }}
       ref={container}
       onKeyDown={(event) => {
-        if(active&&event.key==='Tab'){
-          const toolbar=event.currentTarget;
-          requestAnimationFrame(()=>{if(!toolbar.contains(document.activeElement))setActive(undefined)})
+        if (active && event.key === 'Tab') {
+          const toolbar = event.currentTarget;
+          requestAnimationFrame(() => {
+            if (!toolbar.contains(document.activeElement)) setActive(undefined);
+          });
         }
-        if (active && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+        if (
+          active &&
+          event.key === 'Escape' &&
+          !event.nativeEvent.isComposing
+        ) {
           event.preventDefault();
           close();
         }
@@ -153,6 +167,7 @@ export function AdminNoteFilters({
             ref={input}
             type="search"
             autoComplete="off"
+            enterKeyHint="search"
             placeholder={field.search}
             aria-label={field.search}
             value={field.query}

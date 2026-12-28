@@ -211,7 +211,6 @@ export function TeacherAttendance({
                     <span>{localize(group.label)}</span>
                   </div>
                 )}
-                {evaluationAction?.(child)}
                 {dropoff && (
                   <div className="teacher-student-dropoff">
                     {/* The full message, as on the administrator's page
@@ -233,6 +232,10 @@ export function TeacherAttendance({
                     <ProgramBadge programs={programs} studentId={child.id} />
                   </div>
                 )}
+                {/* Last, after the attendance actions (owner, 2026-12-28):
+                    only a child who came today. */}
+                {records[child.id]?.clockInAt !== undefined &&
+                  evaluationAction?.(child)}
               </li>
             );
           })}
