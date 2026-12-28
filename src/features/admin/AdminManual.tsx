@@ -820,8 +820,8 @@ const parentSections: readonly Section[] = [
         '登录后，页面列出园方为您关联的孩子。',
       ],
       [
-        'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive, or write a attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent, with Change and Delete message.',
-        '早上孩子签到前：在「送园」区选择还有几分钟到园，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
+        'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive and tap Send in the box that opens, or write an attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent, with Change and Delete message.',
+        '早上孩子签到前：在「送园」区选择还有几分钟到园，并在弹出的确认框点「确认发送」，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
       ],
       [
         'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. With the bell turned on, you also get a notification while the app is open or in the background.',

@@ -193,6 +193,28 @@
   font-size: var(--text-body);
 }
 
+/* The header and the account areas (profile, sign out, change password)
+   keep the standard size whatever the text size; only the content below
+   grows or shrinks (owner, 2026-12-28). */
+:is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
+  :is(
+    .site-header,
+    .parent-pickup-hero,
+    .teacher-account-controls,
+    .admin-signed-in-hero,
+    .admin-account-bar
+  ) {
+  --font-scale: 1;
+  --text-caption: 0.8125rem;
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-card-title: 1.0625rem;
+  --text-section-title: 1.125rem;
+  --text-page-title: clamp(1.5rem, 2.6vw, 2rem);
+  --text-countdown: clamp(1.25rem, 4vw, 1.75rem);
+  font-size: var(--text-body);
+}
+
 /* Dark colours for the parent, teacher and admin pages, Apple-style
    (owner, 2026-12-25). --yellow is the blue accent here.
    The display keeps its own theme; this attribute is never set there. */

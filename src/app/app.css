@@ -6855,7 +6855,16 @@ div.school-term-reminder {
 }
 
 :is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
-  :is(.primary-button, .secondary-button) {
+  :is(.primary-button, .secondary-button):not(
+    :is(
+        .site-header,
+        .parent-pickup-hero,
+        .teacher-account-controls,
+        .admin-signed-in-hero,
+        .admin-account-bar
+      )
+      *
+  ) {
   min-height: max(3rem, 2.5em);
   padding: 0.45em 0.9em;
 }
@@ -8292,14 +8301,16 @@ html {
 /* While replying: Send, Cancel, Read and Delete stay on one row
    (owner, 2026-12-28). The buttons share the width by their labels; on a
    narrow card with large text only Send reply wraps onto two lines. */
-.dropoff-inbox .dropoff-inbox-actions:has(.dropoff-send) .secondary-button {
+.dropoff-inbox
+  .dropoff-inbox-actions.dropoff-inbox-actions-reply
+  .secondary-button {
   flex: 0 0 auto;
   padding-inline: 0.55rem;
 }
 
 /* Only Send reply gives way, wrapping its label. */
 .dropoff-inbox
-  .dropoff-inbox-actions:has(.dropoff-send)
+  .dropoff-inbox-actions.dropoff-inbox-actions-reply
   .secondary-button.dropoff-send {
   flex: 0 1 auto;
   min-width: 0;
@@ -8308,17 +8319,20 @@ html {
   text-wrap: balance;
 }
 
-.dropoff-inbox-actions:has(.dropoff-send) {
+.dropoff-inbox-actions.dropoff-inbox-actions-reply {
   flex-wrap: nowrap;
+  justify-content: flex-end;
   justify-content: safe flex-end;
 }
 
 @media (max-width: 29.99rem) {
-  .dropoff-inbox-actions:has(.dropoff-send) {
+  .dropoff-inbox-actions.dropoff-inbox-actions-reply {
     gap: 0.3rem;
   }
 
-  .dropoff-inbox .dropoff-inbox-actions:has(.dropoff-send) .secondary-button {
+  .dropoff-inbox
+    .dropoff-inbox-actions.dropoff-inbox-actions-reply
+    .secondary-button {
     padding-inline: 0.35rem;
   }
 }
@@ -8562,32 +8576,6 @@ html {
   min-height: 2.5rem;
   padding: 0.2rem 0.85rem;
   font-size: var(--text-small);
-}
-
-/* Parent page (owner, 2026-12-28): the header buttons and 个人资料 / 退出登录
-   grow and shrink with the chosen text size, box and text together, not
-   only the text inside a fixed box. Never below 2.5rem to stay tappable. */
-.parent-shell .header-tools .language-toggle {
-  min-height: max(2.5rem, 2.95em);
-}
-
-/* Wide screens only: on phones the two icons keep their width so the text
-   buttons keep the room for one line. */
-@media (min-width: 42rem) {
-  .parent-shell .header-tools .language-toggle.theme-toggle,
-  .parent-shell .header-tools .language-toggle.notify-bell-button {
-    width: max(2.5rem, 2.95em);
-  }
-}
-
-.parent-shell .header-tools :is(.theme-toggle, .notify-bell-button) svg {
-  width: 1.35em;
-  height: 1.35em;
-}
-
-.parent-shell .parent-pickup-hero .board-links button {
-  min-height: max(2.5rem, 3.2em);
-  padding-block: 0.35em;
 }
 
 /* Admin attendance list, compact (owner, 2026-12-28): a single action on

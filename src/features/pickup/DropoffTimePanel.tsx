@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from './SchoolTime';
+import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmationAction';
 import { AdminOnlyChoice, AdminOnlyTag, SchoolReply } from './AdminOnlyChoice';
 import {
   maximumDropoffCharacters,
@@ -97,16 +98,29 @@ export function DropoffTimePanel({
 
   const minuteOptions = (
     <div className="pickup-minute-options">
+      {/* A tap asks first, so a stray tap sends nothing (owner, 2026-12-28). */}
       {presets.map((minutes) => (
-        <button
+        <AttendanceConfirmationAction
           key={minutes}
           className="secondary-button"
-          type="button"
           disabled={busy}
-          onClick={() => void run(() => onSend(minutes), false)}
+          label={t(
+            `${minutes} min: send the estimated arrival`,
+            `${minutes} 分钟：发送预计到园时间`,
+          )}
+          question={t(
+            `Send: ${childName} arrives in about ${minutes} min?`,
+            `确定发送：约 ${minutes} 分钟后送${childName}到园吗？`,
+          )}
+          instruction={t(
+            'Staff and the school display will see the estimated arrival time.',
+            '老师和园内显示屏会看到预计到园时间。',
+          )}
+          confirmLabel={t('Send', '确认发送')}
+          onConfirm={() => void run(() => onSend(minutes), false)}
         >
           {t(`${minutes} min`, `${minutes} 分钟`)}
-        </button>
+        </AttendanceConfirmationAction>
       ))}
     </div>
   );

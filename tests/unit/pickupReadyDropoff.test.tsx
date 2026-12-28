@@ -320,6 +320,9 @@ test('Change opens the drop-off panel with the message form', () => {
   expect(open).toContain('>收起</button>');
   expect(open).toContain('出勤留言仅本园老师和管理员可见。');
   expect(open).toContain('其他家长和园内显示屏都看不到留言');
+  // A minute tap opens a confirmation first (owner, 2026-12-28).
+  expect(open).toContain('aria-label="10 分钟：发送预计到园时间"');
+  expect(open).toMatch(/aria-haspopup="dialog"[^>]*>10 分钟</);
   expect(open).not.toContain(dropoff.message);
   const optional = zh(
     <DropoffTimePanel

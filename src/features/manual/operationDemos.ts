@@ -2748,6 +2748,34 @@ const parentAdditions: OperationDemoData[] = [
       },
       {
         caption: x(
+          'A box asks you to confirm. Tap Send; Cancel sends nothing.',
+          '弹出确认框，点「确认发送」才会发送；点「取消」不发送。',
+        ),
+        screen: [
+          parentBar,
+          heading(
+            'Drop-off: minutes until you arrive with Ming?',
+            '送园：您还有几分钟送小明到园？',
+          ),
+          dialog(
+            x(
+              'Send: Ming arrives in about 10 min?',
+              '确定发送：约 10 分钟后送小明到园吗？',
+            ),
+            [
+              x(
+                'Staff and the school display will see the estimated arrival time.',
+                '老师和园内显示屏会看到预计到园时间。',
+              ),
+            ],
+            button('confirm-ten', 'Send', '确认发送'),
+            button(undefined, 'Cancel', '取消', 'secondary'),
+          ),
+        ],
+        tap: 'confirm-ten',
+      },
+      {
+        caption: x(
           'You can also write an attendance message of up to 20 characters, then tap Send message.',
           '也可以写一条最多 20 字的出勤留言，再点「发送留言」。',
         ),

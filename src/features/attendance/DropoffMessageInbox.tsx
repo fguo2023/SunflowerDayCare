@@ -199,7 +199,13 @@ export function DropoffMessageInbox({
                   )}
                 </form>
               )}
-              <div className="dropoff-inbox-actions">
+              <div
+                className={
+                  replyingHere && confirming !== id
+                    ? 'dropoff-inbox-actions dropoff-inbox-actions-reply'
+                    : 'dropoff-inbox-actions'
+                }
+              >
                 {confirming === id ? (
                   <>
                     <button
