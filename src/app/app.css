@@ -8180,6 +8180,11 @@ html {
   overflow-wrap: anywhere;
 }
 
+/* No gap under the last message when Mark all read is absent. */
+.dropoff-inbox-list:last-child {
+  margin-block-end: 0;
+}
+
 .dropoff-inbox-actions {
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -8200,6 +8205,45 @@ html {
 :root[data-app-theme='dark'] .dropoff-inbox-actions .dropoff-delete {
   border-color: #f2b8b5;
   color: #f2b8b5;
+}
+
+/* Message notifications switch for staff (owner, 2026-12-28). */
+.message-notify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+
+.message-notify input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--green);
+}
+
+.message-notify label {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 0.1rem;
+  cursor: pointer;
+}
+
+.message-notify label span,
+.message-notify-note {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.message-notify p {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 /* Administrators-only choice and tag (owner, 2026-12-28). */

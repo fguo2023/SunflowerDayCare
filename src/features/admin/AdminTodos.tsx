@@ -38,8 +38,10 @@ export function usePendingCount(
  * it, on the icon of the app on the home screen. Cleared when the page
  * closes or nothing waits.
  */
-export function usePendingTitle(total: number) {
+export function usePendingTitle(total: number | undefined) {
   useEffect(() => {
+    // Another page owns the title and badge.
+    if (total === undefined) return;
     const base = document.title.replace(/^\(\d+\)\s*/, '');
     document.title = total > 0 ? `(${total}) ${base}` : base;
     const badges = navigator as Navigator & {

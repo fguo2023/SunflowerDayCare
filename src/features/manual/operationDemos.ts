@@ -2167,6 +2167,435 @@ const parentDemos: Record<string, OperationDemoData[]> = {
   ],
 };
 
+// Ready, messages and notifications (owner, 2026-12-28).
+const staffTabs = (active: number, id?: string) =>
+  tabs(
+    active,
+    button(active === 0 ? id : undefined, 'Pickup', '接领', 'secondary'),
+    button(active === 1 ? id : undefined, 'Attendance', '出勤', 'secondary'),
+    button(undefined, 'Leave', '请假', 'secondary'),
+  );
+const bubble = (en: string, zh: string): DemoNode =>
+  note(`Message: ${en}`, `留言：${zh}`);
+const notifySwitch = (on: boolean, id?: string): DemoNode => ({
+  kind: 'checks',
+  items: [
+    {
+      text: x(
+        'Message notifications (no names or text)',
+        '留言通知（不显示姓名和内容）',
+      ),
+      checked: on,
+      id,
+    },
+  ],
+});
+
+const readyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
+  id,
+  title: x('Mark a child ready for pickup', '标记孩子已就绪'),
+  steps: [
+    {
+      caption: x(
+        'On a checked-in child, tap Mark ready.',
+        '在已签到的学员旁点「标记已就绪」。',
+      ),
+      screen: [
+        ...top,
+        row(
+          ming,
+          checkedIn('8:10 AM'),
+          'in',
+          button('ready', 'Mark ready', '标记已就绪', 'secondary'),
+        ),
+      ],
+      tap: 'ready',
+    },
+    {
+      caption: x(
+        'Linked parents now see that Ming is ready when they open the app. Tap Undo ready to take it back; clock-out clears it.',
+        '关联家长打开应用就能看到小明已准备好。点「取消就绪」可撤回，签退后自动清除。',
+      ),
+      screen: [
+        ...top,
+        row(
+          ming,
+          [x('Ready for pickup · 3:45 PM', '已就绪 · 3:45 PM')],
+          'in',
+          button(undefined, 'Undo ready', '取消就绪', 'secondary'),
+        ),
+        note(
+          'Still verify the pickup person in person.',
+          '交接时仍须当面核验接领人身份。',
+          'warn',
+        ),
+      ],
+    },
+  ],
+});
+
+const messagesDemo = (
+  id: string,
+  top: (tapId?: string) => DemoNode[],
+  kind: 'attendance' | 'pickup',
+): OperationDemoData => {
+  const pickup = kind === 'pickup';
+  const heading_ = pickup
+    ? heading('Unread pickup messages 1', '待读接领留言 1')
+    : heading('Unread attendance messages 1', '待读出勤留言 1');
+  const item = pickup
+    ? row(hong, [x('Mother', '妈妈')], 'in', undefined, undefined)
+    : row(
+        hong,
+        [x('Mother · expected at 8:15 AM', '妈妈 · 预计 8:15 AM 到园')],
+        'wait',
+        undefined,
+        undefined,
+      );
+  const text_ = pickup
+    ? bubble('Grandma will pick up', '奶奶来接')
+    : bubble('Running 5 minutes late', '可能会迟到5分钟');
+  return {
+    id,
+    title: pickup
+      ? x('Read or delete a pickup message', '阅读或删除接领留言')
+      : x('Read or delete an attendance message', '阅读或删除出勤留言'),
+    steps: [
+      {
+        caption: pickup
+          ? x(
+              'The Pickup button shows how many pickup messages are unread. Open Pickup.',
+              '「接领」按钮下显示接领留言待读数。打开「接领」。',
+            )
+          : x(
+              'The Attendance button shows how many attendance messages are unread. Open Attendance.',
+              '「出勤」按钮下显示出勤留言待读数。打开「出勤」。',
+            ),
+        screen: [
+          ...top('open'),
+          note('1 unread message', '1 条留言待读', 'warn'),
+        ],
+        tap: 'open',
+      },
+      {
+        caption: x(
+          'Read the message, then tap Read: it closes on this device.',
+          '阅读留言后点「已读」，该条即在本机收起。',
+        ),
+        screen: [
+          ...top(),
+          heading_,
+          item,
+          text_,
+          buttons(
+            button('read', 'Read', '已读', 'secondary'),
+            button(undefined, 'Delete', '删除', 'secondary'),
+          ),
+        ],
+        tap: 'read',
+      },
+      {
+        caption: x(
+          'To remove a message for everyone, including the parent, tap Delete.',
+          '要为所有人删除留言（家长那边也会消失），点「删除」。',
+        ),
+        screen: [
+          ...top(),
+          heading_,
+          item,
+          text_,
+          buttons(
+            button(undefined, 'Read', '已读', 'secondary'),
+            button('delete', 'Delete', '删除', 'secondary'),
+          ),
+        ],
+        tap: 'delete',
+      },
+      {
+        caption: x(
+          'Tap Confirm delete. Cancel keeps it.',
+          '再点「确认删除」。点「取消」则保留。',
+        ),
+        screen: [
+          ...top(),
+          heading_,
+          item,
+          text_,
+          buttons(
+            button('confirm', 'Confirm delete', '确认删除'),
+            button(undefined, 'Cancel', '取消', 'secondary'),
+          ),
+        ],
+        tap: 'confirm',
+      },
+      {
+        caption: x(
+          'The message is deleted. A parent can send a new one.',
+          '留言已删除，家长可以重新发送。',
+        ),
+        screen: [...top(), note('No unread messages', '没有待读留言')],
+      },
+    ],
+  };
+};
+
+const notifyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
+  id,
+  title: x('Turn on message notifications', '开启留言通知'),
+  steps: [
+    {
+      caption: x(
+        'At the top of Attendance or Pickup, turn on Message notifications.',
+        '在「出勤」或「接领」页顶部打开「留言通知」。',
+      ),
+      screen: [...top, notifySwitch(false, 'switch')],
+      tap: 'switch',
+    },
+    {
+      caption: x(
+        'When the browser asks, tap Allow.',
+        '浏览器询问时，点「允许」。',
+      ),
+      screen: [
+        ...top,
+        dialog(
+          x('Show notifications?', '是否显示通知？'),
+          [],
+          button('allow', 'Allow', '允许'),
+          button(undefined, 'Block', '阻止', 'secondary'),
+        ),
+      ],
+      tap: 'allow',
+    },
+    {
+      caption: x(
+        'A new message now shows a notification without the child’s name or the text. Tap it to open the app. It works only while the app is open or in the background.',
+        '之后有新留言会弹出通知，不显示孩子姓名和内容，点通知即可打开应用。只在应用打开或在后台时有效。',
+      ),
+      screen: [
+        ...top,
+        notifySwitch(true),
+        note(
+          'Sunflower Connect: 1 new pickup message',
+          'Sunflower Connect：有 1 条新的接领留言',
+        ),
+      ],
+    },
+  ],
+});
+
+const adminViewTop = (zh: string, en: string) => (tapId?: string) => [
+  adminBar,
+  view(en, zh, tapId),
+];
+const teacherTop = (active: number) => (tapId?: string) => [
+  teacherBar,
+  staffTabs(active, tapId),
+];
+
+const staffAdditions = {
+  adminAttendance: [
+    readyDemo('admin-ready', [adminBar, view('Attendance', '出勤')]),
+    messagesDemo(
+      'admin-attendance-messages',
+      adminViewTop('出勤', 'Attendance'),
+      'attendance',
+    ),
+  ],
+  adminPickup: [
+    messagesDemo(
+      'admin-pickup-messages',
+      adminViewTop('接领队列', 'Pickup'),
+      'pickup',
+    ),
+  ],
+  adminFaq: [
+    notifyDemo('admin-notify', [adminBar, view('Attendance', '出勤')]),
+  ],
+  teacherAttendance: [
+    readyDemo('teacher-ready', [teacherBar, staffTabs(1)]),
+    messagesDemo('teacher-attendance-messages', teacherTop(1), 'attendance'),
+    notifyDemo('teacher-notify', [teacherBar, staffTabs(1)]),
+  ],
+  teacherPickup: [
+    messagesDemo('teacher-pickup-messages', teacherTop(0), 'pickup'),
+  ],
+};
+
+const adminOnlyBox = (checked: boolean, id?: string): DemoNode => ({
+  kind: 'checks',
+  items: [
+    {
+      text: x(
+        'Administrators only (teachers cannot see it)',
+        '仅管理员可见（勾选后老师看不到）',
+      ),
+      checked,
+      id,
+    },
+  ],
+});
+
+const parentAdditions: OperationDemoData[] = [
+  {
+    id: 'parent-dropoff',
+    title: x(
+      'Before check-in: arrival time and attendance message',
+      '签到前：预计到园时间和出勤留言',
+    ),
+    steps: [
+      {
+        caption: x(
+          'Before your child is checked in, choose how many minutes until you arrive. The time may show on the school display.',
+          '孩子签到前，在「送园」区选择还有几分钟到园。预计时间可能显示在园内显示屏上。',
+        ),
+        screen: [
+          parentBar,
+          heading(
+            'Drop-off: minutes until you arrive with Ming?',
+            '送园：您还有几分钟送小明到园？',
+          ),
+          buttons(
+            button(undefined, '5 min', '5 分钟', 'secondary'),
+            button('ten', '10 min', '10 分钟', 'secondary'),
+            button(undefined, '15 min', '15 分钟', 'secondary'),
+          ),
+        ],
+        tap: 'ten',
+      },
+      {
+        caption: x(
+          'You can also write an attendance message of up to 20 characters, then tap Send message.',
+          '也可以写一条最多 20 字的出勤留言，再点「发送留言」。',
+        ),
+        screen: [
+          parentBar,
+          text(
+            'Estimated arrival sent: 8:15 AM',
+            '已发送预计到园时间：8:15 AM',
+          ),
+          field(
+            'Attendance message (optional)',
+            '出勤留言（选填）',
+            x('Brought medicine today', '今天带了药'),
+          ),
+          adminOnlyBox(false),
+          buttons(button('send', 'Send message', '发送留言')),
+        ],
+        tap: 'send',
+      },
+      {
+        caption: x(
+          'The area folds and shows what you sent. Teachers and administrators can read it; other parents and the display cannot. Check-in clears it.',
+          '区域收起，显示您发送的内容。老师和管理员能看到，其他家长和显示屏看不到。签到后自动清除。',
+        ),
+        screen: [
+          parentBar,
+          text('Sent: expected at 8:15 AM', '已发送：预计 8:15 AM 到园'),
+          note('Your message: Brought medicine today', '您的留言：今天带了药'),
+          buttons(
+            button(undefined, 'Change', '修改', 'secondary'),
+            button(undefined, 'Delete message', '删除留言', 'secondary'),
+          ),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'parent-ready',
+    title: x('See that your child is ready', '查看孩子已就绪'),
+    steps: [
+      {
+        caption: x(
+          'Open the app. When staff mark your child ready, the page says so; there is no push notification.',
+          '打开应用。老师标记已就绪后，页面会显示提示；不会推送通知。',
+        ),
+        screen: [
+          parentBar,
+          note(
+            'Ming is ready for pickup (3:45 PM)',
+            '小明已准备好，可以来接了（3:45 PM）',
+          ),
+          buttons(button('minutes', '10 min', '10 分钟', 'secondary')),
+        ],
+        tap: 'minutes',
+      },
+      {
+        caption: x(
+          'Send your arrival time as usual. Staff still verify you in person.',
+          '照常发送预计到园时间。交接时工作人员仍会当面核验。',
+        ),
+        screen: [
+          parentBar,
+          row(ming, [x('Expected arrival 4:00 PM', '预计到园 4:00 PM')], 'in'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'parent-pickup-message',
+    title: x('Leave a pickup message', '发送接领留言'),
+    steps: [
+      {
+        caption: x(
+          'After check-in, write a pickup message of up to 20 characters, such as who is coming.',
+          '孩子签到后，写一条最多 20 字的接领留言，例如由谁来接。',
+        ),
+        screen: [
+          parentBar,
+          field(
+            'Pickup message (optional)',
+            '接领留言（选填）',
+            x('Grandma will pick up', '奶奶来接'),
+          ),
+          adminOnlyBox(false, 'adminOnly'),
+          buttons(button(undefined, 'Send message', '发送留言')),
+        ],
+        tap: 'adminOnly',
+      },
+      {
+        caption: x(
+          'Tick Administrators only to hide it from teachers, then tap Send message.',
+          '勾选「仅管理员可见」可让老师看不到，再点「发送留言」。',
+        ),
+        screen: [
+          parentBar,
+          field(
+            'Pickup message (optional)',
+            '接领留言（选填）',
+            x('Grandma will pick up', '奶奶来接'),
+          ),
+          adminOnlyBox(true),
+          buttons(button('send', 'Send message', '发送留言')),
+        ],
+        tap: 'send',
+      },
+      {
+        caption: x(
+          'You see your message with the Administrators only tag, and can change or delete it. A message never replaces checking the pickup person in person.',
+          '您会看到自己的留言和「仅管理员可见」标记，可修改或删除。留言不能代替当面核验接领人。',
+        ),
+        screen: [
+          parentBar,
+          heading('Pickup message', '接领留言'),
+          note(
+            'Your message (administrators only): Grandma will pick up',
+            '您的留言（仅管理员可见）：奶奶来接',
+          ),
+          text(
+            'Sent. Only administrators can read it.',
+            '接领留言已发送，仅本园管理员可见。',
+          ),
+          buttons(
+            button(undefined, 'Change message', '修改留言', 'secondary'),
+            button(undefined, 'Delete message', '删除留言', 'secondary'),
+          ),
+        ],
+      },
+    ],
+  },
+];
+
 /**
  * Demos for each guide section, keyed by `${guide}-${section}` (the ids the
  * user guides use).
@@ -2174,9 +2603,10 @@ const parentDemos: Record<string, OperationDemoData[]> = {
 export const operationDemos: Readonly<
   Record<string, readonly OperationDemoData[]>
 > = {
-  'admin-attendance': adminAttendance,
+  'admin-attendance': [...adminAttendance, ...staffAdditions.adminAttendance],
   'admin-leave-requests': adminLeave,
-  'admin-pickup': adminPickup,
+  'admin-pickup': [...adminPickup, ...staffAdditions.adminPickup],
+  'admin-faq': staffAdditions.adminFaq,
   'admin-reports': adminReports.slice(0, 1),
   'admin-report-view': adminReports.slice(1),
   'admin-students': adminStudents,
@@ -2187,13 +2617,17 @@ export const operationDemos: Readonly<
   ...Object.fromEntries(
     Object.entries(teacherDemos).map(([section, demos]) => [
       `teacher-${section}`,
-      demos,
+      section === 'attendance'
+        ? [...demos, ...staffAdditions.teacherAttendance]
+        : section === 'pickup'
+          ? [...demos, ...staffAdditions.teacherPickup]
+          : demos,
     ]),
   ),
   ...Object.fromEntries(
     Object.entries(parentDemos).map(([section, demos]) => [
       `parent-${section}`,
-      demos,
+      section === 'pickup' ? [...demos, ...parentAdditions] : demos,
     ]),
   ),
 };

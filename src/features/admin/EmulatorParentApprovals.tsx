@@ -373,7 +373,8 @@ function Approvals({
     pendingParents +
     (teacherApplications ?? 0) +
     (teacherRecoveries ?? 0);
-  usePendingTitle(totalWaiting);
+  // Unread messages count on the tab title and app icon too (owner, 2026-12-28).
+  usePendingTitle(totalWaiting + unreadDropoffs + unreadPickupMessages);
 
   if (failed || students === 'denied' || schoolName === null) {
     return (

@@ -9,6 +9,12 @@ import {
 import { AttendanceDaySave } from './EmulatorAttendanceReports';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
 import { clearTodayForTesting } from './testDayClear';
+import {
+  useMessageNotifications,
+  useNotificationChoice,
+} from '../../app/messageNotifications';
+import { MessageNotificationToggle } from '../../app/MessageNotificationToggle';
+import { usePendingTitle } from '../admin/AdminTodos';
 import { DropoffMessageInbox, DropoffReminder } from './DropoffMessageInbox';
 import { useDropoffMessages } from './useDropoffMessages';
 import {
@@ -168,6 +174,28 @@ function DayAttendance({
   useEffect(() => {
     onUnreadPickupMessages?.(unreadPickupCount);
   }, [onUnreadPickupMessages, unreadPickupCount]);
+  // Notifications for new messages (owner, 2026-12-28). Keys stay unset
+  // until the first server snapshot, so waiting messages do not notify.
+  const notifications = useNotificationChoice(actorUid);
+  const notifyOn = notifications.status === 'on';
+  const home = role === 'admin' ? '/admin' : '/teacher';
+  useMessageNotifications(
+    notifyOn,
+    'attendance',
+    dropoffs && inbox.unread.map(([id, { message }]) => `${id}\n${message}`),
+    home,
+  );
+  useMessageNotifications(
+    notifyOn,
+    'pickup',
+    pickupMessages &&
+      pickupInbox.unread.map(([id, { message }]) => `${id}\n${message}`),
+    home,
+  );
+  // The administrator page counts messages with its other waiting items.
+  usePendingTitle(
+    role === 'teacher' ? unreadCount + unreadPickupCount : undefined,
+  );
   const [denied, setDenied] = useState(false);
   const [programListOpen, setProgramListOpen] = useState<boolean>();
   const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
@@ -605,6 +633,11 @@ function DayAttendance({
           )}
         </p>
       )}
+      <MessageNotificationToggle
+        status={notifications.status}
+        onTurnOn={notifications.turnOn}
+        onTurnOff={notifications.turnOff}
+      />
       {role === 'teacher' ? (
         <>
           <nav
