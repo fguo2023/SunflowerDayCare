@@ -25,6 +25,7 @@ import {
 import {
   messageOwnerDocument,
   messageReplyDocument,
+  messageSeenDocument,
 } from '../pickup/privateMessages';
 import { pickupReadyDocument } from './pickupReady';
 import { pickupMessageDocument } from '../pickup/pickupMessages';
@@ -390,6 +391,9 @@ export async function saveAttendance(
       transaction.delete(
         messageReplyDocument(school, 'pickupMessageDays', day, studentId),
       );
+      transaction.delete(
+        messageSeenDocument(school, 'pickupMessageDays', day, studentId),
+      );
       if (pickupRequest) {
         // The locked request must still be active for Firestore to accept this update.
         transaction.update(pickupRequest, {
@@ -416,6 +420,9 @@ export async function saveAttendance(
       );
       transaction.delete(
         messageReplyDocument(school, 'dropoffEstimateDays', day, studentId),
+      );
+      transaction.delete(
+        messageSeenDocument(school, 'dropoffEstimateDays', day, studentId),
       );
       transaction.set(
         displayClockOut,
@@ -614,6 +621,14 @@ async function archiveAndReset(
         );
         transaction.delete(
           messageReplyDocument(
+            school,
+            'pickupMessageDays',
+            day,
+            student.studentId,
+          ),
+        );
+        transaction.delete(
+          messageSeenDocument(
             school,
             'pickupMessageDays',
             day,

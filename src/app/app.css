@@ -5438,8 +5438,9 @@ button.teacher-student-action:hover {
     width: 100%;
   }
 
+  /* One size for the three (owner, 2026-12-28). */
   .admin-shell .admin-header-actions {
-    grid-template-columns: 1.25fr 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.375rem;
   }
 }
@@ -8284,50 +8285,27 @@ html {
   font-size: 1rem;
 }
 
+/* The card's buttons are one size, in one row at the right: Read, Reply,
+   Delete, or while replying Send, Cancel, Read, Delete (owner, 2026-12-28).
+   On a narrow card they share the width equally. */
 .dropoff-inbox-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 5.5rem);
+  justify-content: end;
   gap: 0.4rem;
 }
 
-/* While replying: Send, Cancel, Read and Delete stay on one row
-   (owner, 2026-12-28). The buttons share the width by their labels; on a
-   narrow card with large text only Send reply wraps onto two lines. */
-.dropoff-inbox
-  .dropoff-inbox-actions.dropoff-inbox-actions-reply
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  .dropoff-inbox
+  .dropoff-inbox-actions
   .secondary-button {
-  flex: 0 0 auto;
-  padding-inline: 0.55rem;
-}
-
-/* Only Send reply gives way, wrapping its label. */
-.dropoff-inbox
-  .dropoff-inbox-actions.dropoff-inbox-actions-reply
-  .secondary-button.dropoff-send {
-  flex: 0 1 auto;
+  width: 100%;
   min-width: 0;
+  padding-inline: 0.3rem;
   line-height: 1.2;
   white-space: normal;
   text-wrap: balance;
-}
-
-.dropoff-inbox-actions.dropoff-inbox-actions-reply {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  justify-content: safe flex-end;
-}
-
-@media (max-width: 29.99rem) {
-  .dropoff-inbox-actions.dropoff-inbox-actions-reply {
-    gap: 0.3rem;
-  }
-
-  .dropoff-inbox
-    .dropoff-inbox-actions.dropoff-inbox-actions-reply
-    .secondary-button {
-    padding-inline: 0.35rem;
-  }
 }
 
 .dropoff-inbox-more {
@@ -8560,15 +8538,27 @@ html {
    folded message area stays short. */
 :is(.dropoff-time-panel, .pickup-message-field)[data-folded='true']
   .board-links {
+  /* One size for Change, Delete message and Withdraw estimate
+     (owner, 2026-12-28), sharing the row equally. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 8rem);
+  justify-content: start;
   gap: 0.4rem;
 }
 
-:is(.dropoff-time-panel, .pickup-message-field)[data-folded='true']
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  :is(.dropoff-time-panel, .pickup-message-field)[data-folded='true']
   .board-links
-  button {
+  .secondary-button {
+  width: 100%;
+  min-width: 0;
   min-height: 2.5rem;
-  padding: 0.2rem 0.85rem;
+  padding: 0.2rem 0.35rem;
   font-size: var(--text-small);
+  line-height: 1.2;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* Admin attendance list, compact (owner, 2026-12-28): a single action on
@@ -8843,4 +8833,68 @@ html:not([data-keyboard]) :is(:focus, :focus-visible, :focus-within),
 html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   /* !important: some field rings are more specific. */
   outline: none !important;
+}
+
+/* Buttons that share a row are one size (owner, 2026-12-28): each as wide
+   as the widest, shrinking equally when the row is narrow. */
+.school-program .board-links,
+.school-settings-actions.school-term-controls,
+.admin-shell .admin-tools.admin-header-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.school-program .board-links > button {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Leave actions (Change reason, Back early, Delete): one width. */
+.leave-action-button,
+.leave-return > .leave-action-button {
+  min-width: 6em;
+  justify-content: center;
+  text-align: center;
+}
+
+.school-settings-actions.school-term-controls > button {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Approve / Decline on a leave request: one width. */
+.leave-request-actions > button {
+  min-width: 5.5em;
+}
+
+/* Wide screens: the attendance filters are one width each (phones already
+   share the row equally). */
+@media (min-width: 42rem) {
+  .attendance-panel > .attendance-filters {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: fit-content;
+    max-width: 100%;
+  }
+}
+
+/* Read by the school, no reply yet (owner, 2026-12-28): a small line under
+   the parent's message. */
+.message-seen {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  color: var(--green);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.message-seen::before {
+  content: '✓';
+  font-weight: var(--weight-bold);
 }

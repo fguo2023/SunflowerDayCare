@@ -516,25 +516,28 @@ function DemoNodeView({
                   ? tr(node.reply.value)
                   : tr(['Up to 20 characters', '最多 20 字'])}
               </span>
-              <DemoButtonView
-                item={{
-                  id: node.reply.id,
-                  text: ['Send reply', '发送回复'],
-                  tone: 'secondary',
-                }}
-                active={active}
-                tr={tr}
-              />
-              <DemoButtonView
-                item={{ text: ['Cancel', '取消'], tone: 'secondary' }}
-                active={active}
-                tr={tr}
-              />
             </div>
           )}
-          {node.buttons && (
+          {/* As on the real card: Send and Cancel join Read and Delete in
+              one row of equal buttons (owner, 2026-12-28). */}
+          {(node.buttons || node.reply) && (
             <div className="operation-demo-buttons operation-demo-card-actions">
-              {node.buttons.map((item, index) => (
+              {[
+                ...(node.reply
+                  ? [
+                      {
+                        id: node.reply.id,
+                        text: ['Send', '发送'] as const,
+                        tone: 'secondary' as const,
+                      },
+                      {
+                        text: ['Cancel', '取消'] as const,
+                        tone: 'secondary' as const,
+                      },
+                    ]
+                  : []),
+                ...(node.buttons ?? []),
+              ].map((item, index) => (
                 <DemoButtonView
                   key={index}
                   item={item}

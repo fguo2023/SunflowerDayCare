@@ -77,7 +77,7 @@ export function PickupMessageField({
             <bdi>{saved.message}</bdi>
           </p>
         )}
-        {saved.message && <SchoolReply reply={saved.reply} />}
+        {saved.message && <SchoolReply reply={saved.reply} seen={saved.seen} />}
         <p className="pickup-status" role="status">
           {sentAdminOnly
             ? t(

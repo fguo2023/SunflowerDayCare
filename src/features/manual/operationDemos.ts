@@ -80,7 +80,7 @@ export type DemoNode =
       meta?: DemoText;
       bubbles: readonly DemoBubble[];
       buttons?: readonly DemoButton[];
-      /** The reply box, open on this card; `id` is its Send reply. */
+      /** The reply box, open on this card; `id` is its Send button. */
       reply?: { value?: DemoText; id?: string };
     }
   | { kind: 'note'; text: DemoText; tone?: 'ok' | 'warn' }
@@ -2404,8 +2404,8 @@ const messagesDemo = (
       },
       {
         caption: x(
-          'Each message is a card with the buttons below it. Read the message, then tap Read: it closes on this device.',
-          '每条留言是一张卡片，按钮在下方。阅读后点「已读」，该条即在本机收起。',
+          'Each message is a card with the buttons below it. Read the message, then tap Read: it closes on this device, and the parent sees “Read by the school, no reply yet”.',
+          '每条留言是一张卡片，按钮在下方。阅读后点「已读」，该条即在本机收起，家长会看到「园方已读，暂未回复」。',
         ),
         screen: [...top(), head, card(hong, meta, [text_], actions('read'))],
         tap: 'read',
@@ -2420,8 +2420,8 @@ const messagesDemo = (
       },
       {
         caption: x(
-          'Write up to 20 characters, then tap Send reply.',
-          '写下最多 20 字的回复，再点「发送回复」。',
+          'Write up to 20 characters, then tap Send.',
+          '写下最多 20 字的回复，再点「发送」。',
         ),
         screen: [
           ...top(),
@@ -2635,8 +2635,8 @@ const manyMessagesDemo = (id: string, top: DemoNode[]): OperationDemoData => {
       },
       {
         caption: x(
-          'The list closes on this device. Other staff still see the messages until they read them.',
-          '列表在本机收起。其他工作人员仍会看到，直到他们自己点「已读」。',
+          'The list closes on this device, and the parents see “Read by the school, no reply yet”. Other staff still see the messages until they read them.',
+          '列表在本机收起，家长会看到「园方已读，暂未回复」。其他工作人员仍会看到，直到他们自己点「已读」。',
         ),
         screen: top,
       },

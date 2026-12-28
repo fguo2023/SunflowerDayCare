@@ -21,6 +21,8 @@ export type MessageReceipt = {
   adminOnly?: boolean;
   /** The school's one reply to this message (owner, 2026-12-28). */
   reply?: string;
+  /** A teacher or administrator tapped Read on it (owner, 2026-12-28). */
+  seen?: boolean;
 };
 
 /**
@@ -52,6 +54,51 @@ export function messageReplyDocument(
   studentId: string,
 ) {
   return doc(school, kind, day, 'replies', studentId);
+}
+
+/** Staff marked the message read (owner, 2026-12-28). */
+export function messageSeenDocument(
+  school: DocumentReference,
+  kind: MessageDay,
+  day: string,
+  studentId: string,
+) {
+  return doc(school, kind, day, 'seen', studentId);
+}
+
+function parseSeen(data: DocumentData | undefined): number | null {
+  const messageAt: unknown = data?.messageAt;
+  return messageAt instanceof Timestamp ? messageAt.toMillis() : null;
+}
+
+/**
+ * Staff tell the sender the message was read. Resolves only once the server
+ * has it; nothing is queued offline. A changed message is not marked.
+ */
+export async function markMessageSeen(
+  school: DocumentReference,
+  kind: MessageDay,
+  day: string,
+  studentId: string,
+  actorUid: string,
+  messageAt: number,
+) {
+  const record = doc(school, kind, day, 'records', studentId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const message = await transaction.get(record);
+    const submittedAt = message.get('submittedAt');
+    if (
+      !(submittedAt instanceof Timestamp) ||
+      submittedAt.toMillis() !== messageAt
+    )
+      throw new Error('The message has changed.');
+    transaction.set(messageSeenDocument(school, kind, day, studentId), {
+      seenAt: serverTimestamp(),
+      seenBy: actorUid,
+      adminOnly: message.get('adminOnly') === true,
+      messageAt: submittedAt,
+    });
+  });
 }
 
 function parseReply(data: DocumentData | undefined): MessageReply | null {
@@ -171,16 +218,43 @@ export function watchMessageReceipt(
   let receipt: MessageReceipt | null | undefined;
   let reply: MessageReply | null | undefined;
   let stopReply: (() => void) | undefined;
+  // The time of the message staff marked read, if any.
+  let seenAt: number | null | undefined;
+  let stopSeen: (() => void) | undefined;
   function publish() {
     if (!receipt) return onReceipt(receipt);
-    // Wait for the reply, so one already there is not taken for a new one.
-    if (reply === undefined) return;
-    // A reply to an earlier message is not shown.
-    onReceipt(
-      reply && reply.messageAt === receipt.submittedAt
-        ? { ...receipt, reply: reply.reply }
-        : receipt,
-    );
+    // Wait for the reply and the read mark, so one already there is not
+    // taken for a new one.
+    if (reply === undefined || seenAt === undefined) return;
+    // A reply or read mark for an earlier message is not shown.
+    const answered = reply && reply.messageAt === receipt.submittedAt;
+    onReceipt({
+      ...receipt,
+      ...(answered ? { reply: reply!.reply } : {}),
+      ...(seenAt === receipt.submittedAt ? { seen: true } : {}),
+    });
+  }
+  function followSeen() {
+    if (receipt && !stopSeen)
+      stopSeen = onSnapshot(
+        messageSeenDocument(school, kind, day, studentId),
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          if (snapshot.metadata.fromCache) return;
+          seenAt = parseSeen(snapshot.data());
+          publish();
+        },
+        () => {
+          // Without the read mark the message still shows.
+          seenAt = null;
+          publish();
+        },
+      );
+    else if (!receipt && stopSeen) {
+      stopSeen();
+      stopSeen = undefined;
+      seenAt = undefined;
+    }
   }
   // The sender reads the reply only while their receipt exists.
   function followReply() {
@@ -226,6 +300,7 @@ export function watchMessageReceipt(
             }
           : null;
       followReply();
+      followSeen();
       publish();
     },
     onError,
@@ -233,6 +308,7 @@ export function watchMessageReceipt(
   return () => {
     stopReceipt();
     stopReply?.();
+    stopSeen?.();
   };
 }
 
@@ -260,19 +336,25 @@ export async function writePrivateMessage(
           sentAt.toMillis() !== expected?.submittedAt))
     )
       throw new Error('The message has changed.');
-    // A reply answers one message: it goes when the message changes.
+    // A reply and a read mark belong to one message: they go when the
+    // message changes.
     const reply = messageReplyDocument(school, kind, day, studentId);
+    const seen = messageSeenDocument(school, kind, day, studentId);
     if (!message) {
       if (receipt.exists()) {
         transaction.delete(record);
         transaction.delete(owner);
         transaction.delete(reply);
+        transaction.delete(seen);
       }
       return;
     }
     // Every read comes before the first write.
     const grantSnapshot = await transaction.get(grant);
-    if (receipt.exists()) transaction.delete(reply);
+    if (receipt.exists()) {
+      transaction.delete(reply);
+      transaction.delete(seen);
+    }
     const submittedAt = serverTimestamp();
     transaction.set(record, {
       ...pickupRelationship(grantSnapshot.data() ?? {}),
@@ -299,5 +381,6 @@ export async function deletePrivateMessage(
     transaction.delete(doc(school, kind, day, 'records', studentId));
     transaction.delete(messageOwnerDocument(school, kind, day, studentId));
     transaction.delete(messageReplyDocument(school, kind, day, studentId));
+    transaction.delete(messageSeenDocument(school, kind, day, studentId));
   });
 }

@@ -133,6 +133,16 @@ export function DropoffTimePanel({
         aria-labelledby={headingId}
       >
         <h3 id={headingId}>{t('Drop-off', '送园')}</h3>
+        {/* With only a message sent, the time can still be chosen here,
+            above the message (owner, 2026-12-28). */}
+        {!timed && (
+          <>
+            <p className="pickup-status">
+              {t('Minutes until you arrive?', `还有几分钟送${childName}到园？`)}
+            </p>
+            {minuteOptions}
+          </>
+        )}
         {timed && (
           <p className="pickup-status" role="status">
             {t('Sent: expected at ', '已发送：预计 ')}
@@ -163,22 +173,15 @@ export function DropoffTimePanel({
           </p>
         )}
         {estimate?.receipt?.message && (
-          <SchoolReply reply={estimate.receipt.reply} />
+          <SchoolReply
+            reply={estimate.receipt.reply}
+            seen={estimate.receipt.seen}
+          />
         )}
         {!estimate && (
           <p className="pickup-status" role="status">
             {t('Sent.', '已发送。')}
           </p>
-        )}
-        {/* With only a message sent, the time can still be chosen here
-            (owner, 2026-12-28). */}
-        {!timed && (
-          <>
-            <p className="pickup-status">
-              {t('Minutes until you arrive?', `还有几分钟送${childName}到园？`)}
-            </p>
-            {minuteOptions}
-          </>
         )}
         <div className="board-links">
           <button

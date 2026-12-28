@@ -255,6 +255,37 @@ test('the sender sees the school reply under their own message', () => {
   ).not.toContain('园方回复：');
 });
 
+test('the sender learns staff read the message, until a reply replaces it', () => {
+  const read = zh(
+    <PickupMessageField
+      saved={{ submittedAt: at, message: saved.message, seen: true }}
+      onSave={save}
+    />,
+  );
+  expect(read).toContain('园方已读，暂未回复');
+  const replied = zh(
+    <PickupMessageField
+      saved={{
+        submittedAt: at,
+        message: saved.message,
+        seen: true,
+        reply: '好的',
+      }}
+      onSave={save}
+    />,
+  );
+  expect(replied).toContain('园方回复：');
+  expect(replied).not.toContain('园方已读');
+  expect(
+    zh(
+      <PickupMessageField
+        saved={{ submittedAt: at, message: saved.message }}
+        onSave={save}
+      />,
+    ),
+  ).not.toContain('园方已读');
+});
+
 test('a long inbox shows three messages first, with Mark all read beside the heading', () => {
   const unread: [
     string,

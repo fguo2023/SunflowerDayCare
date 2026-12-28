@@ -600,7 +600,7 @@ service cloud.firestore {
         && ((parent in ['attendanceDays', 'displayAttendanceDays', 'displayClockOutDays'] && child == 'records')
           || (parent == 'pickupEstimateDays' && child in ['records', 'owners'])
           || (parent == 'pickupReadyDays' && child == 'records')
-          || (parent in ['dropoffEstimateDays', 'pickupMessageDays'] && child in ['records', 'owners', 'replies'])
+          || (parent in ['dropoffEstimateDays', 'pickupMessageDays'] && child in ['records', 'owners', 'replies', 'seen'])
           || (parent == 'dropoffEstimateDays' && child == 'times'
             && request.resource.data.keys().hasOnly(['minutes','submittedAt','relationship','relationshipNote'])
             && request.resource.data.minutes is int && request.resource.data.minutes >= 1
@@ -1809,6 +1809,32 @@ service cloud.firestore {
           && request.resource.data.reply.matches('.*\\S.*')
           && request.resource.data.repliedAt == request.time
           && request.resource.data.repliedBy == request.auth.uid
+          && request.resource.data.adminOnly == get(privateMessage(parent, day, studentId)).data.adminOnly
+          && request.resource.data.messageAt == get(privateMessage(parent, day, studentId)).data.submittedAt;
+        allow delete: if messageDay(parent) && isSchoolToday(day)
+          && (resource == null || schoolStaff(schoolId)
+            || (canPlanPickup(schoolId, studentId)
+              && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
+      }
+
+      // Read by the school (owner, 2026-12-28): a teacher or administrator
+      // tapping Read tells the sender their message was seen. It copies
+      // adminOnly, so a teacher can mark only messages teachers may read, and
+      // the message time, so a changed message is not shown as read. Marking
+      // again overwrites it. The sender reads it through their own receipt.
+      // It goes with the message, like the reply.
+      match /{parent}/{day}/seen/{studentId} {
+        allow get: if messageDay(parent) && isSchoolToday(day)
+          && ((schoolStaff(schoolId)
+              && (resource == null || schoolAdmin(schoolId) || resource.data.adminOnly == false))
+            || (canPlanPickup(schoolId, studentId)
+              && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
+        allow create, update: if messageDay(parent) && isSchoolToday(day)
+          && (schoolAdmin(schoolId)
+            || (schoolTeacher(schoolId) && get(privateMessage(parent, day, studentId)).data.adminOnly == false))
+          && request.resource.data.keys().hasOnly(['seenAt', 'seenBy', 'adminOnly', 'messageAt'])
+          && request.resource.data.seenAt == request.time
+          && request.resource.data.seenBy == request.auth.uid
           && request.resource.data.adminOnly == get(privateMessage(parent, day, studentId)).data.adminOnly
           && request.resource.data.messageAt == get(privateMessage(parent, day, studentId)).data.submittedAt;
         allow delete: if messageDay(parent) && isSchoolToday(day)

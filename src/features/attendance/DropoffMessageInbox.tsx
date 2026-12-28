@@ -241,11 +241,14 @@ export function DropoffMessageInbox({
                           type="submit"
                           form={formId}
                           className="secondary-button dropoff-send"
+                          aria-label={t(
+                            `Send reply to ${name}`,
+                            `发送对${name}的回复`,
+                          )}
                           disabled={sending || !validReply(draft)}
                         >
-                          {sending
-                            ? t('Sending…', '正在发送…')
-                            : t('Send reply', '发送回复')}
+                          {/* Short, so the four buttons are one size. */}
+                          {sending ? t('Sending', '发送中') : t('Send', '发送')}
                         </button>
                         <button
                           type="button"

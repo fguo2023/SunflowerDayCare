@@ -438,12 +438,17 @@
 }
 
 .operation-demo-card-actions {
-  justify-content: flex-end;
+  /* Equal buttons in one row at the right, as on the real card. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 3.6rem);
+  justify-content: end;
 }
 
 .operation-demo-card-actions .operation-demo-button {
+  min-width: 0;
   min-height: 1.75rem;
-  padding: 0.15rem 0.55rem;
+  padding: 0.15rem 0.3rem;
   font-size: 0.75rem;
 }
 
@@ -481,7 +486,7 @@
 
 .operation-demo-reply-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 0.3rem;
 }
@@ -492,12 +497,6 @@
   border: 1px solid var(--border-warm, var(--border));
   border-radius: 0.45rem;
   background: var(--field, var(--surface));
-}
-
-.operation-demo-reply-form .operation-demo-button {
-  min-height: 1.75rem;
-  padding: 0.15rem 0.5rem;
-  font-size: 0.75rem;
 }
 
 /* The button the step taps: outlined, and pulsing while the pointer moves. */

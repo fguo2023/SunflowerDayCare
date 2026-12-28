@@ -30,6 +30,7 @@ import {
 import {
   deletePrivateMessage,
   replyToMessage,
+  markMessageSeen,
   watchStaffReplies,
   type MessageReply,
 } from '../pickup/privateMessages';
@@ -600,9 +601,25 @@ function DayAttendance({
 
   // Each message shows once: drop-off messages on Attendance, pickup
   // messages on Pickup. Staff may delete one for everyone (owner, 2026-12-28).
+  // Read also tells the sender, once the server has it (owner, 2026-12-28).
+  // The read marks on this device still apply if that fails.
+  function tellSenders(
+    kind: 'dropoffEstimateDays' | 'pickupMessageDays',
+    entries: typeof inbox.unread,
+  ) {
+    for (const [id, { messageAt }] of entries)
+      if (messageAt !== undefined)
+        void markMessageSeen(school, kind, day, id, actorUid, messageAt).catch(
+          () => undefined,
+        );
+  }
   const dropoffInbox = (
     <DropoffMessageInbox
       {...inbox}
+      markSeen={(entries) => {
+        inbox.markSeen(entries);
+        tellSenders('dropoffEstimateDays', entries);
+      }}
       onDelete={(id) =>
         deletePrivateMessage(school, 'dropoffEstimateDays', day, id)
       }
@@ -631,6 +648,10 @@ function DayAttendance({
   const pickupMessageInbox = pickupMessagesAlert || (
     <DropoffMessageInbox
       {...pickupInbox}
+      markSeen={(entries) => {
+        pickupInbox.markSeen(entries);
+        tellSenders('pickupMessageDays', entries);
+      }}
       kind="pickup"
       onDelete={(id) =>
         deletePrivateMessage(school, 'pickupMessageDays', day, id)

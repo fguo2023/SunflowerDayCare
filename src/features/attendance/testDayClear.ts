@@ -48,6 +48,8 @@ export async function clearTodayForTesting(
     ['pickupMessageDays', 'records'],
     ['dropoffEstimateDays', 'replies'],
     ['pickupMessageDays', 'replies'],
+    ['dropoffEstimateDays', 'seen'],
+    ['pickupMessageDays', 'seen'],
   ] as const;
   const snapshots = await Promise.all([
     ...nested.map(([parent, child]) =>

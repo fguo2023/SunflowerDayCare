@@ -44,9 +44,24 @@ export function AdminOnlyTag() {
 }
 
 /** The school's reply under the parent's own message (owner, 2026-12-28). */
-export function SchoolReply({ reply }: { reply?: string }) {
+/**
+ * The school's reply under the sender's message, or, before any reply, that
+ * a teacher or administrator has read it (owner, 2026-12-28).
+ */
+export function SchoolReply({
+  reply,
+  seen = false,
+}: {
+  reply?: string;
+  seen?: boolean;
+}) {
   const { t } = useLocale();
-  if (!reply) return null;
+  if (!reply)
+    return seen ? (
+      <p className="message-seen" role="status">
+        {t('Read by the school, no reply yet', '园方已读，暂未回复')}
+      </p>
+    ) : null;
   return (
     <p className="dropoff-message dropoff-reply">
       <span className="dropoff-message-label">
