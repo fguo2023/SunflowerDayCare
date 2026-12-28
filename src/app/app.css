@@ -7276,17 +7276,19 @@ div.school-term-reminder {
 }
 
 .teacher-shell .teacher-views {
-  gap: 0.25rem;
-  padding: 0.25rem;
+  gap: 0.4rem;
+  padding: 0.4rem;
   border-radius: 0.9rem;
   background: var(--segment-track);
 }
 
+/* Each view is its own bordered tile, so the tabs read as separate
+   (owner, 2026-12-28). */
 .teacher-shell .teacher-views button {
   min-height: max(2.6rem, 2.2em);
-  border-color: transparent;
+  border: 1px solid var(--border-warm);
   border-radius: 0.7rem;
-  background: transparent;
+  background: var(--surface);
   color: var(--ink);
   font-weight: var(--weight-semibold);
 }
@@ -7297,8 +7299,8 @@ div.school-term-reminder {
 
 .teacher-shell .teacher-views .secondary-button[aria-pressed='true'],
 .teacher-shell .teacher-views .secondary-button[aria-pressed='true']:hover {
-  border-color: transparent;
-  background: var(--segment-selected);
+  border-color: var(--yellow-edge);
+  background: var(--yellow);
   color: var(--ink);
   box-shadow:
     0 1px 3px #0000001f,
@@ -9039,7 +9041,7 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 .board-actions {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 7rem);
+  grid-auto-columns: minmax(0, 9rem);
   justify-content: start;
   gap: 0.4rem;
 }
@@ -9052,16 +9054,121 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   min-width: 0;
 }
 
-.evaluation-name {
+/* Folded board items (owner, 2026-12-28): the summary shows when and
+   the first line; opening shows the whole text. */
+.board-entry > summary {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding-inline-end: 1.6rem;
+  cursor: pointer;
+  list-style: none;
 }
 
-.evaluation-none {
+.board-entry > summary::-webkit-details-marker {
+  display: none;
+}
+
+.board-entry > summary::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 0.3rem;
+  top: 0.35rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+}
+
+.board-entry[open] > summary::after {
+  top: 0.6rem;
+  transform: rotate(-135deg);
+}
+
+/* A one-line preview must not widen the list: every box on the way may
+   shrink below its content. */
+.board-panel,
+.board-panel > *,
+.parent-board,
+.parent-board-body,
+.parent-board-body > *,
+.board-list > li,
+.board-entry,
+.board-entry > summary > * {
+  min-width: 0;
+}
+
+.board-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-entry[open] .board-preview {
+  display: none;
+}
+
+.board-entry-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-block-start: 0.45rem;
+  padding-block-start: 0.45rem;
+  border-top: 1px dashed var(--border-warm);
+}
+
+.board-entry-body > p {
+  margin: 0;
+}
+
+/* Adding an teacher note: search, then choose a child. */
+.evaluation-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.evaluation-picker input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(var(--text-body), 16px);
+}
+
+.evaluation-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: 0.4rem;
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+:is(.teacher-shell, .admin-shell) .evaluation-choices .secondary-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.evaluation-taken {
   color: var(--muted);
   font-size: var(--text-caption);
+  font-weight: normal;
 }
 
 .parent-board-body:not([hidden]) {
@@ -9073,4 +9180,67 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 
 .parent-board-body > p {
   margin: 0;
+}
+
+.roster-evaluation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.admin-shell .attendance-row > .roster-evaluation {
+  grid-row: 4;
+  grid-column: 1 / -1;
+}
+
+.roster-evaluation .board-form {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.roster-evaluation .board-actions > button {
+  min-width: 0;
+  width: 100%;
+  padding-inline: 0.35rem;
+}
+
+.roster-evaluation > .secondary-button {
+  min-height: 2.4rem;
+  padding: 0.4rem 0.7rem;
+  font-size: var(--text-small);
+}
+
+.evaluation-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.65rem;
+}
+
+.evaluation-filters label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: var(--text-small);
+}
+
+.evaluation-filters select {
+  min-width: 0;
+  width: 100%;
+  padding: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  font: inherit;
+  font-size: max(16px, var(--text-body));
+  color: var(--ink);
+  background: var(--field);
+}
+
+.evaluation-count {
+  font-size: var(--text-small);
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
 }

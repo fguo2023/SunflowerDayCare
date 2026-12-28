@@ -391,3 +391,25 @@ test('the leave filter is hidden when no student on the list is on leave', () =>
   expect(markup).toContain('等待签到');
   expect(markup).not.toContain('data-status="onLeave"');
 });
+
+test('both rosters offer notes after check-in, including after clock-out', () => {
+  const action = ({ id }: { id: string }) => <span>{'note-' + id}</span>;
+  const panels = [
+    <AttendancePanel {...attendance} today={today} evaluationAction={action} />,
+    <TeacherAttendance
+      {...attendance}
+      arrivals={[]}
+      upcoming={[]}
+      evaluationAction={action}
+    />,
+  ];
+  for (const panel of panels) {
+    const html = renderToStaticMarkup(
+      <LocaleProvider initialLocale="en">{panel}</LocaleProvider>,
+    );
+    expect(html).toContain('note-here');
+    expect(html).toContain('note-done');
+    expect(html).not.toContain('note-waiting');
+    expect(html).not.toContain('note-away');
+  }
+});

@@ -99,10 +99,10 @@ const viewIcons: Record<string, string> = {
   linked:
     'M4 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M2 20a6 6 0 0 1 12 0m1-8 2.5 2.5L22 9',
   reports: 'M3 3v17h18M8 16v-5m5 5V5m5 11V8',
-  // A megaphone and a star (owner, 2026-12-28).
+  // A megaphone, and a speech bubble: teacher notes are words, not a
+  // rating (owner, 2026-12-28).
   announcements: 'M3 10v4h3l7 5V5L6 10zM16 9q2 3 0 6m3-9q4 6 0 12',
-  evaluations:
-    'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z',
+  evaluations: 'M4 4h16v12H10l-5 4v-4H4zM8 8.5h8M8 12h5',
   activity: 'M3 5v5h5M3 10a9 9 0 1 1 1.5 7M12 7v5l3 2',
 };
 

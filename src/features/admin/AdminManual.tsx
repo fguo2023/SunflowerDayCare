@@ -179,19 +179,23 @@ const adminSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and daily reports', '园所公告与今日表现'],
+    title: ['Announcements and teacher notes', '园所公告与老师留言'],
     points: [
       [
-        'Announcements: open Announcements, write up to 600 characters and tap Post. Every teacher and linked parent can read it; no notification is sent, and parents see a red count of unread items. You can change or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
-        '园所公告：打开「园所公告」，写最多 600 字，点「发布」。所有老师和已关联家长都能看到；不发送通知，家长端会用红点显示未读条数。可点「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
+        'Announcements: open Announcements, tap Add announcement, write up to 600 characters and tap Post. Every teacher and linked parent can read it; no notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
+        '园所公告：打开「园所公告」，点「添加园所公告」，写最多 600 字，点「发布」。所有老师和已关联家长都能看到；不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
       ],
       [
-        'Daily reports: open Daily reports. Each child checked in today is listed; tap Write, enter up to 200 characters and tap Save. Reports are optional. Only that child’s linked parents can read it. It can be changed or deleted the same day.',
-        '今日表现：打开「今日表现」，列出今天已签到的孩子；点「写评价」，写最多 200 字，点「保存」。可以不写。只有该孩子的关联家长能看到，当天可修改或删除。',
+        'Tap Add a note beside a child who checked in today. Write up to 200 characters and save. Each child can have up to two notes per day. Teacher notes opens on today. Filter by date and student for earlier notes. Administrators can edit and delete any listed note.',
+        '在出勤名单点已签到孩子旁的「写老师留言」，输入最多 200 字，点「保存」。每位孩子每天最多两条。「老师留言」默认显示今天，可按日期和学生筛选往日记录。管理员可修改或删除最近 7 天的任何一条。',
       ],
       [
-        'Both are kept 5 days (today and the 4 days before). Older ones are deleted when staff open the app.',
-        '两者都只保留 5 天（今天和前 4 天），工作人员打开应用时会自动删除更早的内容。',
+        'Parents see who wrote a note: “Administrator” or the teacher’s name. Only that child’s linked parents can read it.',
+        '家长会看到是谁写的：「管理员」或「某某老师」。只有该孩子的关联家长能看到。',
+      ],
+      [
+        'Announcements expire after 14 days and all student notes after 7 days. The first day counts. Edits do not extend either period.',
+        '公告保留 14 天，所有学生留言统一保留 7 天。发布当天算第 1 天，修改后仍按原发布日期计算。',
       ],
     ],
   },
@@ -716,15 +720,19 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Notices and reports', '公告与评价'],
+    title: ['Announcements and teacher notes', '公告与老师留言'],
     points: [
       [
-        'Notices shows the administrator’s announcements from the last 5 days, with a red count of new ones. Teachers can read them but not post, change or delete.',
-        '「公告」显示管理员最近 5 天发布的公告，红点显示新公告条数。老师只能阅读，不能发布、修改或删除。',
+        'Announcements shows the administrator’s announcements from the last 14 days, folded, with a red count of unread ones. Tap one to read it; it then counts as read. Teachers can read them but not post, change or delete.',
+        '「公告」显示管理员最近 14 天发布的公告，默认折叠，红点显示未读条数。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
       ],
       [
-        'Reports lists each child checked in today. Tap Write, enter up to 200 characters about the child’s day and tap Save; Change or Delete it the same day. It is optional. Only that child’s linked parents can read it, for 5 days.',
-        '「评价」列出今天已签到的孩子。点「写评价」，写最多 200 字的今日表现，点「保存」；当天可「修改」或「删除」。可以不写。只有该孩子的关联家长能看到，保留 5 天。',
+        'Tap Add a note beside a child who checked in today. Write up to 200 characters and save. Each child can have up to two notes a day. Filter by date and student for earlier notes.',
+        '在出勤名单里点已签到孩子旁的「写老师留言」，输入最多 200 字，再点「保存」。每人每天最多两条。默认显示今天，可按日期和学生筛选往日记录。',
+      ],
+      [
+        'Today’s notes are listed folded, with who wrote them. You can change or delete your own the same day. Only that child’s linked parents can read it, with your name, for 7 days.',
+        '今天写过的老师留言折叠列出，并显示是谁写的。自己写的当天可「修改」或「删除」。只有该孩子的关联家长能看到，并显示您的名字，保留 7 天。',
       ],
     ],
   },
@@ -906,15 +914,15 @@ const parentSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and daily reports', '园所公告与今日表现'],
+    title: ['Announcements and teacher notes', '园所公告与老师留言'],
     points: [
       [
-        'Announcements shows what the school posted in the last 5 days. Daily reports shows what the teachers wrote about your children, for the last 5 days. Not every child gets a report every day.',
-        '「园所公告」显示园方最近 5 天的公告；「今日表现」显示老师最近 5 天对您孩子的评价，不一定每天都有。',
+        'Announcements shows what the school posted in the last 14 days. Teacher notes opens on today. Filter by child and date to see earlier notes. It shows what the teachers or the administrator wrote about your children’s day, for the last 7 days, with who wrote it. Not every child gets a note every day.',
+        '「园所公告」显示园方最近 14 天的公告；「老师留言」默认显示今天，可按日期和孩子筛选往日记录。这里显示老师或管理员最近 7 天对您孩子当日表现的记录，并注明是谁写的，不一定每天都有。',
       ],
       [
-        'A red count shows how many are unread; tap the title to open and read them, and the count clears. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',
-        '标题旁的红点显示未读条数，点标题打开阅读后红点消失。不会发送通知。已读记录只保存在当前浏览器，换手机会重新显示为未读。',
+        'A red count beside each title shows how many are unread. Each item is folded: tap it to read it all, and it counts as read. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',
+        '标题旁的红点显示未读条数。每一条默认折叠，点开即可看全文，并算作已读。不会发送通知。已读记录只保存在当前浏览器，换手机会重新显示为未读。',
       ],
     ],
   },

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
   assertFails,
@@ -12,21 +13,28 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
+import { boardCutoff } from '../../src/features/board/boardRetention';
 import { shiftDay } from '../../src/features/admin/schoolTerm';
 import {
+  AlreadyEvaluatedError,
   clearExpiredBoard,
+  deleteEvaluation,
   evaluationDocument,
+  evaluationIds,
   publishAnnouncement,
   saveEvaluation,
   updateAnnouncement,
   watchAnnouncements,
+  watchStaffEvaluations,
   watchChildEvaluations,
   type Announcement,
   type Evaluation,
@@ -34,7 +42,7 @@ import {
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
 /** The board (owner, 2026-12-28): administrator announcements to every
- * parent, and staff reports read by the child's guardians; five days. */
+ * parent, and staff reports read by the child's guardians; 14 days of announcements, 7 days of notes. */
 const projectId = 'demo-sunflower-board';
 const today = schoolDayAt(Date.now());
 const [emulatorHost, emulatorPort] = (
@@ -51,6 +59,19 @@ function schoolFor(uid: string) {
   return doc(db, 'schools', schoolId);
 }
 
+async function readNote(uid: string, day = today, second = false) {
+  const id = evaluationIds(day, 'kid1')[second ? 1 : 0];
+  const data = (
+    await getDoc(evaluationDocument(schoolFor(uid), day, 'kid1', id))
+  ).data()!;
+  return {
+    ...data,
+    id,
+    createdAt: data.createdAt.toMillis(),
+    updatedAt: data.updatedAt.toMillis(),
+  } as Evaluation;
+}
+
 async function seed() {
   schoolId = `board-school-${++schoolCount}`;
   await environment!.withSecurityRulesDisabled(async (context) => {
@@ -60,6 +81,7 @@ async function seed() {
     for (const [uid, role] of [
       ['ADMIN', 'ADMIN'],
       ['TEACHER', 'TEACHER'],
+      ['OTHER_TEACHER', 'TEACHER'],
       ['DISPLAY', 'DISPLAY'],
       ['PARENT', 'PARENT'],
       ['OTHER_PARENT', 'PARENT'],
@@ -70,6 +92,10 @@ async function seed() {
         active: true,
         displayName: `Sample ${uid}`,
       });
+    batch.set(doc(school, 'attendanceDays', today, 'records', 'kid1'), {
+      clockInAt: Timestamp.now(),
+      clockOutAt: null,
+    });
     batch.set(doc(school, 'students', 'kid1'), { active: true, name: 'kid1' });
     batch.set(doc(school, 'students', 'kid2'), { active: true, name: 'kid2' });
     batch.set(doc(school, 'students', 'gone'), { active: false, name: 'gone' });
@@ -143,7 +169,7 @@ test('the administrator posts and changes an announcement; teachers and parents 
   });
   for (const uid of ['ADMIN', 'TEACHER', 'PARENT', 'OTHER_PARENT']) {
     await assertSucceeds(getDoc(doc(schoolFor(uid), 'announcements', id)));
-    await assertSucceeds(getDocs(collection(schoolFor(uid), 'announcements')));
+    await assertFails(getDocs(collection(schoolFor(uid), 'announcements')));
   }
   await assertFails(getDocs(collection(schoolFor('DISPLAY'), 'announcements')));
   await assertFails(
@@ -205,7 +231,7 @@ test('only the administrator writes announcements, and only valid ones', async (
   await assertSucceeds(deleteDoc(own('ADMIN')));
 });
 
-test('a teacher writes a report; only that child’s guardians read it', async () => {
+test('a teacher writes a note with their name; only that child’s guardians read it', async () => {
   await saveEvaluation(
     schoolFor('TEACHER'),
     today,
@@ -217,24 +243,38 @@ test('a teacher writes a report; only that child’s guardians read it', async (
     studentId: 'kid1',
     day: today,
     text: '今天很开心',
-    updatedBy: 'TEACHER',
+    authorUid: 'TEACHER',
+    authorRole: 'TEACHER',
+    authorName: 'Sample TEACHER',
   });
-  // The administrator changes it the same day.
-  await saveEvaluation(schoolFor('ADMIN'), today, 'kid1', 'ADMIN', '午睡很好');
-  const report = (uid: string, kid = 'kid1', day = today) =>
+  // The author changes it the same day.
+  await saveEvaluation(
+    schoolFor('TEACHER'),
+    today,
+    'kid1',
+    'TEACHER',
+    '午睡很好',
+    await readNote('TEACHER'),
+  );
+  const note = (uid: string, kid = 'kid1', day = today) =>
     getDoc(evaluationDocument(schoolFor(uid), day, kid));
   for (const uid of ['ADMIN', 'TEACHER', 'PARENT', 'LINKED'])
-    await assertSucceeds(report(uid));
-  for (const uid of ['OTHER_PARENT', 'DISPLAY']) await assertFails(report(uid));
-  // A guardian may look for a report not written yet, for their own child only.
-  await assertSucceeds(report('PARENT', 'kid1', shiftDay(today, -1)));
-  await assertFails(report('PARENT', 'kid2'));
-  // Only staff list reports.
-  await assertSucceeds(
-    getDocs(collection(schoolFor('TEACHER'), 'evaluations')),
-  );
+    await assertSucceeds(note(uid));
+  for (const uid of ['OTHER_PARENT', 'DISPLAY']) await assertFails(note(uid));
+  // A guardian may look for a note not written yet, for their own child only.
+  await assertSucceeds(note('PARENT', 'kid1', shiftDay(today, -1)));
+  await assertFails(note('PARENT', 'kid2'));
+  await assertFails(getDocs(collection(schoolFor('TEACHER'), 'evaluations')));
   await assertFails(getDocs(collection(schoolFor('PARENT'), 'evaluations')));
-
+  // Even linked guardians cannot enumerate a child's private notes.
+  await assertFails(
+    getDocs(
+      query(
+        collection(schoolFor('PARENT'), 'evaluations'),
+        where('studentId', '==', 'kid1'),
+      ),
+    ),
+  );
   const seen: Evaluation[][] = [];
   const stop = watchChildEvaluations(
     schoolFor('PARENT'),
@@ -246,20 +286,115 @@ test('a teacher writes a report; only that child’s guardians read it', async (
   await expect
     .poll(() => seen.at(-1)?.[0]?.text, { timeout: 10_000 })
     .toBe('午睡很好');
+  expect(seen.at(-1)?.[0]?.authorName).toBe('Sample TEACHER');
+  expect(seen.at(-1)?.[0]).not.toHaveProperty('stars');
   stop();
-
-  // An empty report deletes it.
-  await saveEvaluation(schoolFor('TEACHER'), today, 'kid1', 'TEACHER', '');
-  expect(await serverDoc(['evaluations', `${today}_kid1`])).toBeUndefined();
 });
 
-test('the rules refuse forged reports', async () => {
+test('two notes per child per day: nobody else writes over them', async () => {
+  await saveEvaluation(schoolFor('TEACHER'), today, 'kid1', 'TEACHER', '很好');
+  // The second note takes the second place, whoever writes it.
+  await saveEvaluation(schoolFor('ADMIN'), today, 'kid1', 'ADMIN', '也很好');
+  expect(await serverDoc(['evaluations', `${today}_kid1_2`])).toMatchObject({
+    authorRole: 'ADMIN',
+    text: '也很好',
+  });
+  // A third is refused, and neither note is written over.
+  await expect(
+    saveEvaluation(schoolFor('TEACHER'), today, 'kid1', 'TEACHER', '第三条'),
+  ).rejects.toBeInstanceOf(AlreadyEvaluatedError);
+  expect((await readNote('ADMIN')).text).toBe('很好');
+  expect((await readNote('ADMIN', today, true)).text).toBe('也很好');
+  // Both reach the parent, oldest last.
+  const seen: Evaluation[][] = [];
+  const stop = watchChildEvaluations(
+    schoolFor('PARENT'),
+    today,
+    ['kid1'],
+    (next) => seen.push(next),
+    () => seen.push([]),
+  );
+  try {
+    await expect
+      .poll(() => seen.at(-1)?.map((note) => note.id), { timeout: 10_000 })
+      .toHaveLength(2);
+  } finally {
+    stop();
+  }
+  for (const uid of ['OTHER_TEACHER', 'PARENT'])
+    for (const id of [`${today}_kid1`, `${today}_kid1_2`])
+      await assertFails(
+        updateDoc(doc(schoolFor(uid), 'evaluations', id), {
+          text: '改',
+          updatedBy: uid,
+          updatedAt: serverTimestamp(),
+        }),
+      );
+  // The teacher cannot change the administrator's note.
+  await expect(
+    saveEvaluation(
+      schoolFor('TEACHER'),
+      today,
+      'kid1',
+      'TEACHER',
+      '改',
+      await readNote('TEACHER', today, true),
+    ),
+  ).rejects.toThrow();
+  const original = await readNote('ADMIN');
+  await saveEvaluation(
+    schoolFor('ADMIN'),
+    today,
+    'kid1',
+    'ADMIN',
+    '管理员修改',
+    original,
+  );
+  expect(await readNote('PARENT')).toMatchObject({
+    authorUid: 'TEACHER',
+    updatedBy: 'ADMIN',
+    text: '管理员修改',
+  });
+  // A stale draft does not overwrite the newer text.
+  await expect(
+    saveEvaluation(
+      schoolFor('TEACHER'),
+      today,
+      'kid1',
+      'TEACHER',
+      '过期草稿',
+      original,
+    ),
+  ).rejects.toThrow();
+  // Another teacher cannot delete it; its author or an administrator can.
+  await assertFails(
+    deleteDoc(doc(schoolFor('OTHER_TEACHER'), 'evaluations', `${today}_kid1`)),
+  );
+  await deleteEvaluation(schoolFor('TEACHER'), await readNote('TEACHER'));
+  expect(await serverDoc(['evaluations', `${today}_kid1`])).toBeUndefined();
+  // Once one is deleted, its place is free again.
+  await saveEvaluation(schoolFor('TEACHER'), today, 'kid1', 'TEACHER', '再写');
+  expect(await serverDoc(['evaluations', `${today}_kid1`])).toMatchObject({
+    authorRole: 'TEACHER',
+    text: '再写',
+  });
+  await deleteEvaluation(
+    schoolFor('ADMIN'),
+    await readNote('ADMIN', today, true),
+  );
+  expect(await serverDoc(['evaluations', `${today}_kid1_2`])).toBeUndefined();
+});
+
+test('the rules refuse forged notes', async () => {
   const valid = {
     studentId: 'kid1',
     day: today,
     text: '很棒',
+    createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-    updatedBy: 'TEACHER',
+    authorUid: 'TEACHER',
+    authorRole: 'TEACHER',
+    authorName: 'Sample TEACHER',
   };
   const write = (
     uid: string,
@@ -267,13 +402,27 @@ test('the rules refuse forged reports', async () => {
     id = `${today}_kid1`,
   ) => setDoc(doc(schoolFor(uid), 'evaluations', id), data);
   for (const uid of ['PARENT', 'LINKED', 'DISPLAY'])
-    await assertFails(write(uid, { ...valid, updatedBy: uid }));
+    await assertFails(
+      write(uid, { ...valid, authorUid: uid, authorRole: 'PARENT' }),
+    );
+  await assertFails(
+    write('TEACHER', { ...valid, studentId: 'kid2' }, `${today}_kid2`),
+  );
+  // Notes carry no rating, and there is no third place.
+  await assertFails(write('TEACHER', { ...valid, stars: 4 }));
+  for (const id of [`${today}_kid1_3`, `${today}_kid1_1`, `${today}_kid1_2x`])
+    await assertFails(write('TEACHER', valid, id));
+  await assertFails(
+    write('TEACHER', { ...valid, studentId: 'kid1_2' }, `${today}_kid1_2`),
+  );
   await assertFails(write('TEACHER', { ...valid, text: '好'.repeat(201) }));
   await assertFails(write('TEACHER', { ...valid, text: '  ' }));
-  await assertFails(write('TEACHER', { ...valid, updatedBy: 'ADMIN' }));
-  await assertFails(write('TEACHER', { ...valid, updatedAt: Timestamp.now() }));
+  await assertFails(write('TEACHER', { ...valid, authorUid: 'ADMIN' }));
+  // The role and the name must be the author's own.
+  await assertFails(write('TEACHER', { ...valid, authorRole: 'ADMIN' }));
+  await assertFails(write('TEACHER', { ...valid, authorName: '园长' }));
+  await assertFails(write('TEACHER', { ...valid, createdAt: Timestamp.now() }));
   await assertFails(write('TEACHER', { ...valid, extra: 'x' }));
-  // Only today, under its own id, for an active child.
   const yesterday = shiftDay(today, -1);
   await assertFails(
     write('TEACHER', { ...valid, day: yesterday }, `${yesterday}_kid1`),
@@ -283,19 +432,40 @@ test('the rules refuse forged reports', async () => {
     write('TEACHER', { ...valid, studentId: 'gone' }, `${today}_gone`),
   );
   await assertSucceeds(write('TEACHER', { ...valid, text: '好'.repeat(200) }));
+  const saved = doc(schoolFor('ADMIN'), 'evaluations', `${today}_kid1`);
+  for (const change of [
+    { stars: 5 },
+    { updatedBy: 'TEACHER' },
+    { authorName: 'fake' },
+    { day: yesterday },
+    { studentId: 'kid2' },
+  ])
+    await assertFails(
+      updateDoc(saved, {
+        updatedAt: serverTimestamp(),
+        updatedBy: 'ADMIN',
+        ...change,
+      }),
+    );
+  await assertFails(
+    updateDoc(doc(schoolFor('TEACHER'), 'evaluations', `${today}_kid1`), {
+      authorName: '园长',
+      updatedAt: serverTimestamp(),
+    }),
+  );
   for (const uid of ['PARENT', 'DISPLAY'])
     await assertFails(
       deleteDoc(doc(schoolFor(uid), 'evaluations', `${today}_kid1`)),
     );
 });
 
-test('staff clear what is older than five days; teachers only the reports', async () => {
-  const old = shiftDay(today, -5);
-  const kept = shiftDay(today, -4);
+test('the administrator clears expired posts while teacher and guardian reads stop at seven days', async () => {
+  const kept = shiftDay(today, -13);
+  const old = shiftDay(today, -14);
   await environment!.withSecurityRulesDisabled(async (context) => {
     const school = doc(context.firestore(), 'schools', schoolId);
     const batch = writeBatch(context.firestore());
-    for (const day of [old, kept]) {
+    for (const day of [old, kept, shiftDay(today, -7), shiftDay(today, -6)]) {
       batch.set(doc(school, 'announcements', `a-${day}`), {
         text: '公告',
         day,
@@ -308,21 +478,230 @@ test('staff clear what is older than five days; teachers only the reports', asyn
         studentId: 'kid1',
         day,
         text: '很好',
+        createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
-        updatedBy: 'TEACHER',
+        // Both authors share the cutoff. Edits use the original posting day.
+        authorUid: day === shiftDay(today, -7) ? 'TEACHER' : 'ADMIN',
+        authorRole: day === shiftDay(today, -7) ? 'TEACHER' : 'ADMIN',
+        authorName: 'Sample Staff',
       });
     }
     await batch.commit();
   });
-  await clearExpiredBoard(schoolFor('TEACHER'), today, false);
-  expect(await serverDoc(['evaluations', `${old}_kid1`])).toBeUndefined();
-  expect(await serverDoc(['evaluations', `${kept}_kid1`])).toBeDefined();
-  expect(await serverDoc(['announcements', `a-${old}`])).toBeDefined();
-  // Teachers may not clear announcements.
+  const staffDoc = (uid: string, day: string) =>
+    evaluationDocument(schoolFor(uid), day, 'kid1');
+  await assertFails(getDoc(staffDoc('PARENT', old)));
+  await assertFails(
+    getDoc(doc(schoolFor('TEACHER'), 'announcements', 'a-' + old)),
+  );
+  const first = shiftDay(today, -6);
+  const hidden = shiftDay(today, -7);
+  expect(boardCutoff(today, 'evaluations')).toBe(first);
+  expect(boardCutoff(today, 'announcements')).toBe(kept);
+  for (const uid of ['PARENT', 'TEACHER', 'ADMIN']) {
+    for (const day of [hidden, kept, old])
+      await assertFails(getDoc(staffDoc(uid, day)));
+    await assertSucceeds(getDoc(staffDoc(uid, first)));
+    await assertSucceeds(
+      getDoc(doc(schoolFor(uid), 'announcements', 'a-' + kept)),
+    );
+  }
+  await assertSucceeds(
+    getDocs(
+      query(
+        collection(schoolFor('TEACHER'), 'evaluations'),
+        where('day', 'in', [first, today]),
+      ),
+    ),
+  );
+  await assertFails(
+    getDocs(
+      query(
+        collection(schoolFor('TEACHER'), 'evaluations'),
+        where('day', 'in', [first, hidden]),
+      ),
+    ),
+  );
+  await assertFails(
+    getDocs(
+      query(
+        collection(schoolFor('PARENT'), 'evaluations'),
+        where('day', '>=', first),
+      ),
+    ),
+  );
+  await assertFails(
+    getDocs(
+      query(
+        collection(schoolFor('TEACHER'), 'evaluations'),
+        where('day', '>=', first),
+      ),
+    ),
+  );
+  await assertFails(deleteDoc(staffDoc('TEACHER', hidden)));
+  await assertFails(
+    updateDoc(staffDoc('ADMIN', hidden), {
+      text: 'expired',
+      updatedAt: serverTimestamp(),
+      updatedBy: 'ADMIN',
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(schoolFor('ADMIN'), 'announcements', 'a-' + old), {
+      text: 'expired',
+      updatedAt: serverTimestamp(),
+      updatedBy: 'ADMIN',
+    }),
+  );
+  await assertFails(clearExpiredBoard(schoolFor('ADMIN'), shiftDay(today, 1)));
+  expect(await serverDoc(['evaluations', first + '_kid1'])).toBeDefined();
+  await assertSucceeds(getDoc(staffDoc('ADMIN', first)));
+  await assertFails(
+    getDoc(doc(schoolFor('PARENT'), 'announcements', 'a-' + old)),
+  );
+  await assertSucceeds(
+    getDoc(doc(schoolFor('PARENT'), 'announcements', 'a-' + kept)),
+  );
+  await assertFails(deleteDoc(staffDoc('TEACHER', kept)));
+  await assertFails(
+    updateDoc(staffDoc('ADMIN', old), {
+      text: 'expired',
+      updatedAt: serverTimestamp(),
+      updatedBy: 'ADMIN',
+    }),
+  );
+  await assertSucceeds(
+    updateDoc(staffDoc('ADMIN', first), {
+      text: 'edited',
+      updatedAt: serverTimestamp(),
+      updatedBy: 'ADMIN',
+    }),
+  );
+  const original = await readNote('ADMIN', first);
+  await saveEvaluation(
+    schoolFor('ADMIN'),
+    first,
+    'kid1',
+    'ADMIN',
+    '复核通过',
+    original,
+  );
+  expect(await readNote('ADMIN', first)).toMatchObject({
+    text: '复核通过',
+  });
+  const history: Evaluation[][] = [];
+  const stop = watchStaffEvaluations(
+    schoolFor('ADMIN'),
+    today,
+    (next) => history.push([...next.values()]),
+    () => history.push([]),
+    true,
+  );
+  try {
+    await expect
+      .poll(
+        () =>
+          history
+            .at(-1)
+            ?.map((item) => item.day)
+            .sort(),
+        { timeout: 10000 },
+      )
+      .toEqual([first]);
+    expect(history.at(-1)?.find((item) => item.day === first)?.text).toBe(
+      '复核通过',
+    );
+  } finally {
+    stop();
+  }
+  // Guardian reads stop at seven days even before cleanup.
+  const shown: Evaluation[][] = [];
+  const stopParent = watchChildEvaluations(
+    schoolFor('PARENT'),
+    today,
+    ['kid1'],
+    (next) => shown.push(next),
+    () => shown.push([]),
+  );
+  try {
+    await expect
+      .poll(() => shown.at(-1)?.map((item) => item.day), { timeout: 10000 })
+      .toEqual([first]);
+  } finally {
+    stopParent();
+  }
   await expect(
-    clearExpiredBoard(schoolFor('TEACHER'), today, true),
+    clearExpiredBoard(schoolFor('TEACHER'), today),
   ).rejects.toThrow();
-  await clearExpiredBoard(schoolFor('ADMIN'), today, true);
+  await clearExpiredBoard(schoolFor('ADMIN'), today);
+  expect(await serverDoc(['evaluations', `${old}_kid1`])).toBeUndefined();
+  for (const day of [kept, hidden])
+    expect(await serverDoc(['evaluations', day + '_kid1'])).toBeUndefined();
+  expect(await serverDoc(['evaluations', first + '_kid1'])).toBeDefined();
+  expect(await serverDoc(['announcements', 'a-' + hidden])).toBeDefined();
   expect(await serverDoc(['announcements', `a-${old}`])).toBeUndefined();
   expect(await serverDoc(['announcements', `a-${kept}`])).toBeDefined();
+});
+
+test('the unattended job is scoped, retryable, and defaults to a preview', async () => {
+  const parts = ['announcements', 'evaluations'] as const;
+  const expired = shiftDay(today, -14);
+  const keptFor = (part: (typeof parts)[number]) => boardCutoff(today, part);
+  const expiredFor = (part: (typeof parts)[number]) =>
+    shiftDay(keptFor(part), -1);
+  const other = schoolId + '-other';
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const batch = writeBatch(db);
+    // Exercise pagination with a full page followed by a partial page.
+    for (let i = 0; i < 250; i++)
+      batch.set(doc(db, 'schools', schoolId, 'announcements', 'expired-' + i), {
+        day: expired,
+      });
+    for (const part of parts) {
+      for (const day of [keptFor(part), expiredFor(part)])
+        batch.set(doc(db, 'schools', schoolId, part, day), { day });
+      batch.set(doc(db, 'schools', other, part, expired), { day: expired });
+    }
+    batch.set(doc(db, 'schools', schoolId, 'attendanceDays', expired), {
+      day: expired,
+    });
+    await batch.commit();
+  });
+  const run = (...args: string[]) =>
+    execFileSync(process.execPath, ['scripts/cleanup-board.mjs', ...args], {
+      env: {
+        ...process.env,
+        BOARD_CLEANUP_CREDENTIALS: '',
+        FIREBASE_PROJECT_ID: projectId,
+        BOARD_SCHOOL_ID: schoolId,
+        FIRESTORE_EMULATOR_HOST: emulatorHost + ':' + emulatorPort,
+      },
+      encoding: 'utf8',
+      timeout: 18000,
+    });
+  const preview = run();
+  expect(preview).toContain('dryRun: true');
+  expect(preview).toContain('count: 251');
+  for (const part of parts)
+    expect(await serverDoc([part, expiredFor(part)])).toBeDefined();
+  const result = run('--delete');
+  expect(result).toContain('dryRun: false');
+  expect(result).toContain('count: 251');
+  expect(run('--delete').match(/count: 0/g)).toHaveLength(2);
+  for (const part of parts) {
+    expect(await serverDoc([part, expiredFor(part)])).toBeUndefined();
+    expect(await serverDoc([part, keptFor(part)])).toBeDefined();
+  }
+  expect(await serverDoc(['attendanceDays', expired])).toBeDefined();
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    for (const part of parts)
+      expect(
+        (
+          await getDoc(
+            doc(context.firestore(), 'schools', other, part, expired),
+          )
+        ).exists(),
+      ).toBe(true);
+  });
 });

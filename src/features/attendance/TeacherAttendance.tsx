@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import type { DemoPickup, DemoPickupPlan } from '../pickup/PickupDemo';
 import { usePickupClock } from '../pickup/usePickupClock';
@@ -36,7 +36,9 @@ export function TeacherAttendance({
   ready,
   onToggleReady,
   dropoffs,
+  evaluationAction,
 }: {
+  evaluationAction?: (student: { id: string; name: string }) => ReactNode;
   /** When each checked-in child was marked ready for pickup. */
   ready?: ReadonlyMap<string, number>;
   /** Marks or undoes ready; resolves once the server has it. */
@@ -209,6 +211,8 @@ export function TeacherAttendance({
                     <span>{localize(group.label)}</span>
                   </div>
                 )}
+                {records[child.id]?.clockInAt !== undefined &&
+                  evaluationAction?.(child)}
                 {dropoff && (
                   <div className="teacher-student-dropoff">
                     {/* The full message, as on the administrator's page

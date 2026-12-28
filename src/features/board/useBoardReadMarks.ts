@@ -63,8 +63,6 @@ export const announcementKey = (announcement: {
   updatedAt: number;
 }) => `a/${announcement.id}/${announcement.updatedAt}`;
 
-export const evaluationKey = (evaluation: {
-  day: string;
-  studentId: string;
-  updatedAt: number;
-}) => `e/${evaluation.day}/${evaluation.studentId}/${evaluation.updatedAt}`;
+/** By document id: a child may have two notes a day. */
+export const evaluationKey = (evaluation: { id: string; updatedAt: number }) =>
+  `e/${evaluation.id}/${evaluation.updatedAt}`;

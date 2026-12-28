@@ -76,12 +76,14 @@ import type { SchoolStudent } from './useStudentRoster';
 import {
   BoardUnread,
   EvaluationPanel,
+  RosterEvaluation,
   TeacherAnnouncements,
 } from '../board/BoardViews';
 import {
   clearExpiredBoard,
   watchAnnouncements,
-  watchTodayEvaluations,
+  notesOf,
+  watchStaffEvaluations,
   type Announcement,
   type Evaluation,
 } from '../board/boardData';
@@ -250,7 +252,7 @@ function DayAttendance({
     role === 'teacher' ? announcements?.map(announcementKey) : undefined,
   );
   useEffect(() => {
-    const stopEvaluations = watchTodayEvaluations(
+    const stopEvaluations = watchStaffEvaluations(
       school,
       day,
       (next) => {
@@ -271,9 +273,8 @@ function DayAttendance({
             () => setAnnouncementsFailed(true),
           )
         : undefined;
-    // Older than five days: removed by staff (no TTL on Spark). A failure
-    // waits for the next visit; nobody is shown the old items.
-    void clearExpiredBoard(school, day, role === 'admin').catch(() => {});
+    // Only the administrator may read expired data for cleanup.
+    if (role === 'admin') void clearExpiredBoard(school, day).catch(() => {});
     return () => {
       stopEvaluations();
       stopAnnouncements?.();
@@ -692,18 +693,41 @@ function DayAttendance({
       }
     />
   );
-  // Reports are for the children checked in today, and any already written.
+  // Teacher notes (owner, 2026-12-28): for the children checked in today.
+  function evaluationAction(student: { id: string; name: string }) {
+    if (
+      evaluationsFailed ||
+      !evaluations ||
+      records?.[student.id]?.clockInAt === undefined
+    )
+      return null;
+    return (
+      <RosterEvaluation
+        key={day}
+        notes={notesOf(evaluations, student.id)}
+        school={school}
+        today={day}
+        actorUid={actorUid}
+        isAdmin={role === 'admin'}
+        student={student}
+      />
+    );
+  }
   const evaluationPanel = (
     <EvaluationPanel
+      key={day}
       school={school}
       today={day}
       actorUid={actorUid}
-      students={students
-        .filter(
-          ({ id }) =>
-            records[id] !== undefined || evaluations?.has(id) === true,
+      isAdmin={role === 'admin'}
+      students={students.map(({ id, name }) => ({ id, name }))}
+      checkedIn={
+        new Set(
+          students.flatMap(({ id }) =>
+            records[id]?.clockInAt !== undefined ? [id] : [],
+          ),
         )
-        .map(({ id, name }) => ({ id, name }))}
+      }
       evaluations={evaluations}
       failed={evaluationsFailed}
     />
@@ -815,7 +839,7 @@ function DayAttendance({
               aria-pressed={teacherTab === 'announcements'}
               onClick={() => setTeacherTab('announcements')}
             >
-              {t('Notices', '公告')}
+              {t('Announcements', '公告')}
               <BoardUnread count={announcementMarks.unreadCount} />
             </button>
             <button
@@ -824,7 +848,7 @@ function DayAttendance({
               aria-pressed={teacherTab === 'evaluations'}
               onClick={() => setTeacherTab('evaluations')}
             >
-              {t('Reports', '评价')}
+              {t('Teacher notes', '老师留言')}
             </button>
           </nav>
           {teacherTab === 'pickup' && (
@@ -842,6 +866,7 @@ function DayAttendance({
               {clockOutAllAction}
               {dropoffNotices}
               <TeacherAttendance
+                evaluationAction={evaluationAction}
                 roster={roster}
                 records={withReports}
                 arrivals={arrivals}
@@ -912,6 +937,7 @@ function DayAttendance({
           {clockOutAllAction}
           {dropoffNotices}
           <AttendancePanel
+            evaluationAction={evaluationAction}
             initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}
             showClockOutStaff
             adminUid={actorUid}

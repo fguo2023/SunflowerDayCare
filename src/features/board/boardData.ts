@@ -1,7 +1,7 @@
 import {
   collection,
   doc,
-  getDocs,
+  getDocsFromServer,
   onSnapshot,
   query,
   runTransaction,
@@ -13,24 +13,25 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { shiftDay } from '../admin/schoolTerm';
+import { boardCutoff } from './boardRetention';
 
 /**
  * The announcement board and daily reports (owner, 2026-12-28): the
  * administrator posts announcements of up to 600 characters to every parent;
- * teachers and administrators may write one report of up to 200 characters
- * per child per day, read by that child's guardians. Both are kept five days
- * (today and the four before). Spark has no TTL, so staff clients delete
- * what is older, and every client shows only those five days.
+ * teachers and administrators may write up to two notes of up to 200
+ * characters per child per day, read by their guardians. Notes are kept
+ * for seven calendar days and announcements for fourteen, including today.
  */
 export const maxAnnouncementLength = 600;
 export const maxEvaluationLength = 200;
-export const boardDays = 5;
 
-export const boardCutoff = (today: string) => shiftDay(today, 1 - boardDays);
-
-/** Today first, then the four days before it. */
-export const recentBoardDays = (today: string) =>
-  Array.from({ length: boardDays }, (_, index) => shiftDay(today, -index));
+/** All roles see the same seven school dates, including today. */
+export function recentBoardDays(today: string) {
+  const cutoff = boardCutoff(today, 'evaluations');
+  const days: string[] = [];
+  for (let day = today; day >= cutoff; day = shiftDay(day, -1)) days.push(day);
+  return days;
+}
 
 export type Announcement = {
   id: string;
@@ -41,11 +42,29 @@ export type Announcement = {
 };
 
 export type Evaluation = {
+  /** The document id: `${day}_${studentId}`, or with `_2` for the second. */
+  id: string;
   studentId: string;
   day: string;
   text: string;
+  editedByAdmin?: boolean;
+  createdAt: number;
   updatedAt: number;
+  /** Who wrote it (owner, 2026-12-28): their account, role and member name. */
+  authorUid: string;
+  authorRole: 'ADMIN' | 'TEACHER';
+  authorName: string;
 };
+
+/** At most two teacher notes per child per day (owner, 2026-12-28). */
+export const maxNotesPerDay = 2;
+
+/** A child already has today's two notes, or the note was changed. */
+export class AlreadyEvaluatedError extends Error {
+  constructor() {
+    super('This child already has two notes today.');
+  }
+}
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -76,15 +95,44 @@ function parseAnnouncement(
     : null;
 }
 
-function parseEvaluation(data: DocumentData | undefined): Evaluation | null {
-  const { studentId, day, text, updatedAt } = data ?? {};
+function parseEvaluation(
+  id: string,
+  data: DocumentData | undefined,
+): Evaluation | null {
+  const {
+    studentId,
+    day,
+    text,
+    createdAt,
+    updatedAt,
+    authorUid,
+    authorRole,
+    authorName,
+  } = data ?? {};
   return typeof studentId === 'string' &&
     typeof day === 'string' &&
     dayPattern.test(day) &&
     typeof text === 'string' &&
     validEvaluation(text) &&
-    updatedAt instanceof Timestamp
-    ? { studentId, day, text, updatedAt: updatedAt.toMillis() }
+    evaluationIds(day, studentId).includes(id) &&
+    createdAt instanceof Timestamp &&
+    updatedAt instanceof Timestamp &&
+    typeof authorUid === 'string' &&
+    (authorRole === 'ADMIN' || authorRole === 'TEACHER') &&
+    typeof authorName === 'string'
+    ? {
+        id,
+        studentId,
+        day,
+        text,
+        createdAt: createdAt.toMillis(),
+        updatedAt: updatedAt.toMillis(),
+        editedByAdmin:
+          typeof data?.updatedBy === 'string' && data.updatedBy !== authorUid,
+        authorUid,
+        authorRole,
+        authorName,
+      }
     : null;
 }
 
@@ -92,16 +140,16 @@ function parseEvaluation(data: DocumentData | undefined): Evaluation | null {
 const byNewest = (a: Announcement, b: Announcement) =>
   b.createdAt - a.createdAt || a.id.localeCompare(b.id);
 
-/** Staff and approved parents: the last five days' announcements. */
+/** Staff and approved parents: the last fourteen days' announcements. */
 export function watchAnnouncements(
   school: DocumentReference,
   today: string,
   onAnnouncements: (announcements: Announcement[]) => void,
   onError: () => void,
 ) {
-  const cutoff = boardCutoff(today);
+  const cutoff = boardCutoff(today, 'announcements');
   return onSnapshot(
-    // One range on one field: the automatic index serves it.
+    // The guardian list rule requires a lower bound on the day field.
     query(collection(school, 'announcements'), where('day', '>=', cutoff)),
     { includeMetadataChanges: true },
     (snapshot) => {
@@ -177,38 +225,58 @@ export async function deleteAnnouncement(
   });
 }
 
+/** A child's two note ids for a day: the first keeps the original form. */
+export const evaluationIds = (day: string, studentId: string) => [
+  `${day}_${studentId}`,
+  `${day}_${studentId}_2`,
+];
+
 export const evaluationId = (day: string, studentId: string) =>
-  `${day}_${studentId}`;
+  evaluationIds(day, studentId)[0];
 
 export function evaluationDocument(
   school: DocumentReference,
   day: string,
   studentId: string,
+  id = evaluationId(day, studentId),
 ) {
-  return doc(school, 'evaluations', evaluationId(day, studentId));
+  return doc(school, 'evaluations', id);
 }
 
-/** Staff: today's reports by student. */
-export function watchTodayEvaluations(
+/** One child's notes, oldest first. */
+export const notesOf = (
+  evaluations: ReadonlyMap<string, Evaluation> | undefined,
+  studentId: string,
+) =>
+  [...(evaluations?.values() ?? [])]
+    .filter((note) => note.studentId === studentId)
+    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+
+/** Staff: today's notes, or the earlier retained days', by document id. */
+export function watchStaffEvaluations(
   school: DocumentReference,
   today: string,
   onEvaluations: (evaluations: ReadonlyMap<string, Evaluation>) => void,
   onError: () => void,
+  history = false,
 ) {
+  const entries = collection(school, 'evaluations');
+  // The rules require an explicit set of dates for history queries.
+  const dayFilter = history
+    ? where('day', 'in', recentBoardDays(today).slice(1))
+    : where('day', '==', today);
+  const reports = query(entries, dayFilter);
   return onSnapshot(
-    query(collection(school, 'evaluations'), where('day', '==', today)),
+    reports,
     { includeMetadataChanges: true },
     (snapshot) => {
       if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
         return;
       const evaluations = new Map<string, Evaluation>();
       for (const entry of snapshot.docs) {
-        const evaluation = parseEvaluation(entry.data());
-        if (
-          evaluation &&
-          entry.id === evaluationId(evaluation.day, evaluation.studentId)
-        )
-          evaluations.set(evaluation.studentId, evaluation);
+        const evaluation = parseEvaluation(entry.id, entry.data());
+        if (evaluation && (!history || evaluation.day < today))
+          evaluations.set(entry.id, evaluation);
       }
       onEvaluations(evaluations);
     },
@@ -216,40 +284,93 @@ export function watchTodayEvaluations(
   );
 }
 
-/**
- * Teachers and administrators write, change or (with empty text) delete
- * today's report for a child. Resolves once the server has it.
- */
+/** Creation and editing use distinct transaction preconditions. A stale
+ * editor cannot recreate a deleted note or overwrite another writer's work.
+ * A new note takes the child's first free place of two that day. */
 export async function saveEvaluation(
   school: DocumentReference,
-  today: string,
+  day: string,
   studentId: string,
   actorUid: string,
   text: string,
+  original?: Evaluation,
 ) {
   const trimmed = text.trim();
-  if (trimmed && !validEvaluation(trimmed))
-    throw new RangeError('Invalid report.');
-  const entry = evaluationDocument(school, today, studentId);
+  if (!validEvaluation(trimmed)) throw new RangeError('Invalid report.');
+  const member = doc(school, 'members', actorUid);
   await runTransaction(school.firestore, async (transaction) => {
-    if (!trimmed) {
-      transaction.delete(entry);
+    if (original) {
+      const entry = evaluationDocument(school, day, studentId, original.id);
+      const [current, account] = await Promise.all([
+        transaction.get(entry),
+        transaction.get(member),
+      ]);
+      if (
+        !current.exists() ||
+        current.get('updatedAt').toMillis() !== original.updatedAt
+      )
+        throw new Error('Report changed.');
+      if (
+        current.get('authorUid') !== actorUid &&
+        account.get('role') !== 'ADMIN'
+      )
+        throw new Error('Only its author or an administrator changes it.');
+      transaction.update(entry, {
+        text: trimmed,
+        updatedBy: actorUid,
+        updatedAt: serverTimestamp(),
+      });
       return;
     }
-    transaction.set(entry, {
+    const places = evaluationIds(day, studentId).map((id) =>
+      evaluationDocument(school, day, studentId, id),
+    );
+    const [account, ...current] = await Promise.all([
+      transaction.get(member),
+      ...places.map((place) => transaction.get(place)),
+    ]);
+    const free = places.find((_, index) => !current[index].exists());
+    if (!free) throw new AlreadyEvaluatedError();
+    const role: unknown = account.get('role');
+    const name: unknown = account.get('displayName');
+    if (role !== 'ADMIN' && role !== 'TEACHER')
+      throw new Error('Only staff write reports.');
+    transaction.set(free, {
       studentId,
-      day: today,
+      day,
       text: trimmed,
+      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-      updatedBy: actorUid,
+      authorUid: actorUid,
+      authorRole: role,
+      authorName: typeof name === 'string' ? name : '',
     });
   });
 }
 
-/**
- * A guardian: the last five days' reports for each of their children, one
- * document listener per child and day (parents cannot list the reports).
- */
+/** Require the version that was shown when confirming deletion. */
+export async function deleteEvaluation(
+  school: DocumentReference,
+  original: Evaluation,
+) {
+  const entry = evaluationDocument(
+    school,
+    original.day,
+    original.studentId,
+    original.id,
+  );
+  await runTransaction(school.firestore, async (transaction) => {
+    const current = await transaction.get(entry);
+    if (!current.exists()) return;
+    if (current.get('updatedAt').toMillis() !== original.updatedAt)
+      throw new Error('Report changed.');
+    transaction.delete(entry);
+  });
+}
+
+/** A guardian reads two known document slots per day for each child.
+ * Individual reads enforce the grant and date on the server without a
+ * collection query or a composite index. */
 export function watchChildEvaluations(
   school: DocumentReference,
   today: string,
@@ -257,34 +378,38 @@ export function watchChildEvaluations(
   onEvaluations: (evaluations: Evaluation[]) => void,
   onError: () => void,
 ) {
-  const found = new Map<string, Evaluation | null>();
-  const keys = studentIds.flatMap((studentId) =>
-    recentBoardDays(today).map((day) => evaluationId(day, studentId)),
+  const days = recentBoardDays(today);
+  const slots = studentIds.flatMap((studentId) =>
+    days.flatMap((day) =>
+      evaluationIds(day, studentId).map((id) => ({ id, day, studentId })),
+    ),
   );
+  const found = new Map<string, Evaluation | null>();
   const publish = () => {
-    if (found.size < keys.length) return;
+    if (found.size < slots.length) return;
     onEvaluations(
       [...found.values()]
-        .filter((evaluation): evaluation is Evaluation => evaluation !== null)
+        .filter((item): item is Evaluation => item !== null)
         .sort(
           (a, b) =>
             b.day.localeCompare(a.day) ||
-            a.studentId.localeCompare(b.studentId),
+            b.createdAt - a.createdAt ||
+            a.id.localeCompare(b.id),
         ),
     );
   };
-  const stops = keys.map((key) =>
+  const stops = slots.map(({ id, day, studentId }) =>
     onSnapshot(
-      doc(school, 'evaluations', key),
+      doc(school, 'evaluations', id),
       { includeMetadataChanges: true },
       (snapshot) => {
-        if (snapshot.metadata.fromCache) return;
-        const evaluation = parseEvaluation(snapshot.data());
+        if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
+          return;
+        const note = parseEvaluation(id, snapshot.data());
         found.set(
-          key,
-          evaluation &&
-            evaluationId(evaluation.day, evaluation.studentId) === key
-            ? evaluation
+          id,
+          note && note.studentId === studentId && note.day === day
+            ? note
             : null,
         );
         publish();
@@ -292,28 +417,20 @@ export function watchChildEvaluations(
       onError,
     ),
   );
-  if (keys.length === 0) onEvaluations([]);
+  if (slots.length === 0) onEvaluations([]);
   return () => {
     for (const stop of stops) stop();
   };
 }
 
-/**
- * Staff remove what is older than five days. The administrator removes
- * announcements; teachers and administrators remove reports. Failures are
- * ignored: the next visit tries again, and no client shows the old ones.
- */
+/** Administrator visits back up the scheduled cleanup. */
 export async function clearExpiredBoard(
   school: DocumentReference,
   today: string,
-  announcements: boolean,
 ) {
-  const cutoff = boardCutoff(today);
-  const parts = announcements
-    ? (['evaluations', 'announcements'] as const)
-    : (['evaluations'] as const);
-  for (const part of parts) {
-    const old = await getDocs(
+  for (const part of ['evaluations', 'announcements'] as const) {
+    const cutoff = boardCutoff(today, part);
+    const old = await getDocsFromServer(
       query(collection(school, part), where('day', '<', cutoff)),
     );
     for (let start = 0; start < old.docs.length; start += 400) {

@@ -3,15 +3,20 @@ import { doc, getFirestore } from 'firebase/firestore';
 import { initializeApp } from 'firebase/app';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
+import { boardCutoff } from '../../src/features/board/boardRetention';
 import { LocaleProvider } from '../../src/app/locale';
 import {
   AnnouncementItems,
   AnnouncementManager,
   BoardUnread,
   EvaluationPanel,
+  EvaluationForm,
+  filterEvaluations,
+  RosterEvaluation,
 } from '../../src/features/board/BoardViews';
 import {
-  boardCutoff,
+  evaluationIds,
+  notesOf,
   recentBoardDays,
   validAnnouncement,
   validEvaluation,
@@ -30,15 +35,16 @@ function zh(node: ReactNode) {
   );
 }
 
-test('the board keeps today and the four days before', () => {
-  expect(recentBoardDays('2026-12-28')).toEqual([
-    '2026-12-28',
-    '2026-12-27',
-    '2026-12-26',
-    '2026-12-25',
-    '2026-12-24',
-  ]);
-  expect(boardCutoff('2026-03-02')).toBe('2026-02-26');
+test('announcements last 14 school dates, notes last 7, including today across leap days and new year', () => {
+  expect(boardCutoff('2026-01-01', 'announcements')).toBe('2025-12-19');
+  expect(boardCutoff('2026-12-28', 'announcements')).toBe('2026-12-15');
+  expect(boardCutoff('2026-01-01', 'evaluations')).toBe('2025-12-26');
+  expect(boardCutoff('2028-03-06', 'evaluations')).toBe('2028-02-29');
+  expect(boardCutoff('2026-03-09', 'announcements')).toBe('2026-02-24');
+  const days = recentBoardDays('2026-12-28');
+  expect(days[0]).toBe('2026-12-28');
+  expect(days.at(-1)).toBe('2026-12-22');
+  expect(days).toHaveLength(7);
 });
 
 test('announcements hold up to 600 characters, reports up to 200', () => {
@@ -49,7 +55,7 @@ test('announcements hold up to 600 characters, reports up to 200', () => {
   expect(validEvaluation('好'.repeat(201))).toBe(false);
 });
 
-test('announcements show newest first with today, edits and the new tag', () => {
+test('announcements show newest first, folded, with today, edits and the new tag', () => {
   const html = zh(
     <AnnouncementItems
       today="2026-12-28"
@@ -76,9 +82,10 @@ test('announcements show newest first with today, edits and the new tag', () => 
   expect(html).toContain('今天');
   expect(html).toContain('已修改');
   expect(html.match(/board-new/g)).toHaveLength(1);
+  expect(html.match(/<details class="board-entry"/g)).toHaveLength(2);
   expect(
     zh(<AnnouncementItems today="2026-12-28" announcements={[]} />),
-  ).toContain('最近 5 天没有公告');
+  ).toContain('最近 14 天没有公告');
 });
 
 test('the red count reads N unread and hides at zero', () => {
@@ -86,7 +93,7 @@ test('the red count reads N unread and hides at zero', () => {
   expect(zh(<BoardUnread count={0} />)).toBe('');
 });
 
-test('the administrator’s board has a 600-character field and change and delete', () => {
+test('the administrator opens the composer on demand and can change and delete', () => {
   const html = zh(
     <AnnouncementManager
       school={school}
@@ -104,55 +111,162 @@ test('the administrator’s board has a 600-character field and change and delet
       ]}
     />,
   );
-  expect(html).toContain('maxLength="600"');
-  expect(html).toContain('0/600');
-  expect(html).toContain('发布');
+  expect(html).toContain('添加园所公告');
+  expect(html).not.toContain('<textarea');
   expect(html).toContain('修改');
   expect(html).toContain('删除');
-  expect(html).toContain('不发送通知');
 });
 
-test('reports list the children checked in, written or not', () => {
+const note = (
+  studentId: string,
+  authorRole: 'ADMIN' | 'TEACHER',
+  authorUid: string,
+  authorName: string,
+  second = false,
+) => ({
+  id: evaluationIds('2026-12-28', studentId)[second ? 1 : 0],
+  studentId,
+  day: '2026-12-28',
+  text: '午睡很好\n下午搭积木',
+  createdAt: at,
+  updatedAt: at,
+  authorUid,
+  authorRole,
+  authorName,
+});
+
+test('teacher notes are added by searching for a child and listed folded with the author', () => {
   const html = zh(
     <EvaluationPanel
       school={school}
       today="2026-12-28"
       actorUid="TEACHER"
+      isAdmin={false}
       failed={false}
       students={[
         { id: 'kid1', name: '小满' },
         { id: 'kid2', name: '阿宝' },
+        { id: 'kid3', name: '豆豆' },
       ]}
+      checkedIn={new Set(['kid1', 'kid2'])}
       evaluations={
-        new Map([
+        new Map(
           [
-            'kid1',
-            {
-              studentId: 'kid1',
-              day: '2026-12-28',
-              text: '午睡很好',
-              updatedAt: at,
-            },
-          ],
-        ])
+            note('kid1', 'ADMIN', 'ADMIN', 'Sample Admin'),
+            note('kid3', 'TEACHER', 'TEACHER', 'Sample Teacher'),
+          ].map((entry) => [entry.id, entry]),
+        )
       }
     />,
   );
-  expect(html).toContain('已写 1 / 2 位');
-  expect(html).toContain('午睡很好');
-  expect(html).toContain('未评价');
-  expect(html).toContain('写评价');
-  expect(html).toContain('只有该孩子的关联家长能看到');
+  expect(html).toContain('老师留言');
+  expect(html).toContain('添加老师留言');
+  expect(html).toContain('今天已写 2 条（已签到 2 位）');
+  // Folded: a summary with the first line, the whole text inside.
+  expect(html.match(/<details class="board-entry"/g)).toHaveLength(2);
+  expect(html).not.toContain('<details class="board-entry" open');
+  expect(html).toContain('管理员');
+  // The teacher's own note says so, with change and delete; the
+  // administrator's note offers neither to a teacher.
+  expect(html).toContain('我');
+  expect(html.match(/>修改</g)).toHaveLength(1);
+  expect(html.match(/>删除</g)).toHaveLength(1);
+});
+
+test('parents see who wrote the note: the teacher by name, or Administrator', async () => {
+  const { EvaluationAuthor } =
+    await import('../../src/features/board/BoardViews');
   expect(
-    zh(
-      <EvaluationPanel
-        school={school}
-        today="2026-12-28"
-        actorUid="TEACHER"
-        failed={false}
-        students={[]}
-        evaluations={new Map()}
-      />,
-    ),
-  ).toContain('今天还没有已签到的孩子');
+    zh(<EvaluationAuthor evaluation={note('k', 'TEACHER', 'T', '王芳')} />),
+  ).toBe('王芳老师');
+  expect(
+    zh(<EvaluationAuthor evaluation={note('k', 'ADMIN', 'A', 'Sample')} />),
+  ).toBe('管理员');
+});
+test('a child has at most two notes a day, listed oldest first', () => {
+  expect(evaluationIds('2026-12-28', 'kid1')).toEqual([
+    '2026-12-28_kid1',
+    '2026-12-28_kid1_2',
+  ]);
+  const first = note('kid1', 'TEACHER', 'T', 'Sample');
+  const second = {
+    ...note('kid1', 'ADMIN', 'A', 'Sample', true),
+    createdAt: at + 60_000,
+  };
+  const other = note('kid2', 'TEACHER', 'T', 'Sample');
+  const map = new Map([second, other, first].map((e) => [e.id, e]));
+  expect(notesOf(map, 'kid1')).toEqual([first, second]);
+  const student = { id: 'kid1', name: '小满' };
+  const access = { school, today: first.day, actorUid: 'T', isAdmin: false };
+  const one = zh(
+    <RosterEvaluation {...access} student={student} notes={[first]} />,
+  );
+  expect(one).toContain('老师留言 1/2');
+  expect(one).toContain('写老师留言');
+  const full = zh(
+    <RosterEvaluation {...access} student={student} notes={[first, second]} />,
+  );
+  expect(full).toContain('老师留言 2/2');
+  expect(full).not.toContain('写老师留言');
+  const none = zh(
+    <RosterEvaluation {...access} student={student} notes={[]} />,
+  );
+  expect(none).not.toContain('evaluation-count');
+  expect(none).toContain('写老师留言');
+});
+
+test('notes are text only, and administrators can edit teacher notes', () => {
+  const student = { id: 'kid1', name: '小满' };
+  const original = note(student.id, 'TEACHER', 'T', 'Sample');
+  const access = {
+    school,
+    today: original.day,
+    actorUid: 'ADMIN',
+    isAdmin: true,
+  };
+  const form = zh(
+    <EvaluationForm
+      {...access}
+      student={student}
+      original={original}
+      onClose={() => {}}
+      onSaved={() => {}}
+    />,
+  );
+  expect(form).not.toContain('星');
+  expect(form).toContain('<textarea');
+  const panel = zh(
+    <EvaluationPanel
+      {...access}
+      failed={false}
+      students={[student]}
+      checkedIn={new Set([student.id])}
+      evaluations={new Map([[original.id, original]])}
+    />,
+  );
+  for (const label of ['修改', '删除', '全部历史日期', '全部学生'])
+    expect(panel).toContain(label);
+  expect(panel).not.toContain('★');
+});
+
+test('today is the default and past days can be filtered by day and child together', () => {
+  const a = note('kid1', 'ADMIN', 'ADMIN', 'Sample');
+  const b = { ...a, day: '2026-12-27' };
+  const c = { ...b, studentId: 'kid2' };
+  const d = { ...a, day: '2026-12-26' };
+  const first = { ...a, day: '2026-12-22' };
+  const restricted = { ...a, day: '2026-12-21' };
+  const history = [first, restricted];
+  const past = { day: 'past', studentId: '' };
+  expect(filterEvaluations(history, a.day, past)).toEqual([first]);
+  expect(
+    filterEvaluations(history, a.day, { ...past, day: restricted.day }),
+  ).toEqual([]);
+  const items = [a, b, c, d, { ...a, day: '2026-10-28' }];
+  const filtered = (day: string, studentId = '') =>
+    filterEvaluations(items, a.day, { day, studentId });
+  expect(filtered('today')).toEqual([a]);
+  expect(filtered('past', 'kid1')).toEqual([b, d]);
+  expect(filtered(b.day)).toEqual([b, c]);
+  expect(filtered(b.day, 'kid2')).toEqual([c]);
 });

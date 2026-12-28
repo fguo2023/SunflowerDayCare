@@ -2109,12 +2109,18 @@ service cloud.firestore {
         return text is string && text.trim().size() > 0 && text.size() <= limit;
       }
 
-      // Announcements (owner, 2026-12-28): the administrator posts, changes
-      // and deletes them; teachers and approved parents only read. Kept five
-      // days: the administrator's client deletes older ones (no TTL on Spark).
+      // Published school dates are immutable. Editing an item never restarts
+      // retention. Administrators need expired list queries for backup cleanup.
+      function announcementCutoff() {
+        return schoolDate(schoolLocalTimeAt(request.time) - duration.value(13, 'd'));
+      }
+
       match /announcements/{announcementId} {
-        allow get, list: if schoolStaff(schoolId)
-          || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId));
+        allow list: if schoolAdmin(schoolId) && resource.data.day < announcementCutoff();
+        allow get: if schoolAdmin(schoolId) && resource == null;
+        allow get, list: if resource.data.day >= announcementCutoff()
+            && (schoolStaff(schoolId)
+              || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId)));
         allow create: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['text', 'day', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
           && validBoardText(request.resource.data.text, 600)
@@ -2124,6 +2130,7 @@ service cloud.firestore {
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.updatedBy == request.auth.uid;
         allow update: if schoolAdmin(schoolId)
+          && resource.data.day >= announcementCutoff()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt', 'updatedBy'])
           && validBoardText(request.resource.data.text, 600)
           && request.resource.data.updatedAt == request.time
@@ -2131,27 +2138,59 @@ service cloud.firestore {
         allow delete: if schoolAdmin(schoolId);
       }
 
-      // Daily reports (owner, 2026-12-28): one per child per day, at most
-      // 200 characters, written and changed that day by teachers or
-      // administrators, read by staff and the child's authorized guardians
-      // one document at a time. Kept five days: staff clients delete older
-      // ones. The id is `${day}_${studentId}`.
+      // Teacher notes (owner, 2026-12-28): at most two per child per day, as
+      // the only ids are `${day}_${studentId}` and `${day}_${studentId}_2`;
+      // Text only. Only an administrator can query expired notes for cleanup.
+      // Teachers manage their own notes today, and administrators manage all
+      // retained notes. Staff and linked guardians may read only the
+      // current school day and its six predecessors. Guardians cannot list.
       match /evaluations/{evaluationId} {
-        allow get: if schoolStaff(schoolId)
-          || (resource == null && canPlanPickup(schoolId, evaluationId.split('_')[1]))
-          || (resource != null && canPlanPickup(schoolId, resource.data.studentId));
-        allow list: if schoolStaff(schoolId);
-        allow create, update: if schoolStaff(schoolId)
-          && request.resource.data.keys().hasOnly(['studentId', 'day', 'text', 'updatedAt', 'updatedBy'])
+        function recentNote(day) {
+          let local = schoolLocalTimeAt(request.time);
+          return day >= schoolDate(local - duration.value(6, 'd')) && day <= schoolDate(local);
+        }
+
+        function notePlace(data) {
+          return evaluationId == data.day + '_' + data.studentId
+            || evaluationId == data.day + '_' + data.studentId + '_2';
+        }
+
+        function evaluationAuthor() {
+          let member = get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data;
+          return request.resource.data.authorUid == request.auth.uid
+            && request.resource.data.authorRole == member.role
+            && request.resource.data.authorName == member.get('displayName', '');
+        }
+
+        allow get: if (resource == null && (schoolStaff(schoolId)
+            || canPlanPickup(schoolId, evaluationId.split('_')[1])))
+          || (resource != null && recentNote(resource.data.day)
+            && (schoolStaff(schoolId) || canPlanPickup(schoolId, resource.data.studentId)));
+        allow list: if (schoolStaff(schoolId) && recentNote(resource.data.day))
+          || (schoolAdmin(schoolId) && resource.data.day < schoolDate(schoolLocalTimeAt(request.time) - duration.value(6, 'd')));
+        allow create: if schoolStaff(schoolId)
+          && request.resource.data.keys().hasOnly(['studentId', 'day', 'text', 'createdAt', 'updatedAt',
+            'authorUid', 'authorRole', 'authorName'])
           && request.resource.data.studentId is string
           && request.resource.data.day is string
           && isSchoolToday(request.resource.data.day)
-          && evaluationId == request.resource.data.day + '_' + request.resource.data.studentId
+          && notePlace(request.resource.data)
           && activeStudent(schoolId, request.resource.data.studentId)
+          && get(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(request.resource.data.day)/records/$(request.resource.data.studentId)).data.clockInAt is timestamp
           && validBoardText(request.resource.data.text, 200)
+          && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time
-          && request.resource.data.updatedBy == request.auth.uid;
-        allow delete: if schoolStaff(schoolId);
+          && evaluationAuthor();
+        allow update: if schoolStaff(schoolId)
+          && ((schoolAdmin(schoolId) && recentNote(resource.data.day))
+            || (resource.data.authorUid == request.auth.uid && isSchoolToday(resource.data.day)))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt', 'updatedBy'])
+          && request.resource.data.updatedBy == request.auth.uid
+          && validBoardText(request.resource.data.text, 200)
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if schoolAdmin(schoolId)
+          || (schoolTeacher(schoolId) && resource != null
+            && resource.data.authorUid == request.auth.uid && isSchoolToday(resource.data.day));
       }
 
       // A parent's leave request for a linked child (owner's request,

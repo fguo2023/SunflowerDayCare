@@ -50,7 +50,9 @@ export function AttendancePanel({
   ready,
   onToggleReady,
   dropoffs,
+  evaluationAction,
 }: {
+  evaluationAction?: (student: AttendanceChild) => ReactNode;
   /** When each checked-in child was marked ready for pickup. */
   ready?: ReadonlyMap<string, number>;
   /** Marks or undoes ready; resolves once the server has it. */
@@ -272,6 +274,7 @@ export function AttendancePanel({
                 // student comes after all.
                 <ClockInAction child={child} onClockIn={onClockIn} />
               )}
+              {entry?.clockInAt !== undefined && evaluationAction?.(child)}
             </li>
           );
         })}
