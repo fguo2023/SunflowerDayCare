@@ -266,7 +266,7 @@ function DayAttendance({
         ? watchAnnouncements(
             school,
             day,
-            'staff',
+            'teacher',
             (next) => {
               setAnnouncements(next);
               setAnnouncementsFailed(false);
@@ -722,7 +722,7 @@ function DayAttendance({
       today={day}
       actorUid={actorUid}
       isAdmin={role === 'admin'}
-      students={students.map(({ id, name }) => ({ id, name }))}
+      students={students}
       writable={
         new Set(students.flatMap(({ id, active }) => (active ? [id] : [])))
       }

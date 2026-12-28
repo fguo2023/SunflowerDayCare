@@ -6,7 +6,7 @@ export const boardWindows = { announcements: 14, evaluations: 7 } as const;
 /** Access can be shorter than physical retention. */
 export const boardReadWindows = {
   ...boardWindows,
-  parentAnnouncements: 7,
+  readerAnnouncements: 7,
 } as const;
 export type BoardWindow = keyof typeof boardReadWindows;
 

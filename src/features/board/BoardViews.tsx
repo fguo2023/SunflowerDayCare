@@ -1,11 +1,18 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
+import {
+  AdminNoteFilters,
+  matchesName,
+  noteStudentName,
+  type NameSelection,
+} from './AdminNoteFilters';
 import { boardCutoff, type BoardWindow } from './boardRetention';
 import {
   ParentLeaveRequests,
   useParentLeaveRequests,
 } from '../pickup/ParentLeaveRequests';
+import type { SchoolStudent } from '../attendance/useStudentRoster';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   AlreadyEvaluatedError,
@@ -82,12 +89,17 @@ function TextCount({ value, limit }: { value: string; limit: number }) {
 /** “Administrator” or the teacher’s name, as the parents see it. */
 export function EvaluationAuthor({ evaluation }: { evaluation: Evaluation }) {
   const { t } = useLocale();
+  return <>{authorLabel(evaluation, t)}</>;
+}
+
+function authorLabel(
+  evaluation: Evaluation,
+  t: ReturnType<typeof useLocale>['t'],
+) {
   const name = evaluation.authorName.trim();
-  if (evaluation.authorRole === 'ADMIN')
-    return <>{t('Administrator', '管理员')}</>;
-  return (
-    <>{name ? t(`Teacher ${name}`, `${name}老师`) : t('Teacher', '老师')}</>
-  );
+  if (evaluation.authorRole === 'ADMIN') return t('Administrator', '管理员');
+  if (!name) return t('Teacher', '老师');
+  return t(`Teacher ${name}`, `${name}老师`);
 }
 
 /**
@@ -288,6 +300,7 @@ export function TeacherAnnouncements({
         <AnnouncementItems
           key={today}
           announcements={announcements}
+          category="readerAnnouncements"
           today={today}
           isNew={(announcement) => marks.unread(announcementKey(announcement))}
           onOpen={(announcement) =>
@@ -313,7 +326,7 @@ function SaveFailed() {
 
 /**
  * The administrator posts, changes and deletes announcements of up to 600
- * characters; parents see seven dates and staff see fourteen.
+ * characters; parents and teachers see seven dates, administrators fourteen.
  */
 export function AnnouncementManager({
   school,
@@ -413,8 +426,8 @@ export function AnnouncementManager({
           />
           <p className="board-hint">
             {t(
-              'Parents can read it for 7 days and staff for 14 days, including today. No notification is sent.',
-              '已关联家长可查看 7 天，工作人员可查看 14 天，含今天。发布后不发送通知。',
+              'Parents and teachers can read it for 7 days and administrators for 14 days, including today. No notification is sent.',
+              '已关联家长和老师可查看 7 天，管理员可查看 14 天，含今天。发布后不发送通知。',
             )}
           </p>
           <div className="board-actions">
@@ -596,9 +609,6 @@ export function AnnouncementManager({
   );
 }
 
-const matchesName = (name: string, query: string) =>
-  name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
-
 type EvaluationAccess = {
   school: DocumentReference;
   actorUid: string;
@@ -746,7 +756,7 @@ export function RosterEvaluation({
   );
 }
 
-type NoteFilter = { day: string; studentId: string };
+type NoteFilter = NameSelection & { day: string };
 const defaultFilter: NoteFilter = { day: 'today', studentId: '' };
 
 export function filterEvaluations(
@@ -762,47 +772,95 @@ export function filterEvaluations(
         ? item.day === today
         : item.day < today &&
           (filter.day === 'past' || item.day === filter.day)) &&
-      (!filter.studentId || item.studentId === filter.studentId),
+      (!filter.studentId || item.studentId === filter.studentId) &&
+      (!filter.authorUid || item.authorUid === filter.authorUid),
   );
 }
 
-function NoteFilters({
+/** The authors of the given notes, for the administrator's filter. */
+export function noteAuthors(items: Iterable<Evaluation>) {
+  const found = new Map<string, Evaluation>();
+  for (const item of items)
+    if (!found.has(item.authorUid)) found.set(item.authorUid, item);
+  return [...found.values()].sort(
+    (a, b) =>
+      (a.authorRole === 'ADMIN' ? 0 : 1) - (b.authorRole === 'ADMIN' ? 0 : 1) ||
+      a.authorName.localeCompare(b.authorName, 'zh-CN'),
+  );
+}
+
+export function NoteFilters({
   today,
   forFamily = false,
   students,
+  authors,
   filter,
   onChange,
   unread,
 }: {
   today: string;
   students: readonly { id: string; name: string }[];
+  /** Shown to administrators: one note per author, for the label. */
+  authors?: readonly Evaluation[];
   forFamily?: boolean;
   filter: NoteFilter;
   onChange: (filter: NoteFilter) => void;
   unread?: number;
 }) {
   const { t } = useLocale();
+  const date = (
+    <BoardDateFilter
+      category="evaluations"
+      today={today}
+      value={filter.day}
+      onChange={(day) => onChange({ ...filter, day })}
+      unread={unread}
+    />
+  );
+  if (authors)
+    return (
+      <AdminNoteFilters
+        date={date}
+        students={students}
+        teachers={authors.map((author) => ({
+          id: author.authorUid,
+          name: authorLabel(author, t),
+        }))}
+        selection={filter}
+        onChange={(names) => onChange({ ...filter, ...names })}
+      />
+    );
   return (
     <div className="board-filters">
-      <BoardDateFilter
-        category="evaluations"
-        today={today}
-        value={filter.day}
-        onChange={(day) => onChange({ ...filter, day })}
-        unread={unread}
-      />
+      {date}
+      {!forFamily && (
+        <label>
+          {t('Search by student name', '搜索学生姓名')}
+          <input
+            type="search"
+            autoComplete="off"
+            placeholder={t('Enter a name', '输入学生姓名')}
+            value={filter.search ?? ''}
+            onChange={(event) =>
+              onChange({ ...filter, studentId: '', search: event.target.value })
+            }
+          />
+        </label>
+      )}
       <label>
         {forFamily ? t('Child', '孩子') : t('Student', '学生')}
         <select
           value={filter.studentId}
           onChange={(event) =>
-            onChange({ ...filter, studentId: event.target.value })
+            onChange({ ...filter, studentId: event.target.value, search: '' })
           }
         >
           <option value="">
-            {forFamily
-              ? t('All children', '所有孩子')
-              : t('All students', '全部学生')}
+            {filter.search?.trim()
+              ? t('All matches', '全部匹配学生')
+              : forFamily
+                ? t('All children', '所有孩子')
+                : t('All students', '全部学生')}
           </option>
           {students.map(({ id, name }) => (
             <option key={id} value={id}>
@@ -830,7 +888,7 @@ export function EvaluationPanel({
   actorUid: string;
   isAdmin: boolean;
   /** Every student, for names. */
-  students: readonly { id: string; name: string }[];
+  students: readonly Pick<SchoolStudent,'id'|'name'|'englishName'>[];
   /** Who may get a note today: every active student. */
   writable: ReadonlySet<string>;
   evaluations: ReadonlyMap<string, Evaluation> | undefined;
@@ -839,6 +897,8 @@ export function EvaluationPanel({
   const { t } = useLocale();
   const headingId = useId();
   const searchId = useId();
+  // Folded for everyone: notes and filters open under View notes.
+  const [viewing, setViewing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<string>();
@@ -849,7 +909,7 @@ export function EvaluationPanel({
   const [filter, setFilter] = useState(defaultFilter);
   const [history, setHistory] = useState<ReadonlyMap<string, Evaluation>>();
   const [historyFailed, setHistoryFailed] = useState(false);
-  const past = filter.day !== 'today';
+  const past = viewing && filter.day !== 'today';
   useEffect(() => {
     if (!past) return;
     return watchStaffEvaluations(
@@ -864,23 +924,48 @@ export function EvaluationPanel({
     );
   }, [school.path, today, past]);
   const access = { school, actorUid, today, isAdmin };
-  const names = new Map(students.map(({ id, name }) => [id, name]));
+  const roster = students.map(student=>({id:student.id,name:isAdmin?noteStudentName(student):student.name})).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
+  const names = new Map(roster.map(({id,name})=>[id,name]));
   const nameOf = (id: string) => names.get(id) ?? t('Student', '学员');
-  const candidates = students
-    .filter(({ id }) => writable.has(id))
-    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
-  const matches = candidates.filter(({ name }) => matchesName(name, search));
-  const source = past ? history : evaluations;
+  const candidates = adding ? roster.filter(({id})=>writable.has(id)) : [];
+  const matches = search.trim()?candidates.filter(({ name }) => matchesName(name, search)):candidates;
+  const source = !viewing ? undefined : past ? history : evaluations;
+  const query = filter.search?.trim();
+  const authorQuery = filter.authorSearch?.trim();
+  const filteredStudents = query
+    ? roster.filter(({ name }) => matchesName(name, query))
+    : roster;
+  const matchingIds = query
+    ? new Set(filteredStudents.map(({ id }) => id))
+    : undefined;
   const written = filterEvaluations(
     [...(source?.values() ?? [])],
     today,
     filter,
-  ).sort(
-    (a, b) =>
-      b.day.localeCompare(a.day) ||
-      b.createdAt - a.createdAt ||
-      a.studentId.localeCompare(b.studentId),
-  );
+  )
+    .filter(
+      (item) =>
+        (!matchingIds || matchingIds.has(item.studentId)) &&
+        (!authorQuery || matchesName(authorLabel(item, t), authorQuery)),
+    )
+    .sort(
+      (a, b) =>
+        b.day.localeCompare(a.day) ||
+        b.createdAt - a.createdAt ||
+        a.studentId.localeCompare(b.studentId),
+    );
+
+  function changeFilter(next: NoteFilter) {
+    // Keep the selected author's label when switching back from history.
+    if (next.day === 'today' && !isAdmin) {
+      setHistory(undefined);
+      setHistoryFailed(false);
+    }
+    setFilter(next);
+    setEditing(undefined);
+    setConfirmingDelete(undefined);
+    setStatus(undefined);
+  }
 
   function closeAdding() {
     setAdding(false);
@@ -903,16 +988,14 @@ export function EvaluationPanel({
 
   return (
     <section
-      className="panel board-panel evaluation-panel"
+      className={
+        isAdmin
+          ? 'panel board-panel evaluation-panel admin-notes'
+          : 'panel board-panel evaluation-panel'
+      }
       aria-labelledby={headingId}
     >
       <h2 id={headingId}>{t('Teacher notes', '老师留言')}</h2>
-      <p className="board-hint">
-        {t(
-          'Choose a child to write to their linked parents. Each child can have up to two notes a day, 200 characters each. Notes expire after 7 days, including today.',
-          '选择孩子后写给该孩子的关联家长。每位孩子每天最多 2 条，每条 200 字以内。留言保留 7 天，含今天。',
-        )}
-      </p>
       {failed ? (
         <p role="alert">
           {t(
@@ -924,34 +1007,69 @@ export function EvaluationPanel({
         <p role="status">{t('Loading…', '正在读取…')}</p>
       ) : (
         <>
-          {!past &&
-            (!adding ? (
-              <div className="board-actions">
-                <button
-                  className="primary-button"
-                  type="button"
-                  onClick={() => {
-                    setStatus(undefined);
-                    setEditing(undefined);
-                    setAdding(true);
-                    setConfirmingDelete(undefined);
-                    setFilter(defaultFilter);
-                  }}
-                >
-                  {t('Add a note', '添加老师留言')}
-                </button>
-              </div>
-            ) : chosen === undefined ? (
+          {!adding && (
+            <div className="board-actions note-modes">
+              <button
+                type="button"
+                className={isAdmin && viewing ? "secondary-button" : "primary-button"}
+                disabled={busy}
+                onClick={() => {
+                  setStatus(undefined);
+                  setEditing(undefined);
+                  setConfirmingDelete(undefined);
+                  setViewing(false);
+                  setHistory(undefined);
+                  setHistoryFailed(false);
+                  setAdding(true);
+                  setFilter(defaultFilter);
+                }}
+              >
+                {t('Add a note', isAdmin ? '添加老师留言' : '添加留言')}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                aria-expanded={viewing}
+                disabled={busy}
+                onClick={() => {
+                  setViewing(!viewing);
+                  setEditing(undefined);
+                  setConfirmingDelete(undefined);
+                  setStatus(undefined);
+                  setFilter(defaultFilter);
+                  setHistory(undefined);
+                  setHistoryFailed(false);
+                }}
+              >
+                {t('View notes', '查看留言')}
+              </button>
+            </div>
+          )}
+          {adding && (
+            <p className="board-hint">
+              {isAdmin
+                ? t(
+                    'Up to 2 notes per student today · 200 characters each · Kept for 7 days',
+                    '每位学生每天最多 2 条，每条 200 字以内，保留 7 天。',
+                  )
+                : t(
+                    'Choose a child to write to their linked parents. Each child can have up to two notes a day, 200 characters each. Notes expire after 7 days, including today.',
+                    '选择孩子后写给该孩子的关联家长。每位孩子每天最多 2 条，每条 200 字以内。留言保留 7 天，含今天。',
+                  )}
+            </p>
+          )}
+          {adding &&
+            (chosen === undefined ? (
               <div className="evaluation-picker">
                 <label htmlFor={searchId} className="board-label">
-                  {t('Choose a child', '选择孩子')}
+                  {t('Search by student name', '搜索学生姓名')}
                 </label>
                 <input
                   id={searchId}
                   type="search"
                   value={search}
                   autoComplete="off"
-                  placeholder={t('Type a name to filter', '输入姓名筛选')}
+                  placeholder={t('Enter a name', '输入学生姓名')}
                   onChange={(event) => setSearch(event.target.value)}
                 />
                 {candidates.length === 0 ? (
@@ -978,6 +1096,11 @@ export function EvaluationPanel({
                             }}
                           >
                             <span>{name}</span>
+                            {isAdmin && count === 0 && (
+                              <span className="evaluation-taken">
+                                {t('No notes today', '今天未写')}
+                              </span>
+                            )}
                             {count > 0 && (
                               <span className="evaluation-taken">
                                 {full
@@ -1027,148 +1150,190 @@ export function EvaluationPanel({
               )}
             </p>
           )}
-          <NoteFilters
-            today={today}
-            students={students}
-            filter={filter}
-            onChange={(next) => {
-              if (next.day === 'today') {
-                setHistory(undefined);
-                setHistoryFailed(false);
-              }
-              setFilter(next);
-              setEditing(undefined);
-              setConfirmingDelete(undefined);
-              setStatus(undefined);
-              closeAdding();
-            }}
-          />
-          {past && historyFailed ? (
-            <p role="alert">
-              {t('Could not load earlier notes.', '无法读取历史老师留言。')}
-            </p>
-          ) : !source ? (
-            <p role="status">{t('Loading…', '正在读取…')}</p>
-          ) : (
+          {viewing && (
             <>
-              <h3>
-                {past || filter.studentId
-                  ? t(`${written.length} notes`, `共 ${written.length} 条`)
-                  : t(
-                      `Today: ${written.length} notes`,
-                      `今天已写 ${written.length} 条`,
-                    )}
-              </h3>
-              {written.length === 0 ? (
-                <p className="board-empty">
-                  {t(
-                    'No notes for this selection.',
-                    '所选范围内没有老师留言。',
-                  )}
+              <NoteFilters
+                today={today}
+                students={
+                  isAdmin ? roster : filteredStudents
+                }
+                authors={
+                  isAdmin
+                    ? noteAuthors([
+                        ...(evaluations?.values() ?? []),
+                        ...(history?.values() ?? []),
+                      ])
+                    : undefined
+                }
+                filter={filter}
+                onChange={changeFilter}
+              />
+              {isAdmin && (
+                <div className="note-results">
+                  <h3 role="status">
+                    {source && !(past && historyFailed)
+                      ? t(
+                          `${written.length} notes`,
+                          `共 ${written.length} 条留言`,
+                        )
+                      : t('Notes', '留言')}
+                  </h3>
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      (filter.day === 'today' &&
+                        !filter.studentId &&
+                        !filter.authorUid &&
+                        !query &&
+                        !authorQuery)
+                    }
+                    onClick={() => changeFilter(defaultFilter)}
+                  >
+                    {t('Reset filters', '重置筛选')}
+                  </button>
+                </div>
+              )}
+              {query && !filteredStudents.length ? (
+                <p className="board-empty" role="status">
+                  {t('No matching students.', '没有找到匹配的学生。')}
                 </p>
+              ) : past && historyFailed ? (
+                <p role="alert">
+                  {t('Could not load earlier notes.', '无法读取历史老师留言。')}
+                </p>
+              ) : !source ? (
+                <p role="status">{t('Loading…', '正在读取…')}</p>
               ) : (
-                <ul className="board-list">
-                  {written.map((evaluation) => {
-                    const id = evaluation.studentId;
-                    const key = evaluationKey(evaluation);
-                    const own = evaluation.authorUid === actorUid;
-                    const canManage =
-                      isAdmin || (own && evaluation.day === today);
-                    return (
-                      <BoardEntry
-                        key={key}
-                        text={evaluation.text}
-                        meta={
-                          <>
-                            <strong>{nameOf(id)}</strong> ·{' '}
-                            {own ? (
-                              t('You', '我')
-                            ) : (
-                              <EvaluationAuthor evaluation={evaluation} />
-                            )}{' '}
-                            ·{' '}
-                            {past && (
-                              <BoardDay day={evaluation.day} today={today} />
-                            )}{' '}
-                            <SchoolTime at={evaluation.createdAt} />
-                            {evaluation.editedByAdmin &&
-                              t(
-                                ' · Edited by administrator',
-                                ' · 管理员已修改',
-                              )}
-                          </>
-                        }
-                      >
-                        {canManage &&
-                          (editing && evaluationKey(editing) === key ? (
-                            <EvaluationForm
-                              {...access}
-                              original={editing}
-                              student={{ id, name: nameOf(id) }}
-                              onClose={() => setEditing(undefined)}
-                              onSaved={() => {
-                                setEditing(undefined);
-                                setStatus('saved');
-                              }}
-                            />
-                          ) : (
-                            <div className="board-actions">
-                              {confirmingDelete === key ? (
-                                <>
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void remove(evaluation)}
-                                  >
-                                    {t('Confirm delete', '确认删除')}
-                                  </button>
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() =>
-                                      setConfirmingDelete(undefined)
-                                    }
-                                  >
-                                    {t('Cancel', '取消')}
-                                  </button>
-                                </>
+                <>
+                  {!isAdmin && (
+                    <h3>
+                      {past || filter.studentId || query
+                        ? t(
+                            `${written.length} notes`,
+                            `共 ${written.length} 条`,
+                          )
+                        : t(
+                            `Today: ${written.length} notes`,
+                            `今天已写 ${written.length} 条`,
+                          )}
+                    </h3>
+                  )}
+                  {written.length === 0 ? (
+                    <p className="board-empty">
+                      {t(
+                        'No notes for this selection.',
+                        '所选范围内没有老师留言。',
+                      )}
+                    </p>
+                  ) : (
+                    <ul className="board-list">
+                      {written.map((evaluation) => {
+                        const id = evaluation.studentId;
+                        const key = evaluationKey(evaluation);
+                        const own = evaluation.authorUid === actorUid;
+                        const canManage =
+                          isAdmin || (own && evaluation.day === today);
+                        return (
+                          <BoardEntry
+                            key={key}
+                            text={evaluation.text}
+                            meta={
+                              <>
+                                <strong>{nameOf(id)}</strong> ·{' '}
+                                {own && !isAdmin ? (
+                                  t('You', '我')
+                                ) : (
+                                  <EvaluationAuthor evaluation={evaluation} />
+                                )}{' '}
+                                ·{' '}
+                                {past && (
+                                  <BoardDay
+                                    day={evaluation.day}
+                                    today={today}
+                                  />
+                                )}{' '}
+                                <SchoolTime at={evaluation.createdAt} />
+                                {evaluation.editedByAdmin &&
+                                  t(
+                                    ' · Edited by administrator',
+                                    ' · 管理员已修改',
+                                  )}
+                              </>
+                            }
+                          >
+                            {canManage &&
+                              (editing && evaluationKey(editing) === key ? (
+                                <EvaluationForm
+                                  {...access}
+                                  original={editing}
+                                  student={{ id, name: nameOf(id) }}
+                                  onClose={() => setEditing(undefined)}
+                                  onSaved={() => {
+                                    setEditing(undefined);
+                                    setStatus('saved');
+                                  }}
+                                />
                               ) : (
-                                <>
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => {
-                                      setConfirmingDelete(undefined);
-                                      setStatus(undefined);
-                                      closeAdding();
-                                      setEditing(evaluation);
-                                    }}
-                                  >
-                                    {t('Change', '修改')}
-                                  </button>
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => {
-                                      setStatus(undefined);
-                                      setEditing(undefined);
-                                      setConfirmingDelete(key);
-                                    }}
-                                  >
-                                    {t('Delete', '删除')}
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          ))}
-                      </BoardEntry>
-                    );
-                  })}
-                </ul>
+                                <div className="board-actions">
+                                  {confirmingDelete === key ? (
+                                    <>
+                                      <button
+                                        className="secondary-button"
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void remove(evaluation)}
+                                      >
+                                        {t('Confirm delete', '确认删除')}
+                                      </button>
+                                      <button
+                                        className="secondary-button"
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          setConfirmingDelete(undefined)
+                                        }
+                                      >
+                                        {t('Cancel', '取消')}
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        className="secondary-button"
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => {
+                                          setConfirmingDelete(undefined);
+                                          setStatus(undefined);
+                                          closeAdding();
+                                          setEditing(evaluation);
+                                        }}
+                                      >
+                                        {t('Change', '修改')}
+                                      </button>
+                                      <button
+                                        className="secondary-button"
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => {
+                                          setStatus(undefined);
+                                          setEditing(undefined);
+                                          setConfirmingDelete(key);
+                                        }}
+                                      >
+                                        {t('Delete', '删除')}
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              ))}
+                          </BoardEntry>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </>
               )}
             </>
           )}
@@ -1195,7 +1360,10 @@ export function ParentBoard({
 }) {
   const { t } = useLocale();
   const baseId = useId();
-  const [active, setActive] = useState(0);
+  // Folded on arrival (owner, 2026-12-28): tap a heading to open it, tap it
+  // again to fold it.
+  const [active, setActive] = useState<number | null>(null);
+  const [announcementInfo, setAnnouncementInfo] = useState(false);
   const requests = useParentLeaveRequests(school, uid, notifyOn);
   const [announcements, setAnnouncements] = useState<Announcement[]>();
   const [announcementsFailed, setAnnouncementsFailed] = useState(false);
@@ -1229,7 +1397,7 @@ export function ParentBoard({
     );
   }, [school.path, today, childKey]);
 
-  const cutoff = boardCutoff(today, 'parentAnnouncements');
+  const cutoff = boardCutoff(today, 'readerAnnouncements');
   const recent = announcements?.filter(
     (item) => item.day >= cutoff && item.day <= today,
   );
@@ -1261,11 +1429,10 @@ export function ParentBoard({
   ];
   function panel(index: number) {
     return {
-      role: 'tabpanel',
+      role: 'region',
       id: baseId + '-panel-' + index,
       'aria-labelledby': baseId + '-tab-' + index,
       hidden: index !== active,
-      tabIndex: 0,
       className: 'parent-board-body',
     };
   }
@@ -1273,7 +1440,7 @@ export function ParentBoard({
     <section className="panel family-panel parent-board">
       <div
         className="parent-board-tabs"
-        role="tablist"
+        role="group"
         aria-label={t('Family updates and leave', '家园信息与请假')}
       >
         {tabs.map(({ label, count }, index) => {
@@ -1284,36 +1451,12 @@ export function ParentBoard({
           return (
             <button
               type="button"
-              role="tab"
               key={index}
               id={baseId + '-tab-' + index}
-              aria-selected={active === index}
+              aria-expanded={active === index}
               aria-controls={baseId + '-panel-' + index}
               aria-label={count ? label + ', ' + description : label}
-              tabIndex={active === index ? 0 : -1}
-              onClick={() => setActive(index)}
-              onKeyDown={(event) => {
-                let next;
-                switch (event.key) {
-                  case 'ArrowRight':
-                    next = (index + 1) % tabs.length;
-                    break;
-                  case 'ArrowLeft':
-                    next = (index + tabs.length - 1) % tabs.length;
-                    break;
-                  case 'Home':
-                    next = 0;
-                    break;
-                  case 'End':
-                    next = tabs.length - 1;
-                    break;
-                  default:
-                    return;
-                }
-                event.preventDefault();
-                setActive(next);
-                document.getElementById(baseId + '-tab-' + next)?.focus();
-              }}
+              onClick={() => setActive(active === index ? null : index)}
             >
               <span>{label}</span>
               {count > 0 && (
@@ -1326,12 +1469,28 @@ export function ParentBoard({
         })}
       </div>
       <div {...panel(0)}>
-        <p className="board-hint">
-          {t(
-            'Announcements from the last 7 days, including today.',
-            '可查看含今天在内的最近 7 天公告。',
+        <div className="board-info">
+          {announcementInfo && (
+            <p className="board-hint" id={baseId + '-info'}>
+              {t(
+                'Announcements from the last 7 days, including today.',
+                '可查看含今天在内的最近 7 天公告。',
+              )}
+            </p>
           )}
-        </p>
+          <button
+            type="button"
+            className="board-info-toggle"
+            aria-expanded={announcementInfo}
+            aria-label={t('How long announcements show', '公告可查看多久')}
+            onClick={() => setAnnouncementInfo(!announcementInfo)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v6M12 7.6v.1" />
+            </svg>
+          </button>
+        </div>
         {announcementsFailed ? (
           <p role="alert">
             {t(
@@ -1344,7 +1503,7 @@ export function ParentBoard({
         ) : (
           <AnnouncementItems
             key={today}
-            category="parentAnnouncements"
+            category="readerAnnouncements"
             announcements={recent}
             today={today}
             isNew={(announcement) =>
@@ -1447,7 +1606,7 @@ export function AdminAnnouncements({
       watchAnnouncements(
         school,
         today,
-        'staff',
+        'admin',
         (next) => {
           setAnnouncements(next);
           setFailed(false);

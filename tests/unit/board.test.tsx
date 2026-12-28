@@ -3,6 +3,7 @@ import { doc, getFirestore } from 'firebase/firestore';
 import { initializeApp } from 'firebase/app';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
+import { matchesName,noteStudentName } from '../../src/features/board/AdminNoteFilters';
 import { boardCutoff } from '../../src/features/board/boardRetention';
 import { LocaleProvider } from '../../src/app/locale';
 import {
@@ -13,6 +14,8 @@ import {
   EvaluationPanel,
   EvaluationForm,
   filterEvaluations,
+  NoteFilters,
+  noteAuthors,
   RosterEvaluation,
 } from '../../src/features/board/BoardViews';
 import {
@@ -109,7 +112,7 @@ test('announcements show only today by default, with folded previews, edits and 
 test('the family announcement filter covers today and six previous school dates', () => {
   const html = zh(
     <AnnouncementItems
-      category="parentAnnouncements"
+      category="readerAnnouncements"
       today="2026-12-28"
       announcements={[]}
     />,
@@ -147,6 +150,9 @@ test('teachers and administrators see the empty today view even when yesterday i
     expect(html).not.toContain('往日测试内容');
     expect(html).not.toContain('board-entry');
   }
+  expect(teacher).toContain('value="2026-12-22"');
+  expect(teacher).not.toContain('value="2026-12-21"');
+  expect(admin).toContain('value="2026-12-15"');
   expect(teacher).toContain('全部往日公告（1 条未读）');
   expect(admin).not.toContain('确认删除');
 });
@@ -199,7 +205,7 @@ const note = (
   authorName,
 });
 
-test('teacher notes are added by searching for a child and listed folded with the author', () => {
+test('the teacher starts with only the two note actions and no student names or note content', () => {
   const html = zh(
     <EvaluationPanel
       school={school}
@@ -224,17 +230,21 @@ test('teacher notes are added by searching for a child and listed folded with th
     />,
   );
   expect(html).toContain('老师留言');
-  expect(html).toContain('添加老师留言');
-  expect(html).toContain('今天已写 2 条');
-  // Folded: a summary with the first line, the whole text inside.
-  expect(html.match(/<details class="board-entry"/g)).toHaveLength(2);
-  expect(html).not.toContain('<details class="board-entry" open');
-  expect(html).toContain('管理员');
-  // The teacher's own note says so, with change and delete; the
-  // administrator's note offers neither to a teacher.
-  expect(html).toContain('我');
-  expect(html.match(/>修改</g)).toHaveLength(1);
-  expect(html.match(/>删除</g)).toHaveLength(1);
+  expect(html).toContain('添加留言');
+  expect(html).toContain('查看留言');
+  expect(html).toContain('aria-expanded="false"');
+  expect(html.match(/<button/g)).toHaveLength(2);
+  for (const hidden of [
+    '<select',
+    '<input',
+    '小满',
+    '午睡很好',
+    '已写',
+    '修改',
+    '删除',
+    'board-entry',
+  ])
+    expect(html).not.toContain(hidden);
 });
 
 test('parents see who wrote the note: the teacher by name, or Administrator', async () => {
@@ -308,9 +318,86 @@ test('notes are text only, and administrators can edit teacher notes', () => {
       evaluations={new Map([[original.id, original]])}
     />,
   );
-  for (const label of ['修改', '删除', '全部历史日期', '全部学生'])
-    expect(panel).toContain(label);
+  // Folded like the teacher's: the list and filters open under View notes.
+  expect(panel).toContain('添加老师留言');
+  expect(panel).toContain('查看留言');
+  expect(panel).toContain('aria-expanded="false"');
+  for (const hidden of ['<select', '午睡很好', '修改', '删除'])
+    expect(panel).not.toContain(hidden);
   expect(panel).not.toContain('★');
+});
+
+test('note searches match spaced names, partial names and full-width input', () => {
+  const label=noteStudentName({name:'小 禾',englishName:'Sample One'})
+  expect(matchesName(label,'sampleone')).toBe(true)
+  expect(matchesName(label,'小禾')).toBe(true)
+  expect(noteStudentName({name:'Sample One',englishName:'Sample One'})).toBe('Sample One')
+  expect(matchesName('小 禾', ' 小禾 ')).toBe(true);
+  expect(matchesName('Sample One', 'ＳＡＭｐｌｅｏｎｅ')).toBe(true);
+  expect(matchesName('王芳老师', '王 芳')).toBe(true);
+  expect(matchesName('王芳老师', '李')).toBe(false);
+});
+
+test('administrators filter notes by teacher as well as by student and date', () => {
+  const byTeacher = note('kid1', 'TEACHER', 'T1', '王芳');
+  const byOther = note('kid2', 'TEACHER', 'T2', '李明');
+  const byAdmin = note('kid1', 'ADMIN', 'A', 'Sample', true);
+  const items = [byTeacher, byOther, byAdmin];
+  const authors = noteAuthors(items);
+  expect(authors.map((item) => item.authorUid)).toEqual(['A', 'T2', 'T1']);
+  const filtered = (authorUid: string, studentId = '') =>
+    filterEvaluations(items, byTeacher.day, {
+      day: 'today',
+      studentId,
+      authorUid,
+    });
+  expect(filtered('T1')).toEqual([byTeacher]);
+  expect(filtered('A', 'kid1')).toEqual([byAdmin]);
+  expect(filtered('T2', 'kid1')).toEqual([]);
+  expect(filtered('')).toEqual(items);
+  const html = zh(
+    <NoteFilters
+      today={byTeacher.day}
+      students={[{ id: 'kid1', name: '小满' }]}
+      authors={authors}
+      filter={{ day: 'today', studentId: '', authorUid: 'T1' }}
+      onChange={() => {}}
+    />,
+  );
+  for (const label of ['全部历史日期', '全部学生', '王芳老师'])
+    expect(html).toContain(label);
+  expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
+  for (const hidden of [
+    '<input',
+    '小满',
+    '李明老师',
+    '搜索学生姓名',
+    '搜索老师姓名',
+  ])
+    expect(html).not.toContain(hidden);
+  const folded = zh(
+    <NoteFilters
+      today={byTeacher.day}
+      students={[]}
+      authors={authors}
+      filter={{ day: 'today', studentId: '' }}
+      onChange={() => {}}
+    />,
+  );
+  expect(folded).toContain('全部老师');
+  expect(folded).toContain('全部学生');
+  expect(folded).not.toContain('type="search"');
+  // Teachers and parents get no teacher filter.
+  expect(
+    zh(
+      <NoteFilters
+        today={byTeacher.day}
+        students={[]}
+        filter={{ day: 'today', studentId: '' }}
+        onChange={() => {}}
+      />,
+    ),
+  ).not.toContain('全部老师');
 });
 
 test('today is the default and past days can be filtered by day and child together', () => {

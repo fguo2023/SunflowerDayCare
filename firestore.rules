@@ -2111,7 +2111,7 @@ service cloud.firestore {
 
       // Published school dates are immutable. Editing an item never restarts
       // retention. Administrators need expired list queries for backup cleanup.
-      // Seven local calendar dates for all notes and for parent announcement reads.
+      // Seven local calendar dates for all notes and for teacher and parent announcement reads.
       function recentBoardDay(day) {
         let local = schoolLocalTimeAt(request.time);
         return day >= schoolDate(local - duration.value(6, 'd')) && day <= schoolDate(local);
@@ -2124,9 +2124,10 @@ service cloud.firestore {
       match /announcements/{announcementId} {
         allow list: if schoolAdmin(schoolId) && resource.data.day < announcementCutoff();
         allow get: if schoolAdmin(schoolId) && resource == null;
-        allow get, list: if (schoolStaff(schoolId) && resource.data.day >= announcementCutoff())
-          || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId)
-            && recentBoardDay(resource.data.day));
+        allow get, list: if (schoolAdmin(schoolId) && resource.data.day >= announcementCutoff())
+          || (recentBoardDay(resource.data.day)
+            && (schoolTeacher(schoolId)
+              || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId))));
         allow create: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['text', 'day', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
           && validBoardText(request.resource.data.text, 600)

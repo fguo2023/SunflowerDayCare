@@ -143,17 +143,17 @@ function parseEvaluation(
 const byNewest = (a: Announcement, b: Announcement) =>
   b.createdAt - a.createdAt || a.id.localeCompare(b.id);
 
-/** Staff can read fourteen dates. Parents can read the last seven only. */
+/** Only administrators can read more than seven school dates. */
 export function watchAnnouncements(
   school: DocumentReference,
   today: string,
-  audience: 'staff' | 'parent',
+  audience: 'admin' | 'teacher' | 'parent',
   onAnnouncements: (announcements: Announcement[]) => void,
   onError: () => void,
 ) {
   const constraint =
-    audience === 'parent'
-      ? where('day', 'in', recentBoardDays(today, 'parentAnnouncements'))
+    audience !== 'admin'
+      ? where('day', 'in', recentBoardDays(today, 'readerAnnouncements'))
       : where('day', '>=', boardCutoff(today, 'announcements'));
   return onSnapshot(
     query(collection(school, 'announcements'), constraint),

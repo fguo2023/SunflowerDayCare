@@ -69,7 +69,7 @@ test('a request withdrawn in this visit is marked and cannot be changed', () => 
   expect(markup).toContain('data-status="withdrawn"');
 });
 
-test('the family tabs open on announcements and keep the note filters and leave form in separate panels', () => {
+test('the family headings start folded and keep the note filters and leave form in separate panels', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
       <ParentBoard
@@ -81,18 +81,21 @@ test('the family tabs open on announcements and keep the note filters and leave 
       />
     </LocaleProvider>,
   );
-  expect(markup.match(/role="tab"/g)).toHaveLength(3);
-  expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
-  expect(markup).toMatch(/aria-selected="true"[^>]*aria-label="园所公告"/);
+  // Three fold buttons, none open (owner, 2026-12-28).
+  expect(markup.match(/aria-controls="[^"]*-panel-/g)).toHaveLength(3);
+  expect(markup).not.toContain('role="tab"');
+  expect(markup).not.toMatch(/aria-expanded="true"[^>]*-panel-/);
+  expect(markup).toMatch(/aria-expanded="false"[^>]*aria-label="园所公告"/);
   expect(markup).toContain('老师留言');
   expect(markup).toContain('申请请假');
-  const panels = markup.split('role="tabpanel"').slice(1);
+  const panels = markup.split('role="region"').slice(1);
   expect(panels).toHaveLength(3);
-  expect(panels[0].split('>')[0]).not.toContain('hidden');
-  expect(panels[1].split('>')[0]).toContain('hidden');
+  for (const panel of panels) expect(panel.split('>')[0]).toContain('hidden');
+  // The announcement window sits behind an info icon, folded.
+  expect(panels[0]).toContain('aria-label="公告可查看多久"');
+  expect(panels[0]).not.toContain('可查看含今天在内的最近 7 天公告');
   expect(panels[1]).toContain('所有孩子');
   expect(panels[1]).not.toContain('全部学生');
-  expect(panels[2].split('>')[0]).toContain('hidden');
   expect(panels[2]).toContain('发送申请');
   expect(panels[2]).toContain('我的请假申请');
 });
