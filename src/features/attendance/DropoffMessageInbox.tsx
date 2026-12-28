@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import type { DropoffInbox } from './useDropoffMessages';
 import { relationshipLabel } from '../pickup/guardianRelationship';
@@ -56,6 +56,7 @@ export function DropoffMessageInbox({
   const [deleting, setDeleting] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [replying, setReplying] = useState<string>();
+  const formPrefix = useId();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [replyFailed, setReplyFailed] = useState<'taken' | 'failed'>();
@@ -126,6 +127,8 @@ export function DropoffMessageInbox({
             onReply !== undefined &&
             estimate.messageAt !== undefined &&
             !answered;
+          const replyingHere = replying === id && canReply;
+          const formId = `${formPrefix}-reply-${id}`;
           return (
             <li key={id}>
               <p className="dropoff-inbox-meta">
@@ -155,8 +158,9 @@ export function DropoffMessageInbox({
                   <bdi>{reply.reply}</bdi>
                 </p>
               )}
-              {replying === id && canReply && (
+              {replyingHere && (
                 <form
+                  id={formId}
                   className="dropoff-reply-form"
                   onSubmit={(event) => {
                     event.preventDefault();
@@ -180,26 +184,6 @@ export function DropoffMessageInbox({
                       setReplyFailed(undefined);
                     }}
                   />
-                  <button
-                    type="submit"
-                    className="secondary-button"
-                    disabled={sending || !validReply(draft)}
-                  >
-                    {sending
-                      ? t('Sending…', '正在发送…')
-                      : t('Send reply', '发送回复')}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    disabled={sending}
-                    onClick={() => {
-                      setReplying(undefined);
-                      setReplyFailed(undefined);
-                    }}
-                  >
-                    {t('Cancel', '取消')}
-                  </button>
                   {replyFailed && (
                     <p role="alert">
                       {replyFailed === 'taken'
@@ -243,6 +227,33 @@ export function DropoffMessageInbox({
                   </>
                 ) : (
                   <>
+                    {/* Send and Cancel share the row with Read and Delete
+                        (owner, 2026-12-28); Send submits the form above. */}
+                    {replyingHere && (
+                      <>
+                        <button
+                          type="submit"
+                          form={formId}
+                          className="secondary-button dropoff-send"
+                          disabled={sending || !validReply(draft)}
+                        >
+                          {sending
+                            ? t('Sending…', '正在发送…')
+                            : t('Send reply', '发送回复')}
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          disabled={sending}
+                          onClick={() => {
+                            setReplying(undefined);
+                            setReplyFailed(undefined);
+                          }}
+                        >
+                          {t('Cancel', '取消')}
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       className="secondary-button"
@@ -254,7 +265,7 @@ export function DropoffMessageInbox({
                     >
                       {t('Read', '已读')}
                     </button>
-                    {canReply && replying !== id && (
+                    {canReply && !replyingHere && (
                       <button
                         type="button"
                         className="secondary-button"

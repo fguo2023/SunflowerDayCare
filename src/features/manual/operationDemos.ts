@@ -634,8 +634,8 @@ const adminPickup: OperationDemoData[] = [
             hong,
             [
               x(
-                'Expected pickup: Father · 4:45 PM',
-                '预计接领：爸爸 · 4:45 PM',
+                'Expected pickup · Father · 4:45 PM',
+                '预计接领 · 爸爸 · 4:45 PM',
               ),
             ],
             'in',
@@ -677,8 +677,8 @@ const adminPickup: OperationDemoData[] = [
             hong,
             [
               x(
-                'Expected pickup: Father · 4:45 PM',
-                '预计接领：爸爸 · 4:45 PM',
+                'Expected pickup · Father · 4:45 PM',
+                '预计接领 · 爸爸 · 4:45 PM',
               ),
             ],
             'in',
@@ -1592,8 +1592,8 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
               ming,
               [
                 x(
-                  'Expected pickup: Mother · 4:30 PM',
-                  '预计接领：妈妈 · 4:30 PM',
+                  'Expected pickup · Mother · 4:30 PM',
+                  '预计接领 · 妈妈 · 4:30 PM',
                 ),
               ],
               'in',

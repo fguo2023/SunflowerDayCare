@@ -901,11 +901,17 @@ function ExpectedPickupList({
         const remaining = pickupSecondsRemaining(expectedAt, now);
         return (
           <li className="pickup-card" key={child.id}>
-            <h4>{child.name}</h4>
-            <p className="pickup-card-guardian">
-              {t('Expected pickup: ', '预计接领：')}
-              {relationshipLabel(relationship ?? legacyRelationship, localize)}
-            </p>
+            {/* One line: name · Expected pickup · Dad (owner, 2026-12-28). */}
+            <div className="pickup-card-head">
+              <h4>{child.name}</h4>
+              <p className="pickup-card-guardian">
+                {t('Expected pickup · ', '预计接领 · ')}
+                {relationshipLabel(
+                  relationship ?? legacyRelationship,
+                  localize,
+                )}
+              </p>
+            </div>
             <div
               className="pickup-card-time"
               data-phase={remaining === 0 ? 'due' : 'expected'}
@@ -926,12 +932,14 @@ function ExpectedPickupList({
               </span>
               <SchoolTime at={expectedAt} shortZone />
             </div>
-            <PickupCardAction
-              child={child}
-              makeUpCheckIn={makeUpCheckIn}
-              pickupClockOut={pickupClockOut}
-              expected
-            />
+            <div className="pickup-card-actions">
+              <PickupCardAction
+                child={child}
+                makeUpCheckIn={makeUpCheckIn}
+                pickupClockOut={pickupClockOut}
+                expected
+              />
+            </div>
           </li>
         );
       })}
@@ -1014,7 +1022,9 @@ export function PickupBoard({
           >
             {pendingReports.map(({ child, reportedAt }) => (
               <li className="pickup-card" key={child.id}>
-                <h4>{child.name}</h4>
+                <div className="pickup-card-head">
+                  <h4>{child.name}</h4>
+                </div>
                 <div className="pickup-card-time" data-phase="due">
                   <span>
                     {makeUpCheckIn?.ids.has(child.id)
@@ -1023,12 +1033,14 @@ export function PickupBoard({
                   </span>
                   <SchoolTime at={reportedAt} shortZone />
                 </div>
-                <PickupCardAction
-                  child={child}
-                  makeUpCheckIn={makeUpCheckIn}
-                  pickupClockOut={pickupClockOut}
-                  reported
-                />
+                <div className="pickup-card-actions">
+                  <PickupCardAction
+                    child={child}
+                    makeUpCheckIn={makeUpCheckIn}
+                    pickupClockOut={pickupClockOut}
+                    reported
+                  />
+                </div>
               </li>
             ))}
           </ol>
@@ -1053,27 +1065,31 @@ export function PickupBoard({
             {pendingArrivals.map(
               ({ child, arrivedAt, relationship, guardianName }) => (
                 <li className="pickup-card" key={child.id}>
-                  <h4>{child.name}</h4>
-                  {(relationship || guardianName) && (
-                    <p className="pickup-card-guardian">
-                      {[
-                        relationship &&
-                          relationshipLabel(relationship, localize),
-                        guardianName,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
+                  <div className="pickup-card-head">
+                    <h4>{child.name}</h4>
+                    {(relationship || guardianName) && (
+                      <p className="pickup-card-guardian">
+                        {[
+                          relationship &&
+                            relationshipLabel(relationship, localize),
+                          guardianName,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                  </div>
                   <div className="pickup-card-time" data-phase="arrived">
                     <span>{t('Arrived', '已到园')}</span>
                     <SchoolTime at={arrivedAt} shortZone />
                   </div>
-                  <PickupCardAction
-                    child={child}
-                    makeUpCheckIn={makeUpCheckIn}
-                    pickupClockOut={pickupClockOut}
-                  />
+                  <div className="pickup-card-actions">
+                    <PickupCardAction
+                      child={child}
+                      makeUpCheckIn={makeUpCheckIn}
+                      pickupClockOut={pickupClockOut}
+                    />
+                  </div>
                 </li>
               ),
             )}

@@ -1700,9 +1700,9 @@ test('each expected pickup card names the submitting guardian relationship befor
   );
   const cards = markup.split('<li class="pickup-card">').slice(1);
   expect(cards).toHaveLength(3);
-  expect(cards[0]).toContain('预计接领：爸爸');
-  expect(cards[1]).toContain('预计接领：舅舅');
-  expect(cards[2]).toContain('预计接领：家长');
+  expect(cards[0]).toContain('预计接领 · 爸爸');
+  expect(cards[1]).toContain('预计接领 · 舅舅');
+  expect(cards[2]).toContain('预计接领 · 家长');
 });
 
 test('offers either make-up check-in or confirmed pickup on a countdown card with missing check-in', () => {

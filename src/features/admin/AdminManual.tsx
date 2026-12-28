@@ -160,8 +160,8 @@ const adminSections: readonly Section[] = [
     title: ['Pickup queue', '接领队列'],
     points: [
       [
-        'Each expected pickup card shows how the account that submitted the time is related to that student, for example “Expected pickup: Father”. Older links without a relationship show “Parent”.',
-        '家长提交预计到园时间后，学员卡片会显示提交账号与该学员的关系，例如「预计接领：爸爸」。旧记录缺少关系时显示「预计接领：家长」。',
+        'Each expected pickup card shows, on the name’s line in small text, how the account that submitted the time is related to that student, for example “Ming · Expected pickup · Father”, with the countdown and Confirm pickup beside each other below. Older links without a relationship show “Parent”. On phones each card takes a full row.',
+        '家长提交预计到园时间后，学员卡片在姓名同一行用小字显示提交账号与该学员的关系，例如「小满 · 预计接领 · 爸爸」，下方倒计时和「确认接领」并排。旧记录缺少关系时显示「预计接领 · 家长」。手机上每张卡片占一整行。',
       ],
       [
         'Pickup messages: after check-in, a linked parent may leave one message of up to 20 characters, such as who is coming. Unread pickup messages appear above the queue, with Read and Delete, and the Pickup button shows how many are unread. Only teachers and administrators can read them; the display never shows them. Clock-out clears the message.',

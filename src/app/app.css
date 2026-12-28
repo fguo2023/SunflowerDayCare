@@ -4368,7 +4368,8 @@ button.teacher-student-action:hover {
   line-height: 1.2;
 }
 
-.pickup-card > button {
+.pickup-card > button,
+.pickup-card-actions > button {
   min-height: 2.75rem;
   padding: 0.25rem;
   font-size: var(--text-small);
@@ -8138,6 +8139,13 @@ html {
   min-width: 0;
 }
 
+/* Typing shows the caret only, without the green focus ring
+   (owner, 2026-12-28). */
+.dropoff-reply-form input:focus,
+.dropoff-reply-form input:focus-visible {
+  outline: none;
+}
+
 .dropoff-reply-form input {
   flex: 1 1 100%;
   min-width: 0;
@@ -8154,11 +8162,6 @@ html {
 .dropoff-reply-form p {
   flex: 1 1 100%;
   margin: 0;
-}
-
-.dropoff-reply-form button {
-  flex: 0 1 auto;
-  min-width: 0;
 }
 
 /* In a narrow attendance card, keep the bubble compact but whole. */
@@ -8236,8 +8239,7 @@ html {
 
 .dropoff-inbox-head button,
 .dropoff-inbox-actions button,
-.dropoff-inbox-more,
-.dropoff-reply-form button {
+.dropoff-inbox-more {
   min-height: 2.5rem;
   padding: 0.2rem 0.85rem;
   font-size: var(--text-small);
@@ -8285,6 +8287,40 @@ html {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.4rem;
+}
+
+/* While replying: Send, Cancel, Read and Delete stay on one row
+   (owner, 2026-12-28). The buttons share the width by their labels; on a
+   narrow card with large text only Send reply wraps onto two lines. */
+.dropoff-inbox .dropoff-inbox-actions:has(.dropoff-send) .secondary-button {
+  flex: 0 0 auto;
+  padding-inline: 0.55rem;
+}
+
+/* Only Send reply gives way, wrapping its label. */
+.dropoff-inbox
+  .dropoff-inbox-actions:has(.dropoff-send)
+  .secondary-button.dropoff-send {
+  flex: 0 1 auto;
+  min-width: 0;
+  line-height: 1.2;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.dropoff-inbox-actions:has(.dropoff-send) {
+  flex-wrap: nowrap;
+  justify-content: safe flex-end;
+}
+
+@media (max-width: 29.99rem) {
+  .dropoff-inbox-actions:has(.dropoff-send) {
+    gap: 0.3rem;
+  }
+
+  .dropoff-inbox .dropoff-inbox-actions:has(.dropoff-send) .secondary-button {
+    padding-inline: 0.35rem;
+  }
 }
 
 .dropoff-inbox-more {
@@ -8722,4 +8758,98 @@ html {
   .admin-shell .attendance-actions .pickup-ready [role='alert'] {
     grid-row: 3;
   }
+}
+
+/* Pickup queue cards, compact (owner, 2026-12-28): the name and, in small
+   text, who is coming on one line; the countdown and its time side by side;
+   the action beside them. Phones list one card per row. */
+.pickup-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.pickup-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.4rem;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.pickup-card-head h4 {
+  margin: 0;
+  padding: 0.1rem 0.15rem;
+}
+
+.pickup-card-head .pickup-card-guardian {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+}
+
+.pickup-card-head .pickup-card-guardian::before {
+  content: '· ';
+}
+
+.pickup-card > .pickup-card-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.45rem;
+  min-width: 0;
+}
+
+.pickup-card > .pickup-card-time strong {
+  flex: none;
+}
+
+/* With no action (saving, or nothing to confirm) the time takes the row. */
+.pickup-card:not(:has(.pickup-card-actions > *)) > .pickup-card-time {
+  grid-column: 1 / -1;
+}
+
+.pickup-card-actions {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.pickup-card-actions:empty {
+  display: none;
+}
+
+.pickup-card-actions > button {
+  padding-inline: 0.75rem;
+  white-space: nowrap;
+}
+
+.pickup-card-actions > .pickup-status {
+  margin: 0;
+}
+
+/* Phones: one card per row, using the whole width. */
+@media (max-width: 41.99rem) {
+  .board-section .teacher-grid:has(> .pickup-card),
+  :is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
+    .board-section
+    .teacher-grid:has(> .pickup-card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Wider screens: cards wide enough for the time and the action side by
+   side. */
+@media (min-width: 42rem) {
+  .board-section .teacher-grid:has(> .pickup-card),
+  :is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
+    .board-section
+    .teacher-grid:has(> .pickup-card) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17em), 1fr));
+  }
+}
+
+.pickup-card-time time {
+  white-space: nowrap;
 }
