@@ -5,10 +5,7 @@ import { expect, test } from 'vitest';
 import { RoleGuide } from '../../src/features/admin/AdminManual';
 import { DropoffMessageInbox } from '../../src/features/attendance/DropoffMessageInbox';
 import { LocaleProvider } from '../../src/app/locale';
-import {
-  PickupMessageField,
-  PickupMessageList,
-} from '../../src/features/pickup/PickupMessageField';
+import { PickupMessageField } from '../../src/features/pickup/PickupMessageField';
 import {
   familyChild,
   ParentView,
@@ -110,23 +107,9 @@ test('the pickup card offers the message once the child is in school, not before
   );
 });
 
-test('staff see each pickup message with the child and relationship', () => {
-  const markup = zh(
-    <PickupMessageList
-      messages={new Map([['kid', saved]])}
-      students={[{ id: 'kid', name: 'Sample Kid' }]}
-    />,
-  );
-  expect(markup).toContain('接领留言 <strong>1</strong>');
-  expect(markup).toContain('Sample Kid');
-  expect(markup).toContain('妈妈');
-  expect(markup).toContain('奶奶来接');
-  expect(zh(<PickupMessageList messages={new Map()} students={[]} />)).toBe('');
-});
-
 test('the parent guide highlights staff-only visibility for both messages', () => {
   const guide = zh(<RoleGuide role="parent" />);
-  expect(guide).toContain('送园留言和接领留言只有本园的老师和管理员可见');
+  expect(guide).toContain('出勤留言和接领留言只有本园的老师和管理员可见');
   expect(guide).toContain('同一孩子的其他关联家长');
   expect(guide).toContain('园内显示屏不会显示或播报留言');
   expect(guide).toContain('Only teachers and administrators at this school');
@@ -141,11 +124,54 @@ test('unread pickup messages have their own heading and a read button', () => {
       ]}
       markSeen={() => {}}
       kind="pickup"
-      compact
+      onDelete={save}
     />,
   );
-  expect(markup).toContain('待读接领留言');
+  expect(markup).toContain('待读接领留言 <strong>1</strong>');
+  expect(markup).toContain('Sample Kid');
+  expect(markup).toContain('妈妈');
   expect(markup).toContain(saved.message);
   expect(markup).toContain('>已读</button>');
+  // Delete asks for a second tap before removing it for everyone.
+  expect(markup).toContain('>删除</button>');
+  expect(markup).not.toContain('确认删除');
   expect(markup).not.toContain('全部已读');
+});
+
+test('the parent can tick administrators only; the choice shows once sent', () => {
+  const form = zh(<PickupMessageField saved={undefined} onSave={save} />);
+  expect(form).toContain('type="checkbox"');
+  expect(form).toContain('仅管理员可见');
+  expect(form).toContain('勾选后老师看不到这条留言，只有管理员能看到。');
+
+  const sent = zh(
+    <PickupMessageField
+      saved={{ submittedAt: at, message: saved.message, adminOnly: true }}
+      onSave={save}
+    />,
+  );
+  expect(sent).toContain('接领留言已发送，仅本园管理员可见。');
+  expect(sent).toContain('admin-only-tag');
+});
+
+test('administrators see the administrators-only tag on a message', () => {
+  const markup = zh(
+    <DropoffMessageInbox
+      names={new Map([['kid', 'Sample Kid']])}
+      unread={[
+        [
+          'kid',
+          {
+            message: saved.message,
+            relationship: saved.relationship,
+            adminOnly: true,
+          },
+        ],
+      ]}
+      markSeen={() => {}}
+      kind="pickup"
+    />,
+  );
+  expect(markup).toContain('admin-only-tag');
+  expect(markup).toContain('仅管理员可见');
 });

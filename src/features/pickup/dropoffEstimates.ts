@@ -13,6 +13,7 @@ import {
   type RelationshipChoice,
 } from './guardianRelationship';
 import {
+  staffMessages,
   watchMessageReceipt,
   writePrivateMessage,
   type MessageReceipt,
@@ -47,6 +48,8 @@ export type DropoffEstimate = {
   expectedAt?: number;
   relationship: RelationshipChoice;
   message?: string;
+  /** Administrators only (owner, 2026-12-28). */
+  adminOnly?: boolean;
 };
 
 export function parseDropoffEstimate(
@@ -66,6 +69,7 @@ export function parseDropoffEstimate(
     }),
     relationship: parseRelationship(data ?? {}),
     ...(said && { message }),
+    ...(said && data?.adminOnly === true && { adminOnly: true }),
   };
 }
 
@@ -126,6 +130,7 @@ export function watchDropoffEstimates(
     estimates: ReadonlyMap<string, DropoffEstimate> | undefined,
   ) => void,
   onError: () => void,
+  includeAdminOnly = false,
 ) {
   let times: ReadonlyMap<string, DropoffTime> | undefined;
   let messages: ReadonlyMap<string, DropoffEstimate> | undefined;
@@ -151,7 +156,7 @@ export function watchDropoffEstimates(
     onError,
   );
   const stopMessages = onSnapshot(
-    collection(school, 'dropoffEstimateDays', day, 'records'),
+    staffMessages(school, 'dropoffEstimateDays', day, includeAdminOnly),
     { includeMetadataChanges: true },
     (snapshot) => {
       if (snapshot.metadata.fromCache) {
@@ -265,6 +270,7 @@ export async function saveDropoffMessage(
   guardianUid: string,
   expected: ParentDropoff | undefined,
   message: string,
+  adminOnly = false,
 ) {
   const trimmed = message.trim();
   if (!validDropoffMessage(trimmed))
@@ -277,6 +283,7 @@ export async function saveDropoffMessage(
     guardianUid,
     expected?.receipt,
     trimmed,
+    adminOnly,
   );
 }
 

@@ -243,7 +243,7 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   // A sent estimate folds to a summary with Change and Withdraw.
   expect(sent).toContain('data-folded="true"');
   expect(sent).toContain('已发送：预计 ');
-  expect(sent).toContain('送园留言已发送');
+  expect(sent).toContain('出勤留言已发送');
   expect(sent).not.toContain(dropoff.message);
   expect(sent).toContain('>修改</button>');
   // The sender's receipt carries their own copy (owner, 2026-12-28).
@@ -283,7 +283,7 @@ test('after a message alone, the minute buttons stay to add a time', () => {
     />,
   );
   expect(messageOnly).toContain('data-folded="true"');
-  expect(messageOnly).toContain('送园留言已发送');
+  expect(messageOnly).toContain('出勤留言已发送');
   expect(messageOnly).toContain('还有几分钟送Sample到园？');
   expect(messageOnly).toContain('pickup-minute-options');
   expect(messageOnly).toContain('>15 分钟</button>');
@@ -316,7 +316,7 @@ test('Change opens the drop-off panel with the message form', () => {
   expect(open).toContain('已发送预计到园时间：');
   expect(open).toContain('更新留言');
   expect(open).toContain('>收起</button>');
-  expect(open).toContain('送园留言仅本园老师和管理员可见。');
+  expect(open).toContain('出勤留言仅本园老师和管理员可见。');
   expect(open).toContain('其他家长和园内显示屏都看不到留言');
   expect(open).not.toContain(dropoff.message);
   const optional = zh(
@@ -333,7 +333,7 @@ test('Change opens the drop-off panel with the message form', () => {
   expect(optional).toContain('发送留言');
 });
 
-function SampleInbox({ compact = false }: { compact?: boolean }) {
+function SampleInbox() {
   const inbox = useDropoffMessages(
     'schools/sample',
     'staff',
@@ -347,18 +347,8 @@ function SampleInbox({ compact = false }: { compact?: boolean }) {
       { id: 'quiet', name: 'Sample Quiet' },
     ],
   );
-  return <DropoffMessageInbox {...inbox} compact={compact} />;
+  return <DropoffMessageInbox {...inbox} />;
 }
-
-test('teacher messages expand separately from the read button', () => {
-  const markup = zh(<SampleInbox compact />);
-  expect(markup).toContain('dropoff-compact');
-  expect(markup).toMatch(
-    /<summary><strong>Sample Coming<\/strong>.*<bdi>.*<\/bdi><\/summary>/,
-  );
-  expect(markup).toMatch(/<\/details><button type="button"/);
-  expect(markup).not.toContain('dropoff-message"');
-});
 
 test('the attendance reminder names the unread count and disappears at zero', () => {
   const markup = zh(
@@ -383,7 +373,7 @@ test('the attendance reminder names the unread count and disappears at zero', ()
 
 test('staff see unread drop-off messages with names', () => {
   const markup = zh(<SampleInbox />);
-  expect(markup).toContain('待读送园留言 <strong>1</strong>');
+  expect(markup).toContain('待读出勤留言 <strong>1</strong>');
   expect(markup).toContain('Sample Coming');
   expect(markup).toContain('可能会迟到5分钟');
   expect(markup).toContain('Sample Coming的留言标为已读');

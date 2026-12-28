@@ -1741,13 +1741,18 @@ service cloud.firestore {
             : !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)));
       }
 
+      // A message the parent marked for administrators only is hidden from
+      // teachers (owner, 2026-12-28): a teacher's query must ask for
+      // adminOnly == false.
       match /{parent}/{day}/records/{studentId} {
-        allow get, list: if messageDay(parent) && isSchoolToday(day) && schoolStaff(schoolId);
+        allow get, list: if messageDay(parent) && isSchoolToday(day)
+          && (schoolAdmin(schoolId) || (schoolTeacher(schoolId) && resource.data.adminOnly == false));
         allow create, update: if canSendMessage(parent, day, studentId)
           && (resource == null || get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid)
           && getAfter(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid
           && getAfter(messageReceipt(parent, day, studentId)).data.submittedAt == request.time
-          && request.resource.data.keys().hasOnly(['message', 'submittedAt', 'relationship', 'relationshipNote'])
+          && request.resource.data.keys().hasOnly(['message', 'adminOnly', 'submittedAt', 'relationship', 'relationshipNote'])
+          && request.resource.data.adminOnly is bool
           && request.resource.data.message is string
           && request.resource.data.message.matches('[^\\p{Cc}\\p{Zl}\\p{Zp}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]{1,20}')
           && request.resource.data.message.matches('.*\\S.*')
@@ -1769,7 +1774,8 @@ service cloud.firestore {
           && (resource == null || resource.data.guardianUid == request.auth.uid);
         allow create, update: if canSendMessage(parent, day, studentId)
           && (resource == null || resource.data.guardianUid == request.auth.uid)
-          && request.resource.data.keys().hasOnly(['guardianUid', 'submittedAt', 'message'])
+          && request.resource.data.keys().hasOnly(['guardianUid', 'submittedAt', 'message', 'adminOnly'])
+          && request.resource.data.adminOnly == getAfter(privateMessage(parent, day, studentId)).data.adminOnly
           && request.resource.data.guardianUid == request.auth.uid
           && request.resource.data.submittedAt == request.time
           && getAfter(privateMessage(parent, day, studentId)).data.submittedAt == request.time

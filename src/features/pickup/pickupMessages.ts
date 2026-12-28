@@ -1,5 +1,4 @@
 import {
-  collection,
   doc,
   onSnapshot,
   Timestamp,
@@ -8,6 +7,7 @@ import {
 } from 'firebase/firestore';
 import { validDropoffMessage } from './dropoffEstimates';
 import {
+  staffMessages,
   watchMessageReceipt,
   writePrivateMessage,
   type MessageReceipt,
@@ -37,6 +37,8 @@ export type PickupMessage = {
   message: string;
   submittedAt: number;
   relationship: RelationshipChoice;
+  /** Administrators only (owner, 2026-12-28). */
+  adminOnly?: boolean;
 };
 
 export function parsePickupMessage(
@@ -51,6 +53,7 @@ export function parsePickupMessage(
         message,
         submittedAt: submittedAt.toMillis(),
         relationship: parseRelationship(data ?? {}),
+        ...(data?.adminOnly === true && { adminOnly: true }),
       }
     : null;
 }
@@ -63,9 +66,10 @@ export function watchPickupMessages(
     messages: ReadonlyMap<string, PickupMessage> | undefined,
   ) => void,
   onError: () => void,
+  includeAdminOnly = false,
 ) {
   return onSnapshot(
-    collection(school, 'pickupMessageDays', day, 'records'),
+    staffMessages(school, 'pickupMessageDays', day, includeAdminOnly),
     { includeMetadataChanges: true },
     (snapshot) => {
       if (snapshot.metadata.fromCache) {
@@ -109,6 +113,7 @@ export async function savePickupMessage(
   guardianUid: string,
   expected: MessageReceipt | undefined,
   message: string,
+  adminOnly = false,
 ) {
   const trimmed = message.trim();
   if (!validPickupMessage(trimmed))
@@ -121,5 +126,6 @@ export async function savePickupMessage(
     guardianUid,
     expected,
     trimmed,
+    adminOnly,
   );
 }

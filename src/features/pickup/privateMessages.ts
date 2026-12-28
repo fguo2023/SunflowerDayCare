@@ -1,6 +1,9 @@
 import {
+  collection,
   doc,
   onSnapshot,
+  query,
+  where,
   runTransaction,
   serverTimestamp,
   Timestamp,
@@ -10,7 +13,28 @@ import { pickupRelationship } from './firebasePickupRequests';
 
 export type MessageDay = 'dropoffEstimateDays' | 'pickupMessageDays';
 /** The sender's own copy of the text (owner, 2026-12-28); only they read it. */
-export type MessageReceipt = { submittedAt: number; message?: string };
+export type MessageReceipt = {
+  submittedAt: number;
+  message?: string;
+  /** The parent chose administrators only (owner, 2026-12-28). */
+  adminOnly?: boolean;
+};
+
+/**
+ * Staff read today's messages. Teachers may only query messages not marked
+ * for administrators, which the rules enforce (owner, 2026-12-28).
+ */
+export function staffMessages(
+  school: DocumentReference,
+  kind: MessageDay,
+  day: string,
+  includeAdminOnly: boolean,
+) {
+  const records = collection(school, kind, day, 'records');
+  return includeAdminOnly
+    ? records
+    : query(records, where('adminOnly', '==', false));
+}
 
 export function messageOwnerDocument(
   school: DocumentReference,
@@ -47,6 +71,9 @@ export function watchMessageReceipt(
                 ...(typeof message === 'string' && message !== ''
                   ? { message }
                   : {}),
+                ...(snapshot.get('adminOnly') === true
+                  ? { adminOnly: true }
+                  : {}),
               }
             : null,
       );
@@ -64,6 +91,7 @@ export async function writePrivateMessage(
   guardianUid: string,
   expected: MessageReceipt | undefined,
   message: string,
+  adminOnly = false,
 ) {
   const owner = messageOwnerDocument(school, kind, day, studentId);
   const record = doc(school, kind, day, 'records', studentId);
@@ -90,8 +118,26 @@ export async function writePrivateMessage(
     transaction.set(record, {
       ...pickupRelationship(grantSnapshot.data() ?? {}),
       message,
+      adminOnly,
       submittedAt,
     });
-    transaction.set(owner, { guardianUid, submittedAt, message });
+    transaction.set(owner, { guardianUid, submittedAt, message, adminOnly });
+  });
+}
+
+/**
+ * Staff delete a message for everyone (owner, 2026-12-28): the staff text
+ * and the sender's receipt go together. Resolves only once the server has
+ * it; a transaction is never queued offline.
+ */
+export async function deletePrivateMessage(
+  school: DocumentReference,
+  kind: MessageDay,
+  day: string,
+  studentId: string,
+) {
+  await runTransaction(school.firestore, async (transaction) => {
+    transaction.delete(doc(school, kind, day, 'records', studentId));
+    transaction.delete(messageOwnerDocument(school, kind, day, studentId));
   });
 }

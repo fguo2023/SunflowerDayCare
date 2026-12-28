@@ -25,7 +25,11 @@ import {
   savePickupMessage,
   watchPickupMessages,
 } from '../../src/features/pickup/pickupMessages';
-import { messageOwnerDocument } from '../../src/features/pickup/privateMessages';
+import {
+  deletePrivateMessage,
+  messageOwnerDocument,
+  staffMessages,
+} from '../../src/features/pickup/privateMessages';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
 const projectId = 'demo-sunflower-pickup-message';
@@ -170,6 +174,7 @@ test('a parent sends one pickup message with no countdown, updates and deletes i
     message: '奶奶来接',
   });
   expect(Object.keys((await getDoc(owner)).data()!).sort()).toEqual([
+    'adminOnly',
     'guardianUid',
     'message',
     'submittedAt',
@@ -248,6 +253,123 @@ test('teachers and administrators receive a pickup message live', async () => {
   }
 });
 
+test('a message marked administrators only is hidden from teachers', async () => {
+  const parent = schoolFor('PARENT');
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '家里有事',
+    true,
+  );
+  const record = (role: string) =>
+    pickupMessageDocument(schoolFor(role), today, 'kid-1');
+  expect(
+    parsePickupMessage((await getDoc(record('ADMIN'))).data()),
+  ).toMatchObject({ message: '家里有事', adminOnly: true });
+  const all = await getDocs(
+    staffMessages(schoolFor('ADMIN'), 'pickupMessageDays', today, true),
+  );
+  expect(all.docs.map((d) => d.id)).toEqual(['kid-1']);
+  await assertFails(getDoc(record('TEACHER')));
+  await assertFails(
+    getDocs(
+      collection(schoolFor('TEACHER'), 'pickupMessageDays', today, 'records'),
+    ),
+  );
+  const teacherView = await getDocs(
+    staffMessages(schoolFor('TEACHER'), 'pickupMessageDays', today, false),
+  );
+  expect(teacherView.empty).toBe(true);
+  // The sender sees the choice on the receipt.
+  const owner = messageOwnerDocument(
+    parent,
+    'pickupMessageDays',
+    today,
+    'kid-1',
+  );
+  expect((await getDoc(owner)).data()).toMatchObject({ adminOnly: true });
+  // The receipt cannot claim a different choice from the message.
+  await assertFails(updateDoc(owner, { adminOnly: false }));
+  // Unticking on change shows it to teachers again.
+  const receipt = {
+    submittedAt: (await getDoc(owner)).get('submittedAt').toMillis(),
+  };
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    receipt,
+    '家里有事',
+    false,
+  );
+  expect((await getDoc(record('TEACHER'))).get('message')).toBe('家里有事');
+  // A teacher still clears it on clock-out or delete.
+  await deletePrivateMessage(
+    schoolFor('TEACHER'),
+    'pickupMessageDays',
+    today,
+    'kid-1',
+  );
+});
+
+test('staff delete a pickup message for everyone; the display and other parents cannot', async () => {
+  const parent = schoolFor('PARENT');
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '奶奶来接',
+  );
+  for (const role of ['DISPLAY', 'LINKED', 'OTHER_PARENT'])
+    await assertFails(
+      deletePrivateMessage(
+        schoolFor(role),
+        'pickupMessageDays',
+        today,
+        'kid-1',
+      ),
+    );
+  expect(
+    await serverDoc(['pickupMessageDays', today, 'records', 'kid-1']),
+  ).toBeDefined();
+  await deletePrivateMessage(
+    schoolFor('TEACHER'),
+    'pickupMessageDays',
+    today,
+    'kid-1',
+  );
+  expect(
+    await serverDoc(['pickupMessageDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+  expect(
+    await serverDoc(['pickupMessageDays', today, 'owners', 'kid-1']),
+  ).toBeUndefined();
+  // The parent may send a new one afterwards.
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '爸爸来接',
+  );
+  await deletePrivateMessage(
+    schoolFor('ADMIN'),
+    'pickupMessageDays',
+    today,
+    'kid-1',
+  );
+  expect(
+    await serverDoc(['pickupMessageDays', today, 'owners', 'kid-1']),
+  ).toBeUndefined();
+});
+
 test('clock-out deletes the pickup message and no new one is accepted after it', async () => {
   const parent = schoolFor('PARENT');
   const expected = await checkIn('kid-1');
@@ -283,6 +405,7 @@ test('the rules refuse forged pickup messages', async () => {
   const record = pickupMessageDocument(parent, today, 'kid-1');
   const message = (extra: Record<string, unknown> = {}) => ({
     message: '奶奶来接',
+    adminOnly: false,
     submittedAt: serverTimestamp(),
     relationship: 'mother',
     relationshipNote: '',
@@ -301,6 +424,7 @@ test('the rules refuse forged pickup messages', async () => {
   await assertFails(setDoc(record, message({ relationship: 'father' })));
   await assertFails(setDoc(record, message({ submittedAt: Timestamp.now() })));
   await assertFails(setDoc(record, message({ minutes: 10 })));
+  await assertFails(setDoc(record, message({ adminOnly: 'yes' })));
   // The message and its receipt must be written together.
   await assertFails(setDoc(record, message()));
   await assertFails(

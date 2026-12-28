@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from './SchoolTime';
+import { AdminOnlyChoice, AdminOnlyTag } from './AdminOnlyChoice';
 import {
   maximumDropoffCharacters,
   validDropoffMessage,
@@ -30,6 +31,7 @@ export function DropoffTimePanel({
   onSaveMessage?: (
     estimate: ParentDropoff | undefined,
     message: string,
+    adminOnly?: boolean,
   ) => Promise<void>;
   onSend: (minutes: number) => Promise<void>;
   /** Withdraws the time; a message stays. */
@@ -42,7 +44,11 @@ export function DropoffTimePanel({
   const inputId = useId();
   const hintId = useId();
   const [draft, setDraft] = useState<string>();
+  const [adminOnly, setAdminOnly] = useState(
+    estimate?.receipt?.adminOnly === true,
+  );
   const saved = estimate?.receipt !== undefined;
+  const sentAdminOnly = estimate?.receipt?.adminOnly === true;
   const message = draft ?? '';
   const trimmed = message.trim();
   const count = Array.from(message).length;
@@ -122,16 +128,22 @@ export function DropoffTimePanel({
         )}
         {saved && (
           <p className="pickup-status" role="status">
-            {t(
-              'Drop-off message sent. Only teachers and administrators can read it.',
-              '送园留言已发送，仅本园老师和管理员可见。',
-            )}
+            {sentAdminOnly
+              ? t(
+                  'Attendance message sent. Only administrators can read it.',
+                  '出勤留言已发送，仅本园管理员可见。',
+                )
+              : t(
+                  'Attendance message sent. Only teachers and administrators can read it.',
+                  '出勤留言已发送，仅本园老师和管理员可见。',
+                )}
           </p>
         )}
         {estimate?.receipt?.message && (
           <p className="dropoff-message">
             <span className="dropoff-message-label">
               {t('Your message: ', '您的留言：')}
+              {sentAdminOnly && <AdminOnlyTag />}
             </span>
             <bdi>{estimate.receipt.message}</bdi>
           </p>
@@ -159,6 +171,7 @@ export function DropoffTimePanel({
             disabled={busy}
             onClick={() => {
               setDraft(estimate?.receipt?.message);
+              setAdminOnly(sentAdminOnly);
               setEditing(true);
               setState('idle');
             }}
@@ -218,13 +231,13 @@ export function DropoffTimePanel({
           onSubmit={(event) => {
             event.preventDefault();
             if (!valid || !trimmed || busy) return;
-            void run(() => onSaveMessage(estimate, trimmed), false);
+            void run(() => onSaveMessage(estimate, trimmed, adminOnly), false);
           }}
         >
           <label htmlFor={inputId}>
             {t(
-              'Drop-off message (optional, no time needed)',
-              '送园留言（选填，可不选时间）',
+              'Attendance message (optional, no time needed)',
+              '出勤留言（选填，可不选时间）',
             )}
           </label>
           <span aria-live="polite">
@@ -257,11 +270,19 @@ export function DropoffTimePanel({
               ? t('Update message', '更新留言')
               : t('Send message', '发送留言')}
           </button>
+          <AdminOnlyChoice
+            checked={adminOnly}
+            disabled={busy}
+            onChange={(value) => {
+              setAdminOnly(value);
+              setState('idle');
+            }}
+          />
           <p id={hintId} className="pickup-status">
             <strong>
               {t(
-                'Only teachers and administrators at this school can read your drop-off message.',
-                '送园留言仅本园老师和管理员可见。',
+                'Only teachers and administrators at this school can read your attendance message.',
+                '出勤留言仅本园老师和管理员可见。',
               )}
             </strong>
             {t(

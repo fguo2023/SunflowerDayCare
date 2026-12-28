@@ -8180,158 +8180,72 @@ html {
   overflow-wrap: anywhere;
 }
 
-.dropoff-inbox-list button {
+.dropoff-inbox-actions {
   grid-column: 2;
   grid-row: 1 / span 2;
-}
-
-/* Leave the whole preview tappable, separate from the read action. */
-.panel.dropoff-compact {
-  container-type: inline-size;
-  display: grid;
-  gap: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  min-width: 0;
-  padding: 0.15rem 0.75rem;
-  box-shadow: none;
-}
-
-.dropoff-compact h2 {
-  margin: 0;
-  font-size: var(--text-small);
-}
-
-.dropoff-compact:not(:has(> button)) h2 {
-  display: none;
-}
-
-.dropoff-compact .dropoff-inbox-list {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  margin: 0;
-  gap: 0;
-}
-
-.dropoff-compact .dropoff-inbox-list li {
-  grid-template-rows: auto;
-  gap: 0.4rem;
-  padding: 0;
-}
-
-.dropoff-compact:not(:has(> button)) li:first-child {
-  border: 0;
-}
-
-.dropoff-compact button.secondary-button {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-  min-height: 2.75rem;
-  padding: 0.2rem 0.4rem;
-  border-color: transparent;
-  background: transparent;
-  color: var(--green);
-  font-size: var(--text-small);
-  font-weight: var(--weight-semibold);
-  box-shadow: none;
-}
-
-.dropoff-preview {
-  min-width: 0;
-  font-size: var(--text-small);
-}
-
-.dropoff-preview summary {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  cursor: pointer;
-  list-style: none;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
-.dropoff-preview summary::-webkit-details-marker {
-  display: none;
-}
-
-.dropoff-preview summary::after {
-  content: '';
-  flex: none;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-inline: auto 0.15rem;
-  border-inline-end: 2px solid var(--muted);
-  border-block-end: 2px solid var(--muted);
-  transform: rotate(45deg);
-}
-
-.dropoff-preview summary strong {
-  flex: none;
-  max-width: 38%;
-}
-
-.dropoff-preview-time {
-  flex: none;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.dropoff-preview[open] .dropoff-preview-time {
-  display: none;
-}
-
-@container (max-width: 33em) {
-  .dropoff-compact .dropoff-preview-time {
-    display: none;
-  }
-}
-
-.dropoff-preview:not([open]) :is(strong, bdi) {
-  overflow: hidden;
+.dropoff-inbox-actions button {
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.dropoff-preview[open] summary {
+.dropoff-inbox-actions .dropoff-delete {
+  border-color: #b3261e;
+  color: #b3261e;
+}
+
+:root[data-app-theme='dark'] .dropoff-inbox-actions .dropoff-delete {
+  border-color: #f2b8b5;
+  color: #f2b8b5;
+}
+
+/* Administrators-only choice and tag (owner, 2026-12-28). */
+.admin-only-choice {
+  grid-column: 1 / -1;
+  display: flex;
   align-items: flex-start;
-  overflow-wrap: anywhere;
-  padding-block: 0.5rem;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--surface-soft);
 }
 
-.dropoff-preview[open] summary::after {
-  transform: rotate(225deg);
+.admin-only-choice input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--green);
 }
 
-.dropoff-preview p {
-  margin: 0 0 0.5rem;
+.admin-only-choice label {
+  display: grid;
+  gap: 0.1rem;
+  cursor: pointer;
+}
+
+.admin-only-choice span {
   color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.admin-only-tag {
+  display: inline-block;
+  margin-inline-start: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 0.4rem;
+  background: var(--green);
+  color: var(--surface);
+  font-size: 0.75rem;
+  font-weight: var(--weight-bold);
+  line-height: 1.5;
 }
 
 /* Parents' pickup messages, staff only (owner, 2026-12-28). */
 .pickup-message-field {
   margin-block-start: 0.5rem;
-}
-
-.pickup-message-list h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.05rem;
-}
-
-.pickup-message-list ul {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pickup-message-list li {
-  padding-block: 0.4rem;
-  border-block-start: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-
-.pickup-message-list li p {
-  margin: 0.15rem 0 0;
 }

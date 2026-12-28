@@ -292,6 +292,7 @@ function Approvals({
   const { t } = useLocale();
   const today = useSchoolDay();
   const [unreadDropoffs, setUnreadDropoffs] = useState(0);
+  const [unreadPickupMessages, setUnreadPickupMessages] = useState(0);
   const [selectedView, setDailyView] = useState<DailyView | 'clockOuts'>(
     'attendance',
   );
@@ -445,7 +446,11 @@ function Approvals({
               label: t('Leave requests', '请假消息'),
               badge: pendingLeaves,
             },
-            { id: 'pickup', label: t('Pickup', '接领队列') },
+            {
+              id: 'pickup',
+              label: t('Pickup', '接领队列'),
+              detail: <DropoffReminder count={unreadPickupMessages} />,
+            },
             {
               id: 'teachers',
               label: t('Teachers', '教师名单'),
@@ -488,6 +493,7 @@ function Approvals({
             role="admin"
             actorUid={reviewerUid}
             onUnreadDropoffs={setUnreadDropoffs}
+            onUnreadPickupMessages={setUnreadPickupMessages}
             adminView={view === 'attendance' ? 'attendance' : 'pickup'}
             reviewClockOuts={
               view === 'attendance' && selectedView === 'clockOuts'

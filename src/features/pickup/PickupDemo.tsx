@@ -314,6 +314,7 @@ function ParentPickupCard({
   onSavePickupMessage?: (
     expected: MessageReceipt | undefined,
     message: string,
+    adminOnly?: boolean,
   ) => Promise<void>;
   onArrive: () => void;
   onCancel: () => void;
@@ -324,6 +325,7 @@ function ParentPickupCard({
   onSaveDropoffMessage?: (
     estimate: ParentDropoff | undefined,
     message: string,
+    adminOnly?: boolean,
   ) => Promise<void>;
   onCancelDropoff?: () => Promise<void>;
 }) {
@@ -485,6 +487,7 @@ export function ParentView({
     studentId: string,
     expected: MessageReceipt | undefined,
     message: string,
+    adminOnly?: boolean,
   ) => Promise<void>;
   /** Sends a drop-off estimate; resolves once the server has it. */
   onSendDropoff?: (child: DemoChild, minutes: number) => Promise<void>;
@@ -492,6 +495,7 @@ export function ParentView({
     studentId: string,
     estimate: ParentDropoff | undefined,
     message: string,
+    adminOnly?: boolean,
   ) => Promise<void>;
   onCancelDropoff?: (childId: string) => Promise<void>;
   familyChildren: DemoChild[];
@@ -654,16 +658,21 @@ export function ParentView({
                 }
                 onSaveDropoffMessage={
                   onSaveDropoffMessage &&
-                  ((estimate, message) =>
-                    onSaveDropoffMessage(child.id, estimate, message))
+                  ((estimate, message, adminOnly) =>
+                    onSaveDropoffMessage(
+                      child.id,
+                      estimate,
+                      message,
+                      adminOnly,
+                    ))
                 }
                 onCancelDropoff={
                   onCancelDropoff && (() => onCancelDropoff(child.id))
                 }
                 onSavePickupMessage={
                   onSavePickupMessage &&
-                  ((expected, message) =>
-                    onSavePickupMessage(child.id, expected, message))
+                  ((expected, message, adminOnly) =>
+                    onSavePickupMessage(child.id, expected, message, adminOnly))
                 }
               />
             );

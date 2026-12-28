@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { useLocale } from '../../app/locale';
 import type { DropoffInbox } from './useDropoffMessages';
-import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 import { relationshipLabel } from '../pickup/guardianRelationship';
 import { SchoolTime } from '../pickup/SchoolTime';
+import { AdminOnlyTag } from '../pickup/AdminOnlyChoice';
 
 export function DropoffReminder({ count }: { count: number }) {
   const { t } = useLocale();
@@ -17,114 +18,145 @@ export function DropoffReminder({ count }: { count: number }) {
   );
 }
 
-/** Keep the preview separate from both the read button and check-in actions. */
-export function DropoffPreview({
-  name,
-  estimate,
-}: {
-  name?: string;
-  estimate: DropoffEstimate;
-}) {
-  const { t, localize } = useLocale();
-  const who = relationshipLabel(estimate.relationship, localize);
-  return (
-    <details className="dropoff-preview">
-      <summary>
-        <strong>{name ?? who}</strong>
-        {estimate.expectedAt !== undefined && (
-          <span className="dropoff-preview-time">
-            <SchoolTime at={estimate.expectedAt} />
-          </span>
-        )}
-        <bdi>{estimate.message}</bdi>
-      </summary>
-      {(name || estimate.expectedAt !== undefined) && (
-        <p>
-          {estimate.expectedAt === undefined ? (
-            who
-          ) : (
-            <>
-              {t(`${who} expects to arrive at `, `${who}预计 `)}
-              <SchoolTime at={estimate.expectedAt} />
-              {t('', ' 到园')}
-            </>
-          )}
-        </p>
-      )}
-    </details>
-  );
-}
-
+/**
+ * Today's unread messages of one kind (owner, 2026-12-28): drop-off messages
+ * on Attendance, pickup messages on Pickup. Read closes a message on this
+ * device; Delete removes it for everyone after a second tap.
+ */
 export function DropoffMessageInbox({
   names,
   unread,
   markSeen,
-  compact = false,
   kind = 'dropoff',
-}: DropoffInbox & { compact?: boolean; kind?: 'dropoff' | 'pickup' }) {
+  onDelete,
+}: DropoffInbox & {
+  kind?: 'dropoff' | 'pickup';
+  onDelete?: (studentId: string) => Promise<void>;
+}) {
   const { t, localize } = useLocale();
+  const [confirming, setConfirming] = useState<string>();
+  const [deleting, setDeleting] = useState<string>();
+  const [failed, setFailed] = useState(false);
   if (unread.length === 0) return null;
+  const title =
+    kind === 'pickup'
+      ? t('Unread pickup messages', '待读接领留言')
+      : t('Unread attendance messages', '待读出勤留言');
+
+  async function remove(id: string) {
+    if (!onDelete || deleting) return;
+    setDeleting(id);
+    setFailed(false);
+    try {
+      await onDelete(id);
+      setConfirming(undefined);
+    } catch {
+      setFailed(true);
+    } finally {
+      setDeleting(undefined);
+    }
+  }
+
   return (
-    <section
-      className={
-        compact ? 'panel dropoff-inbox dropoff-compact' : 'panel dropoff-inbox'
-      }
-      aria-label={
-        kind === 'pickup'
-          ? t('Unread pickup messages', '待读接领留言')
-          : t('Unread drop-off messages', '待读送园留言')
-      }
-    >
+    <section className="panel dropoff-inbox" aria-label={title}>
       <h2>
-        {kind === 'pickup'
-          ? t('Unread pickup messages', '待读接领留言')
-          : t('Unread drop-off messages', '待读送园留言')}{' '}
-        <strong>{unread.length}</strong>
+        {title} <strong>{unread.length}</strong>
       </h2>
       <ul className="dropoff-inbox-list">
         {unread.map(([id, estimate]) => {
           const name = names.get(id)!;
           return (
             <li key={id}>
-              {compact ? (
-                <DropoffPreview name={name} estimate={estimate} />
-              ) : (
-                <>
-                  <p>
-                    <strong>{name}</strong>
-                    {' · '}
-                    {relationshipLabel(estimate.relationship, localize)}
-                    {estimate.expectedAt !== undefined && (
-                      <>
-                        {t(' expected at ', ' 预计 ')}
-                        <SchoolTime at={estimate.expectedAt} />
-                        {t('', ' 到园')}
-                      </>
-                    )}
-                  </p>
-                  <p className="dropoff-message">
-                    <span className="dropoff-message-label">
-                      {t('Message: ', '留言：')}
-                    </span>
-                    <bdi>{estimate.message}</bdi>
-                  </p>
-                </>
-              )}
-              <button
-                type="button"
-                className="secondary-button"
-                aria-label={t(
-                  `Mark ${name}’s message read`,
-                  `${name}的留言标为已读`,
+              <p>
+                <strong>{name}</strong>
+                {' · '}
+                {relationshipLabel(estimate.relationship, localize)}
+                {estimate.expectedAt !== undefined && (
+                  <>
+                    {t(' expected at ', ' 预计 ')}
+                    <SchoolTime at={estimate.expectedAt} />
+                    {t('', ' 到园')}
+                  </>
                 )}
-                onClick={() => markSeen([[id, estimate]])}
-              >
-                {t('Read', '已读')}
-              </button>
+              </p>
+              <p className="dropoff-message">
+                <span className="dropoff-message-label">
+                  {t('Message: ', '留言：')}
+                  {estimate.adminOnly && <AdminOnlyTag />}
+                </span>
+                <bdi>{estimate.message}</bdi>
+              </p>
+              <div className="dropoff-inbox-actions">
+                {confirming === id ? (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-button dropoff-delete"
+                      disabled={deleting !== undefined}
+                      aria-label={t(
+                        `Delete ${name}’s message for everyone`,
+                        `确认删除${name}的留言`,
+                      )}
+                      onClick={() => void remove(id)}
+                    >
+                      {deleting === id
+                        ? t('Deleting…', '正在删除…')
+                        : t('Confirm delete', '确认删除')}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={deleting !== undefined}
+                      onClick={() => setConfirming(undefined)}
+                    >
+                      {t('Cancel', '取消')}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      aria-label={t(
+                        `Mark ${name}’s message read`,
+                        `${name}的留言标为已读`,
+                      )}
+                      onClick={() => markSeen([[id, estimate]])}
+                    >
+                      {t('Read', '已读')}
+                    </button>
+                    {onDelete && (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={deleting !== undefined}
+                        aria-label={t(
+                          `Delete ${name}’s message`,
+                          `删除${name}的留言`,
+                        )}
+                        onClick={() => {
+                          setConfirming(id);
+                          setFailed(false);
+                        }}
+                      >
+                        {t('Delete', '删除')}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </li>
           );
         })}
       </ul>
+      {failed && (
+        <p role="alert">
+          {t(
+            'The message was not deleted. Check the connection and try again.',
+            '留言未能删除，请检查网络后重试。',
+          )}
+        </p>
+      )}
       {unread.length > 1 && (
         <button
           type="button"

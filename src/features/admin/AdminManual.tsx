@@ -104,12 +104,12 @@ const adminSections: readonly Section[] = [
         '已就绪：已签到学员旁点「标记已就绪」，关联家长打开应用即可看到「（姓名）已准备好，可以来接了（时间）」，不会推送通知。点「取消就绪」可撤回；签退后自动清除。这只是提示，交接仍须当面核验接领人。',
       ],
       [
-        'Before check-in, families may send an arrival time, a private drop-off message, or both. Only this school’s teachers and administrators can read the message in Attendance. The school display shows the estimated time only. Check-in clears both.',
-        '签到前，家长可发送预计到园时间、送园留言或两者。本园老师和管理员可在出勤页阅读留言。显示屏只显示预计到园时间。签到时自动清除这两项。',
+        'Before check-in, families may send an arrival time, a private attendance message, or both. Only this school’s teachers and administrators can read the message in Attendance. The school display shows the estimated time only. Check-in clears both.',
+        '签到前，家长可发送预计到园时间、出勤留言或两者。本园老师和管理员可在出勤页阅读留言。显示屏只显示预计到园时间。签到时自动清除这两项。',
       ],
       [
-        'Teachers and administrators see their own unread message count, for drop-off and pickup messages, under Attendance. Open Attendance to read the messages and mark one or all as read; read messages close. The Pickup page still lists all pickup messages for today. Administrators can also read them in Pickup. Unread drop-off messages and Unread pickup messages are listed separately: each shows the name, relationship and time, with the message in a yellow box, and a Read button. Read marks are local to this browser and account. Edited messages appear again. Check-in clears drop-off messages; clock-out clears pickup messages. The parent who sent a message can see it and change or delete it; other parents cannot.',
-        '管理员和老师可在「出勤」按钮下看到各自的待读留言数，送园留言和接领留言都计入。打开「出勤」，可逐条点「已读」或点「全部已读」，已读的留言会收起。「接领」页仍列出当天全部接领留言。管理员也可在「接领」页处理。「待读送园留言」和「待读接领留言」分开列出：每条显示姓名、关系和时间，留言内容放在黄色框里，右侧有「已读」。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后送园留言自动消失，签退后接领留言自动消失。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。',
+        'Attendance messages are on Attendance and pickup messages are on Pickup; each page button shows its own unread count, for example 2 unread messages. Each message shows the name, relationship and time, with the message in a yellow box. Tap Read to close it on this device, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone, including the parent who sent it. Read marks are local to this browser and account. Edited messages appear again. Check-in clears attendance messages; clock-out clears pickup messages. A message the parent marked Administrators only is shown only to administrators, with that tag; teachers never receive it. The parent who sent a message can see it and change or delete it; other parents cannot.',
+        '出勤留言在「出勤」页，接领留言在「接领」页，两页按钮下各自显示待读数，例如「2 条留言待读」。每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」只在本机收起该条，也可点「全部已读」。点「删除」再点「确认删除」，会为所有人删除这条留言，发送的家长那边也会消失。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后出勤留言自动消失，签退后接领留言自动消失。家长勾选「仅管理员可见」的留言只显示在管理员端，并带有该标记，老师端收不到。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。',
       ],
       [
         'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',
@@ -160,8 +160,8 @@ const adminSections: readonly Section[] = [
         '家长提交预计到园时间后，学员卡片会显示提交账号与该学员的关系，例如「预计接领：爸爸」。旧记录缺少关系时显示「预计接领：家长」。',
       ],
       [
-        'Pickup messages: after check-in, a linked parent may leave one message of up to 20 characters, such as who is coming. The Pickup page lists all of today’s pickup messages above the queue, whether or not they are marked read. Only teachers and administrators can read them; the display never shows them. Clock-out clears the message.',
-        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「接领」页在队列上方列出当天全部接领留言，不受「已读」影响。只有老师和管理员能看到，显示屏不显示。签退后留言自动清除。',
+        'Pickup messages: after check-in, a linked parent may leave one message of up to 20 characters, such as who is coming. Unread pickup messages appear above the queue, with Read and Delete, and the Pickup button shows how many are unread. Only teachers and administrators can read them; the display never shows them. Clock-out clears the message.',
+        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「接领」页在队列上方显示「待读接领留言」，可点「已读」或「删除」，「接领」按钮下显示待读数。只有老师和管理员能看到，显示屏不显示。签退后留言自动清除。',
       ],
       [
         'Confirm a pickup only after verifying the caregiver in person and handing over the child.',
@@ -621,12 +621,12 @@ const teacherSections: readonly Section[] = [
         '今日请假的学员只列在「请假」页，点姓名可查看日期和原因。请假审批和更改由管理员处理。',
       ],
       [
-        'Messages: the Attendance button shows how many messages are unread, for example 2 unread messages. At the top of Attendance, Unread drop-off messages and Unread pickup messages list each message in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Drop-off messages also show on the student’s card until check-in.',
-        '留言：「出勤」按钮下显示待读留言数，例如「2 条留言待读」。打开「出勤」，顶部分别列出「待读送园留言」和「待读接领留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」。送园留言在签到前也会显示在该学员的卡片上。',
+        'Attendance messages: the Attendance button shows how many are unread, for example 2 unread messages. At the top of Attendance, Unread attendance messages lists each one in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone. Attendance messages also show on the student’s card until check-in.',
+        '出勤留言：「出勤」按钮下显示待读数，例如「2 条留言待读」。打开「出勤」，顶部列出「待读出勤留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」；点「删除」再点「确认删除」，会为所有人删除这条留言。出勤留言在签到前也会显示在该学员的卡片上。',
       ],
       [
-        'Read marks are kept for your account on this device only. A message the parent changes shows as unread again. Check-in clears drop-off messages; clock-out clears pickup messages.',
-        '已读标记只保存在本机、按您的账号记录。家长修改留言后会重新显示为待读。签到后送园留言自动消失，签退后接领留言自动消失。',
+        'Read marks are kept for your account on this device only; other staff still see the message until they read it. A message the parent changes shows as unread again. Check-in clears attendance messages; clock-out clears pickup messages.',
+        '已读标记只保存在本机、按您的账号记录，其他老师仍会看到，直到他们自己点「已读」。家长修改留言后会重新显示为待读。签到后出勤留言自动消失，签退后接领留言自动消失。',
       ],
       [
         'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents see “(name) is ready for pickup (time)” when they open the app. Tap Undo ready to take it back; clock-out clears it.',
@@ -643,8 +643,8 @@ const teacherSections: readonly Section[] = [
         '「接领」页显示家长预计到园时间和已到园通知，并显示与孩子的关系。',
       ],
       [
-        'Pickup messages from parents, such as who is coming, are listed above the queue for the whole day, even after you mark them read in Attendance.',
-        '家长的接领留言（例如由谁来接）列在队列上方，当天一直显示，在「出勤」页标为已读后也不会消失。',
+        'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Pickup button shows how many are unread. Tap Read to close one, or Delete, then Confirm delete, to remove it for everyone.',
+        '家长的接领留言（例如由谁来接）在队列上方显示为「待读接领留言」，「接领」按钮下显示待读数。点「已读」即收起；点「删除」再点「确认删除」，会为所有人删除这条留言。',
       ],
       [
         'Verify the pickup person in person. After handing over the child, select Confirm pickup and clock out.',
@@ -694,17 +694,17 @@ const parentSections: readonly Section[] = [
   {
     id: 'message-privacy',
     title: [
-      'Who can read drop-off and pickup messages?',
-      '送园留言和接领留言，谁能看到？',
+      'Who can read attendance and pickup messages?',
+      '出勤留言和接领留言，谁能看到？',
     ],
     warning: [
-      'Only teachers and administrators at this school can read drop-off and pickup messages. Other parents, including other guardians linked to the same child, cannot read them. The school display never shows or announces messages.',
-      '送园留言和接领留言只有本园的老师和管理员可见。其他家长，包括同一孩子的其他关联家长，都看不到留言。园内显示屏不会显示或播报留言。',
+      'Only teachers and administrators at this school can read attendance and pickup messages. Tick Administrators only to hide a message from teachers as well. Other parents, including other guardians linked to the same child, cannot read them. The school display never shows or announces messages.',
+      '出勤留言和接领留言只有本园的老师和管理员可见。勾选「仅管理员可见」后，老师也看不到，只有管理员能看到。其他家长，包括同一孩子的其他关联家长，都看不到留言。园内显示屏不会显示或播报留言。',
     ],
     points: [
       [
-        'Before check-in, use Drop-off message. After check-in, use Pickup message. You can send a message without choosing a time. Estimated arrival times are separate and may appear on the school display.',
-        '孩子签到前使用「送园留言」，签到后使用「接领留言」。只发留言也可以，无需选时间。预计到园时间可在园内显示屏显示，请把需要保密的内容写在留言栏。',
+        'Before check-in, use Attendance message. After check-in, use Pickup message. You can send a message without choosing a time. Estimated arrival times are separate and may appear on the school display.',
+        '孩子签到前使用「出勤留言」，签到后使用「接领留言」。只发留言也可以，无需选时间。预计到园时间可在园内显示屏显示，请把需要保密的内容写在留言栏。',
       ],
       [
         'Check your wording before sending. Once sent, you can see your own message and change or delete it. Other guardians of your child cannot see it. A pickup message cannot authorize a handoff. Staff must still verify the pickup person in person.',
@@ -776,8 +776,8 @@ const parentSections: readonly Section[] = [
         '登录后，页面列出园方为您关联的孩子。',
       ],
       [
-        'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive, or write a drop-off message (up to 20 characters), or both. After sending, the area folds to show what you sent, with Change and Delete message.',
-        '早上孩子签到前：在「送园」区选择还有几分钟到园，或写一条送园留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
+        'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive, or write a attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent, with Change and Delete message.',
+        '早上孩子签到前：在「送园」区选择还有几分钟到园，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
       ],
       [
         'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. Open the app to check; there is no push notification.',

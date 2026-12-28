@@ -809,11 +809,11 @@ function ParentChildren({
         onSendDropoff={(child, minutes) =>
           submitDropoffEstimate(school, day, child.id, uid, minutes)
         }
-        onSaveDropoffMessage={(id, estimate, message) =>
-          saveDropoffMessage(school, day, id, uid, estimate, message)
+        onSaveDropoffMessage={(id, estimate, message, adminOnly) =>
+          saveDropoffMessage(school, day, id, uid, estimate, message, adminOnly)
         }
-        onSavePickupMessage={(id, expected, message) =>
-          savePickupMessage(school, day, id, uid, expected, message)
+        onSavePickupMessage={(id, expected, message, adminOnly) =>
+          savePickupMessage(school, day, id, uid, expected, message, adminOnly)
         }
         onCancelDropoff={(childId) =>
           cancelDropoffEstimate(school, day, childId)

@@ -24,7 +24,7 @@ import {
   watchPickupMessages,
   type PickupMessage,
 } from '../pickup/pickupMessages';
-import { PickupMessageList } from '../pickup/PickupMessageField';
+import { deletePrivateMessage } from '../pickup/privateMessages';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
 import { ClockOutAllAction } from './ClockOutAllAction';
@@ -71,6 +71,8 @@ type AttendanceProps = {
   role: 'admin' | 'teacher';
   actorUid: string;
   onUnreadDropoffs?: (count: number) => void;
+  /** Unread pickup messages, for the Pickup button (owner, 2026-12-28). */
+  onUnreadPickupMessages?: (count: number) => void;
   adminView?: 'pickup' | 'attendance';
   reviewClockOuts?: boolean;
 };
@@ -109,6 +111,7 @@ function DayAttendance({
   role,
   actorUid,
   onUnreadDropoffs,
+  onUnreadPickupMessages,
   adminView = 'pickup',
   reviewClockOuts,
   day,
@@ -139,25 +142,32 @@ function DayAttendance({
     dropoffs,
     students,
   );
-  // Pickup messages share the read button and the count (owner, 2026-12-28).
+  // Pickup messages have their own read marks and count (owner, 2026-12-28).
   const pickupInbox = useDropoffMessages(
     school.path,
     actorUid,
     day,
     pickupMessages &&
       new Map(
-        [...pickupMessages].map(([id, { message, relationship }]) => [
-          id,
-          { message, relationship },
-        ]),
+        [...pickupMessages].map(
+          ([id, { message, relationship, adminOnly }]) => [
+            id,
+            { message, relationship, ...(adminOnly && { adminOnly }) },
+          ],
+        ),
       ),
     students,
     'pickup',
   );
-  const unreadCount = inbox.unread.length + pickupInbox.unread.length;
+  // Drop-off messages count on Attendance, pickup messages on Pickup.
+  const unreadCount = inbox.unread.length;
+  const unreadPickupCount = pickupInbox.unread.length;
   useEffect(() => {
     onUnreadDropoffs?.(unreadCount);
   }, [onUnreadDropoffs, unreadCount]);
+  useEffect(() => {
+    onUnreadPickupMessages?.(unreadPickupCount);
+  }, [onUnreadPickupMessages, unreadPickupCount]);
   const [denied, setDenied] = useState(false);
   const [programListOpen, setProgramListOpen] = useState<boolean>();
   const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
@@ -210,10 +220,18 @@ function DayAttendance({
     const stopReady = watchPickupReady(school, day, setReady, () =>
       setReady(undefined),
     );
-    const stopDropoffs = watchDropoffEstimates(school, day, setDropoffs, () => {
-      setDropoffs(undefined);
-      setDropoffsFailed(true);
-    });
+    // Teachers do not receive messages marked for administrators only.
+    const includeAdminOnly = role === 'admin';
+    const stopDropoffs = watchDropoffEstimates(
+      school,
+      day,
+      setDropoffs,
+      () => {
+        setDropoffs(undefined);
+        setDropoffsFailed(true);
+      },
+      includeAdminOnly,
+    );
     const stopMessages = watchPickupMessages(
       school,
       day,
@@ -225,6 +243,7 @@ function DayAttendance({
         setPickupMessages(undefined);
         setPickupMessagesFailed(true);
       },
+      includeAdminOnly,
     );
     return () => {
       stopAttendance();
@@ -235,7 +254,7 @@ function DayAttendance({
       stopDropoffs();
       stopMessages();
     };
-  }, [school, day]);
+  }, [school, day, role]);
 
   useEffect(() => {
     if (!records) {
@@ -523,7 +542,16 @@ function DayAttendance({
     />
   );
 
-  const dropoffInbox = <DropoffMessageInbox {...inbox} />;
+  // Each message shows once: drop-off messages on Attendance, pickup
+  // messages on Pickup. Staff may delete one for everyone (owner, 2026-12-28).
+  const dropoffInbox = (
+    <DropoffMessageInbox
+      {...inbox}
+      onDelete={(id) =>
+        deletePrivateMessage(school, 'dropoffEstimateDays', day, id)
+      }
+    />
+  );
   const pickupMessagesAlert = pickupMessagesFailed && (
     <p role="alert">
       {t(
@@ -532,13 +560,14 @@ function DayAttendance({
       )}
     </p>
   );
-  // The pickup page keeps the full list for the handoff; the attendance page
-  // shows unread ones with a Read button (owner, 2026-12-28).
-  const pickupMessageList = pickupMessagesAlert || (
-    <PickupMessageList messages={pickupMessages} students={students} />
-  );
   const pickupMessageInbox = pickupMessagesAlert || (
-    <DropoffMessageInbox {...pickupInbox} kind="pickup" />
+    <DropoffMessageInbox
+      {...pickupInbox}
+      kind="pickup"
+      onDelete={(id) =>
+        deletePrivateMessage(school, 'pickupMessageDays', day, id)
+      }
+    />
   );
 
   return (
@@ -589,6 +618,7 @@ function DayAttendance({
               onClick={() => setTeacherTab('pickup')}
             >
               {t('Pickup', '接领')}
+              <DropoffReminder count={unreadPickupCount} />
             </button>
             <button
               className="secondary-button"
@@ -610,14 +640,13 @@ function DayAttendance({
           </nav>
           {teacherTab === 'pickup' && (
             <>
-              {pickupMessageList}
+              {pickupMessageInbox}
               {pickupBoard}
             </>
           )}
           {teacherTab === 'attendance' && (
             <>
               {dropoffInbox}
-              {pickupMessageInbox}
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
@@ -674,14 +703,12 @@ function DayAttendance({
         </>
       ) : adminView === 'pickup' ? (
         <>
-          {dropoffInbox}
-          {pickupMessageList}
+          {pickupMessageInbox}
           {pickupBoard}
         </>
       ) : (
         <>
           {dropoffInbox}
-          {pickupMessageInbox}
           {clockOutAllAction}
           {dropoffNotices}
           <AttendancePanel

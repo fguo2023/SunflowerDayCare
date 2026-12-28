@@ -2,9 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { MessageReceipt } from './privateMessages';
 import { useLocale } from '../../app/locale';
 import { maximumDropoffCharacters } from './dropoffEstimates';
-import { validPickupMessage, type PickupMessage } from './pickupMessages';
-import { relationshipLabel } from './guardianRelationship';
-import { SchoolTime } from './SchoolTime';
+import { validPickupMessage } from './pickupMessages';
+import { AdminOnlyChoice, AdminOnlyTag } from './AdminOnlyChoice';
 
 /**
  * The parent's one pickup message for today (owner, 2026-12-28), with or
@@ -20,12 +19,15 @@ export function PickupMessageField({
   onSave: (
     expected: MessageReceipt | undefined,
     message: string,
+    adminOnly?: boolean,
   ) => Promise<void>;
 }) {
   const { t } = useLocale();
   const inputId = useId();
   const hintId = useId();
   const [draft, setDraft] = useState<string>();
+  const [adminOnly, setAdminOnly] = useState(false);
+  const sentAdminOnly = saved?.adminOnly === true;
   const [editing, setEditing] = useState(false);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
     'idle',
@@ -41,7 +43,7 @@ export function PickupMessageField({
     if (busy) return;
     setState('saving');
     try {
-      await onSave(saved, text);
+      await onSave(saved, text, adminOnly);
       setDraft(undefined);
       setEditing(false);
       setState('saved');
@@ -70,15 +72,21 @@ export function PickupMessageField({
           <p className="dropoff-message">
             <span className="dropoff-message-label">
               {t('Your message: ', '您的留言：')}
+              {sentAdminOnly && <AdminOnlyTag />}
             </span>
             <bdi>{saved.message}</bdi>
           </p>
         )}
         <p className="pickup-status" role="status">
-          {t(
-            'Pickup message sent. Only teachers and administrators can read it.',
-            '接领留言已发送，仅本园老师和管理员可见。',
-          )}
+          {sentAdminOnly
+            ? t(
+                'Pickup message sent. Only administrators can read it.',
+                '接领留言已发送，仅本园管理员可见。',
+              )
+            : t(
+                'Pickup message sent. Only teachers and administrators can read it.',
+                '接领留言已发送，仅本园老师和管理员可见。',
+              )}
         </p>
         <div className="board-links">
           <button
@@ -88,6 +96,7 @@ export function PickupMessageField({
             disabled={busy}
             onClick={() => {
               setDraft(saved.message);
+              setAdminOnly(sentAdminOnly);
               setEditing(true);
               setState('idle');
             }}
@@ -151,6 +160,14 @@ export function PickupMessageField({
           ? t('Update message', '更新留言')
           : t('Send message', '发送留言')}
       </button>
+      <AdminOnlyChoice
+        checked={adminOnly}
+        disabled={busy}
+        onChange={(value) => {
+          setAdminOnly(value);
+          setState('idle');
+        }}
+      />
       <p id={hintId} className="pickup-status">
         <strong>
           {t(
@@ -192,46 +209,5 @@ export function PickupMessageField({
       )}
       {failure}
     </form>
-  );
-}
-
-/** Staff: today's pickup messages, above the pickup queue. */
-export function PickupMessageList({
-  messages,
-  students,
-}: {
-  messages: ReadonlyMap<string, PickupMessage> | undefined;
-  students: readonly { id: string; name: string }[];
-}) {
-  const { t, localize } = useLocale();
-  const names = new Map(students.map(({ id, name }) => [id, name]));
-  const shown = [...(messages ?? [])].filter(([id]) => names.has(id));
-  if (shown.length === 0) return null;
-  return (
-    <section
-      className="panel pickup-message-list"
-      aria-label={t('Pickup messages', '接领留言')}
-    >
-      <h2>
-        {t('Pickup messages', '接领留言')} <strong>{shown.length}</strong>
-      </h2>
-      <ul>
-        {shown.map(([id, { message, submittedAt, relationship }]) => (
-          <li key={id}>
-            <strong>{names.get(id)}</strong>
-            {' · '}
-            {relationshipLabel(relationship, localize)}
-            {' · '}
-            <SchoolTime at={submittedAt} />
-            <p className="dropoff-message">
-              <span className="dropoff-message-label">
-                {t('Message: ', '留言：')}
-              </span>
-              <bdi>{message}</bdi>
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

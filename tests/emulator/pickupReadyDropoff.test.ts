@@ -34,7 +34,11 @@ import {
   submitDropoffEstimate,
   watchDropoffEstimates,
 } from '../../src/features/pickup/dropoffEstimates';
-import { messageOwnerDocument } from '../../src/features/pickup/privateMessages';
+import {
+  deletePrivateMessage,
+  messageOwnerDocument,
+  staffMessages,
+} from '../../src/features/pickup/privateMessages';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
 const projectId = 'demo-sunflower-ready-dropoff';
@@ -406,10 +410,21 @@ test('only staff can read private drop-off text, even with a shared student and 
     });
     await assertSucceeds(
       getDocs(
-        collection(schoolFor(role), 'dropoffEstimateDays', today, 'records'),
+        staffMessages(
+          schoolFor(role),
+          'dropoffEstimateDays',
+          today,
+          role === 'ADMIN',
+        ),
       ),
     );
   }
+  // Teachers must leave out administrators-only messages (owner, 2026-12-28).
+  await assertFails(
+    getDocs(
+      collection(schoolFor('TEACHER'), 'dropoffEstimateDays', today, 'records'),
+    ),
+  );
   for (const role of ['DISPLAY', 'PARENT', 'LINKED', 'OTHER_PARENT']) {
     await assertFails(getDoc(message(role)));
     await assertFails(
@@ -541,6 +556,35 @@ test('message-only drop-offs never appear in display queries, including legacy r
     await assertFails(
       getDoc(dropoffMessageDocument(schoolFor(role), today, 'kid-1')),
     );
+});
+
+test('staff delete a drop-off message for everyone and keep the time', async () => {
+  const parent = schoolFor('PARENT');
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 15);
+  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, '迟到');
+  await assertFails(
+    deletePrivateMessage(
+      schoolFor('DISPLAY'),
+      'dropoffEstimateDays',
+      today,
+      'kid-1',
+    ),
+  );
+  await deletePrivateMessage(
+    schoolFor('TEACHER'),
+    'dropoffEstimateDays',
+    today,
+    'kid-1',
+  );
+  expect(
+    await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+  expect(
+    await serverDoc(['dropoffEstimateDays', today, 'owners', 'kid-1']),
+  ).toBeUndefined();
+  expect(
+    await serverDoc(['dropoffEstimateDays', today, 'times', 'kid-1']),
+  ).toMatchObject({ minutes: 15 });
 });
 
 test('the rules refuse forged drop-off estimates', async () => {
