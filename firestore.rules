@@ -137,8 +137,9 @@ service cloud.firestore {
     // history before today (owner, 2026-12-24); none without an opening day.
     // With a term set, a clearing deletes the data before today, at any
     // time (owner, 2026-12-26; the app first shows the days left in the term).
-    function termClearingCutoff(termStart, termEnd) {
-      return termStart == '' ? null : schoolDate(schoolLocalTimeAt(request.time));
+    // Without a term (termStart == '') there is no cutoff at all.
+    function termClearingCutoffAllowed(termStart, cutoff) {
+      return termStart != '' && cutoff == schoolDate(schoolLocalTimeAt(request.time));
     }
 
     function isRecentSchoolDay(day) {
@@ -901,7 +902,7 @@ service cloud.firestore {
       // moves forward. The deletion itself follows resetDay above.
       allow update: if schoolAdmin(schoolId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resetBefore'])
-        && request.resource.data.resetBefore == termClearingCutoff(resource.data.get('termStart', ''), resource.data.get('termEnd', ''))
+        && termClearingCutoffAllowed(resource.data.get('termStart', ''), request.resource.data.resetBefore)
         && request.resource.data.resetBefore > resource.data.get('resetBefore', '')
         && recordsManagementActivity(schoolId, ['term-data-cleared'], 'school');
       // Marks the clearing finished once every dated record before it is
