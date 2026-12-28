@@ -22,7 +22,7 @@ import { pickupRelationship } from './firebasePickupRequests';
  * deletes the estimate and optional message together.
  */
 export const maximumDropoffMinutes = 240;
-export const maximumDropoffCharacters = 10;
+export const maximumDropoffCharacters = 20;
 
 export function validDropoffMessage(message: string) {
   return (
@@ -39,8 +39,9 @@ export function dropoffEstimateDocument(
   return doc(school, 'dropoffEstimateDays', day, 'records', studentId);
 }
 
+/** A time, a message, or both: a message needs no time (owner, 2026-12-27). */
 export type DropoffEstimate = {
-  expectedAt: number;
+  expectedAt?: number;
   relationship: RelationshipChoice;
   message?: string;
 };
@@ -49,15 +50,19 @@ export function parseDropoffEstimate(
   data: DocumentData | undefined,
 ): DropoffEstimate | null {
   const { minutes, submittedAt, message } = data ?? {};
-  if (!Number.isInteger(minutes) || !(submittedAt instanceof Timestamp))
-    return null;
+  if (!(submittedAt instanceof Timestamp)) return null;
+  const timed = Number.isInteger(minutes);
+  const said =
+    typeof message === 'string' &&
+    message !== '' &&
+    validDropoffMessage(message);
+  if (!timed && !said) return null;
   return {
-    expectedAt: submittedAt.toMillis() + (minutes as number) * 60_000,
+    ...(timed && {
+      expectedAt: submittedAt.toMillis() + (minutes as number) * 60_000,
+    }),
     relationship: parseRelationship(data ?? {}),
-    ...(typeof message === 'string' &&
-      validDropoffMessage(message) && {
-        message,
-      }),
+    ...(said && { message }),
   };
 }
 
@@ -149,37 +154,73 @@ export async function submitDropoffEstimate(
   });
 }
 
-/** Update only the message. Re-sending the minutes would restart the timer. */
+/**
+ * Sends, changes or deletes the one message for the child today, with or
+ * without a time. Changing the message keeps the time running; a message
+ * from another relationship replaces the record (the latest parent wins).
+ */
 export async function saveDropoffMessage(
   school: DocumentReference,
   day: string,
   studentId: string,
-  estimate: DropoffEstimate,
+  guardianUid: string,
+  expected: DropoffEstimate | undefined,
   message: string,
 ) {
   const trimmed = message.trim();
   if (!validDropoffMessage(trimmed))
     throw new RangeError('Invalid drop-off message.');
+  const grant = doc(school, 'guardians', studentId, 'grants', guardianUid);
   const record = dropoffEstimateDocument(school, day, studentId);
   await runTransaction(school.firestore, async (transaction) => {
-    const current = parseDropoffEstimate(
-      (await transaction.get(record)).data(),
-    );
+    const [grantSnapshot, snapshot] = await Promise.all([
+      transaction.get(grant),
+      transaction.get(record),
+    ]);
+    const current = parseDropoffEstimate(snapshot.data());
     if (
-      current?.expectedAt !== estimate.expectedAt ||
-      current.message !== estimate.message
+      current?.expectedAt !== expected?.expectedAt ||
+      current?.message !== expected?.message
     )
       throw new Error('The drop-off estimate changed.');
-    transaction.update(record, { message: trimmed || deleteField() });
+    const relationship = pickupRelationship(grantSnapshot.data() ?? {});
+    const sameRelationship =
+      current?.relationship.relationship === relationship.relationship &&
+      current.relationship.relationshipNote === relationship.relationshipNote;
+    if (current && sameRelationship && current.expectedAt !== undefined) {
+      transaction.update(record, { message: trimmed || deleteField() });
+    } else if (trimmed) {
+      transaction.set(record, {
+        ...relationship,
+        message: trimmed,
+        submittedAt: serverTimestamp(),
+      });
+    } else if (current?.expectedAt === undefined) {
+      // Nothing is left once a message-only record loses its message.
+      if (current) transaction.delete(record);
+    } else {
+      // Another relationship's time stays; only they can clear their message.
+      throw new Error('Another guardian sent this drop-off message.');
+    }
   });
 }
 
+/** Withdraws the time; a message, if any, stays. */
 export async function cancelDropoffEstimate(
   school: DocumentReference,
   day: string,
   studentId: string,
 ) {
+  const record = dropoffEstimateDocument(school, day, studentId);
   await runTransaction(school.firestore, async (transaction) => {
-    transaction.delete(dropoffEstimateDocument(school, day, studentId));
+    const current = parseDropoffEstimate(
+      (await transaction.get(record)).data(),
+    );
+    if (current?.message)
+      transaction.update(record, {
+        minutes: deleteField(),
+        submittedAt: serverTimestamp(),
+      });
+    else transaction.delete(record);
   });
 }

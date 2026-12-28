@@ -7,6 +7,7 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import { EmulatorAttendance } from '../attendance/EmulatorAttendance';
+import { DropoffReminder } from '../attendance/DropoffMessageInbox';
 import { AttendanceActivity } from '../attendance/AttendanceActivity';
 import {
   AdminLeaveRequests,
@@ -290,6 +291,7 @@ function Approvals({
 }) {
   const { t } = useLocale();
   const today = useSchoolDay();
+  const [unreadDropoffs, setUnreadDropoffs] = useState(0);
   const [selectedView, setDailyView] = useState<DailyView | 'clockOuts'>(
     'attendance',
   );
@@ -433,7 +435,11 @@ function Approvals({
           items={[
             // School settings comes first; the page still opens on Attendance.
             { id: 'settings', label: t('School settings', '园所设置') },
-            { id: 'attendance', label: t('Attendance', '出勤') },
+            {
+              id: 'attendance',
+              label: t('Attendance', '出勤'),
+              detail: <DropoffReminder count={unreadDropoffs} />,
+            },
             {
               id: 'leaveRequests',
               label: t('Leave requests', '请假消息'),
@@ -481,6 +487,7 @@ function Approvals({
             students={students}
             role="admin"
             actorUid={reviewerUid}
+            onUnreadDropoffs={setUnreadDropoffs}
             adminView={view === 'attendance' ? 'attendance' : 'pickup'}
             reviewClockOuts={
               view === 'attendance' && selectedView === 'clockOuts'
@@ -986,7 +993,8 @@ function StudentRoster({
     | { kind: 'saving' | 'failed'; student: Student }
     | { kind: 'deactivated' | 'restored' | 'graduated'; student: Student }
   >();
-  const saving = savingLeave || status === 'saving' || activeStatus?.kind === 'saving';
+  const saving =
+    savingLeave || status === 'saving' || activeStatus?.kind === 'saving';
   const editing = editor && editor !== 'add' ? editor.student : undefined;
   // Inactive and graduated students keep their recorded names: close the
   // editor if the student stops being active while it is open.
@@ -1351,7 +1359,9 @@ function StudentRoster({
             school={school}
             actorUid={reviewerUid}
             studentId={actionStudentId}
-            studentName={students.find(({ id }) => id === actionStudentId)?.name}
+            studentName={
+              students.find(({ id }) => id === actionStudentId)?.name
+            }
             onSaving={setSavingLeave}
             onSaved={() => {
               chooseAction('', '');
@@ -1361,7 +1371,9 @@ function StudentRoster({
           />
         )}
         {leaveSaved && (
-          <p role="status" className="pickup-status">{t('Leave saved.', '请假已保存。')}</p>
+          <p role="status" className="pickup-status">
+            {t('Leave saved.', '请假已保存。')}
+          </p>
         )}
         {confirming && (
           <div

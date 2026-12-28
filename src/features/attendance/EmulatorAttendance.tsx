@@ -9,6 +9,8 @@ import {
 import { AttendanceDaySave } from './EmulatorAttendanceReports';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
 import { clearTodayForTesting } from './testDayClear';
+import { DropoffMessageInbox, DropoffReminder } from './DropoffMessageInbox';
+import { useDropoffMessages } from './useDropoffMessages';
 import {
   clearPickupReady,
   markPickupReady,
@@ -38,6 +40,7 @@ import {
   type DemoPickupPlan,
 } from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
+import { UnscheduledDropoffs } from './UnscheduledDropoffs';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
 import { TeacherLeaveToday } from './TeacherLeaveToday';
 import {
@@ -62,6 +65,7 @@ type AttendanceProps = {
   students: SchoolStudent[];
   role: 'admin' | 'teacher';
   actorUid: string;
+  onUnreadDropoffs?: (count: number) => void;
   adminView?: 'pickup' | 'attendance';
   reviewClockOuts?: boolean;
 };
@@ -77,7 +81,13 @@ function demoChild(student: SchoolStudent): DemoChild {
 
 export function EmulatorAttendance(props: AttendanceProps) {
   const day = useSchoolDay();
-  return <DayAttendance key={day} day={day} {...props} />;
+  return (
+    <DayAttendance
+      key={JSON.stringify([day, props.school.path, props.actorUid])}
+      day={day}
+      {...props}
+    />
+  );
 }
 
 function focusClockOuts(panel: HTMLDivElement | null) {
@@ -93,6 +103,7 @@ function DayAttendance({
   students,
   role,
   actorUid,
+  onUnreadDropoffs,
   adminView = 'pickup',
   reviewClockOuts,
   day,
@@ -107,10 +118,22 @@ function DayAttendance({
   const [estimates, setEstimates] =
     useState<ReadonlyMap<string, DisplayPickupEstimate>>();
   // Ready for pickup and parents' drop-off estimates (owner, 2026-12-27).
-  // Neither blocks the page if it cannot be read.
+  // A drop-off error leaves the attendance controls available.
   const [ready, setReady] = useState<ReadonlyMap<string, number>>();
   const [dropoffs, setDropoffs] =
     useState<ReadonlyMap<string, DropoffEstimate>>();
+  const [dropoffsFailed, setDropoffsFailed] = useState(false);
+  const inbox = useDropoffMessages(
+    school.path,
+    actorUid,
+    day,
+    dropoffs,
+    students,
+  );
+  const unreadCount = inbox.unread.length;
+  useEffect(() => {
+    onUnreadDropoffs?.(unreadCount);
+  }, [onUnreadDropoffs, unreadCount]);
   const [denied, setDenied] = useState(false);
   const [programListOpen, setProgramListOpen] = useState<boolean>();
   const [hasOpenedProgramList, setHasOpenedProgramList] = useState(false);
@@ -163,9 +186,10 @@ function DayAttendance({
     const stopReady = watchPickupReady(school, day, setReady, () =>
       setReady(undefined),
     );
-    const stopDropoffs = watchDropoffEstimates(school, day, setDropoffs, () =>
-      setDropoffs(undefined),
-    );
+    const stopDropoffs = watchDropoffEstimates(school, day, setDropoffs, () => {
+      setDropoffs(undefined);
+      setDropoffsFailed(true);
+    });
     return () => {
       stopAttendance();
       stopPickups();
@@ -423,6 +447,21 @@ function DayAttendance({
       )}
     </details>
   );
+  const dropoffNotices = dropoffsFailed ? (
+    <p role="alert">
+      {t(
+        'Could not load drop-off times and messages. Refresh to retry.',
+        '无法读取送园时间和留言，请刷新重试。',
+      )}
+    </p>
+  ) : (
+    <UnscheduledDropoffs
+      roster={roster}
+      records={withReports}
+      absenceWindow={absenceWindow}
+      dropoffs={dropoffs}
+    />
+  );
   const clockOutAllAction = (
     <ClockOutAllAction students={remaining} onConfirm={clockOutAll} />
   );
@@ -446,6 +485,8 @@ function DayAttendance({
       pickupClockOut={pickupClockOut}
     />
   );
+
+  const dropoffInbox = <DropoffMessageInbox {...inbox} />;
 
   return (
     <div
@@ -503,6 +544,7 @@ function DayAttendance({
               onClick={() => setTeacherTab('attendance')}
             >
               {t('Attendance', '出勤')}
+              <DropoffReminder count={unreadCount} />
             </button>
             <button
               className="secondary-button"
@@ -516,10 +558,12 @@ function DayAttendance({
           {teacherTab === 'pickup' && pickupBoard}
           {teacherTab === 'attendance' && (
             <>
+              {dropoffInbox}
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
               {clockOutAllAction}
+              {dropoffNotices}
               <TeacherAttendance
                 roster={roster}
                 records={withReports}
@@ -570,10 +614,15 @@ function DayAttendance({
           )}
         </>
       ) : adminView === 'pickup' ? (
-        pickupBoard
+        <>
+          {dropoffInbox}
+          {pickupBoard}
+        </>
       ) : (
         <>
+          {dropoffInbox}
           {clockOutAllAction}
+          {dropoffNotices}
           <AttendancePanel
             initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}
             showClockOutStaff

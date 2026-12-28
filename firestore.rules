@@ -1724,14 +1724,18 @@ service cloud.firestore {
         allow create, update: if isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
           && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'relationship', 'relationshipNote', 'message'])
+          // One record per child: a time, a message of up to 20 characters,
+          // or both (owner, 2026-12-27); a message needs no time.
+          && ('minutes' in request.resource.data || 'message' in request.resource.data)
           && (!('message' in request.resource.data)
             || (request.resource.data.message is string
-              && request.resource.data.message.matches('[^\\p{Cc}\\p{Zl}\\p{Zp}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]{1,10}')
+              && request.resource.data.message.matches('[^\\p{Cc}\\p{Zl}\\p{Zp}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]{1,20}')
               && request.resource.data.message.matches('.*\\S.*')))
           && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
           && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
-          && request.resource.data.minutes is int
-          && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240
+          && (!('minutes' in request.resource.data)
+            || (request.resource.data.minutes is int
+              && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240))
           && (request.resource.data.submittedAt == request.time
             || (resource != null
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['message'])));

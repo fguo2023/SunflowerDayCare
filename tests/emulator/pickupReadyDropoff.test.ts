@@ -17,7 +17,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { afterAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
 import {
   clearPickupReady,
@@ -31,6 +31,7 @@ import {
   parseDropoffEstimate,
   saveDropoffMessage,
   submitDropoffEstimate,
+  watchDropoffEstimates,
 } from '../../src/features/pickup/dropoffEstimates';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
@@ -311,6 +312,57 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   ).rejects.toThrow();
 });
 
+test('an open administrator attendance list receives the time, message and withdrawal live', async () => {
+  const parent = schoolFor('PARENT');
+  const updates = vi.fn();
+  const failed = vi.fn();
+  const stop = watchDropoffEstimates(
+    schoolFor('ADMIN'),
+    today,
+    updates,
+    failed,
+  );
+  try {
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(new Map()));
+    await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 15);
+    const estimate = parseDropoffEstimate(
+      (await getDoc(dropoffEstimateDocument(parent, today, 'kid-1'))).data(),
+    )!;
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith(new Map([['kid-1', estimate]])),
+    );
+    await saveDropoffMessage(
+      parent,
+      today,
+      'kid-1',
+      'PARENT',
+      estimate,
+      '交通堵塞',
+    );
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith(
+        new Map([['kid-1', { ...estimate, message: '交通堵塞' }]]),
+      ),
+    );
+    // Withdrawing the time keeps the message; deleting it leaves nothing.
+    await cancelDropoffEstimate(parent, today, 'kid-1');
+    const messageOnly = {
+      relationship: estimate.relationship,
+      message: '交通堵塞',
+    };
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith(
+        new Map([['kid-1', messageOnly]]),
+      ),
+    );
+    await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', messageOnly, '');
+    await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(new Map()));
+    expect(failed).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
 test('a message follows the existing estimate, preserving the arrival time until check-in', async () => {
   const parent = schoolFor('PARENT');
   const record = (role: string) =>
@@ -320,7 +372,7 @@ test('a message follows the existing estimate, preserving the arrival time until
     (await getDoc(record('PARENT'))).data(),
   )!;
   const message = '路上堵车可能迟到五分';
-  await saveDropoffMessage(parent, today, 'kid-1', original, message);
+  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', original, message);
   for (const role of ['ADMIN', 'TEACHER', 'DISPLAY', 'PARENT']) {
     const data = (await getDoc(record(role))).data();
     expect(parseDropoffEstimate(data)).toEqual({ ...original, message });
@@ -329,21 +381,29 @@ test('a message follows the existing estimate, preserving the arrival time until
   for (const role of ['DISPLAY', 'TEACHER', 'ADMIN', 'OTHER_PARENT'])
     await assertFails(updateDoc(record(role), { message: '堵车' }));
   await expect(
-    saveDropoffMessage(parent, today, 'kid-1', original, '旧留言'),
+    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', original, '旧留言'),
   ).rejects.toThrow();
   const sent = { ...original, message };
-  await saveDropoffMessage(parent, today, 'kid-1', sent, '迟到5分钟');
+  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', sent, '迟到5分钟');
   await saveDropoffMessage(
     parent,
     today,
     'kid-1',
+    'PARENT',
     { ...original, message: '迟到5分钟' },
     '',
   );
   expect((await getDoc(record('DISPLAY'))).data()).not.toHaveProperty(
     'message',
   );
-  await saveDropoffMessage(parent, today, 'kid-1', original, '交通堵塞');
+  await saveDropoffMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    original,
+    '交通堵塞',
+  );
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 20);
   expect((await getDoc(record('DISPLAY'))).data()).toMatchObject({
     minutes: 20,
@@ -352,6 +412,60 @@ test('a message follows the existing estimate, preserving the arrival time until
   await checkIn('kid-1');
   expect((await getDoc(record('TEACHER'))).exists()).toBe(false);
   await assertFails(updateDoc(record('PARENT'), { message: '迟到' }));
+});
+
+test('a parent sends one message with no time, then updates and deletes it', async () => {
+  const parent = schoolFor('PARENT');
+  const record = (role: string) =>
+    dropoffEstimateDocument(schoolFor(role), today, 'kid-1');
+  await saveDropoffMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '今天晚点到',
+  );
+  const sent = parseDropoffEstimate((await getDoc(record('TEACHER'))).data());
+  expect(sent).toEqual({
+    relationship: { relationship: 'mother', relationshipNote: '' },
+    message: '今天晚点到',
+  });
+  expect((await getDoc(record('DISPLAY'))).data()).not.toHaveProperty(
+    'minutes',
+  );
+  // Still one record: a second send must start from what is there.
+  await expect(
+    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, '另一条'),
+  ).rejects.toThrow();
+  await saveDropoffMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    sent!,
+    '十分钟后到',
+  );
+  const updated = parseDropoffEstimate((await getDoc(record('ADMIN'))).data());
+  expect(updated?.message).toBe('十分钟后到');
+  // Adding a time keeps the message.
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 10);
+  expect((await getDoc(record('ADMIN'))).data()).toMatchObject({
+    minutes: 10,
+    message: '十分钟后到',
+  });
+  await cancelDropoffEstimate(parent, today, 'kid-1');
+  const messageOnly = parseDropoffEstimate(
+    (await getDoc(record('ADMIN'))).data(),
+  );
+  expect(messageOnly).toEqual({ ...updated });
+  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', messageOnly!, '');
+  expect((await getDoc(record('ADMIN'))).exists()).toBe(false);
+  // After check-in no message is accepted.
+  await checkIn('kid-1');
+  await expect(
+    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, '迟到'),
+  ).rejects.toThrow();
 });
 
 test('the rules refuse forged drop-off estimates', async () => {
@@ -366,7 +480,7 @@ test('the rules refuse forged drop-off estimates', async () => {
   const record = dropoffEstimateDocument(parent, today, 'kid-1');
   await assertFails(updateDoc(record, { message: '交通堵塞' }));
   for (const message of [
-    '一二三四五六七八九十多',
+    '一二三四五六七八九十一二三四五六七八九十多',
     '   ',
     'a\nb',
     5,
@@ -398,7 +512,23 @@ test('the rules refuse forged drop-off estimates', async () => {
     ),
   );
   await assertSucceeds(setDoc(record, estimate()));
-  await assertFails(updateDoc(record, { message: '一二三四五六七八九十多' }));
+  await assertFails(
+    updateDoc(record, {
+      message: '一二三四五六七八九十一二三四五六七八九十多',
+    }),
+  );
+  // Twenty characters fit.
+  await assertSucceeds(
+    updateDoc(record, { message: '一二三四五六七八九十一二三四五六七八九十' }),
+  );
+  // A record needs a time or a message.
+  await assertFails(
+    setDoc(record, {
+      submittedAt: serverTimestamp(),
+      relationship: 'mother',
+      relationshipNote: '',
+    }),
+  );
   await assertFails(updateDoc(record, { message: '堵车', minutes: 30 }));
   // Another child's parent cannot delete it.
   await assertFails(

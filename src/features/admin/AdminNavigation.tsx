@@ -109,7 +109,12 @@ export function AdminNavigation<T extends string>({
   label,
 }: {
   /** A badge counts what waits in that view (e.g. pending requests). */
-  items: readonly { id: T; label: string; badge?: number }[];
+  items: readonly {
+    id: T;
+    label: string;
+    badge?: number;
+    detail?: ReactNode;
+  }[];
   active: T;
   onChange: (id: T) => void;
   /** Names the menu; defaults to the admin views. */
@@ -120,7 +125,7 @@ export function AdminNavigation<T extends string>({
   return (
     <nav className="admin-views" aria-label={name}>
       <div className="admin-view-tabs">
-        {items.map(({ id, label, badge }) => (
+        {items.map(({ id, label, badge, detail }) => (
           <button
             key={id}
             type="button"
@@ -139,7 +144,10 @@ export function AdminNavigation<T extends string>({
                 <path d={viewIcons[id]} />
               </svg>
             )}
-            <span className="admin-view-label">{label}</span>
+            <span className="admin-view-label">
+              {label}
+              {detail}
+            </span>
             {badge !== undefined && badge > 0 && (
               <span
                 className="admin-view-badge"

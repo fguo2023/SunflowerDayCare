@@ -312,7 +312,7 @@ function ParentPickupCard({
   closingSoon: boolean;
   onSendDropoff?: (minutes: number) => Promise<void>;
   onSaveDropoffMessage?: (
-    estimate: DropoffEstimate,
+    estimate: DropoffEstimate | undefined,
     message: string,
   ) => Promise<void>;
   onCancelDropoff?: () => Promise<void>;
@@ -465,7 +465,7 @@ export function ParentView({
   onSendDropoff?: (child: DemoChild, minutes: number) => Promise<void>;
   onSaveDropoffMessage?: (
     studentId: string,
-    estimate: DropoffEstimate,
+    estimate: DropoffEstimate | undefined,
     message: string,
   ) => Promise<void>;
   onCancelDropoff?: (childId: string) => Promise<void>;

@@ -79,9 +79,15 @@ export function DropoffEstimateNote({
   const who = relationshipLabel(estimate.relationship, localize);
   return (
     <p className="dropoff-estimate">
-      {t(`${who} expects to arrive at `, `${who}预计 `)}
-      <SchoolTime at={estimate.expectedAt} />
-      {t('', ' 到园')}
+      {estimate.expectedAt !== undefined ? (
+        <>
+          {t(`${who} expects to arrive at `, `${who}预计 `)}
+          <SchoolTime at={estimate.expectedAt} />
+          {t('', ' 到园')}
+        </>
+      ) : (
+        who
+      )}
       {estimate.message && (
         <span className="dropoff-message">
           {t('Message: ', '留言：')}

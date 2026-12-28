@@ -104,6 +104,14 @@ export function AttendanceDisplay({
     attendanceTimes?.has(child.id) === true ||
     arrivals.some((arrival) => arrival.child.id === child.id) ||
     upcoming.some((plan) => plan.child.id === child.id);
+  // A drop-off notice alone does not change attendance or absence totals.
+  const unlisted = roster.filter(
+    (child) =>
+      dropoffs?.has(child.id) &&
+      confirmed(child) &&
+      !absenceWindow?.onLeave?.has(child.id) &&
+      !expected(child),
+  );
   roster = roster.filter(expected);
   const waiting = roster.filter((child) => !confirmed(child));
   const relationshipByChild = new Map(
@@ -152,6 +160,35 @@ export function AttendanceDisplay({
   const absentStudents = notArrivedStudents.filter(
     ({ id }) => !leaveIdSet.has(id),
   );
+  const renderNotArrived = (
+    child: DisplayChild,
+    status: 'notArrived' | 'unlisted',
+  ) => {
+    const dropoff = dropoffs?.get(child.id);
+    return (
+      <li className="tv-absent-student" data-status={status} key={child.id}>
+        {renderAbsentName?.(child) ?? child.displayName}
+        {dropoff && (
+          <span className="tv-dropoff">
+            {' · '}
+            {relationshipLabel(dropoff.relationship, localize)}
+            {dropoff.expectedAt !== undefined ? (
+              <>
+                {t(' expected at ', '预计 ')}
+                <SchoolTime at={dropoff.expectedAt} shortZone />
+                {t('', ' 到园')}
+              </>
+            ) : (
+              t(': ', '：')
+            )}
+            {dropoff.message && (
+              <bdi className="dropoff-message">{dropoff.message}</bdi>
+            )}
+          </span>
+        )}
+      </li>
+    );
+  };
   const absentIds = new Set(notArrivedStudents.map(({ id }) => id));
   const countFor = (key: (typeof attendanceGroups)[number]['key']) =>
     byStatus[key].length - (key === 'notArrived' ? leaveStudents.length : 0);
@@ -335,7 +372,7 @@ export function AttendanceDisplay({
           )}
         </p>
       )}
-      {rows.length === 0 && waiting.length === 0 ? (
+      {rows.length === 0 && waiting.length === 0 && unlisted.length === 0 ? (
         <p className="pickup-status">
           {t('No students on the attendance roster.', '出勤名单暂无学生。')}
         </p>
@@ -462,6 +499,16 @@ export function AttendanceDisplay({
               </p>
             </li>
           ))}
+          {unlisted.length > 0 && (
+            <li className="tv-absent-group">
+              <p className="tv-absent-heading">
+                {t('Unscheduled drop-offs', '名单外送园')}
+              </p>
+              <ul className="tv-absent-list" role="list">
+                {unlisted.map((child) => renderNotArrived(child, 'unlisted'))}
+              </ul>
+            </li>
+          )}
           {absentStudents.length > 0 && (
             <li className="tv-absent-group">
               <p className="tv-absent-heading">
@@ -477,34 +524,9 @@ export function AttendanceDisplay({
                     : t('Students not checked in', '未签到学生')
                 }
               >
-                {absentStudents.map((child) => {
-                  const dropoff = dropoffs?.get(child.id);
-                  return (
-                    <li
-                      className="tv-absent-student"
-                      data-status="notArrived"
-                      key={child.id}
-                    >
-                      {renderAbsentName?.(child) ?? child.displayName}
-                      {dropoff && (
-                        <span className="tv-dropoff">
-                          {' · '}
-                          {t(
-                            `${relationshipLabel(dropoff.relationship, localize)} expected at `,
-                            `${relationshipLabel(dropoff.relationship, localize)}预计 `,
-                          )}
-                          <SchoolTime at={dropoff.expectedAt} shortZone />
-                          {t('', ' 到园')}
-                          {dropoff.message && (
-                            <bdi className="dropoff-message">
-                              {dropoff.message}
-                            </bdi>
-                          )}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
+                {absentStudents.map((child) =>
+                  renderNotArrived(child, 'notArrived'),
+                )}
               </ul>
             </li>
           )}

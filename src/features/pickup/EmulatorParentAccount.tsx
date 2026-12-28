@@ -786,7 +786,7 @@ function ParentChildren({
           submitDropoffEstimate(school, day, child.id, uid, minutes)
         }
         onSaveDropoffMessage={(id, estimate, message) =>
-          saveDropoffMessage(school, day, id, estimate, message)
+          saveDropoffMessage(school, day, id, uid, estimate, message)
         }
         onCancelDropoff={(childId) =>
           cancelDropoffEstimate(school, day, childId)

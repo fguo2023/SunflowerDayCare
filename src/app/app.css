@@ -7904,3 +7904,59 @@ html {
   overflow-wrap: anywhere;
   font-weight: var(--weight-bold);
 }
+
+/* Keep the unread count under the Attendance label on both staff views. */
+.dropoff-unread {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.2rem auto 0;
+  padding: 0.12rem 0.45rem;
+  border-radius: 0.6rem;
+  background: #b3261e;
+  color: #fff;
+  font-size: max(0.8125rem, 0.85em);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+
+.teacher-views button:has(.dropoff-unread) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+}
+
+.dropoff-inbox h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.dropoff-inbox-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.dropoff-inbox-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 0.75rem;
+  padding-block: 0.4rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.dropoff-inbox-list p {
+  grid-column: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dropoff-inbox-list button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
