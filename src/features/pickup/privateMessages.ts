@@ -65,8 +65,11 @@ export async function writePrivateMessage(
     const sentAt = receipt.get('submittedAt');
     if (
       receipt.exists() !== (expected !== undefined) ||
-      (receipt.exists() && (!(sentAt instanceof Timestamp) || sentAt.toMillis() !== expected?.submittedAt))
-    ) throw new Error('The message has changed.');
+      (receipt.exists() &&
+        (!(sentAt instanceof Timestamp) ||
+          sentAt.toMillis() !== expected?.submittedAt))
+    )
+      throw new Error('The message has changed.');
     if (!message) {
       if (receipt.exists()) {
         transaction.delete(record);

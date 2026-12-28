@@ -24,7 +24,7 @@ export function DropoffTimePanel({
   initiallyOpen = false,
 }: {
   childName: string;
-  /** What the server holds, if anything. */
+  /** Arrival time and the sender’s text-free confirmation. */
   estimate?: ParentDropoff;
   /** Sends, changes or (with '') deletes the one message. */
   onSaveMessage?: (
@@ -122,7 +122,10 @@ export function DropoffTimePanel({
         )}
         {saved && (
           <p className="pickup-status" role="status">
-            {t('Drop-off message sent. Only teachers and administrators can read it.', '送园留言已发送，仅本园老师和管理员可见。')}
+            {t(
+              'Drop-off message sent. Only teachers and administrators can read it.',
+              '送园留言已发送，仅本园老师和管理员可见。',
+            )}
           </p>
         )}
         {!estimate && (
@@ -147,6 +150,7 @@ export function DropoffTimePanel({
             type="button"
             disabled={busy}
             onClick={() => {
+              setDraft(undefined);
               setEditing(true);
               setState('idle');
             }}
@@ -205,11 +209,8 @@ export function DropoffTimePanel({
           className="dropoff-message-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!valid || !trimmed) return;
-            void run(
-              () => onSaveMessage(estimate, trimmed),
-              false,
-            );
+            if (!valid || !trimmed || busy) return;
+            void run(() => onSaveMessage(estimate, trimmed), false);
           }}
         >
           <label htmlFor={inputId}>
@@ -225,7 +226,11 @@ export function DropoffTimePanel({
             id={inputId}
             autoComplete="off"
             spellCheck={false}
-            placeholder={saved ? t('Enter a replacement message', '请输入新留言') : t('e.g. Traffic', '例如：路上堵车')}
+            placeholder={
+              saved
+                ? t('Enter a replacement message', '请输入新留言')
+                : t('e.g. Traffic', '例如：路上堵车')
+            }
             value={message}
             disabled={busy}
             aria-describedby={hintId}
@@ -240,11 +245,21 @@ export function DropoffTimePanel({
             className="secondary-button"
             disabled={busy || !valid || !trimmed}
           >
-            {saved ? t('Update message', '更新留言') : t('Send message', '发送留言')}
+            {saved
+              ? t('Update message', '更新留言')
+              : t('Send message', '发送留言')}
           </button>
           <p id={hintId} className="pickup-status">
-            <strong>{t('Only teachers and administrators at this school can read your drop-off message.', '送园留言仅本园老师和管理员可见。')}</strong>
-            {t(' Other guardians and the school display cannot see it. You will see only a confirmation. Up to 20 characters. You can replace or delete it.', '其他家长和园内显示屏都看不到留言。发送后只显示发送状态。最多20个字，可更新或删除。')}
+            <strong>
+              {t(
+                'Only teachers and administrators at this school can read your drop-off message.',
+                '送园留言仅本园老师和管理员可见。',
+              )}
+            </strong>
+            {t(
+              ' Other guardians and the school display cannot see it. You will see only a confirmation. Up to 20 characters. You can replace or delete it.',
+              '其他家长和园内显示屏都看不到留言。发送后只显示发送状态。最多20个字，可更新或删除。',
+            )}
           </p>
           {!valid && (
             <p role="alert">

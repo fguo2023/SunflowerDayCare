@@ -28,11 +28,13 @@ import {
 import {
   cancelDropoffEstimate,
   dropoffEstimateDocument,
+  dropoffMessageDocument,
   parseDropoffEstimate,
   saveDropoffMessage,
   submitDropoffEstimate,
   watchDropoffEstimates,
 } from '../../src/features/pickup/dropoffEstimates';
+import { messageOwnerDocument } from '../../src/features/pickup/privateMessages';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
 const projectId = 'demo-sunflower-ready-dropoff';
@@ -69,6 +71,7 @@ async function seed() {
       ['DISPLAY', 'DISPLAY'],
       ['PARENT', 'PARENT'],
       ['OTHER_PARENT', 'PARENT'],
+      ['LINKED', 'PARENT'],
     ])
       batch.set(doc(school, 'members', uid), {
         role,
@@ -85,6 +88,11 @@ async function seed() {
     batch.set(doc(school, 'guardians', 'kid-2', 'grants', 'OTHER_PARENT'), {
       authorized: true,
       relationship: 'father',
+      relationshipNote: '',
+    });
+    batch.set(doc(school, 'guardians', 'kid-1', 'grants', 'LINKED'), {
+      authorized: true,
+      relationship: 'mother',
       relationshipNote: '',
     });
     await batch.commit();
@@ -244,7 +252,7 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   const saved = await serverDoc([
     'dropoffEstimateDays',
     today,
-    'records',
+    'times',
     'kid-1',
   ]);
   expect(saved).toMatchObject({
@@ -257,7 +265,7 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   // A new estimate replaces it.
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 5);
   expect(
-    (await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']))
+    (await serverDoc(['dropoffEstimateDays', today, 'times', 'kid-1']))
       ?.minutes,
   ).toBe(5);
 
@@ -265,15 +273,15 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   // child's record.
   await assertSucceeds(
     getDocs(
-      collection(schoolFor('TEACHER'), 'dropoffEstimateDays', today, 'records'),
+      collection(schoolFor('TEACHER'), 'dropoffEstimateDays', today, 'times'),
     ),
   );
   await assertFails(
-    getDocs(collection(parent, 'dropoffEstimateDays', today, 'records')),
+    getDocs(collection(parent, 'dropoffEstimateDays', today, 'times')),
   );
   await assertSucceeds(
     getDocs(
-      collection(schoolFor('DISPLAY'), 'dropoffEstimateDays', today, 'records'),
+      collection(schoolFor('DISPLAY'), 'dropoffEstimateDays', today, 'times'),
     ),
   );
   // The display only reads.
@@ -287,13 +295,13 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   // The parent can withdraw it.
   await cancelDropoffEstimate(parent, today, 'kid-1');
   expect(
-    await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']),
+    await serverDoc(['dropoffEstimateDays', today, 'times', 'kid-1']),
   ).toBeUndefined();
 
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 10);
   const expected = await checkIn('kid-1');
   expect(
-    await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']),
+    await serverDoc(['dropoffEstimateDays', today, 'times', 'kid-1']),
   ).toBeUndefined();
   // Once checked in (and after clock-out) no estimate is accepted.
   await expect(
@@ -355,7 +363,14 @@ test('an open administrator attendance list receives the time, message and withd
         new Map([['kid-1', messageOnly]]),
       ),
     );
-    await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', messageOnly, '');
+    await saveDropoffMessage(
+      parent,
+      today,
+      'kid-1',
+      'PARENT',
+      await confirmation(parent),
+      '',
+    );
     await vi.waitFor(() => expect(updates).toHaveBeenLastCalledWith(new Map()));
     expect(failed).not.toHaveBeenCalled();
   } finally {
@@ -363,78 +378,126 @@ test('an open administrator attendance list receives the time, message and withd
   }
 });
 
-test('a message follows the existing estimate, preserving the arrival time until check-in', async () => {
+async function confirmation(parent: ReturnType<typeof schoolFor>) {
+  const receipt = await getDoc(
+    messageOwnerDocument(parent, 'dropoffEstimateDays', today, 'kid-1'),
+  );
+  return {
+    receipt: {
+      submittedAt: (receipt.get('submittedAt') as Timestamp).toMillis(),
+    },
+  };
+}
+
+test('only staff can read private drop-off text, even with a shared student and a display time', async () => {
   const parent = schoolFor('PARENT');
-  const record = (role: string) =>
+  const message = (role: string) =>
+    dropoffMessageDocument(schoolFor(role), today, 'kid-1');
+  const time = (role: string) =>
     dropoffEstimateDocument(schoolFor(role), today, 'kid-1');
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 15);
-  const original = parseDropoffEstimate(
-    (await getDoc(record('PARENT'))).data(),
-  )!;
-  const message = '路上堵车可能迟到五分';
-  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', original, message);
-  for (const role of ['ADMIN', 'TEACHER', 'DISPLAY', 'PARENT']) {
-    const data = (await getDoc(record(role))).data();
-    expect(parseDropoffEstimate(data)).toEqual({ ...original, message });
-    expect(data).not.toHaveProperty('guardianUid');
+  const original = (await getDoc(time('DISPLAY'))).data();
+  const text = '路上堵车可能迟到五分';
+  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, text);
+  for (const role of ['ADMIN', 'TEACHER']) {
+    expect((await getDoc(message(role))).data()).toMatchObject({
+      message: text,
+      relationship: 'mother',
+    });
+    await assertSucceeds(
+      getDocs(
+        collection(schoolFor(role), 'dropoffEstimateDays', today, 'records'),
+      ),
+    );
   }
-  for (const role of ['DISPLAY', 'TEACHER', 'ADMIN', 'OTHER_PARENT'])
-    await assertFails(updateDoc(record(role), { message: '堵车' }));
+  for (const role of ['DISPLAY', 'PARENT', 'LINKED', 'OTHER_PARENT']) {
+    await assertFails(getDoc(message(role)));
+    await assertFails(
+      getDocs(
+        collection(schoolFor(role), 'dropoffEstimateDays', today, 'records'),
+      ),
+    );
+    await assertFails(updateDoc(message(role), { message: '改动' }));
+    await assertFails(deleteDoc(message(role)));
+  }
+  for (const role of ['DISPLAY', 'PARENT', 'LINKED']) {
+    expect((await getDoc(time(role))).data()).toEqual(original);
+    await assertFails(updateDoc(time(role), { message: text }));
+  }
+  const preview = await getDocs(
+    collection(schoolFor('DISPLAY'), 'dropoffEstimateDays', today, 'times'),
+  );
+  expect(preview.docs.map((d) => d.data())).toEqual([original]);
+  await assertFails(
+    getDoc(
+      messageOwnerDocument(
+        schoolFor('LINKED'),
+        'dropoffEstimateDays',
+        today,
+        'kid-1',
+      ),
+    ),
+  );
   await expect(
-    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', original, '旧留言'),
+    saveDropoffMessage(
+      schoolFor('LINKED'),
+      today,
+      'kid-1',
+      'LINKED',
+      undefined,
+      '改动',
+    ),
   ).rejects.toThrow();
-  const sent = { ...original, message };
-  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', sent, '迟到5分钟');
+  const first = await confirmation(parent);
+  await expect(
+    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, '旧留言'),
+  ).rejects.toThrow();
   await saveDropoffMessage(
     parent,
     today,
     'kid-1',
     'PARENT',
-    { ...original, message: '迟到5分钟' },
-    '',
+    first,
+    '迟到5分钟',
   );
-  expect((await getDoc(record('DISPLAY'))).data()).not.toHaveProperty(
-    'message',
-  );
-  await saveDropoffMessage(
-    parent,
-    today,
-    'kid-1',
-    'PARENT',
-    original,
-    '交通堵塞',
-  );
+  expect((await getDoc(time('DISPLAY'))).data()).toEqual(original);
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 20);
-  expect((await getDoc(record('DISPLAY'))).data()).toMatchObject({
-    minutes: 20,
-    message: '交通堵塞',
-  });
+  expect((await getDoc(time('DISPLAY'))).data()).toMatchObject({ minutes: 20 });
+  expect((await getDoc(message('TEACHER'))).get('message')).toBe('迟到5分钟');
   await checkIn('kid-1');
-  expect((await getDoc(record('TEACHER'))).exists()).toBe(false);
-  await assertFails(updateDoc(record('PARENT'), { message: '迟到' }));
+  expect((await getDoc(message('ADMIN'))).exists()).toBe(false);
+  expect((await getDoc(time('DISPLAY'))).exists()).toBe(false);
+  expect(
+    (
+      await getDoc(
+        messageOwnerDocument(parent, 'dropoffEstimateDays', today, 'kid-1'),
+      )
+    ).exists(),
+  ).toBe(false);
+  await expect(
+    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, '迟到'),
+  ).rejects.toThrow();
 });
 
-test('a parent sends one message with no time, then updates and deletes it', async () => {
+test('message-only drop-offs never appear in display queries, including legacy records', async () => {
   const parent = schoolFor('PARENT');
-  const record = (role: string) =>
-    dropoffEstimateDocument(schoolFor(role), today, 'kid-1');
+  const record = dropoffMessageDocument(schoolFor('ADMIN'), today, 'kid-1');
   await saveDropoffMessage(
     parent,
     today,
     'kid-1',
     'PARENT',
     undefined,
-    '今天晚点到',
+    '今天晚到',
   );
-  const sent = parseDropoffEstimate((await getDoc(record('TEACHER'))).data());
-  expect(sent).toEqual({
-    relationship: { relationship: 'mother', relationshipNote: '' },
-    message: '今天晚点到',
-  });
-  expect((await getDoc(record('DISPLAY'))).data()).not.toHaveProperty(
-    'minutes',
-  );
-  // Still one record: a second send must start from what is there.
+  expect((await getDoc(record)).get('message')).toBe('今天晚到');
+  expect(
+    (
+      await getDocs(
+        collection(schoolFor('DISPLAY'), 'dropoffEstimateDays', today, 'times'),
+      )
+    ).empty,
+  ).toBe(true);
   await expect(
     saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, '另一条'),
   ).rejects.toThrow();
@@ -443,29 +506,33 @@ test('a parent sends one message with no time, then updates and deletes it', asy
     today,
     'kid-1',
     'PARENT',
-    sent!,
+    await confirmation(parent),
     '十分钟后到',
   );
-  const updated = parseDropoffEstimate((await getDoc(record('ADMIN'))).data());
-  expect(updated?.message).toBe('十分钟后到');
-  // Adding a time keeps the message.
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 10);
-  expect((await getDoc(record('ADMIN'))).data()).toMatchObject({
-    minutes: 10,
-    message: '十分钟后到',
-  });
   await cancelDropoffEstimate(parent, today, 'kid-1');
-  const messageOnly = parseDropoffEstimate(
-    (await getDoc(record('ADMIN'))).data(),
+  expect((await getDoc(record)).get('message')).toBe('十分钟后到');
+  await saveDropoffMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    await confirmation(parent),
+    '',
   );
-  expect(messageOnly).toEqual({ ...updated });
-  await saveDropoffMessage(parent, today, 'kid-1', 'PARENT', messageOnly!, '');
-  expect((await getDoc(record('ADMIN'))).exists()).toBe(false);
-  // After check-in no message is accepted.
-  await checkIn('kid-1');
-  await expect(
-    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, '迟到'),
-  ).rejects.toThrow();
+  expect((await getDoc(record)).exists()).toBe(false);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(dropoffMessageDocument(school, today, 'kid-1'), {
+      minutes: 5,
+      submittedAt: serverTimestamp(),
+      message: '旧版留言',
+    });
+  });
+  for (const role of ['PARENT', 'DISPLAY', 'LINKED'])
+    await assertFails(
+      getDoc(dropoffMessageDocument(schoolFor(role), today, 'kid-1')),
+    );
 });
 
 test('the rules refuse forged drop-off estimates', async () => {
@@ -517,11 +584,9 @@ test('the rules refuse forged drop-off estimates', async () => {
       message: '一二三四五六七八九十一二三四五六七八九十多',
     }),
   );
-  // Twenty characters fit.
-  await assertSucceeds(
-    updateDoc(record, { message: '一二三四五六七八九十一二三四五六七八九十' }),
-  );
-  // A record needs a time or a message.
+  // Even a valid message is forbidden on the public time document.
+  await assertFails(updateDoc(record, { message: '迟到' }));
+  // A public record needs a time.
   await assertFails(
     setDoc(record, {
       submittedAt: serverTimestamp(),

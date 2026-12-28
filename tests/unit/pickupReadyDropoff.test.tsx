@@ -25,11 +25,11 @@ import {
 } from '../../src/features/pickup/dropoffEstimates';
 
 const at = Date.parse('2026-12-28T16:15:00Z');
-const dropoff: DropoffEstimate = {
+const dropoff = {
   expectedAt: at,
   message: '可能会迟到5分钟',
   relationship: { relationship: 'mother', relationshipNote: '' },
-};
+} satisfies DropoffEstimate;
 const toggle = async () => {};
 
 const weekend = {
@@ -88,7 +88,7 @@ test('the board shows drop-offs even when nobody is scheduled, without counting 
     />,
   );
   expect(markup).toContain('Sample E.');
-  expect(markup).toContain(dropoff.message);
+  expect(markup).not.toContain(dropoff.message);
   expect(markup).not.toContain('Sample L.');
   expect(markup).toContain('data-status="unlisted"');
   expect(markup).not.toContain(
@@ -238,13 +238,13 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
     status: undefined,
     inSchool: false,
     awaitingCheckIn: true,
-    dropoff,
+    dropoff: { ...dropoff, receipt: { submittedAt: at } },
   });
   // A sent estimate folds to a summary with Change and Withdraw.
   expect(sent).toContain('data-folded="true"');
   expect(sent).toContain('已发送：预计 ');
-  expect(sent).toContain('留言：');
-  expect(sent).toContain('可能会迟到5分钟');
+  expect(sent).toContain('送园留言已发送');
+  expect(sent).not.toContain(dropoff.message);
   expect(sent).toContain('>修改</button>');
   expect(sent).toContain('撤回预计时间');
   expect(sent).not.toContain('更新留言');
@@ -264,14 +264,14 @@ test('after a message alone, the minute buttons stay to add a time', () => {
   const messageOnly = zh(
     <DropoffTimePanel
       childName="Sample"
-      estimate={{ relationship: dropoff.relationship, message: '今天晚点到' }}
+      estimate={{ receipt: { submittedAt: at } }}
       onSaveMessage={toggle}
       onSend={toggle}
       onCancel={toggle}
     />,
   );
   expect(messageOnly).toContain('data-folded="true"');
-  expect(messageOnly).toContain('已发送留言：');
+  expect(messageOnly).toContain('送园留言已发送');
   expect(messageOnly).toContain('还有几分钟送Sample到园？');
   expect(messageOnly).toContain('pickup-minute-options');
   expect(messageOnly).toContain('>15 分钟</button>');
@@ -280,7 +280,7 @@ test('after a message alone, the minute buttons stay to add a time', () => {
   const timed = zh(
     <DropoffTimePanel
       childName="Sample"
-      estimate={dropoff}
+      estimate={{ ...dropoff, receipt: { submittedAt: at } }}
       onSaveMessage={toggle}
       onSend={toggle}
       onCancel={toggle}
@@ -294,7 +294,7 @@ test('Change opens the drop-off panel with the message form', () => {
   const open = zh(
     <DropoffTimePanel
       childName="Sample"
-      estimate={dropoff}
+      estimate={{ ...dropoff, receipt: { submittedAt: at } }}
       onSaveMessage={toggle}
       onSend={toggle}
       onCancel={toggle}
@@ -304,11 +304,13 @@ test('Change opens the drop-off panel with the message form', () => {
   expect(open).toContain('已发送预计到园时间：');
   expect(open).toContain('更新留言');
   expect(open).toContain('>收起</button>');
-  expect(open).toContain('老师、管理员、园内显示屏和孩子的其他关联家长可见');
+  expect(open).toContain('送园留言仅本园老师和管理员可见。');
+  expect(open).toContain('其他家长和园内显示屏都看不到留言');
+  expect(open).not.toContain(dropoff.message);
   const optional = zh(
     <DropoffTimePanel
       childName="Sample"
-      estimate={{ ...dropoff, message: undefined }}
+      estimate={{ expectedAt: at }}
       onSaveMessage={toggle}
       onSend={toggle}
       onCancel={toggle}
@@ -324,7 +326,7 @@ function SampleInbox({ compact = false }: { compact?: boolean }) {
     'schools/sample',
     'staff',
     '2026-12-28',
-    new Map([
+    new Map<string, DropoffEstimate>([
       ['coming', dropoff],
       ['quiet', { ...dropoff, message: undefined }],
     ]),
@@ -391,7 +393,23 @@ test('the display shows a drop-off estimate next to a child not yet checked in',
     />,
   );
   expect(markup).toContain('tv-dropoff');
-  expect(markup).toContain('可能会迟到5分钟');
+  expect(markup).not.toContain('可能会迟到5分钟');
   expect(markup).toContain('妈妈预计 ');
   expect(markup.match(/tv-dropoff/g)).toHaveLength(1);
+});
+
+test('the display ignores message-only records even if a stale caller supplies one', () => {
+  const messageOnly = { ...dropoff };
+  Reflect.deleteProperty(messageOnly, 'expectedAt');
+  const markup = zh(
+    <AttendanceDisplay
+      roster={[{ id: 'coming', displayName: 'Sample C.' }]}
+      records={{}}
+      arrivals={[]}
+      upcoming={[]}
+      dropoffs={new Map([['coming', messageOnly]])}
+    />,
+  );
+  expect(markup).not.toContain(dropoff.message);
+  expect(markup).not.toContain('tv-dropoff');
 });

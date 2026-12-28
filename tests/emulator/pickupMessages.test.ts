@@ -14,6 +14,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
@@ -23,6 +24,7 @@ import {
   pickupMessageDocument,
   savePickupMessage,
 } from '../../src/features/pickup/pickupMessages';
+import { messageOwnerDocument } from '../../src/features/pickup/privateMessages';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
 
 const projectId = 'demo-sunflower-pickup-message';
@@ -59,6 +61,7 @@ async function seed() {
       ['DISPLAY', 'DISPLAY'],
       ['PARENT', 'PARENT'],
       ['OTHER_PARENT', 'PARENT'],
+      ['LINKED', 'PARENT'],
     ])
       batch.set(doc(school, 'members', uid), {
         role,
@@ -75,6 +78,11 @@ async function seed() {
     batch.set(doc(school, 'guardians', 'kid-2', 'grants', 'OTHER_PARENT'), {
       authorized: true,
       relationship: 'father',
+      relationshipNote: '',
+    });
+    batch.set(doc(school, 'guardians', 'kid-1', 'grants', 'LINKED'), {
+      authorized: true,
+      relationship: 'mother',
       relationshipNote: '',
     });
     await batch.commit();
@@ -149,17 +157,49 @@ test('a parent sends one pickup message with no countdown, updates and deletes i
       collection(schoolFor('ADMIN'), 'pickupMessageDays', today, 'records'),
     ),
   );
-  // Not on the display, nor for another child's parent.
-  await assertFails(getDoc(record('DISPLAY')));
+  const owner = messageOwnerDocument(
+    parent,
+    'pickupMessageDays',
+    today,
+    'kid-1',
+  );
+  expect(Object.keys((await getDoc(owner)).data()!).sort()).toEqual([
+    'guardianUid',
+    'submittedAt',
+  ]);
+  for (const role of ['PARENT', 'LINKED', 'DISPLAY', 'OTHER_PARENT']) {
+    await assertFails(getDoc(record(role)));
+    await assertFails(
+      getDocs(
+        collection(schoolFor(role), 'pickupMessageDays', today, 'records'),
+      ),
+    );
+    await assertFails(deleteDoc(record(role)));
+  }
   await assertFails(
-    getDocs(
-      collection(schoolFor('DISPLAY'), 'pickupMessageDays', today, 'records'),
+    getDoc(
+      messageOwnerDocument(
+        schoolFor('LINKED'),
+        'pickupMessageDays',
+        today,
+        'kid-1',
+      ),
     ),
   );
-  await assertFails(getDoc(record('OTHER_PARENT')));
+  await expect(
+    savePickupMessage(
+      schoolFor('LINKED'),
+      today,
+      'kid-1',
+      'LINKED',
+      sent!,
+      '另一条',
+    ),
+  ).rejects.toThrow();
   await assertFails(
-    getDocs(collection(parent, 'pickupMessageDays', today, 'records')),
+    getDocs(collection(parent, 'pickupMessageDays', today, 'owners')),
   );
+  await assertFails(updateDoc(owner, { message: '内容不应进入回执' }));
   // Only one: a new message must start from the one there.
   await expect(
     savePickupMessage(parent, today, 'kid-1', 'PARENT', undefined, '另一条'),
@@ -193,6 +233,9 @@ test('clock-out deletes the pickup message and no new one is accepted after it',
   expect(
     await serverDoc(['pickupMessageDays', today, 'records', 'kid-1']),
   ).toBeUndefined();
+  expect(
+    await serverDoc(['pickupMessageDays', today, 'owners', 'kid-1']),
+  ).toBeUndefined();
   await expect(
     savePickupMessage(parent, today, 'kid-1', 'PARENT', undefined, '迟到'),
   ).rejects.toThrow();
@@ -221,6 +264,14 @@ test('the rules refuse forged pickup messages', async () => {
   await assertFails(setDoc(record, message({ relationship: 'father' })));
   await assertFails(setDoc(record, message({ submittedAt: Timestamp.now() })));
   await assertFails(setDoc(record, message({ minutes: 10 })));
+  // The message and its receipt must be written together.
+  await assertFails(setDoc(record, message()));
+  await assertFails(
+    setDoc(messageOwnerDocument(parent, 'pickupMessageDays', today, 'kid-1'), {
+      guardianUid: 'PARENT',
+      submittedAt: serverTimestamp(),
+    }),
+  );
   await assertFails(
     setDoc(pickupMessageDocument(parent, yesterday, 'kid-1'), message()),
   );
@@ -234,7 +285,7 @@ test('the rules refuse forged pickup messages', async () => {
       message({ relationship: 'father' }),
     ),
   );
-  await assertSucceeds(
+  await assertFails(
     setDoc(
       record,
       message({ message: '一二三四五六七八九十一二三四五六七八九十' }),
@@ -245,6 +296,14 @@ test('the rules refuse forged pickup messages', async () => {
   );
   await assertFails(
     deleteDoc(pickupMessageDocument(schoolFor('OTHER_PARENT'), today, 'kid-1')),
+  );
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '一二三四五六七八九十一二三四五六七八九十',
   );
   // Staff may clear it.
   await assertSucceeds(

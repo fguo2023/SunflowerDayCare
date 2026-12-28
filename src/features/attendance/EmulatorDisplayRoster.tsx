@@ -215,8 +215,7 @@ function DayDisplayRoster({
   const [estimates, setEstimates] =
     useState<ReadonlyMap<string, DisplayPickupEstimate>>();
   // Drop-off estimates (owner, 2026-12-27); a read failure just hides them.
-  const [dropoffs, setDropoffs] =
-    useState<ReadonlyMap<string, DropoffTime>>();
+  const [dropoffs, setDropoffs] = useState<ReadonlyMap<string, DropoffTime>>();
   const [offlineFeeds, setOfflineFeeds] = useState(noFeeds);
   const [failedFeeds, setFailedFeeds] = useState(noFeeds);
   const [attempt, setAttempt] = useState(0);

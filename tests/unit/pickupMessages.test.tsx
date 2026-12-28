@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Timestamp } from 'firebase/firestore';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
+import { RoleGuide } from '../../src/features/admin/AdminManual';
 import { LocaleProvider } from '../../src/app/locale';
 import {
   PickupMessageField,
@@ -54,12 +55,13 @@ test('the parent sends one pickup message; once sent it folds with change and de
   expect(empty).toContain('接领留言（选填，可不选时间）');
   expect(empty).toContain('0/20');
   expect(empty).toContain('发送留言');
-  expect(empty).toContain('显示屏不显示');
+  expect(empty).toContain('接领留言仅本园老师和管理员可见。');
+  expect(empty).toContain('其他家长和园内显示屏都看不到留言');
 
   const sent = zh(<PickupMessageField saved={saved} onSave={save} />);
   expect(sent).toContain('data-folded="true"');
-  expect(sent).toContain('已发送接领留言：');
-  expect(sent).toContain('奶奶来接');
+  expect(sent).toContain('接领留言已发送');
+  expect(sent).not.toContain(saved.message);
   expect(sent).toContain('修改留言');
   expect(sent).toContain('删除留言');
   expect(sent).not.toContain('<input');
@@ -88,7 +90,7 @@ test('the pickup card offers the message once the child is in school, not before
   );
   expect(
     parent({ status: undefined, inSchool: true, pickupMessage: saved }),
-  ).toContain('已发送接领留言：');
+  ).toContain('接领留言已发送');
   // Before check-in the card offers the drop-off panel instead.
   expect(
     parent({ status: undefined, inSchool: false, awaitingCheckIn: true }),
@@ -110,4 +112,12 @@ test('staff see each pickup message with the child and relationship', () => {
   expect(markup).toContain('妈妈');
   expect(markup).toContain('奶奶来接');
   expect(zh(<PickupMessageList messages={new Map()} students={[]} />)).toBe('');
+});
+
+test('the parent guide highlights staff-only visibility for both messages', () => {
+  const guide = zh(<RoleGuide role="parent" />);
+  expect(guide).toContain('送园留言和接领留言只有本园的老师和管理员可见');
+  expect(guide).toContain('同一孩子的其他关联家长');
+  expect(guide).toContain('园内显示屏不会显示或播报留言');
+  expect(guide).toContain('Only teachers and administrators at this school');
 });

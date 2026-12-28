@@ -27,7 +27,7 @@ import {
   watchChildDropoffEstimate,
   type ParentDropoff,
 } from './dropoffEstimates';
-import type {MessageReceipt} from './privateMessages';
+import type { MessageReceipt } from './privateMessages';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
   maximumPickupMinutes,
@@ -55,11 +55,7 @@ import {
 } from './parentAccountData';
 import { watchParentContact, type ParentContact } from './parentContact';
 import { PhoneInput } from './PhoneInput';
-import {
-  savePickupMessage,
-  watchChildPickupMessage,
-
-} from './pickupMessages';
+import { savePickupMessage, watchChildPickupMessage } from './pickupMessages';
 import { ParentView, createFamilyChild } from './PickupDemo';
 import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
@@ -604,7 +600,7 @@ function ParentChildren({
       stopMessages.forEach((stop) => stop());
       stopAttendance();
     };
-  }, [studentIdsKey, day]);
+  }, [studentIdsKey, day, uid]);
 
   useEffect(() => {
     let active = true;

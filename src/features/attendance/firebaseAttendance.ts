@@ -18,7 +18,10 @@ import {
   pickupEstimateOwnerDocument,
 } from '../pickup/firebasePickupEstimates';
 import { pickupRequestDocument } from '../pickup/firebasePickupRequests';
-import { dropoffEstimateDocument, dropoffMessageDocument } from '../pickup/dropoffEstimates';
+import {
+  dropoffEstimateDocument,
+  dropoffMessageDocument,
+} from '../pickup/dropoffEstimates';
 import { messageOwnerDocument } from '../pickup/privateMessages';
 import { pickupReadyDocument } from './pickupReady';
 import { pickupMessageDocument } from '../pickup/pickupMessages';
@@ -378,7 +381,9 @@ export async function saveAttendance(
       transaction.delete(pickupReadyDocument(school, day, studentId));
       // The pickup message ends with the clock-out too.
       transaction.delete(pickupMessageDocument(school, day, studentId));
-      transaction.delete(messageOwnerDocument(school, 'pickupMessageDays', day, studentId));
+      transaction.delete(
+        messageOwnerDocument(school, 'pickupMessageDays', day, studentId),
+      );
       if (pickupRequest) {
         // The locked request must still be active for Firestore to accept this update.
         transaction.update(pickupRequest, {
@@ -400,7 +405,9 @@ export async function saveAttendance(
       // The drop-off estimate ends with the check-in.
       transaction.delete(dropoffEstimateDocument(school, day, studentId));
       transaction.delete(dropoffMessageDocument(school, day, studentId));
-      transaction.delete(messageOwnerDocument(school, 'dropoffEstimateDays', day, studentId));
+      transaction.delete(
+        messageOwnerDocument(school, 'dropoffEstimateDays', day, studentId),
+      );
       transaction.set(
         displayClockOut,
         { clockInAt: serverTimestamp() },
@@ -589,7 +596,12 @@ async function archiveAndReset(
           pickupMessageDocument(school, day, student.studentId),
         );
         transaction.delete(
-          messageOwnerDocument(school,'pickupMessageDays',day,student.studentId),
+          messageOwnerDocument(
+            school,
+            'pickupMessageDays',
+            day,
+            student.studentId,
+          ),
         );
       }
     }

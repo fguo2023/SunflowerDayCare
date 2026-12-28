@@ -66,7 +66,10 @@ export function PickupMessageField({
     return (
       <div className="pickup-message-field" data-folded="true">
         <p className="pickup-status" role="status">
-          {t('Pickup message sent. Only teachers and administrators can read it.', '接领留言已发送，仅本园老师和管理员可见。')}
+          {t(
+            'Pickup message sent. Only teachers and administrators can read it.',
+            '接领留言已发送，仅本园老师和管理员可见。',
+          )}
         </p>
         <div className="board-links">
           <button
@@ -119,7 +122,11 @@ export function PickupMessageField({
         disabled={busy}
         aria-describedby={hintId}
         aria-invalid={!valid}
-        placeholder={saved ? t('Enter a replacement message', '请输入新留言') : t('e.g. Grandma will pick up', '例如：奶奶来接')}
+        placeholder={
+          saved
+            ? t('Enter a replacement message', '请输入新留言')
+            : t('e.g. Grandma will pick up', '例如：奶奶来接')
+        }
         onChange={(event) => {
           setDraft(event.target.value);
           setState('idle');
@@ -130,11 +137,21 @@ export function PickupMessageField({
         className="secondary-button"
         disabled={busy || !valid || !trimmed}
       >
-        {saved ? t('Update message', '更新留言') : t('Send message', '发送留言')}
+        {saved
+          ? t('Update message', '更新留言')
+          : t('Send message', '发送留言')}
       </button>
       <p id={hintId} className="pickup-status">
-        <strong>{t('Only teachers and administrators at this school can read your pickup message.', '接领留言仅本园老师和管理员可见。')}</strong>
-        {t(' Other guardians and the school display cannot see it. You will see only a confirmation. Up to 20 characters. You can replace or delete it. Staff still verify the pickup person in person.', '其他家长和园内显示屏都看不到留言。发送后只显示发送状态。最多20个字，可更新或删除。接领时仍须当面核验身份。')}
+        <strong>
+          {t(
+            'Only teachers and administrators at this school can read your pickup message.',
+            '接领留言仅本园老师和管理员可见。',
+          )}
+        </strong>
+        {t(
+          ' Other guardians and the school display cannot see it. You will see only a confirmation. Up to 20 characters. You can replace or delete it. Staff still verify the pickup person in person.',
+          '其他家长和园内显示屏都看不到留言。发送后只显示发送状态。最多20个字，可更新或删除。接领时仍须当面核验身份。',
+        )}
       </p>
       {!valid && (
         <p role="alert">

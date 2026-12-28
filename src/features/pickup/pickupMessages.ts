@@ -7,7 +7,11 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { validDropoffMessage } from './dropoffEstimates';
-import { watchMessageReceipt, writePrivateMessage, type MessageReceipt } from './privateMessages';
+import {
+  watchMessageReceipt,
+  writePrivateMessage,
+  type MessageReceipt,
+} from './privateMessages';
 import {
   parseRelationship,
   type RelationshipChoice,
@@ -88,7 +92,14 @@ export function watchChildPickupMessage(
   onMessage: (receipt: MessageReceipt | null | undefined) => void,
   onError: () => void,
 ) {
-  return watchMessageReceipt(school, 'pickupMessageDays', day, studentId, onMessage, onError);
+  return watchMessageReceipt(
+    school,
+    'pickupMessageDays',
+    day,
+    studentId,
+    onMessage,
+    onError,
+  );
 }
 
 export async function savePickupMessage(
@@ -102,5 +113,13 @@ export async function savePickupMessage(
   const trimmed = message.trim();
   if (!validPickupMessage(trimmed))
     throw new RangeError('Invalid pickup message.');
-  await writePrivateMessage(school, 'pickupMessageDays', day, studentId, guardianUid, expected, trimmed);
+  await writePrivateMessage(
+    school,
+    'pickupMessageDays',
+    day,
+    studentId,
+    guardianUid,
+    expected,
+    trimmed,
+  );
 }

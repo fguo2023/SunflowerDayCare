@@ -104,12 +104,12 @@ const adminSections: readonly Section[] = [
         '已就绪：已签到学员旁点「标记已就绪」，关联家长打开应用即可看到「（姓名）已准备好，可以来接了（时间）」，不会推送通知。点「取消就绪」可撤回；签退后自动清除。这只是提示，交接仍须当面核验接领人。',
       ],
       [
-        'Before check-in, parents can send an estimated arrival time, one message of up to 20 characters such as “5 min late”, or both; a message needs no time. They can update or delete the message, and only one is kept per child each day. Teachers and administrators see both on the attendance list. The school display shows them next to the child’s name without reading them aloud. Check-in clears both.',
-        '签到前，家长可发送预计到园时间、一条最多20个字的留言（例如「可能会迟到5分钟」），或两者都发；留言不需要先选时间。留言发送后可更新或删除，每个孩子每天只保留一条。教师端和管理端的出勤列表、显示屏的未签到名单都会在孩子姓名旁显示预计时间和留言。显示屏静音显示，签到时自动清除这两项。',
+        'Before check-in, families may send an arrival time, a private drop-off message, or both. Only this school’s teachers and administrators can read the message in Attendance. The school display shows the estimated time only. Check-in clears both.',
+        '签到前，家长可发送预计到园时间、送园留言或两者。本园老师和管理员可在出勤页阅读留言。显示屏只显示预计到园时间。签到时自动清除这两项。',
       ],
       [
-        'Teachers and administrators see their own unread message count under Attendance. Open Attendance to read the messages and mark one or all as read. Administrators can also read them in Pickup. Read marks are local to this browser and account. Edited messages appear again. Check-in clears the message. Parents can reopen their sent summary with Change.',
-        '管理员和老师可在「出勤」按钮下看到各自的待读留言数。打开「出勤」，可逐条点「已读」或点「全部已读」。管理员也可在「接领」页处理。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒，孩子签到后留言自动消失。家长可点「修改」展开已发送的送园摘要。',
+        'Teachers and administrators see their own unread message count under Attendance. Open Attendance to read the messages and mark one or all as read. Administrators can also read them in Pickup. Read marks are local to this browser and account. Edited messages appear again. Check-in clears the message. Parents see a receipt only and can write a replacement or delete their message.',
+        '管理员和老师可在「出勤」按钮下看到各自的待读留言数。打开「出勤」，可逐条点「已读」或点「全部已读」。管理员也可在「接领」页处理。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒，孩子签到后留言自动消失。家长端只显示发送状态，可重新填写或删除本人留言。',
       ],
       [
         'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',
@@ -667,6 +667,27 @@ const teacherSections: readonly Section[] = [
 ];
 
 const parentSections: readonly Section[] = [
+  {
+    id: 'message-privacy',
+    title: [
+      'Who can read drop-off and pickup messages?',
+      '送园留言和接领留言，谁能看到？',
+    ],
+    warning: [
+      'Only teachers and administrators at this school can read drop-off and pickup messages. Other parents, including other guardians linked to the same child, cannot read them. The school display never shows or announces messages.',
+      '送园留言和接领留言只有本园的老师和管理员可见。其他家长，包括同一孩子的其他关联家长，都看不到留言。园内显示屏不会显示或播报留言。',
+    ],
+    points: [
+      [
+        'Before check-in, use Drop-off message. After check-in, use Pickup message. You can send a message without choosing a time. Estimated arrival times are separate and may appear on the school display.',
+        '孩子签到前使用「送园留言」，签到后使用「接领留言」。只发留言也可以，无需选时间。预计到园时间可在园内显示屏显示，请把需要保密的内容写在留言栏。',
+      ],
+      [
+        'Check your wording before sending. Once sent, even you see only a confirmation. To change a message, enter its replacement or delete it. A pickup message cannot authorize a handoff. Staff must still verify the pickup person in person.',
+        '请在发送前核对内容。发送后，您本人也只能看到发送状态。要修改，请重新输入新留言，或删除原留言。接领留言不能代替当面核验接领人身份。',
+      ],
+    ],
+  },
   {
     id: 'register',
     title: ['Register', '注册账号'],
