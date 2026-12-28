@@ -61,6 +61,7 @@ import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
 import { ParentLeaveRequests } from './ParentLeaveRequests';
 import { useMessageNotifications } from '../../app/messageNotifications';
+import { ParentBoard } from '../board/BoardViews';
 import { useNotificationBell } from '../../app/MessageNotificationToggle';
 import { ParentPasswordChange } from './ParentPasswordChange';
 import {
@@ -870,6 +871,15 @@ function ParentChildren({
           )
         }
       />
+      {/* The board (owner, 2026-12-28): announcements and daily reports. */}
+      {profileRoute === null && (
+        <ParentBoard
+          school={school}
+          uid={uid}
+          today={day}
+          familyChildren={children}
+        />
+      )}
       {/* Leave requests follow the pickup and attendance view. */}
       {profileRoute === null && (
         <ParentLeaveRequests

@@ -7,6 +7,7 @@ import {
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
 import { EmulatorAttendance } from '../attendance/EmulatorAttendance';
+import { AdminAnnouncements } from '../board/BoardViews';
 import { DropoffReminder } from '../attendance/DropoffMessageInbox';
 import { AttendanceActivity } from '../attendance/AttendanceActivity';
 import {
@@ -147,6 +148,8 @@ type DailyView =
   | 'leaveRequests'
   | 'settings'
   | 'activity'
+  | 'announcements'
+  | 'evaluations'
   | 'students'
   | 'teachers'
   | 'pending'
@@ -452,6 +455,8 @@ function Approvals({
               label: t('Pickup', '接领队列'),
               detail: <DropoffReminder count={unreadPickupMessages} />,
             },
+            { id: 'announcements', label: t('Announcements', '园所公告') },
+            { id: 'evaluations', label: t('Daily reports', '今日表现') },
             {
               id: 'teachers',
               label: t('Teachers', '教师名单'),
@@ -487,7 +492,11 @@ function Approvals({
           </p>
         )}
       {schoolSelected && (
-        <div hidden={view !== 'pickup' && view !== 'attendance'}>
+        <div
+          hidden={
+            view !== 'pickup' && view !== 'attendance' && view !== 'evaluations'
+          }
+        >
           <EmulatorAttendance
             school={school}
             students={students}
@@ -495,7 +504,9 @@ function Approvals({
             actorUid={reviewerUid}
             onUnreadDropoffs={setUnreadDropoffs}
             onUnreadPickupMessages={setUnreadPickupMessages}
-            adminView={view === 'attendance' ? 'attendance' : 'pickup'}
+            adminView={
+              view === 'attendance' || view === 'evaluations' ? view : 'pickup'
+            }
             reviewClockOuts={
               view === 'attendance' && selectedView === 'clockOuts'
             }
@@ -517,6 +528,13 @@ function Approvals({
             applications.find((application) => application.uid === uid)
               ?.displayName ?? t('Parent', '家长')
           }
+        />
+      )}
+      {view === 'announcements' && (
+        <AdminAnnouncements
+          school={school}
+          today={today}
+          actorUid={reviewerUid}
         />
       )}
       {view === 'activity' && (

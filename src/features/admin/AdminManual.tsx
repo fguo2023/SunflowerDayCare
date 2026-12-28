@@ -178,6 +178,24 @@ const adminSections: readonly Section[] = [
     ],
   },
   {
+    id: 'board',
+    title: ['Announcements and daily reports', '园所公告与今日表现'],
+    points: [
+      [
+        'Announcements: open Announcements, write up to 600 characters and tap Post. Every teacher and linked parent can read it; no notification is sent, and parents see a red count of unread items. You can change or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
+        '园所公告：打开「园所公告」，写最多 600 字，点「发布」。所有老师和已关联家长都能看到；不发送通知，家长端会用红点显示未读条数。可点「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
+      ],
+      [
+        'Daily reports: open Daily reports. Each child checked in today is listed; tap Write, enter up to 200 characters and tap Save. Reports are optional. Only that child’s linked parents can read it. It can be changed or deleted the same day.',
+        '今日表现：打开「今日表现」，列出今天已签到的孩子；点「写评价」，写最多 200 字，点「保存」。可以不写。只有该孩子的关联家长能看到，当天可修改或删除。',
+      ],
+      [
+        'Both are kept 5 days (today and the 4 days before). Older ones are deleted when staff open the app.',
+        '两者都只保留 5 天（今天和前 4 天），工作人员打开应用时会自动删除更早的内容。',
+      ],
+    ],
+  },
+  {
     id: 'reports',
     title: ['Reports: saving the day', '出勤报表：保存今日出勤'],
     intro: [
@@ -697,6 +715,20 @@ const teacherSections: readonly Section[] = [
     ],
   },
   {
+    id: 'board',
+    title: ['Notices and reports', '公告与评价'],
+    points: [
+      [
+        'Notices shows the administrator’s announcements from the last 5 days, with a red count of new ones. Teachers can read them but not post, change or delete.',
+        '「公告」显示管理员最近 5 天发布的公告，红点显示新公告条数。老师只能阅读，不能发布、修改或删除。',
+      ],
+      [
+        'Reports lists each child checked in today. Tap Write, enter up to 200 characters about the child’s day and tap Save; Change or Delete it the same day. It is optional. Only that child’s linked parents can read it, for 5 days.',
+        '「评价」列出今天已签到的孩子。点「写评价」，写最多 200 字的今日表现，点「保存」；当天可「修改」或「删除」。可以不写。只有该孩子的关联家长能看到，保留 5 天。',
+      ],
+    ],
+  },
+  {
     id: 'rules',
     title: ['What teachers cannot change', '教师不能修改的内容'],
     points: [
@@ -869,6 +901,20 @@ const parentSections: readonly Section[] = [
       [
         'If the school later corrects the dates of approved leave, your request still shows the dates you asked for; the school’s record uses the corrected dates. A request that was not approved may be removed by the school.',
         '园方之后若更正已同意请假的日期，您的申请仍显示当初申请的日期，园方按更正后的日期登记。未同意的申请园方可能会删除。',
+      ],
+    ],
+  },
+  {
+    id: 'board',
+    title: ['Announcements and daily reports', '园所公告与今日表现'],
+    points: [
+      [
+        'Announcements shows what the school posted in the last 5 days. Daily reports shows what the teachers wrote about your children, for the last 5 days. Not every child gets a report every day.',
+        '「园所公告」显示园方最近 5 天的公告；「今日表现」显示老师最近 5 天对您孩子的评价，不一定每天都有。',
+      ],
+      [
+        'A red count shows how many are unread; tap the title to open and read them, and the count clears. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',
+        '标题旁的红点显示未读条数，点标题打开阅读后红点消失。不会发送通知。已读记录只保存在当前浏览器，换手机会重新显示为未读。',
       ],
     ],
   },

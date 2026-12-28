@@ -2104,6 +2104,56 @@ service cloud.firestore {
               && recordsManagementActivity(schoolId, ['student-leave-deleted'], leaveId)));
       }
 
+      // Board text: not blank, at most `limit` characters.
+      function validBoardText(text, limit) {
+        return text is string && text.trim().size() > 0 && text.size() <= limit;
+      }
+
+      // Announcements (owner, 2026-12-28): the administrator posts, changes
+      // and deletes them; teachers and approved parents only read. Kept five
+      // days: the administrator's client deletes older ones (no TTL on Spark).
+      match /announcements/{announcementId} {
+        allow get, list: if schoolStaff(schoolId)
+          || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId));
+        allow create: if schoolAdmin(schoolId)
+          && request.resource.data.keys().hasOnly(['text', 'day', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
+          && validBoardText(request.resource.data.text, 600)
+          && isSchoolToday(request.resource.data.day)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow update: if schoolAdmin(schoolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt', 'updatedBy'])
+          && validBoardText(request.resource.data.text, 600)
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow delete: if schoolAdmin(schoolId);
+      }
+
+      // Daily reports (owner, 2026-12-28): one per child per day, at most
+      // 200 characters, written and changed that day by teachers or
+      // administrators, read by staff and the child's authorized guardians
+      // one document at a time. Kept five days: staff clients delete older
+      // ones. The id is `${day}_${studentId}`.
+      match /evaluations/{evaluationId} {
+        allow get: if schoolStaff(schoolId)
+          || (resource == null && canPlanPickup(schoolId, evaluationId.split('_')[1]))
+          || (resource != null && canPlanPickup(schoolId, resource.data.studentId));
+        allow list: if schoolStaff(schoolId);
+        allow create, update: if schoolStaff(schoolId)
+          && request.resource.data.keys().hasOnly(['studentId', 'day', 'text', 'updatedAt', 'updatedBy'])
+          && request.resource.data.studentId is string
+          && request.resource.data.day is string
+          && isSchoolToday(request.resource.data.day)
+          && evaluationId == request.resource.data.day + '_' + request.resource.data.studentId
+          && activeStudent(schoolId, request.resource.data.studentId)
+          && validBoardText(request.resource.data.text, 200)
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.updatedBy == request.auth.uid;
+        allow delete: if schoolStaff(schoolId);
+      }
+
       // A parent's leave request for a linked child (owner's request,
       // 2026-12-24). Only the parent who sent it and administrators read it;
       // the parent may withdraw it while pending; an administrator approves

@@ -73,6 +73,19 @@ import {
 } from './firebaseAttendance';
 import { useSchoolDay } from './useSchoolDay';
 import type { SchoolStudent } from './useStudentRoster';
+import {
+  BoardUnread,
+  EvaluationPanel,
+  TeacherAnnouncements,
+} from '../board/BoardViews';
+import {
+  clearExpiredBoard,
+  watchAnnouncements,
+  watchTodayEvaluations,
+  type Announcement,
+  type Evaluation,
+} from '../board/boardData';
+import { announcementKey, useBoardReadMarks } from '../board/useBoardReadMarks';
 
 type AttendanceProps = {
   school: DocumentReference;
@@ -82,7 +95,7 @@ type AttendanceProps = {
   onUnreadDropoffs?: (count: number) => void;
   /** Unread pickup messages, for the Pickup button (owner, 2026-12-28). */
   onUnreadPickupMessages?: (count: number) => void;
-  adminView?: 'pickup' | 'attendance';
+  adminView?: 'pickup' | 'attendance' | 'evaluations';
   reviewClockOuts?: boolean;
 };
 
@@ -222,8 +235,50 @@ function DayAttendance({
   );
   const [updateFailed, setUpdateFailed] = useState<'in' | 'out'>();
   const [teacherTab, setTeacherTab] = useState<
-    'pickup' | 'attendance' | 'leave'
+    'pickup' | 'attendance' | 'leave' | 'announcements' | 'evaluations'
   >('pickup');
+  // The board (owner, 2026-12-28): teachers read announcements; teachers
+  // and administrators write today's reports.
+  const [announcements, setAnnouncements] = useState<Announcement[]>();
+  const [announcementsFailed, setAnnouncementsFailed] = useState(false);
+  const [evaluations, setEvaluations] =
+    useState<ReadonlyMap<string, Evaluation>>();
+  const [evaluationsFailed, setEvaluationsFailed] = useState(false);
+  const announcementMarks = useBoardReadMarks(
+    `${school.path}/announcements`,
+    actorUid,
+    role === 'teacher' ? announcements?.map(announcementKey) : undefined,
+  );
+  useEffect(() => {
+    const stopEvaluations = watchTodayEvaluations(
+      school,
+      day,
+      (next) => {
+        setEvaluations(next);
+        setEvaluationsFailed(false);
+      },
+      () => setEvaluationsFailed(true),
+    );
+    const stopAnnouncements =
+      role === 'teacher'
+        ? watchAnnouncements(
+            school,
+            day,
+            (next) => {
+              setAnnouncements(next);
+              setAnnouncementsFailed(false);
+            },
+            () => setAnnouncementsFailed(true),
+          )
+        : undefined;
+    // Older than five days: removed by staff (no TTL on Spark). A failure
+    // waits for the next visit; nobody is shown the old items.
+    void clearExpiredBoard(school, day, role === 'admin').catch(() => {});
+    return () => {
+      stopEvaluations();
+      stopAnnouncements?.();
+    };
+  }, [school.path, day, role]);
   const saving = useRef(new Set<string>());
   const resetting = useRef(false);
   const absenceWindow = useAbsenceWindow(school, day);
@@ -637,6 +692,22 @@ function DayAttendance({
       }
     />
   );
+  // Reports are for the children checked in today, and any already written.
+  const evaluationPanel = (
+    <EvaluationPanel
+      school={school}
+      today={day}
+      actorUid={actorUid}
+      students={students
+        .filter(
+          ({ id }) =>
+            records[id] !== undefined || evaluations?.has(id) === true,
+        )
+        .map(({ id, name }) => ({ id, name }))}
+      evaluations={evaluations}
+      failed={evaluationsFailed}
+    />
+  );
   const pickupMessagesAlert = pickupMessagesFailed && (
     <p role="alert">
       {t(
@@ -738,6 +809,23 @@ function DayAttendance({
             >
               {t('Leave', '请假')}
             </button>
+            <button
+              className="secondary-button"
+              type="button"
+              aria-pressed={teacherTab === 'announcements'}
+              onClick={() => setTeacherTab('announcements')}
+            >
+              {t('Notices', '公告')}
+              <BoardUnread count={announcementMarks.unreadCount} />
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              aria-pressed={teacherTab === 'evaluations'}
+              onClick={() => setTeacherTab('evaluations')}
+            >
+              {t('Reports', '评价')}
+            </button>
           </nav>
           {teacherTab === 'pickup' && (
             <>
@@ -794,6 +882,15 @@ function DayAttendance({
               )}
             </>
           )}
+          {teacherTab === 'announcements' && (
+            <TeacherAnnouncements
+              announcements={announcements}
+              failed={announcementsFailed}
+              today={day}
+              marks={announcementMarks}
+            />
+          )}
+          {teacherTab === 'evaluations' && evaluationPanel}
           {teacherTab === 'leave' && (
             <TeacherLeaveToday
               students={students}
@@ -802,6 +899,8 @@ function DayAttendance({
             />
           )}
         </>
+      ) : adminView === 'evaluations' ? (
+        evaluationPanel
       ) : adminView === 'pickup' ? (
         <>
           {pickupMessageInbox}
