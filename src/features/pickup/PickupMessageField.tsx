@@ -65,18 +65,21 @@ export function PickupMessageField({
   if (folded)
     return (
       <div className="pickup-message-field" data-folded="true">
+        <h3>{t('Pickup message', '接领留言')}</h3>
+        {saved.message && (
+          <p className="dropoff-message">
+            <span className="dropoff-message-label">
+              {t('Your message: ', '您的留言：')}
+            </span>
+            <bdi>{saved.message}</bdi>
+          </p>
+        )}
         <p className="pickup-status" role="status">
           {t(
             'Pickup message sent. Only teachers and administrators can read it.',
             '接领留言已发送，仅本园老师和管理员可见。',
           )}
         </p>
-        {saved.message && (
-          <p className="dropoff-message">
-            {t('Your message: ', '您的留言：')}
-            <bdi>{saved.message}</bdi>
-          </p>
-        )}
         <div className="board-links">
           <button
             ref={changeButton}
@@ -221,7 +224,9 @@ export function PickupMessageList({
             {' · '}
             <SchoolTime at={submittedAt} />
             <p className="dropoff-message">
-              {t('Message: ', '留言：')}
+              <span className="dropoff-message-label">
+                {t('Message: ', '留言：')}
+              </span>
               <bdi>{message}</bdi>
             </p>
           </li>

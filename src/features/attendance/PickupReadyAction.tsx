@@ -90,7 +90,9 @@ export function DropoffEstimateNote({
       )}
       {estimate.message && (
         <span className="dropoff-message">
-          {t('Message: ', '留言：')}
+          <span className="dropoff-message-label">
+            {t('Message: ', '留言：')}
+          </span>
           <bdi>{estimate.message}</bdi>
         </span>
       )}

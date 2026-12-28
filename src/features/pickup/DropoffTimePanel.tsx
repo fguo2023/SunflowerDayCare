@@ -130,7 +130,9 @@ export function DropoffTimePanel({
         )}
         {estimate?.receipt?.message && (
           <p className="dropoff-message">
-            {t('Your message: ', '您的留言：')}
+            <span className="dropoff-message-label">
+              {t('Your message: ', '您的留言：')}
+            </span>
             <bdi>{estimate.receipt.message}</bdi>
           </p>
         )}

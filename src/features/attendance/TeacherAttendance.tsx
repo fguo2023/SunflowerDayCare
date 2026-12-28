@@ -20,7 +20,6 @@ import { ClockOutAction } from './ClockOutAction';
 import type { DemoAttendance } from './demoAttendance';
 import { ProgramBadge } from './ProgramBadge';
 import { DropoffEstimateNote, PickupReadyAction } from './PickupReadyAction';
-import { DropoffPreview } from './DropoffMessageInbox';
 import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 import type { EnrollmentMap } from './studentPrograms';
 
@@ -212,11 +211,9 @@ export function TeacherAttendance({
                 )}
                 {dropoff && (
                   <div className="teacher-student-dropoff">
-                    {dropoff.message ? (
-                      <DropoffPreview estimate={dropoff} />
-                    ) : (
-                      <DropoffEstimateNote estimate={dropoff} />
-                    )}
+                    {/* The full message, as on the administrator's page
+                        (owner, 2026-12-28). */}
+                    <DropoffEstimateNote estimate={dropoff} />
                   </div>
                 )}
                 {checkedIn && onToggleReady && rosterIds.has(child.id) && (

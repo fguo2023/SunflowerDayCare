@@ -523,9 +523,7 @@ function DayAttendance({
     />
   );
 
-  const dropoffInbox = (
-    <DropoffMessageInbox {...inbox} compact={role === 'teacher'} />
-  );
+  const dropoffInbox = <DropoffMessageInbox {...inbox} />;
   const pickupMessagesAlert = pickupMessagesFailed && (
     <p role="alert">
       {t(
@@ -540,11 +538,7 @@ function DayAttendance({
     <PickupMessageList messages={pickupMessages} students={students} />
   );
   const pickupMessageInbox = pickupMessagesAlert || (
-    <DropoffMessageInbox
-      {...pickupInbox}
-      compact={role === 'teacher'}
-      kind="pickup"
-    />
+    <DropoffMessageInbox {...pickupInbox} kind="pickup" />
   );
 
   return (

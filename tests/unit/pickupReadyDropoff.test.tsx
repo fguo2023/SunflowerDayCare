@@ -383,7 +383,7 @@ test('the attendance reminder names the unread count and disappears at zero', ()
 
 test('staff see unread drop-off messages with names', () => {
   const markup = zh(<SampleInbox />);
-  expect(markup).toContain('待读留言 <strong>1</strong>');
+  expect(markup).toContain('待读送园留言 <strong>1</strong>');
   expect(markup).toContain('Sample Coming');
   expect(markup).toContain('可能会迟到5分钟');
   expect(markup).toContain('Sample Coming的留言标为已读');

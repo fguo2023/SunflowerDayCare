@@ -72,13 +72,13 @@ export function DropoffMessageInbox({
       aria-label={
         kind === 'pickup'
           ? t('Unread pickup messages', '待读接领留言')
-          : t('Unread drop-off messages', '待读留言')
+          : t('Unread drop-off messages', '待读送园留言')
       }
     >
       <h2>
         {kind === 'pickup'
           ? t('Unread pickup messages', '待读接领留言')
-          : t('Unread messages', '待读留言')}{' '}
+          : t('Unread drop-off messages', '待读送园留言')}{' '}
         <strong>{unread.length}</strong>
       </h2>
       <ul className="dropoff-inbox-list">
@@ -103,7 +103,9 @@ export function DropoffMessageInbox({
                     )}
                   </p>
                   <p className="dropoff-message">
-                    {t('Message: ', '留言：')}
+                    <span className="dropoff-message-label">
+                      {t('Message: ', '留言：')}
+                    </span>
                     <bdi>{estimate.message}</bdi>
                   </p>
                 </>
