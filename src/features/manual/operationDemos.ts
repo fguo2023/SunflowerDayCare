@@ -34,6 +34,8 @@ export type DemoNode =
   | { kind: 'tabs'; items: readonly DemoButton[]; active?: number }
   | { kind: 'heading'; text: DemoText }
   | { kind: 'text'; text: DemoText }
+  /** The sender's “read by the school” line, as on the real page. */
+  | { kind: 'seen' }
   | {
       kind: 'row';
       title: DemoText;
@@ -2936,8 +2938,28 @@ const parentAdditions: OperationDemoData[] = [
       },
       {
         caption: x(
-          'When a teacher or administrator replies, the reply shows below your message.',
-          '老师或管理员回复后，回复显示在您的留言下方。',
+          'Once a teacher or administrator has read it, Read by the school, no reply yet shows below your message. It does not say who read it.',
+          '老师或管理员读过后，您的留言下方显示「园方已读，暂未回复」，不显示是哪位读的。',
+        ),
+        screen: [
+          parentBar,
+          heading('Pickup message', '接领留言'),
+          ownMessage('Grandma will pick up', '奶奶来接', true),
+          { kind: 'seen' },
+          text(
+            'Sent. Only administrators can read it.',
+            '接领留言已发送，仅本园管理员可见。',
+          ),
+          buttons(
+            button(undefined, 'Change message', '修改留言', 'secondary'),
+            button(undefined, 'Delete message', '删除留言', 'secondary'),
+          ),
+        ],
+      },
+      {
+        caption: x(
+          'When a teacher or administrator replies, the reply shows below your message instead.',
+          '老师或管理员回复后，回复显示在您的留言下方，替代「园方已读」。',
         ),
         screen: [
           parentBar,

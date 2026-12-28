@@ -351,6 +351,12 @@ function DemoNodeView({
       );
     case 'text':
       return <p className="operation-demo-text">{tr(node.text)}</p>;
+    case 'seen':
+      return (
+        <p className="message-seen">
+          {tr(['Read by the school, no reply yet', '园方已读，暂未回复'])}
+        </p>
+      );
     case 'note':
       return (
         <p className="operation-demo-note" data-tone={node.tone ?? 'ok'}>

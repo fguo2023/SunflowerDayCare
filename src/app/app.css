@@ -8536,10 +8536,11 @@ html {
 
 /* Parents' sent summaries (owner, 2026-12-28): smaller buttons, so the
    folded message area stays short. */
-:is(.dropoff-time-panel, .pickup-message-field)[data-folded='true']
+:is(.dropoff-time-panel, .pickup-message-field[data-folded='true'])
   .board-links {
-  /* One size for Change, Delete message and Withdraw estimate
-     (owner, 2026-12-28), sharing the row equally. */
+  /* One size for Change, Delete message and Withdraw estimate, and for
+     Close and Withdraw estimate while changing (owner, 2026-12-28), sharing
+     the row equally. */
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 8rem);
@@ -8548,7 +8549,7 @@ html {
 }
 
 :is(.parent-shell, .teacher-shell, .admin-shell)
-  :is(.dropoff-time-panel, .pickup-message-field)[data-folded='true']
+  :is(.dropoff-time-panel, .pickup-message-field[data-folded='true'])
   .board-links
   .secondary-button {
   width: 100%;
