@@ -246,3 +246,25 @@ test('the sender sees the school reply under their own message', () => {
     ),
   ).not.toContain('园方回复：');
 });
+
+test('a long inbox shows three messages first, with Mark all read beside the heading', () => {
+  const unread: [
+    string,
+    { message: string; relationship: typeof saved.relationship },
+  ][] = ['a', 'b', 'c', 'd', 'e'].map((id) => [
+    id,
+    { message: `留言${id}`, relationship: saved.relationship },
+  ]);
+  const markup = zh(
+    <DropoffMessageInbox
+      names={new Map(unread.map(([id]) => [id, `Sample ${id}`]))}
+      unread={unread}
+      markSeen={() => {}}
+    />,
+  );
+  expect(markup).toContain('待读出勤留言 <strong>5</strong>');
+  expect(markup).toContain('留言c');
+  expect(markup).not.toContain('留言d');
+  expect(markup).toContain('显示其余 2 条');
+  expect(markup.indexOf('全部已读')).toBeLessThan(markup.indexOf('留言a'));
+});

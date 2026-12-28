@@ -11,6 +11,9 @@ import {
   type MessageReply,
 } from '../pickup/privateMessages';
 
+/** Messages shown before Show more. */
+const shownFirst = 3;
+
 export function DropoffReminder({ count }: { count: number }) {
   const { t } = useLocale();
   if (count === 0) return null;
@@ -56,6 +59,9 @@ export function DropoffMessageInbox({
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [replyFailed, setReplyFailed] = useState<'taken' | 'failed'>();
+  // A long list shows its first few; the rest open on request, so the
+  // inbox does not push the page down (owner, 2026-12-28).
+  const [expanded, setExpanded] = useState(false);
   if (unread.length === 0) return null;
   const title =
     kind === 'pickup'
@@ -95,11 +101,22 @@ export function DropoffMessageInbox({
 
   return (
     <section className="panel dropoff-inbox" aria-label={title}>
-      <h2>
-        {title} <strong>{unread.length}</strong>
-      </h2>
+      <div className="dropoff-inbox-head">
+        <h2>
+          {title} <strong>{unread.length}</strong>
+        </h2>
+        {unread.length > 1 && (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => markSeen(unread)}
+          >
+            {t('Mark all read', '全部已读')}
+          </button>
+        )}
+      </div>
       <ul className="dropoff-inbox-list">
-        {unread.map((entry) => {
+        {(expanded ? unread : unread.slice(0, shownFirst)).map((entry) => {
           const [id, estimate] = entry;
           const name = names.get(id)!;
           const reply = replies?.get(id);
@@ -111,7 +128,7 @@ export function DropoffMessageInbox({
             !answered;
           return (
             <li key={id}>
-              <p>
+              <p className="dropoff-inbox-meta">
                 <strong>{name}</strong>
                 {' · '}
                 {relationshipLabel(estimate.relationship, localize)}
@@ -283,13 +300,19 @@ export function DropoffMessageInbox({
           )}
         </p>
       )}
-      {unread.length > 1 && (
+      {unread.length > shownFirst && (
         <button
           type="button"
-          className="secondary-button"
-          onClick={() => markSeen(unread)}
+          className="secondary-button dropoff-inbox-more"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
         >
-          {t('Mark all read', '全部已读')}
+          {expanded
+            ? t('Show fewer', '收起')
+            : t(
+                `Show ${unread.length - shownFirst} more`,
+                `显示其余 ${unread.length - shownFirst} 条`,
+              )}
         </button>
       )}
     </section>

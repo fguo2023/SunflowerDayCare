@@ -8106,11 +8106,18 @@ html {
 }
 
 .dropoff-message-label {
-  display: block;
+  /* On the text's first line, so a message takes one row less
+     (owner, 2026-12-28). */
+  display: inline;
+  margin-inline-end: 0.2rem;
   color: var(--muted);
   font-size: var(--text-small);
   font-weight: var(--weight-semibold);
-  line-height: 1.3;
+}
+
+.dropoff-message-label .admin-only-tag {
+  margin-inline: 0 0.3rem;
+  vertical-align: 0.1em;
 }
 
 /* The school's one reply (owner, 2026-12-28): green, under the message. */
@@ -8124,13 +8131,12 @@ html {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.4rem;
-  margin-block-start: 0.4rem;
 }
 
 .dropoff-reply-form input {
   min-width: 0;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   padding-inline: 0.65rem;
   border: 1px solid var(--border-warm);
   border-radius: 0.65rem;
@@ -8156,8 +8162,10 @@ html {
 
 /* In a narrow attendance card, keep the bubble compact but whole. */
 .teacher-student-dropoff .dropoff-message {
-  padding: 0.35rem 0.5rem;
-  font-size: 0.95rem;
+  padding: 0.25rem 0.45rem;
+  border-inline-start-width: 3px;
+  font-size: 0.875rem;
+  line-height: 1.35;
 }
 
 .pickup-message-field h3 {
@@ -8193,49 +8201,97 @@ html {
   align-content: center;
 }
 
+/* Staff inbox (owner, 2026-12-28): one compact card per message, the
+   buttons in a row under it, Mark all read beside the heading, and on wide
+   screens cards side by side instead of one very wide row. */
+.dropoff-inbox-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin-block-end: 0.5rem;
+}
+
 .dropoff-inbox h2 {
-  margin: 0 0 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
   font-size: 1.05rem;
+}
+
+.dropoff-inbox h2 strong {
+  min-width: 1.6rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--yellow-edge);
+  border-radius: 999px;
+  background: var(--pollen);
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.dropoff-inbox-head button,
+.dropoff-inbox-actions button,
+.dropoff-inbox-more,
+.dropoff-reply-form button {
+  min-height: 2.5rem;
+  padding: 0.2rem 0.85rem;
+  font-size: var(--text-small);
+  white-space: nowrap;
 }
 
 .dropoff-inbox-list {
   display: grid;
   gap: 0.5rem;
-  margin: 0 0 0.5rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .dropoff-inbox-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.2rem 0.75rem;
-  padding-block: 0.6rem;
-  border-block-start: 1px solid var(--border);
+  align-content: start;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface);
 }
 
 .dropoff-inbox-list p {
-  grid-column: 1;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-/* No gap under the last message when Mark all read is absent. */
-.dropoff-inbox-list:last-child {
-  margin-block-end: 0;
+.dropoff-inbox-meta {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.35;
+}
+
+.dropoff-inbox-meta strong {
+  color: var(--ink);
+  font-size: 1rem;
 }
 
 .dropoff-inbox-actions {
-  grid-column: 2;
-  grid-row: 1 / span 2;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.4rem;
 }
 
-.dropoff-inbox-actions button {
-  white-space: nowrap;
+.dropoff-inbox-more {
+  margin-block-start: 0.5rem;
+}
+
+@media (min-width: 48rem) {
+  .dropoff-inbox-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  }
 }
 
 .dropoff-inbox-actions .dropoff-delete {
@@ -8367,11 +8423,7 @@ html {
   grid-column: 1 / -1;
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--border-warm);
-  border-radius: 0.65rem;
-  background: var(--surface-soft);
+  gap: 0.5rem;
 }
 
 .admin-only-choice input {
@@ -8383,12 +8435,13 @@ html {
 }
 
 .admin-only-choice label {
-  display: grid;
-  gap: 0.1rem;
   cursor: pointer;
+  line-height: 1.4;
 }
 
+/* The hint follows the label on the same line and wraps under it. */
 .admin-only-choice span {
+  margin-inline-start: 0.35rem;
   color: var(--muted);
   font-size: var(--text-small);
 }
@@ -8408,4 +8461,19 @@ html {
 /* Parents' pickup messages, staff only (owner, 2026-12-28). */
 .pickup-message-field {
   margin-block-start: 0.5rem;
+}
+
+/* Parents' sent summaries (owner, 2026-12-28): smaller buttons, so the
+   folded message area stays short. */
+:is(.dropoff-time-panel, .pickup-message-field)[data-folded='true']
+  .board-links {
+  gap: 0.4rem;
+}
+
+:is(.dropoff-time-panel, .pickup-message-field)[data-folded='true']
+  .board-links
+  button {
+  min-height: 2.5rem;
+  padding: 0.2rem 0.85rem;
+  font-size: var(--text-small);
 }
