@@ -12,6 +12,9 @@ import '@fontsource-variable/nunito';
 import './app/theme.css';
 import './app/app.css';
 import './app/page-templates.css';
+import { installKeyboardFocus } from './app/keyboardFocus';
+
+installKeyboardFocus();
 
 function MobileParentAccess({ href }: { href: string }) {
   const { t } = useLocale();

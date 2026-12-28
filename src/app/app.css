@@ -8148,13 +8148,6 @@ html {
   min-width: 0;
 }
 
-/* Typing shows the caret only, without the green focus ring
-   (owner, 2026-12-28). */
-.dropoff-reply-form input:focus,
-.dropoff-reply-form input:focus-visible {
-  outline: none;
-}
-
 .dropoff-reply-form input {
   flex: 1 1 100%;
   min-width: 0;
@@ -8840,4 +8833,14 @@ html {
 
 .pickup-card-time time {
   white-space: nowrap;
+}
+
+/* No highlighted border after a tap or click (owner, 2026-12-28): buttons,
+   fields, dialogs and the text size button show focus rings only while the
+   keyboard or a remote is in use (html[data-keyboard], keyboardFocus.ts).
+   The caret still shows in a field. */
+html:not([data-keyboard]) :is(:focus, :focus-visible, :focus-within),
+html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
+  /* !important: some field rings are more specific. */
+  outline: none !important;
 }
