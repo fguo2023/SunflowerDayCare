@@ -600,7 +600,7 @@ service cloud.firestore {
         && ((parent in ['attendanceDays', 'displayAttendanceDays', 'displayClockOutDays'] && child == 'records')
           || (parent == 'pickupEstimateDays' && child in ['records', 'owners'])
           || (parent == 'pickupReadyDays' && child == 'records')
-          || (parent in ['dropoffEstimateDays', 'pickupMessageDays'] && child in ['records','owners'])
+          || (parent in ['dropoffEstimateDays', 'pickupMessageDays'] && child in ['records', 'owners', 'replies'])
           || (parent == 'dropoffEstimateDays' && child == 'times'
             && request.resource.data.keys().hasOnly(['minutes','submittedAt','relationship','relationshipNote'])
             && request.resource.data.minutes is int && request.resource.data.minutes >= 1
@@ -1784,6 +1784,37 @@ service cloud.firestore {
           && (schoolStaff(schoolId)
             || (canPlanPickup(schoolId, studentId) && resource.data.guardianUid == request.auth.uid
               && !existsAfter(privateMessage(parent, day, studentId))));
+      }
+
+      // One reply per message from a teacher or administrator, 1-20
+      // characters (owner, 2026-12-28). It copies adminOnly so teachers can
+      // query only replies they may see, and the message time so it answers
+      // that message alone. The sender reads it through their own receipt.
+      // It goes with the message: staff deletion, a changed message, check-in
+      // or clock-out. Deleting a missing reply is a no-op.
+      match /{parent}/{day}/replies/{studentId} {
+        allow get: if messageDay(parent) && isSchoolToday(day)
+          && ((schoolStaff(schoolId)
+              && (resource == null || schoolAdmin(schoolId) || resource.data.adminOnly == false))
+            || (canPlanPickup(schoolId, studentId)
+              && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
+        allow list: if messageDay(parent) && isSchoolToday(day)
+          && (schoolAdmin(schoolId) || (schoolTeacher(schoolId) && resource.data.adminOnly == false));
+        allow create: if messageDay(parent) && isSchoolToday(day)
+          && (schoolAdmin(schoolId)
+            || (schoolTeacher(schoolId) && get(privateMessage(parent, day, studentId)).data.adminOnly == false))
+          && request.resource.data.keys().hasOnly(['reply', 'repliedAt', 'repliedBy', 'adminOnly', 'messageAt'])
+          && request.resource.data.reply is string
+          && request.resource.data.reply.matches('[^\\p{Cc}\\p{Zl}\\p{Zp}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]{1,20}')
+          && request.resource.data.reply.matches('.*\\S.*')
+          && request.resource.data.repliedAt == request.time
+          && request.resource.data.repliedBy == request.auth.uid
+          && request.resource.data.adminOnly == get(privateMessage(parent, day, studentId)).data.adminOnly
+          && request.resource.data.messageAt == get(privateMessage(parent, day, studentId)).data.submittedAt;
+        allow delete: if messageDay(parent) && isSchoolToday(day)
+          && (resource == null || schoolStaff(schoolId)
+            || (canPlanPickup(schoolId, studentId)
+              && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
       }
 
       // The display and family clients subscribe only to the time projection.

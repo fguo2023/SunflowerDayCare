@@ -108,8 +108,8 @@ const adminSections: readonly Section[] = [
         '签到前，家长可发送预计到园时间、出勤留言或两者。本园老师和管理员可在出勤页阅读留言。显示屏只显示预计到园时间。签到时自动清除这两项。',
       ],
       [
-        'Attendance messages are on Attendance and pickup messages are on Pickup; each page button shows its own unread count, for example 2 unread messages. Each message shows the name, relationship and time, with the message in a yellow box. Tap Read to close it on this device, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone, including the parent who sent it. Read marks are local to this browser and account. Edited messages appear again. Check-in clears attendance messages; clock-out clears pickup messages. A message the parent marked Administrators only is shown only to administrators, with that tag; teachers never receive it. The parent who sent a message can see it and change or delete it; other parents cannot.',
-        '出勤留言在「出勤」页，接领留言在「接领」页，两页按钮下各自显示待读数，例如「2 条留言待读」。每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」只在本机收起该条，也可点「全部已读」。点「删除」再点「确认删除」，会为所有人删除这条留言，发送的家长那边也会消失。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后出勤留言自动消失，签退后接领留言自动消失。家长勾选「仅管理员可见」的留言只显示在管理员端，并带有该标记，老师端收不到。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。',
+        'Attendance messages are on Attendance and pickup messages are on Pickup; each page button shows its own unread count, for example 2 unread messages. Each message shows the name, relationship and time, with the message in a yellow box. Tap Read to close it on this device, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone, including the parent who sent it. Read marks are local to this browser and account. Edited messages appear again. Check-in clears attendance messages; clock-out clears pickup messages. A message the parent marked Administrators only is shown only to administrators, with that tag; teachers never receive it. The parent who sent a message can see it and change or delete it; other parents cannot. Tap Reply to answer once, in up to 20 characters; the parent sees it as School reply under their message, and the message is marked read. A reply goes when the parent changes or deletes the message, and at check-in or clock-out.',
+        '出勤留言在「出勤」页，接领留言在「接领」页，两页按钮下各自显示待读数，例如「2 条留言待读」。每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」只在本机收起该条，也可点「全部已读」。点「删除」再点「确认删除」，会为所有人删除这条留言，发送的家长那边也会消失。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后出勤留言自动消失，签退后接领留言自动消失。家长勾选「仅管理员可见」的留言只显示在管理员端，并带有该标记，老师端收不到。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。点「回复」可回复一次，最多 20 字，家长会在自己的留言下看到「园方回复」，该条随即标为已读。家长修改或删除留言、签到或签退时，回复一并删除。',
       ],
       [
         'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',
@@ -161,7 +161,7 @@ const adminSections: readonly Section[] = [
       ],
       [
         'Pickup messages: after check-in, a linked parent may leave one message of up to 20 characters, such as who is coming. Unread pickup messages appear above the queue, with Read and Delete, and the Pickup button shows how many are unread. Only teachers and administrators can read them; the display never shows them. Clock-out clears the message.',
-        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「接领」页在队列上方显示「待读接领留言」，可点「已读」或「删除」，「接领」按钮下显示待读数。只有老师和管理员能看到，显示屏不显示。签退后留言自动清除。',
+        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「接领」页在队列上方显示「待读接领留言」，可点「已读」「回复」或「删除」，「接领」按钮下显示待读数。只有老师和管理员能看到，显示屏不显示。签退后留言和回复自动清除。',
       ],
       [
         'Confirm a pickup only after verifying the caregiver in person and handing over the child.',
@@ -520,8 +520,8 @@ const adminSections: readonly Section[] = [
     title: ['Common questions', '常见问题'],
     points: [
       [
-        'Message notifications: turn on the Message notifications switch at the top of Attendance or Pickup and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device. Unread messages also count in the browser tab title and on the app icon.',
-        '留言通知：在「出勤」或「接领」页顶部打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。未读留言也会计入浏览器标签标题和应用图标上的数字。',
+        'Message notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, turn on the Notifications switch and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device. Unread messages also count in the browser tab title and on the app icon.',
+        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。未读留言也会计入浏览器标签标题和应用图标上的数字。',
       ],
       [
         'A dark New version bar appears at the bottom of the page: finish and save what you are doing, then tap Refresh. Tap × to hide it for now. The page does not refresh by itself while a form or dialog is open.',
@@ -625,16 +625,16 @@ const teacherSections: readonly Section[] = [
         '今日请假的学员只列在「请假」页，点姓名可查看日期和原因。请假审批和更改由管理员处理。',
       ],
       [
-        'Attendance messages: the Attendance button shows how many are unread, for example 2 unread messages. At the top of Attendance, Unread attendance messages lists each one in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone. Attendance messages also show on the student’s card until check-in.',
-        '出勤留言：「出勤」按钮下显示待读数，例如「2 条留言待读」。打开「出勤」，顶部列出「待读出勤留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」；点「删除」再点「确认删除」，会为所有人删除这条留言。出勤留言在签到前也会显示在该学员的卡片上。',
+        'Attendance messages: the Attendance button shows how many are unread, for example 2 unread messages. At the top of Attendance, Unread attendance messages lists each one in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone. Tap Reply to answer once, in up to 20 characters; the message is then marked read. Attendance messages also show on the student’s card until check-in.',
+        '出勤留言：「出勤」按钮下显示待读数，例如「2 条留言待读」。打开「出勤」，顶部列出「待读出勤留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」；点「删除」再点「确认删除」，会为所有人删除这条留言。点「回复」可回复一次，最多 20 字，发送后该条标为已读。出勤留言在签到前也会显示在该学员的卡片上。',
       ],
       [
-        'Read marks are kept for your account on this device only; other staff still see the message until they read it. A message the parent changes shows as unread again. Check-in clears attendance messages; clock-out clears pickup messages.',
-        '已读标记只保存在本机、按您的账号记录，其他老师仍会看到，直到他们自己点「已读」。家长修改留言后会重新显示为待读。签到后出勤留言自动消失，签退后接领留言自动消失。',
+        'Read marks are kept for your account on this device only; other staff still see the message until they read it. A message the parent changes shows as unread again. Check-in clears attendance messages; clock-out clears pickup messages. Replies are cleared with them.',
+        '已读标记只保存在本机、按您的账号记录，其他老师仍会看到，直到他们自己点「已读」。家长修改留言后会重新显示为待读。签到后出勤留言自动消失，签退后接领留言自动消失，回复也一并删除。',
       ],
       [
-        'Message notifications: turn on the Message notifications switch at the top of Attendance or Pickup and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device.',
-        '留言通知：在「出勤」或「接领」页顶部打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。',
+        'Message notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, turn on the Notifications switch and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device.',
+        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。',
       ],
       [
         'Ready for pickup: on a checked-in child, tap Mark ready. Linked parents see “(name) is ready for pickup (time)” when they open the app. Tap Undo ready to take it back; clock-out clears it.',
@@ -651,8 +651,8 @@ const teacherSections: readonly Section[] = [
         '「接领」页显示家长预计到园时间和已到园通知，并显示与孩子的关系。',
       ],
       [
-        'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Pickup button shows how many are unread. Tap Read to close one, or Delete, then Confirm delete, to remove it for everyone.',
-        '家长的接领留言（例如由谁来接）在队列上方显示为「待读接领留言」，「接领」按钮下显示待读数。点「已读」即收起；点「删除」再点「确认删除」，会为所有人删除这条留言。',
+        'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Pickup button shows how many are unread. Tap Read to close one, Reply to answer once in up to 20 characters, or Delete, then Confirm delete, to remove it for everyone.',
+        '家长的接领留言（例如由谁来接）在队列上方显示为「待读接领留言」，「接领」按钮下显示待读数。点「已读」即收起；点「回复」可回复一次，最多 20 字；点「删除」再点「确认删除」，会为所有人删除这条留言。',
       ],
       [
         'Verify the pickup person in person. After handing over the child, select Confirm pickup and clock out.',
@@ -717,6 +717,14 @@ const parentSections: readonly Section[] = [
       [
         'Check your wording before sending. Once sent, you can see your own message and change or delete it. Other guardians of your child cannot see it. A pickup message cannot authorize a handoff. Staff must still verify the pickup person in person.',
         '请在发送前核对内容。发送后，您本人可以看到自己的留言，并可修改或删除；孩子的其他关联家长看不到。接领留言不能代替当面核验接领人身份。',
+      ],
+      [
+        'Teachers or administrators may reply once, in up to 20 characters. The reply shows as School reply under your message. If you change or delete the message, the reply is removed; check-in and clock-out clear both.',
+        '老师或管理员可回复一次，最多 20 字，显示在您的留言下方「园方回复」。修改或删除留言后，原回复会删除；签到或签退时留言和回复一并清除。',
+      ],
+      [
+        'Notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, then turn on Notifications and allow them when the browser asks. You are notified when the school replies to your message or decides a leave request, without names or text. It works only while the app is open or in the background. On iPhone, add the app to the Home Screen first.',
+        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。园方回复您的留言或处理您的请假申请时会弹出通知，不显示姓名和内容。只在应用打开或在后台时有效；iPhone 请先把应用添加到主屏幕。',
       ],
     ],
   },
@@ -792,8 +800,8 @@ const parentSections: readonly Section[] = [
         '老师标记孩子已就绪后，页面会显示「（姓名）已准备好，可以来接了（时间）」。需要打开应用查看，不会推送通知。',
       ],
       [
-        'After check-in, you can leave one Pickup message of up to 20 characters, such as “Grandma will pick up”. It shows under Pickup message as Your message, and you can change or delete it.',
-        '孩子签到后，可留一条最多 20 字的「接领留言」，例如「奶奶来接」。发送后在「接领留言」下显示「您的留言」，可修改或删除。',
+        'After check-in, you can leave one Pickup message of up to 20 characters, such as “Grandma will pick up”. It shows under Pickup message as Your message, and you can change or delete it. A reply from the school shows below it as School reply.',
+        '孩子签到后，可留一条最多 20 字的「接领留言」，例如「奶奶来接」。发送后在「接领留言」下显示「您的留言」，可修改或删除。园方回复会显示在下方「园方回复」。',
       ],
       [
         'Under How many minutes until you arrive?, choose the minutes and confirm to start the countdown. You can change it on the way.',

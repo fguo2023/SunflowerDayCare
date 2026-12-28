@@ -47,3 +47,17 @@ export function AdminOnlyTag() {
     </span>
   );
 }
+
+/** The school's reply under the parent's own message (owner, 2026-12-28). */
+export function SchoolReply({ reply }: { reply?: string }) {
+  const { t } = useLocale();
+  if (!reply) return null;
+  return (
+    <p className="dropoff-message dropoff-reply">
+      <span className="dropoff-message-label">
+        {t('School reply: ', '园方回复：')}
+      </span>
+      <bdi>{reply}</bdi>
+    </p>
+  );
+}

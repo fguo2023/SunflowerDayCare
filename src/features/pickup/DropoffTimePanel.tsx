@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from './SchoolTime';
-import { AdminOnlyChoice, AdminOnlyTag } from './AdminOnlyChoice';
+import { AdminOnlyChoice, AdminOnlyTag, SchoolReply } from './AdminOnlyChoice';
 import {
   maximumDropoffCharacters,
   validDropoffMessage,
@@ -147,6 +147,9 @@ export function DropoffTimePanel({
             </span>
             <bdi>{estimate.receipt.message}</bdi>
           </p>
+        )}
+        {estimate?.receipt?.message && (
+          <SchoolReply reply={estimate.receipt.reply} />
         )}
         {!estimate && (
           <p className="pickup-status" role="status">

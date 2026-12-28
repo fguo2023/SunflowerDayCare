@@ -60,6 +60,8 @@ import { ParentView, createFamilyChild } from './PickupDemo';
 import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
 import { ParentLeaveRequests } from './ParentLeaveRequests';
+import { useMessageNotifications } from '../../app/messageNotifications';
+import { useNotificationBell } from '../../app/MessageNotificationToggle';
 import { ParentPasswordChange } from './ParentPasswordChange';
 import {
   relationshipComplete,
@@ -404,6 +406,8 @@ function ParentChildren({
   const [pickupMessages, setPickupMessages] = useState<
     ReadonlyMap<string, MessageReceipt>
   >(new Map());
+  // Replies count as new only after every receipt was first heard.
+  const [repliesHeard, setRepliesHeard] = useState(false);
   const [onLeave, setOnLeave] = useState<ReadonlyMap<string, boolean>>();
   const [reopenedRequests, setReopenedRequests] = useState<
     ReadonlyMap<string, string>
@@ -545,6 +549,12 @@ function ParentChildren({
         },
       ),
     );
+    const heard = new Set<string>();
+    setRepliesHeard(studentIds.length === 0);
+    function hear(key: string) {
+      heard.add(key);
+      if (heard.size === studentIds.length * 2) setRepliesHeard(true);
+    }
     const dropoffs = new Map<string, ParentDropoff>();
     const stopDropoffs = studentIds.map((id) =>
       watchChildDropoffEstimate(
@@ -552,11 +562,13 @@ function ParentChildren({
         day,
         id,
         (estimate) => {
+          if (estimate !== undefined) hear(`dropoff/${id}`);
           if (estimate) dropoffs.set(id, estimate);
           else if (!dropoffs.delete(id)) return;
           setDropoffEstimates(new Map(dropoffs));
         },
         () => {
+          hear(`dropoff/${id}`);
           if (dropoffs.delete(id)) setDropoffEstimates(new Map(dropoffs));
         },
       ),
@@ -568,11 +580,13 @@ function ParentChildren({
         day,
         id,
         (message) => {
+          if (message !== undefined) hear(`pickup/${id}`);
           if (message) messages.set(id, message);
           else if (!messages.delete(id)) return;
           setPickupMessages(new Map(messages));
         },
         () => {
+          hear(`pickup/${id}`);
           if (messages.delete(id)) setPickupMessages(new Map(messages));
         },
       ),
@@ -601,6 +615,25 @@ function ParentChildren({
       stopAttendance();
     };
   }, [studentIdsKey, day, uid]);
+
+  // The header bell (owner, 2026-12-28): a new reply from the school
+  // notifies, without names or text.
+  const notifyOn = useNotificationBell(uid, 'parent');
+  useMessageNotifications(
+    notifyOn,
+    'reply',
+    repliesHeard
+      ? [
+          ...[...dropoffEstimates].flatMap(([id, { receipt }]) =>
+            receipt?.reply ? [`dropoff\n${id}\n${receipt.submittedAt}`] : [],
+          ),
+          ...[...pickupMessages].flatMap(([id, receipt]) =>
+            receipt.reply ? [`pickup\n${id}\n${receipt.submittedAt}`] : [],
+          ),
+        ]
+      : undefined,
+    '/parent',
+  );
 
   useEffect(() => {
     let active = true;
@@ -832,6 +865,7 @@ function ParentChildren({
         <ParentLeaveRequests
           school={school}
           uid={uid}
+          notifyOn={notifyOn}
           familyChildren={children}
         />
       )}

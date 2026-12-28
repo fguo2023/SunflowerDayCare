@@ -2182,7 +2182,7 @@ const notifySwitch = (on: boolean, id?: string): DemoNode => ({
   items: [
     {
       text: x(
-        'Message notifications (no names or text)',
+        'Notifications (no names or text)',
         '留言通知（不显示姓名和内容）',
       ),
       checked: on,
@@ -2190,6 +2190,17 @@ const notifySwitch = (on: boolean, id?: string): DemoNode => ({
     },
   ],
 });
+// The header tools, with the bell right of Text size (owner, 2026-12-28).
+const headerTools = (on: boolean, id?: string): DemoNode =>
+  buttons(
+    button(undefined, 'Text: Standard', '字号：标准', 'secondary'),
+    button(
+      id,
+      on ? 'Bell (on)' : 'Bell (off)',
+      on ? '铃铛（已开启）' : '铃铛（已关闭）',
+      'secondary',
+    ),
+  );
 
 const readyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
   id,
@@ -2258,8 +2269,14 @@ const messagesDemo = (
   return {
     id,
     title: pickup
-      ? x('Read or delete a pickup message', '阅读或删除接领留言')
-      : x('Read or delete an attendance message', '阅读或删除出勤留言'),
+      ? x(
+          'Read, reply to or delete a pickup message',
+          '阅读、回复或删除接领留言',
+        )
+      : x(
+          'Read, reply to or delete an attendance message',
+          '阅读、回复或删除出勤留言',
+        ),
     steps: [
       {
         caption: pickup
@@ -2289,10 +2306,61 @@ const messagesDemo = (
           text_,
           buttons(
             button('read', 'Read', '已读', 'secondary'),
+            button(undefined, 'Reply', '回复', 'secondary'),
             button(undefined, 'Delete', '删除', 'secondary'),
           ),
         ],
         tap: 'read',
+      },
+      {
+        caption: x(
+          'To answer, tap Reply. Each message can have one reply.',
+          '要回复家长，点「回复」。每条留言只能回复一次。',
+        ),
+        screen: [
+          ...top(),
+          heading_,
+          item,
+          text_,
+          buttons(
+            button(undefined, 'Read', '已读', 'secondary'),
+            button('reply', 'Reply', '回复', 'secondary'),
+            button(undefined, 'Delete', '删除', 'secondary'),
+          ),
+        ],
+        tap: 'reply',
+      },
+      {
+        caption: x(
+          'Write up to 20 characters, then tap Send reply.',
+          '写下最多 20 字的回复，再点「发送回复」。',
+        ),
+        screen: [
+          ...top(),
+          heading_,
+          item,
+          text_,
+          field(
+            'Reply (up to 20 characters)',
+            '回复（最多 20 字）',
+            x('Got it, thank you', '收到，谢谢'),
+          ),
+          buttons(
+            button('sendReply', 'Send reply', '发送回复'),
+            button(undefined, 'Cancel', '取消', 'secondary'),
+          ),
+        ],
+        tap: 'sendReply',
+      },
+      {
+        caption: x(
+          'The parent sees the reply under their message, and the message is marked read here.',
+          '家长会在自己的留言下看到回复，这条留言随即标为已读。',
+        ),
+        screen: [
+          ...top(),
+          note('Reply sent: Got it, thank you', '已回复：收到，谢谢'),
+        ],
       },
       {
         caption: x(
@@ -2306,6 +2374,7 @@ const messagesDemo = (
           text_,
           buttons(
             button(undefined, 'Read', '已读', 'secondary'),
+            button(undefined, 'Reply', '回复', 'secondary'),
             button('delete', 'Delete', '删除', 'secondary'),
           ),
         ],
@@ -2339,16 +2408,41 @@ const messagesDemo = (
   };
 };
 
-const notifyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
+const notifyDemo = (
+  id: string,
+  top: DemoNode[],
+  audience: 'staff' | 'parent' = 'staff',
+): OperationDemoData => ({
   id,
-  title: x('Turn on message notifications', '开启留言通知'),
+  title: x('Turn on notifications', '开启留言通知'),
   steps: [
     {
       caption: x(
-        'At the top of Attendance or Pickup, turn on Message notifications.',
-        '在「出勤」或「接领」页顶部打开「留言通知」。',
+        'At the top of the page, tap the bell to the right of Text size.',
+        '点页面顶部「字号」右边的铃铛图标。',
       ),
-      screen: [...top, notifySwitch(false, 'switch')],
+      screen: [headerTools(false, 'bell'), ...top],
+      tap: 'bell',
+    },
+    {
+      caption: x(
+        'A note below says what it is for. Turn on Notifications.',
+        '下方显示用途说明。打开「留言通知」开关。',
+      ),
+      screen: [
+        headerTools(false),
+        audience === 'staff'
+          ? text(
+              'When a parent sends a new attendance or pickup message, this device shows a notification.',
+              '开启后，家长发来新的出勤留言或接领留言时，本机会弹出通知。',
+            )
+          : text(
+              'When the school replies to your message or decides a leave request, this device shows a notification.',
+              '开启后，园方回复您的留言或处理您的请假申请时，本机会弹出通知。',
+            ),
+        notifySwitch(false, 'switch'),
+        ...top,
+      ],
       tap: 'switch',
     },
     {
@@ -2357,6 +2451,7 @@ const notifyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
         '浏览器询问时，点「允许」。',
       ),
       screen: [
+        headerTools(false),
         ...top,
         dialog(
           x('Show notifications?', '是否显示通知？'),
@@ -2369,16 +2464,21 @@ const notifyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
     },
     {
       caption: x(
-        'A new message now shows a notification without the child’s name or the text. Tap it to open the app. It works only while the app is open or in the background.',
-        '之后有新留言会弹出通知，不显示孩子姓名和内容，点通知即可打开应用。只在应用打开或在后台时有效。',
+        'Notifications show without names or text. Tap one to open the app. They work only while the app is open or in the background.',
+        '之后会弹出通知，不显示姓名和内容，点通知即可打开应用。只在应用打开或在后台时有效。',
       ),
       screen: [
+        headerTools(true),
         ...top,
-        notifySwitch(true),
-        note(
-          'Sunflower Connect: 1 new pickup message',
-          'Sunflower Connect：有 1 条新的接领留言',
-        ),
+        audience === 'staff'
+          ? note(
+              'Sunflower Connect: 1 new pickup message',
+              'Sunflower Connect：有 1 条新的接领留言',
+            )
+          : note(
+              'Sunflower Connect: The school replied to your message',
+              'Sunflower Connect：园方回复了您的留言',
+            ),
       ],
     },
   ],
@@ -2592,9 +2692,26 @@ const parentAdditions: OperationDemoData[] = [
           ),
         ],
       },
+      {
+        caption: x(
+          'When a teacher or administrator replies, the reply shows below your message.',
+          '老师或管理员回复后，回复显示在您的留言下方。',
+        ),
+        screen: [
+          parentBar,
+          heading('Pickup message', '接领留言'),
+          note(
+            'Your message (administrators only): Grandma will pick up',
+            '您的留言（仅管理员可见）：奶奶来接',
+          ),
+          note('School reply: Got it, thank you', '园方回复：收到，谢谢'),
+        ],
+      },
     ],
   },
 ];
+
+const parentNotify = notifyDemo('parent-notify', [parentBar], 'parent');
 
 /**
  * Demos for each guide section, keyed by `${guide}-${section}` (the ids the
@@ -2607,6 +2724,7 @@ export const operationDemos: Readonly<
   'admin-leave-requests': adminLeave,
   'admin-pickup': [...adminPickup, ...staffAdditions.adminPickup],
   'admin-faq': staffAdditions.adminFaq,
+  'parent-message-privacy': [parentNotify],
   'admin-reports': adminReports.slice(0, 1),
   'admin-report-view': adminReports.slice(1),
   'admin-students': adminStudents,

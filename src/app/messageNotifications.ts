@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Message notifications for staff (owner, 2026-12-28). While the app is open
+ * Message notifications (owner, 2026-12-28): staff hear of new messages,
+ * parents of replies to their messages and decided leave requests (owner,
+ * 2026-12-28). While the app is open
  * or recently in the background, a new unread message shows a system
  * notification through a worker that caches nothing. The text never names a
  * child or quotes a message, as it may show on a lock screen. Nothing is sent
@@ -86,12 +88,23 @@ export function newMessageKeys(
   return [...current].filter((key) => !previous.has(key));
 }
 
-export type MessageKind = 'attendance' | 'pickup';
+export type MessageKind = 'attendance' | 'pickup' | 'reply' | 'leave';
 
 export function notificationText(kind: MessageKind, count: number) {
-  return kind === 'pickup'
-    ? `有 ${count} 条新的接领留言`
-    : `有 ${count} 条新的出勤留言`;
+  switch (kind) {
+    case 'pickup':
+      return `有 ${count} 条新的接领留言`;
+    case 'reply':
+      return count === 1
+        ? '园方回复了您的留言'
+        : `园方回复了您的 ${count} 条留言`;
+    case 'leave':
+      return count === 1
+        ? '您的请假申请有回复了'
+        : `您的 ${count} 条请假申请有回复了`;
+    default:
+      return `有 ${count} 条新的出勤留言`;
+  }
 }
 
 async function show(kind: MessageKind, count: number, url: string) {
@@ -105,10 +118,20 @@ async function show(kind: MessageKind, count: number, url: string) {
   });
 }
 
+/** Read, deleted or cleared at clock-out: the shown notification goes too. */
+async function close(kind: MessageKind) {
+  const registration = await navigator.serviceWorker.ready;
+  const shown = await registration.getNotifications({
+    tag: `sunflower-messages-${kind}`,
+  });
+  for (const notification of shown) notification.close();
+}
+
 /**
  * Notifies once for each message that becomes unread after the page has
  * loaded. Messages already waiting at sign-in show in the page, not as a
- * notification. `keys` identify the unread messages (student and text).
+ * notification. `keys` identify the unread messages (student and text), or
+ * for parents the replies and decisions.
  */
 export function useMessageNotifications(
   on: boolean,
@@ -126,6 +149,8 @@ export function useMessageNotifications(
     if (!on || previous === undefined) return;
     const fresh = newMessageKeys(previous, current);
     if (fresh.length > 0) show(kind, fresh.length, url).catch(() => undefined);
+    else if (current.size === 0 && previous.size > 0)
+      close(kind).catch(() => undefined);
     // `signature` stands for `keys`, which is a new array on every render.
   }, [on, kind, signature, url]);
 }

@@ -9,11 +9,8 @@ import {
 import { AttendanceDaySave } from './EmulatorAttendanceReports';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
 import { clearTodayForTesting } from './testDayClear';
-import {
-  useMessageNotifications,
-  useNotificationChoice,
-} from '../../app/messageNotifications';
-import { MessageNotificationToggle } from '../../app/MessageNotificationToggle';
+import { useMessageNotifications } from '../../app/messageNotifications';
+import { useNotificationBell } from '../../app/MessageNotificationToggle';
 import { usePendingTitle } from '../admin/AdminTodos';
 import { DropoffMessageInbox, DropoffReminder } from './DropoffMessageInbox';
 import { useDropoffMessages } from './useDropoffMessages';
@@ -30,7 +27,12 @@ import {
   watchPickupMessages,
   type PickupMessage,
 } from '../pickup/pickupMessages';
-import { deletePrivateMessage } from '../pickup/privateMessages';
+import {
+  deletePrivateMessage,
+  replyToMessage,
+  watchStaffReplies,
+  type MessageReply,
+} from '../pickup/privateMessages';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
 import { ClockOutAllAction } from './ClockOutAllAction';
@@ -141,6 +143,11 @@ function DayAttendance({
   const [pickupMessages, setPickupMessages] =
     useState<ReadonlyMap<string, PickupMessage>>();
   const [pickupMessagesFailed, setPickupMessagesFailed] = useState(false);
+  // One staff reply per message (owner, 2026-12-28).
+  const [dropoffReplies, setDropoffReplies] =
+    useState<ReadonlyMap<string, MessageReply>>();
+  const [pickupReplies, setPickupReplies] =
+    useState<ReadonlyMap<string, MessageReply>>();
   const inbox = useDropoffMessages(
     school.path,
     actorUid,
@@ -156,9 +163,14 @@ function DayAttendance({
     pickupMessages &&
       new Map(
         [...pickupMessages].map(
-          ([id, { message, relationship, adminOnly }]) => [
+          ([id, { message, relationship, adminOnly, submittedAt }]) => [
             id,
-            { message, relationship, ...(adminOnly && { adminOnly }) },
+            {
+              message,
+              relationship,
+              messageAt: submittedAt,
+              ...(adminOnly && { adminOnly }),
+            },
           ],
         ),
       ),
@@ -176,8 +188,8 @@ function DayAttendance({
   }, [onUnreadPickupMessages, unreadPickupCount]);
   // Notifications for new messages (owner, 2026-12-28). Keys stay unset
   // until the first server snapshot, so waiting messages do not notify.
-  const notifications = useNotificationChoice(actorUid);
-  const notifyOn = notifications.status === 'on';
+  // The switch is the header bell (owner, 2026-12-28).
+  const notifyOn = useNotificationBell(actorUid, 'staff');
   const home = role === 'admin' ? '/admin' : '/teacher';
   useMessageNotifications(
     notifyOn,
@@ -273,6 +285,20 @@ function DayAttendance({
       },
       includeAdminOnly,
     );
+    const stopDropoffReplies = watchStaffReplies(
+      school,
+      'dropoffEstimateDays',
+      day,
+      includeAdminOnly,
+      setDropoffReplies,
+    );
+    const stopPickupReplies = watchStaffReplies(
+      school,
+      'pickupMessageDays',
+      day,
+      includeAdminOnly,
+      setPickupReplies,
+    );
     return () => {
       stopAttendance();
       stopPickups();
@@ -281,6 +307,8 @@ function DayAttendance({
       stopReady();
       stopDropoffs();
       stopMessages();
+      stopDropoffReplies();
+      stopPickupReplies();
     };
   }, [school, day, role]);
 
@@ -578,6 +606,18 @@ function DayAttendance({
       onDelete={(id) =>
         deletePrivateMessage(school, 'dropoffEstimateDays', day, id)
       }
+      replies={dropoffReplies}
+      onReply={(id, messageAt, reply) =>
+        replyToMessage(
+          school,
+          'dropoffEstimateDays',
+          day,
+          id,
+          actorUid,
+          messageAt,
+          reply,
+        )
+      }
     />
   );
   const pickupMessagesAlert = pickupMessagesFailed && (
@@ -594,6 +634,18 @@ function DayAttendance({
       kind="pickup"
       onDelete={(id) =>
         deletePrivateMessage(school, 'pickupMessageDays', day, id)
+      }
+      replies={pickupReplies}
+      onReply={(id, messageAt, reply) =>
+        replyToMessage(
+          school,
+          'pickupMessageDays',
+          day,
+          id,
+          actorUid,
+          messageAt,
+          reply,
+        )
       }
     />
   );
@@ -633,11 +685,6 @@ function DayAttendance({
           )}
         </p>
       )}
-      <MessageNotificationToggle
-        status={notifications.status}
-        onTurnOn={notifications.turnOn}
-        onTurnOff={notifications.turnOff}
-      />
       {role === 'teacher' ? (
         <>
           <nav

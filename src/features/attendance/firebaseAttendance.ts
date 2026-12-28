@@ -22,7 +22,10 @@ import {
   dropoffEstimateDocument,
   dropoffMessageDocument,
 } from '../pickup/dropoffEstimates';
-import { messageOwnerDocument } from '../pickup/privateMessages';
+import {
+  messageOwnerDocument,
+  messageReplyDocument,
+} from '../pickup/privateMessages';
 import { pickupReadyDocument } from './pickupReady';
 import { pickupMessageDocument } from '../pickup/pickupMessages';
 import type { DemoAttendance } from './demoAttendance';
@@ -379,10 +382,13 @@ export async function saveAttendance(
       transaction.delete(pickupEstimateOwnerDocument(school, day, studentId));
       // Ready for pickup ends with the clock-out.
       transaction.delete(pickupReadyDocument(school, day, studentId));
-      // The pickup message ends with the clock-out too.
+      // The pickup message and its reply end with the clock-out too.
       transaction.delete(pickupMessageDocument(school, day, studentId));
       transaction.delete(
         messageOwnerDocument(school, 'pickupMessageDays', day, studentId),
+      );
+      transaction.delete(
+        messageReplyDocument(school, 'pickupMessageDays', day, studentId),
       );
       if (pickupRequest) {
         // The locked request must still be active for Firestore to accept this update.
@@ -407,6 +413,9 @@ export async function saveAttendance(
       transaction.delete(dropoffMessageDocument(school, day, studentId));
       transaction.delete(
         messageOwnerDocument(school, 'dropoffEstimateDays', day, studentId),
+      );
+      transaction.delete(
+        messageReplyDocument(school, 'dropoffEstimateDays', day, studentId),
       );
       transaction.set(
         displayClockOut,
@@ -597,6 +606,14 @@ async function archiveAndReset(
         );
         transaction.delete(
           messageOwnerDocument(
+            school,
+            'pickupMessageDays',
+            day,
+            student.studentId,
+          ),
+        );
+        transaction.delete(
+          messageReplyDocument(
             school,
             'pickupMessageDays',
             day,

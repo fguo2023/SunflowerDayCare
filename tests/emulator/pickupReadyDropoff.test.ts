@@ -353,7 +353,17 @@ test('an open administrator attendance list receives the time, message and withd
     );
     await vi.waitFor(() =>
       expect(updates).toHaveBeenLastCalledWith(
-        new Map([['kid-1', { ...estimate, message: '交通堵塞' }]]),
+        new Map([
+          [
+            'kid-1',
+            {
+              ...estimate,
+              message: '交通堵塞',
+              // A staff reply names the message by its time.
+              messageAt: expect.any(Number),
+            },
+          ],
+        ]),
       ),
     );
     // Withdrawing the time keeps the message; deleting it leaves nothing.
@@ -361,6 +371,7 @@ test('an open administrator attendance list receives the time, message and withd
     const messageOnly = {
       relationship: estimate.relationship,
       message: '交通堵塞',
+      messageAt: expect.any(Number),
     };
     await vi.waitFor(() =>
       expect(updates).toHaveBeenLastCalledWith(

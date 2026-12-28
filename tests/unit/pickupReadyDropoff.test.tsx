@@ -139,6 +139,8 @@ test('drop-off messages fit a single line of twenty Unicode characters, with or 
   ).toEqual({
     relationship: { relationship: 'guardian', relationshipNote: '' },
     message: '今天晚点到',
+    // A staff reply names the message by its time (owner, 2026-12-28).
+    messageAt: at,
   });
   expect(
     parseDropoffEstimate({ submittedAt: Timestamp.fromMillis(at) }),

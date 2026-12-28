@@ -3,7 +3,7 @@ import type { MessageReceipt } from './privateMessages';
 import { useLocale } from '../../app/locale';
 import { maximumDropoffCharacters } from './dropoffEstimates';
 import { validPickupMessage } from './pickupMessages';
-import { AdminOnlyChoice, AdminOnlyTag } from './AdminOnlyChoice';
+import { AdminOnlyChoice, AdminOnlyTag, SchoolReply } from './AdminOnlyChoice';
 
 /**
  * The parent's one pickup message for today (owner, 2026-12-28), with or
@@ -77,6 +77,7 @@ export function PickupMessageField({
             <bdi>{saved.message}</bdi>
           </p>
         )}
+        {saved.message && <SchoolReply reply={saved.reply} />}
         <p className="pickup-status" role="status">
           {sentAdminOnly
             ? t(

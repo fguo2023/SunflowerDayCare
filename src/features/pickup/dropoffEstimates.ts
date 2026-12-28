@@ -50,6 +50,8 @@ export type DropoffEstimate = {
   message?: string;
   /** Administrators only (owner, 2026-12-28). */
   adminOnly?: boolean;
+  /** When the message was sent: a reply names it (owner, 2026-12-28). */
+  messageAt?: number;
 };
 
 export function parseDropoffEstimate(
@@ -70,6 +72,7 @@ export function parseDropoffEstimate(
     relationship: parseRelationship(data ?? {}),
     ...(said && { message }),
     ...(said && data?.adminOnly === true && { adminOnly: true }),
+    ...(said && { messageAt: submittedAt.toMillis() }),
   };
 }
 

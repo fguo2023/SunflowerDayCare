@@ -175,3 +175,74 @@ test('administrators see the administrators-only tag on a message', () => {
   expect(markup).toContain('admin-only-tag');
   expect(markup).toContain('仅管理员可见');
 });
+
+test('staff may reply once to a message; a reply shows instead of the button', () => {
+  const message = {
+    message: saved.message,
+    relationship: saved.relationship,
+    messageAt: at,
+  };
+  const open = zh(
+    <DropoffMessageInbox
+      names={new Map([['kid', 'Sample Kid']])}
+      unread={[['kid', message]]}
+      markSeen={() => {}}
+      kind="pickup"
+      replies={new Map()}
+      onReply={save}
+    />,
+  );
+  expect(open).toContain('>回复</button>');
+  expect(open).toContain('回复Sample Kid的留言');
+
+  const answered = zh(
+    <DropoffMessageInbox
+      names={new Map([['kid', 'Sample Kid']])}
+      unread={[['kid', message]]}
+      markSeen={() => {}}
+      kind="pickup"
+      replies={
+        new Map([['kid', { reply: '收到', repliedAt: at, messageAt: at }]])
+      }
+      onReply={save}
+    />,
+  );
+  expect(answered).toContain('已回复：');
+  expect(answered).toContain('收到');
+  expect(answered).not.toContain('>回复</button>');
+
+  // A reply to an earlier message does not count.
+  const changed = zh(
+    <DropoffMessageInbox
+      names={new Map([['kid', 'Sample Kid']])}
+      unread={[['kid', { ...message, messageAt: at + 1 }]]}
+      markSeen={() => {}}
+      kind="pickup"
+      replies={
+        new Map([['kid', { reply: '收到', repliedAt: at, messageAt: at }]])
+      }
+      onReply={save}
+    />,
+  );
+  expect(changed).not.toContain('已回复：');
+  expect(changed).toContain('>回复</button>');
+});
+
+test('the sender sees the school reply under their own message', () => {
+  const sent = zh(
+    <PickupMessageField
+      saved={{ submittedAt: at, message: saved.message, reply: '好的，收到' }}
+      onSave={save}
+    />,
+  );
+  expect(sent).toContain('园方回复：');
+  expect(sent).toContain('好的，收到');
+  expect(
+    zh(
+      <PickupMessageField
+        saved={{ submittedAt: at, message: saved.message }}
+        onSave={save}
+      />,
+    ),
+  ).not.toContain('园方回复：');
+});

@@ -390,6 +390,8 @@ const dayCollections = [
   ['dropoffEstimateDays', 'owners'],
   ['pickupMessageDays', 'owners'],
   ['pickupMessageDays', 'records'],
+  ['dropoffEstimateDays', 'replies'],
+  ['pickupMessageDays', 'replies'],
   ['managementActivityDays', 'events'],
   ['attendanceArchives', 'records'],
   ['attendanceArchives', 'corrections'],

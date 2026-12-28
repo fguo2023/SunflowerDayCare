@@ -1,13 +1,157 @@
-import { useId, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocale } from './locale';
-import type { NotificationStatus } from './messageNotifications';
+import {
+  useNotificationChoice,
+  type NotificationStatus,
+} from './messageNotifications';
 
-/** Staff turn message notifications on or off for this browser. */
+/**
+ * The notification bell sits in the header beside the text size
+ * (owner, 2026-12-28). A signed-in staff or parent page offers it; the
+ * header shows it only then. Tapping it opens a short explanation and the
+ * on/off switch below.
+ */
+export type NotificationAudience = 'staff' | 'parent';
+type Account = { id: string; audience: NotificationAudience };
+type Slot = {
+  account: Account | null;
+  setAccount: (account: Account | null) => void;
+  choice: ReturnType<typeof useNotificationChoice>;
+};
+
+const SlotContext = createContext<Slot | null>(null);
+
+export function NotificationSlotProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [account, setAccount] = useState<Account | null>(null);
+  const choice = useNotificationChoice(account?.id ?? '');
+  return (
+    <SlotContext.Provider value={{ account, setAccount, choice }}>
+      {children}
+    </SlotContext.Provider>
+  );
+}
+
+/** Offers the header bell for this account; true while notifications are on. */
+export function useNotificationBell(
+  accountId: string,
+  audience: NotificationAudience,
+) {
+  const slot = useContext(SlotContext);
+  const setAccount = slot?.setAccount;
+  useEffect(() => {
+    if (!setAccount) return;
+    setAccount({ id: accountId, audience });
+    return () => setAccount(null);
+  }, [setAccount, accountId, audience]);
+  return slot?.account?.id === accountId && slot.choice.status === 'on';
+}
+
+function BellIcon({ on }: { on: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" />
+      <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+      {!on && <path d="M3 3l18 18" />}
+    </svg>
+  );
+}
+
+/** The header bell and its panel. Nothing shows until a page offers it. */
+export function NotificationBell() {
+  const slot = useContext(SlotContext);
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: PointerEvent) {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    }
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  if (!slot?.account) return null;
+  const { status, turnOn, turnOff } = slot.choice;
+  const on = status === 'on';
+  const label = on
+    ? t('Notifications: on', '留言通知：已开启')
+    : t('Notifications: off', '留言通知：已关闭');
+  return (
+    <div className="notify-bell" ref={wrapper}>
+      <button
+        ref={button}
+        type="button"
+        className="secondary-button language-toggle notify-bell-button"
+        aria-label={label}
+        title={label}
+        aria-expanded={open}
+        aria-controls={panelId}
+        data-on={on}
+        onClick={() => setOpen(!open)}
+      >
+        <BellIcon on={on} />
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          className="notify-popover"
+          role="group"
+          aria-label={t('Notifications', '留言通知')}
+        >
+          <MessageNotificationToggle
+            audience={slot.account.audience}
+            status={status}
+            onTurnOn={turnOn}
+            onTurnOff={turnOff}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The switch and what it does, for staff or for parents. */
 export function MessageNotificationToggle({
+  audience,
   status,
   onTurnOn,
   onTurnOff,
 }: {
+  audience: NotificationAudience;
   status: NotificationStatus;
   onTurnOn: () => Promise<void>;
   onTurnOff: () => void;
@@ -16,14 +160,31 @@ export function MessageNotificationToggle({
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const purpose =
+    audience === 'staff'
+      ? t(
+          'When a parent sends a new attendance or pickup message, this device shows a notification.',
+          '开启后，家长发来新的出勤留言或接领留言时，本机会弹出通知。',
+        )
+      : t(
+          'When the school replies to your message or decides a leave request, this device shows a notification.',
+          '开启后，园方回复您的留言或处理您的请假申请时，本机会弹出通知。',
+        );
+  const limits = t(
+    'Notifications show no names or text, and work only while the app is open or in the background.',
+    '通知不显示姓名和内容；只在应用打开或在后台时有效，完全关闭后不会通知。',
+  );
   if (status === 'unsupported')
     return (
-      <p className="message-notify message-notify-note">
-        {t(
-          'This browser cannot show message notifications. On iPhone, add the app to the Home Screen first.',
-          '此浏览器不支持留言通知。iPhone 请先把应用添加到主屏幕。',
-        )}
-      </p>
+      <div className="message-notify">
+        <p className="message-notify-note">{purpose}</p>
+        <p className="message-notify-note">
+          {t(
+            'This browser cannot show notifications. On iPhone, add the app to the Home Screen first.',
+            '此浏览器不支持通知。iPhone 请先把应用添加到主屏幕。',
+          )}
+        </p>
+      </div>
     );
   return (
     <div className="message-notify">
@@ -47,17 +208,15 @@ export function MessageNotificationToggle({
         }}
       />
       <label htmlFor={id}>
-        <strong>{t('Message notifications', '留言通知')}</strong>
+        <strong>{t('Notifications', '留言通知')}</strong>
+        <span>{purpose}</span>
         <span>
           {status === 'blocked'
             ? t(
                 'Notifications are blocked. Allow them for this site in the browser settings.',
                 '通知已被浏览器阻止，请在浏览器设置中允许本网站通知。',
               )
-            : t(
-                'A notification when a new message arrives, without names or text. Only while the app is open or in the background.',
-                '有新留言时弹出通知，不显示姓名和内容。只在应用打开或在后台时有效，完全关闭后不会通知。',
-              )}
+            : limits}
         </span>
       </label>
       {failed && (

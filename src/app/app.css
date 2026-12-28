@@ -8113,6 +8113,47 @@ html {
   line-height: 1.3;
 }
 
+/* The school's one reply (owner, 2026-12-28): green, under the message. */
+.dropoff-reply {
+  border-inline-start-color: var(--leaf);
+  background: var(--leaf-light);
+}
+
+.dropoff-reply-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  margin-block-start: 0.4rem;
+}
+
+.dropoff-reply-form input {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.dropoff-reply-form p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 29.99rem) {
+  .dropoff-reply-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dropoff-reply-form input {
+    grid-column: 1 / -1;
+  }
+}
+
 /* In a narrow attendance card, keep the bubble compact but whole. */
 .teacher-student-dropoff .dropoff-message {
   padding: 0.35rem 0.5rem;
@@ -8208,16 +8249,87 @@ html {
 }
 
 /* Message notifications switch for staff (owner, 2026-12-28). */
+/* The header bell (owner, 2026-12-28): an icon beside the text size that
+   opens the notification switch and its explanation below the header row. */
+.header-tools:has(.notify-bell) {
+  position: relative;
+}
+
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  .header-tools:has(.notify-bell) {
+  grid-template-columns:
+    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
+    auto auto;
+}
+
+/* Phones: the labels take the room they need and the two icons keep
+   theirs, so English never breaks; at 320px with the largest text only the
+   text-size label wraps onto two lines. */
+@media (max-width: 41.99rem) {
+  :is(.parent-shell, .teacher-shell, .admin-shell)
+    .header-tools:has(.notify-bell) {
+    grid-template-columns: auto auto auto max-content max-content;
+  }
+}
+
+.notify-bell {
+  display: grid;
+}
+
+.header-tools .notify-bell-button,
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  .header-tools
+  .language-toggle.notify-bell-button {
+  display: inline-grid;
+  place-items: center;
+  width: max(2.75rem, 2.4em);
+  height: 100%;
+  padding: 0;
+}
+
+.notify-bell-button svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+
+/* Narrow phones: the same size as the theme button beside it. */
+@media (max-width: 23.99rem) {
+  :is(.parent-shell, .teacher-shell, .admin-shell)
+    .header-tools
+    .language-toggle.notify-bell-button {
+    width: 2.75rem;
+  }
+
+  .notify-bell-button svg {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+}
+
+.notify-bell-button[data-on='true'] {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.notify-popover {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 0.18);
+  text-align: start;
+}
+
 .message-notify {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.6rem;
-  margin: 0 0 0.75rem;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.65rem;
-  background: var(--surface);
 }
 
 .message-notify input {
@@ -8239,6 +8351,10 @@ html {
 .message-notify-note {
   color: var(--muted);
   font-size: var(--text-small);
+}
+
+.message-notify-note {
+  margin: 0;
 }
 
 .message-notify p {

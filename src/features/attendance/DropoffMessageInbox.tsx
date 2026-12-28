@@ -4,6 +4,12 @@ import type { DropoffInbox } from './useDropoffMessages';
 import { relationshipLabel } from '../pickup/guardianRelationship';
 import { SchoolTime } from '../pickup/SchoolTime';
 import { AdminOnlyTag } from '../pickup/AdminOnlyChoice';
+import {
+  AlreadyRepliedError,
+  maximumReplyCharacters,
+  validReply,
+  type MessageReply,
+} from '../pickup/privateMessages';
 
 export function DropoffReminder({ count }: { count: number }) {
   const { t } = useLocale();
@@ -21,7 +27,8 @@ export function DropoffReminder({ count }: { count: number }) {
 /**
  * Today's unread messages of one kind (owner, 2026-12-28): drop-off messages
  * on Attendance, pickup messages on Pickup. Read closes a message on this
- * device; Delete removes it for everyone after a second tap.
+ * device; Delete removes it for everyone after a second tap. Staff may reply
+ * once, in up to 20 characters; sending a reply also marks it read.
  */
 export function DropoffMessageInbox({
   names,
@@ -29,14 +36,26 @@ export function DropoffMessageInbox({
   markSeen,
   kind = 'dropoff',
   onDelete,
+  replies,
+  onReply,
 }: DropoffInbox & {
   kind?: 'dropoff' | 'pickup';
   onDelete?: (studentId: string) => Promise<void>;
+  replies?: ReadonlyMap<string, MessageReply>;
+  onReply?: (
+    studentId: string,
+    messageAt: number,
+    reply: string,
+  ) => Promise<void>;
 }) {
   const { t, localize } = useLocale();
   const [confirming, setConfirming] = useState<string>();
   const [deleting, setDeleting] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [replying, setReplying] = useState<string>();
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [replyFailed, setReplyFailed] = useState<'taken' | 'failed'>();
   if (unread.length === 0) return null;
   const title =
     kind === 'pickup'
@@ -57,14 +76,39 @@ export function DropoffMessageInbox({
     }
   }
 
+  async function sendReply(entry: (typeof unread)[number]) {
+    const [id, estimate] = entry;
+    if (!onReply || sending || estimate.messageAt === undefined) return;
+    setSending(true);
+    setReplyFailed(undefined);
+    try {
+      await onReply(id, estimate.messageAt, draft.trim());
+      setReplying(undefined);
+      setDraft('');
+      markSeen([entry]);
+    } catch (error) {
+      setReplyFailed(error instanceof AlreadyRepliedError ? 'taken' : 'failed');
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <section className="panel dropoff-inbox" aria-label={title}>
       <h2>
         {title} <strong>{unread.length}</strong>
       </h2>
       <ul className="dropoff-inbox-list">
-        {unread.map(([id, estimate]) => {
+        {unread.map((entry) => {
+          const [id, estimate] = entry;
           const name = names.get(id)!;
+          const reply = replies?.get(id);
+          const answered =
+            reply !== undefined && reply.messageAt === estimate.messageAt;
+          const canReply =
+            onReply !== undefined &&
+            estimate.messageAt !== undefined &&
+            !answered;
           return (
             <li key={id}>
               <p>
@@ -86,6 +130,71 @@ export function DropoffMessageInbox({
                 </span>
                 <bdi>{estimate.message}</bdi>
               </p>
+              {answered && (
+                <p className="dropoff-message dropoff-reply">
+                  <span className="dropoff-message-label">
+                    {t('Replied: ', '已回复：')}
+                  </span>
+                  <bdi>{reply.reply}</bdi>
+                </p>
+              )}
+              {replying === id && canReply && (
+                <form
+                  className="dropoff-reply-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void sendReply(entry);
+                  }}
+                >
+                  <input
+                    value={draft}
+                    maxLength={maximumReplyCharacters}
+                    disabled={sending}
+                    aria-label={t(
+                      `Reply to ${name}’s message (up to 20 characters)`,
+                      `回复${name}的留言（最多 20 字）`,
+                    )}
+                    placeholder={t('Up to 20 characters', '最多 20 字')}
+                    onChange={(event) => {
+                      setDraft(event.target.value);
+                      setReplyFailed(undefined);
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="secondary-button"
+                    disabled={sending || !validReply(draft)}
+                  >
+                    {sending
+                      ? t('Sending…', '正在发送…')
+                      : t('Send reply', '发送回复')}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={sending}
+                    onClick={() => {
+                      setReplying(undefined);
+                      setReplyFailed(undefined);
+                    }}
+                  >
+                    {t('Cancel', '取消')}
+                  </button>
+                  {replyFailed && (
+                    <p role="alert">
+                      {replyFailed === 'taken'
+                        ? t(
+                            'This message already has a reply.',
+                            '这条留言已有回复。',
+                          )
+                        : t(
+                            'The reply was not sent. Check the connection and try again.',
+                            '回复未能发送，请检查网络后重试。',
+                          )}
+                    </p>
+                  )}
+                </form>
+              )}
               <div className="dropoff-inbox-actions">
                 {confirming === id ? (
                   <>
@@ -125,6 +234,23 @@ export function DropoffMessageInbox({
                     >
                       {t('Read', '已读')}
                     </button>
+                    {canReply && replying !== id && (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        aria-label={t(
+                          `Reply to ${name}’s message`,
+                          `回复${name}的留言`,
+                        )}
+                        onClick={() => {
+                          setReplying(id);
+                          setDraft('');
+                          setReplyFailed(undefined);
+                        }}
+                      >
+                        {t('Reply', '回复')}
+                      </button>
+                    )}
                     {onDelete && (
                       <button
                         type="button"

@@ -1,5 +1,6 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useMessageNotifications } from '../../app/messageNotifications';
 import { useLocale } from '../../app/locale';
 import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmationAction';
 import {
@@ -278,10 +279,13 @@ export function ParentLeaveRequests({
   school,
   uid,
   familyChildren,
+  notifyOn = false,
 }: {
   school: DocumentReference;
   uid: string;
   familyChildren: readonly FamilyChild[];
+  /** The header bell is on (owner, 2026-12-28). */
+  notifyOn?: boolean;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -304,6 +308,17 @@ export function ParentLeaveRequests({
         setRequests('failed'),
       ),
     [school, uid],
+  );
+  // A request decided after the page loaded notifies, without its details.
+  useMessageNotifications(
+    notifyOn,
+    'leave',
+    requests === undefined || requests === 'failed'
+      ? undefined
+      : requests
+          .filter(({ status }) => status !== 'pending')
+          .map(({ id, status }) => `${id}\n${status}`),
+    '/parent',
   );
   const chosen = familyChildren.length === 1 ? familyChildren[0].id : studentId;
   const nameOf = (child: string) =>
