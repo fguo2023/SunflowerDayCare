@@ -36,6 +36,10 @@ const adminSections: readonly Section[] = [
         '接领时当面核验接领人身份，交接孩子后再为孩子签退。',
       ],
       [
+        'During the day, read parents’ messages under Attendance and Pickup. Tap the bell beside Text size to get a notification when a new one arrives.',
+        '白天在「出勤」和「接领」页查看家长留言；点「字号」右边的铃铛，可在有新留言时收到通知。',
+      ],
+      [
         'When every child is clocked out or absent, open Reports and select Save today’s attendance.',
         '所有孩子都已签退或缺席后，打开「出勤报表」，点击「保存今日出勤」。',
       ],
@@ -831,6 +835,10 @@ const parentSections: readonly Section[] = [
         '审批前可修改原因或撤回申请；园方处理后显示「已同意」或「未同意」及回复，不能再更改。',
       ],
       [
+        'Tap the bell beside Text size at the top and turn on Notifications to be told when the school answers, while the app is open or in the background.',
+        '点页面顶部「字号」右边的铃铛并打开「留言通知」，园方处理申请后会弹出通知（应用打开或在后台时有效）。',
+      ],
+      [
         'On a day your child is on leave, pickup is paused on your page. Ask the school to record an early return if needed.',
         '孩子请假当天，家长端会暂停接送登记；需要提前返园时请联系园方。',
       ],
@@ -851,6 +859,10 @@ const parentSections: readonly Section[] = [
       [
         'If New version appears at the bottom of the page, finish what you are doing and tap Refresh.',
         '页面底部出现「有新版本」时，请先完成当前操作，再点「刷新」。',
+      ],
+      [
+        'Notifications (ready for pickup, replies, leave answers) need the bell turned on in this browser. On iPhone, add the app to the Home Screen first. Nothing arrives after the app is fully closed.',
+        '想收到已就绪、园方回复和请假结果的通知，需要在本浏览器打开铃铛。iPhone 请先把应用添加到主屏幕。应用完全关闭后收不到通知。',
       ],
     ],
   },

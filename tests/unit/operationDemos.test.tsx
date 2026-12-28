@@ -24,6 +24,17 @@ function targets(screen: readonly DemoNode[]) {
         return node.buttons.flatMap((item) => (item.id ? [item.id] : []));
       case 'row':
         return node.button?.id ? [node.button.id] : [];
+      case 'header':
+      case 'notify-panel':
+      case 'notice':
+        return node.id ? [node.id] : [];
+      case 'inbox-head':
+        return node.button?.id ? [node.button.id] : [];
+      case 'card':
+        return [
+          ...(node.buttons ?? []).flatMap((item) => (item.id ? [item.id] : [])),
+          ...(node.reply?.id ? [node.reply.id] : []),
+        ];
       default:
         return [];
     }

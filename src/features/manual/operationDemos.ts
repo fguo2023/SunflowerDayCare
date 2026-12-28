@@ -1,6 +1,8 @@
 /**
  * Step-by-step operation demos for the user guides (owner, 2026-12-26).
- * Each demo is a few simplified screens; the player moves a pointer to the
+ * Each demo is a few screens drawn like the real pages (message cards,
+ * bubbles, the header bell and notifications use the same look, owner
+ * 2026-12-28); the player moves a pointer to the
  * button in `tap` and taps it before showing the next screen. The screens
  * are drawings of the real pages with made-up names only (小明, 小红, 安安,
  * 王老师), never data from the app. Keep the button words the same as the
@@ -13,7 +15,17 @@ export type DemoButton = {
   /** Set when a step taps this button. */
   id?: string;
   text: DemoText;
-  tone?: 'primary' | 'secondary';
+  tone?: 'primary' | 'secondary' | 'danger';
+  /** A small line under the label, such as an unread count on a tab. */
+  detail?: DemoText;
+};
+
+/** A yellow message bubble or a green reply, as on the real pages. */
+export type DemoBubble = {
+  tone: 'message' | 'reply';
+  label: DemoText;
+  text: DemoText;
+  adminOnly?: boolean;
 };
 
 export type DemoNode =
@@ -42,6 +54,35 @@ export type DemoNode =
       items: readonly { text: DemoText; checked?: boolean; id?: string }[];
     }
   | { kind: 'buttons'; items: readonly DemoButton[] }
+  /** The page header tools, with the bell beside Text size. */
+  | { kind: 'header'; bell: 'on' | 'off'; id?: string }
+  /** The panel under the bell: what it does and the switch. */
+  | {
+      kind: 'notify-panel';
+      audience: 'staff' | 'parent';
+      on: boolean;
+      id?: string;
+    }
+  /** A system notification on the phone. */
+  | { kind: 'notice'; text: DemoText; id?: string }
+  /** An inbox heading with its count and an optional button beside it. */
+  | {
+      kind: 'inbox-head';
+      text: DemoText;
+      count: number;
+      button?: DemoButton;
+    }
+  | ({ kind: 'bubble' } & DemoBubble)
+  /** A message card in the staff inbox. */
+  | {
+      kind: 'card';
+      name: DemoText;
+      meta?: DemoText;
+      bubbles: readonly DemoBubble[];
+      buttons?: readonly DemoButton[];
+      /** The reply box, open on this card; `id` is its Send reply. */
+      reply?: { value?: DemoText; id?: string };
+    }
   | { kind: 'note'; text: DemoText; tone?: 'ok' | 'warn' }
   | {
       kind: 'dialog';
@@ -77,7 +118,12 @@ const parentBar = bar('Parent', '家长端');
  * The admin views are buttons (three to a row on a phone): the demo shows
  * a few of them with the chosen one selected.
  */
-const view = (en: string, zh: string, id?: string): DemoNode => {
+const view = (
+  en: string,
+  zh: string,
+  id?: string,
+  detail?: DemoText,
+): DemoNode => {
   const shown: [string, string][] = [
     ['School settings', '园所设置'],
     ['Attendance', '出勤'],
@@ -93,6 +139,7 @@ const view = (en: string, zh: string, id?: string): DemoNode => {
     items: shown.map(([e, z], at) => ({
       text: x(e, z),
       ...(at === index && id !== undefined && { id }),
+      ...(at === index && detail && { detail }),
     })),
     active: index,
   };
@@ -118,11 +165,17 @@ const button = (
   id: string | undefined,
   en: string,
   zh: string,
-  tone: 'primary' | 'secondary' = 'primary',
+  tone: 'primary' | 'secondary' | 'danger' = 'primary',
 ): DemoButton => ({ id, text: x(en, zh), tone });
 const buttons = (...items: DemoButton[]): DemoNode => ({
   kind: 'buttons',
   items,
+});
+// A system notification on the phone; tapping it opens the app.
+const notice = (en: string, zh: string, id?: string): DemoNode => ({
+  kind: 'notice',
+  text: x(en, zh),
+  id,
 });
 const field = (
   en: string,
@@ -2133,6 +2186,20 @@ const parentDemos: Record<string, OperationDemoData[]> = {
       steps: [
         {
           caption: x(
+            'With the bell turned on, a notification appears when the school answers a request. Tap it to open the app.',
+            '打开铃铛通知后，园方处理请假申请时会弹出通知。点通知打开应用。',
+          ),
+          screen: [
+            notice(
+              'Your leave request has an answer',
+              '您的请假申请有回复了',
+              'notice',
+            ),
+          ],
+          tap: 'notice',
+        },
+        {
+          caption: x(
             'Open Ask for leave to see My leave requests.',
             '点「申请请假」查看「我的请假申请」。',
           ),
@@ -2168,39 +2235,76 @@ const parentDemos: Record<string, OperationDemoData[]> = {
 };
 
 // Ready, messages and notifications (owner, 2026-12-28).
-const staffTabs = (active: number, id?: string) =>
+const unreadOne = x('1 unread message', '1 条留言待读');
+const staffTabs = (active: number, id?: string, unread?: number) =>
   tabs(
     active,
-    button(active === 0 ? id : undefined, 'Pickup', '接领', 'secondary'),
-    button(active === 1 ? id : undefined, 'Attendance', '出勤', 'secondary'),
+    {
+      ...button(active === 0 ? id : undefined, 'Pickup', '接领', 'secondary'),
+      ...(unread === 0 && { detail: unreadOne }),
+    },
+    {
+      ...button(
+        active === 1 ? id : undefined,
+        'Attendance',
+        '出勤',
+        'secondary',
+      ),
+      ...(unread === 1 && { detail: unreadOne }),
+    },
     button(undefined, 'Leave', '请假', 'secondary'),
   );
-const bubble = (en: string, zh: string): DemoNode =>
-  note(`Message: ${en}`, `留言：${zh}`);
-const notifySwitch = (on: boolean, id?: string): DemoNode => ({
-  kind: 'checks',
-  items: [
-    {
-      text: x(
-        'Notifications (no names or text)',
-        '留言通知（不显示姓名和内容）',
-      ),
-      checked: on,
-      id,
-    },
-  ],
+const message = (en: string, zh: string, adminOnly?: boolean): DemoBubble => ({
+  tone: 'message',
+  label: x('Message: ', '留言：'),
+  text: x(en, zh),
+  ...(adminOnly && { adminOnly }),
+});
+const ownMessage = (en: string, zh: string, adminOnly?: boolean): DemoNode => ({
+  kind: 'bubble',
+  tone: 'message',
+  label: x('Your message: ', '您的留言：'),
+  text: x(en, zh),
+  ...(adminOnly && { adminOnly }),
+});
+const schoolReply = (en: string, zh: string): DemoNode => ({
+  kind: 'bubble',
+  tone: 'reply',
+  label: x('School reply: ', '园方回复：'),
+  text: x(en, zh),
+});
+const card = (
+  name: DemoText,
+  meta: DemoText | undefined,
+  bubbles: DemoBubble[],
+  actions?: DemoButton[],
+  reply?: { value?: DemoText; id?: string },
+): DemoNode => ({
+  kind: 'card',
+  name,
+  meta,
+  bubbles,
+  buttons: actions,
+  reply,
+});
+const inboxHead = (
+  pickup: boolean,
+  count: number,
+  extra?: DemoButton,
+): DemoNode => ({
+  kind: 'inbox-head',
+  text: pickup
+    ? x('Unread pickup messages', '待读接领留言')
+    : x('Unread attendance messages', '待读出勤留言'),
+  count,
+  button: extra,
 });
 // The header tools, with the bell right of Text size (owner, 2026-12-28).
-const headerTools = (on: boolean, id?: string): DemoNode =>
-  buttons(
-    button(undefined, 'Text: Standard', '字号：标准', 'secondary'),
-    button(
-      id,
-      on ? 'Bell (on)' : 'Bell (off)',
-      on ? '铃铛（已开启）' : '铃铛（已关闭）',
-      'secondary',
-    ),
-  );
+const header = (on: boolean, id?: string): DemoNode => ({
+  kind: 'header',
+  bell: on ? 'on' : 'off',
+  id,
+});
 
 const readyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
   id,
@@ -2247,25 +2351,27 @@ const readyDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
 
 const messagesDemo = (
   id: string,
-  top: (tapId?: string) => DemoNode[],
+  top: (tapId?: string, unread?: boolean) => DemoNode[],
   kind: 'attendance' | 'pickup',
 ): OperationDemoData => {
   const pickup = kind === 'pickup';
-  const heading_ = pickup
-    ? heading('Unread pickup messages 1', '待读接领留言 1')
-    : heading('Unread attendance messages 1', '待读出勤留言 1');
-  const item = pickup
-    ? row(hong, [x('Mother', '妈妈')], 'in', undefined, undefined)
-    : row(
-        hong,
-        [x('Mother · expected at 8:15 AM', '妈妈 · 预计 8:15 AM 到园')],
-        'wait',
-        undefined,
-        undefined,
-      );
+  const head = inboxHead(pickup, 1);
+  const meta = pickup
+    ? x('Mother', '妈妈')
+    : x('Mother · expected at 8:15 AM', '妈妈 · 预计 8:15 AM 到园');
   const text_ = pickup
-    ? bubble('Grandma will pick up', '奶奶来接')
-    : bubble('Running 5 minutes late', '可能会迟到5分钟');
+    ? message('Grandma will pick up', '奶奶来接')
+    : message('Running 5 minutes late', '可能会迟到5分钟');
+  const actions = (tap?: 'read' | 'reply' | 'delete') => [
+    button(tap === 'read' ? 'read' : undefined, 'Read', '已读', 'secondary'),
+    button(tap === 'reply' ? 'reply' : undefined, 'Reply', '回复', 'secondary'),
+    button(
+      tap === 'delete' ? 'delete' : undefined,
+      'Delete',
+      '删除',
+      'secondary',
+    ),
+  ];
   return {
     id,
     title: pickup
@@ -2288,28 +2394,15 @@ const messagesDemo = (
               'The Attendance button shows how many attendance messages are unread. Open Attendance.',
               '「出勤」按钮下显示出勤留言待读数。打开「出勤」。',
             ),
-        screen: [
-          ...top('open'),
-          note('1 unread message', '1 条留言待读', 'warn'),
-        ],
+        screen: top('open', true),
         tap: 'open',
       },
       {
         caption: x(
-          'Read the message, then tap Read: it closes on this device.',
-          '阅读留言后点「已读」，该条即在本机收起。',
+          'Each message is a card with the buttons below it. Read the message, then tap Read: it closes on this device.',
+          '每条留言是一张卡片，按钮在下方。阅读后点「已读」，该条即在本机收起。',
         ),
-        screen: [
-          ...top(),
-          heading_,
-          item,
-          text_,
-          buttons(
-            button('read', 'Read', '已读', 'secondary'),
-            button(undefined, 'Reply', '回复', 'secondary'),
-            button(undefined, 'Delete', '删除', 'secondary'),
-          ),
-        ],
+        screen: [...top(), head, card(hong, meta, [text_], actions('read'))],
         tap: 'read',
       },
       {
@@ -2317,17 +2410,7 @@ const messagesDemo = (
           'To answer, tap Reply. Each message can have one reply.',
           '要回复家长，点「回复」。每条留言只能回复一次。',
         ),
-        screen: [
-          ...top(),
-          heading_,
-          item,
-          text_,
-          buttons(
-            button(undefined, 'Read', '已读', 'secondary'),
-            button('reply', 'Reply', '回复', 'secondary'),
-            button(undefined, 'Delete', '删除', 'secondary'),
-          ),
-        ],
+        screen: [...top(), head, card(hong, meta, [text_], actions('reply'))],
         tap: 'reply',
       },
       {
@@ -2337,29 +2420,31 @@ const messagesDemo = (
         ),
         screen: [
           ...top(),
-          heading_,
-          item,
-          text_,
-          field(
-            'Reply (up to 20 characters)',
-            '回复（最多 20 字）',
-            x('Got it, thank you', '收到，谢谢'),
-          ),
-          buttons(
-            button('sendReply', 'Send reply', '发送回复'),
-            button(undefined, 'Cancel', '取消', 'secondary'),
+          head,
+          card(
+            hong,
+            meta,
+            [text_],
+            [
+              button(undefined, 'Read', '已读', 'secondary'),
+              button(undefined, 'Delete', '删除', 'secondary'),
+            ],
+            { value: x('Got it, thank you', '收到，谢谢'), id: 'sendReply' },
           ),
         ],
         tap: 'sendReply',
       },
       {
         caption: x(
-          'The parent sees the reply under their message, and the message is marked read here.',
-          '家长会在自己的留言下看到回复，这条留言随即标为已读。',
+          'The message closes here, and the parent sees your reply under their message.',
+          '这条留言在本机收起；家长会在自己的留言下看到您的回复。',
         ),
         screen: [
-          ...top(),
-          note('Reply sent: Got it, thank you', '已回复：收到，谢谢'),
+          parentBar,
+          pickup
+            ? ownMessage('Grandma will pick up', '奶奶来接')
+            : ownMessage('Running 5 minutes late', '可能会迟到5分钟'),
+          schoolReply('Got it, thank you', '收到，谢谢'),
         ],
       },
       {
@@ -2367,17 +2452,7 @@ const messagesDemo = (
           'To remove a message for everyone, including the parent, tap Delete.',
           '要为所有人删除留言（家长那边也会消失），点「删除」。',
         ),
-        screen: [
-          ...top(),
-          heading_,
-          item,
-          text_,
-          buttons(
-            button(undefined, 'Read', '已读', 'secondary'),
-            button(undefined, 'Reply', '回复', 'secondary'),
-            button('delete', 'Delete', '删除', 'secondary'),
-          ),
-        ],
+        screen: [...top(), head, card(hong, meta, [text_], actions('delete'))],
         tap: 'delete',
       },
       {
@@ -2387,22 +2462,25 @@ const messagesDemo = (
         ),
         screen: [
           ...top(),
-          heading_,
-          item,
-          text_,
-          buttons(
-            button('confirm', 'Confirm delete', '确认删除'),
-            button(undefined, 'Cancel', '取消', 'secondary'),
+          head,
+          card(
+            hong,
+            meta,
+            [text_],
+            [
+              button('confirm', 'Confirm delete', '确认删除', 'danger'),
+              button(undefined, 'Cancel', '取消', 'secondary'),
+            ],
           ),
         ],
         tap: 'confirm',
       },
       {
         caption: x(
-          'The message is deleted. A parent can send a new one.',
-          '留言已删除，家长可以重新发送。',
+          'The message is deleted and the list closes. A parent can send a new one.',
+          '留言已删除，列表收起。家长可以重新发送。',
         ),
-        screen: [...top(), note('No unread messages', '没有待读留言')],
+        screen: top(),
       },
     ],
   };
@@ -2421,26 +2499,17 @@ const notifyDemo = (
         'At the top of the page, tap the bell to the right of Text size.',
         '点页面顶部「字号」右边的铃铛图标。',
       ),
-      screen: [headerTools(false, 'bell'), ...top],
+      screen: [header(false, 'bell'), ...top],
       tap: 'bell',
     },
     {
       caption: x(
-        'A note below says what it is for. Turn on Notifications.',
-        '下方显示用途说明。打开「留言通知」开关。',
+        'A panel below says what it is for. Turn on Notifications.',
+        '下方弹出用途说明。打开「留言通知」开关。',
       ),
       screen: [
-        headerTools(false),
-        audience === 'staff'
-          ? text(
-              'When a parent sends a new attendance or pickup message, this device shows a notification.',
-              '开启后，家长发来新的出勤留言或接领留言时，本机会弹出通知。',
-            )
-          : text(
-              'When your child is marked ready for pickup, the school replies to your message or decides a leave request, this device shows a notification.',
-              '开启后，孩子被标记为已就绪、园方回复您的留言或处理您的请假申请时，本机会弹出通知。',
-            ),
-        notifySwitch(false, 'switch'),
+        header(false),
+        { kind: 'notify-panel', audience, on: false, id: 'switch' },
         ...top,
       ],
       tap: 'switch',
@@ -2451,7 +2520,7 @@ const notifyDemo = (
         '浏览器询问时，点「允许」。',
       ),
       screen: [
-        headerTools(false),
+        header(false),
         ...top,
         dialog(
           x('Show notifications?', '是否显示通知？'),
@@ -2464,34 +2533,140 @@ const notifyDemo = (
     },
     {
       caption: x(
-        'Notifications show without names or text. Tap one to open the app. They work only while the app is open or in the background.',
-        '之后会弹出通知，不显示姓名和内容，点通知即可打开应用。只在应用打开或在后台时有效。',
+        'The bell turns green. Notifications show without names or text; tap one to open the app. They work only while the app is open or in the background.',
+        '铃铛变成绿色。之后会弹出通知，不显示姓名和内容，点通知即可打开应用。只在应用打开或在后台时有效。',
       ),
       screen: [
-        headerTools(true),
-        ...top,
         audience === 'staff'
-          ? note(
-              'Sunflower Connect: 1 new pickup message',
-              'Sunflower Connect：有 1 条新的接领留言',
-            )
-          : note(
-              'Sunflower Connect: The school replied to your message',
-              'Sunflower Connect：园方回复了您的留言',
-            ),
+          ? notice('1 new pickup message', '有 1 条新的接领留言')
+          : notice('The school replied to your message', '园方回复了您的留言'),
+        header(true),
+        ...top,
       ],
     },
   ],
 });
 
-const adminViewTop = (zh: string, en: string) => (tapId?: string) => [
-  adminBar,
-  view(en, zh, tapId),
-];
-const teacherTop = (active: number) => (tapId?: string) => [
+const adminViewTop =
+  (zh: string, en: string) => (tapId?: string, unread?: boolean) => [
+    adminBar,
+    view(en, zh, tapId, unread ? unreadOne : undefined),
+  ];
+const teacherTop = (active: number) => (tapId?: string, unread?: boolean) => [
   teacherBar,
-  staffTabs(active, tapId),
+  staffTabs(active, tapId, unread ? active : undefined),
 ];
+
+const manyMessagesDemo = (id: string, top: DemoNode[]): OperationDemoData => {
+  const actions = [
+    button(undefined, 'Read', '已读', 'secondary'),
+    button(undefined, 'Reply', '回复', 'secondary'),
+    button(undefined, 'Delete', '删除', 'secondary'),
+  ];
+  const cards = [
+    card(
+      hong,
+      x('Mother', '妈妈'),
+      [message('Running 5 minutes late', '可能会迟到5分钟')],
+      actions,
+    ),
+    card(
+      ming,
+      x('Father', '爸爸'),
+      [message('Brought medicine today', '今天带了药')],
+      actions,
+    ),
+    card(
+      an,
+      x('Grandmother', '奶奶'),
+      [message('Grandpa will pick up', '下午爷爷来接')],
+      actions,
+    ),
+  ];
+  const fourth = card(
+    x('Lele', '乐乐'),
+    x('Mother', '妈妈'),
+    [message('A slight cough today', '孩子有点咳嗽')],
+    actions,
+  );
+  return {
+    id,
+    title: x('Handle several messages at once', '处理多条留言'),
+    steps: [
+      {
+        caption: x(
+          'With more than three messages, the first three show. Tap Show more for the rest.',
+          '超过 3 条时先显示 3 条，点「显示其余 N 条」查看其余留言。',
+        ),
+        screen: [
+          ...top,
+          inboxHead(
+            false,
+            4,
+            button(undefined, 'Mark all read', '全部已读', 'secondary'),
+          ),
+          ...cards,
+          buttons(button('more', 'Show 1 more', '显示其余 1 条', 'secondary')),
+        ],
+        tap: 'more',
+      },
+      {
+        caption: x(
+          'After reading them all, tap Mark all read beside the heading. Each one also has its own Read, Reply and Delete.',
+          '全部看完后，点标题旁的「全部已读」。每条也可以单独点「已读」「回复」或「删除」。',
+        ),
+        screen: [
+          ...top,
+          inboxHead(
+            false,
+            4,
+            button('all', 'Mark all read', '全部已读', 'secondary'),
+          ),
+          ...cards,
+          fourth,
+          buttons(button(undefined, 'Show fewer', '收起', 'secondary')),
+        ],
+        tap: 'all',
+      },
+      {
+        caption: x(
+          'The list closes on this device. Other staff still see the messages until they read them.',
+          '列表在本机收起。其他工作人员仍会看到，直到他们自己点「已读」。',
+        ),
+        screen: top,
+      },
+    ],
+  };
+};
+
+const updateDemo = (id: string, top: DemoNode[]): OperationDemoData => ({
+  id,
+  title: x('Refresh for a new version', '刷新到新版本'),
+  steps: [
+    {
+      caption: x(
+        'A dark New version bar appears at the bottom of the page. Finish and save what you are doing first.',
+        '页面底部出现深色的「有新版本」提示。请先完成并保存当前操作。',
+      ),
+      screen: [
+        ...top,
+        text('New version', '有新版本'),
+        buttons(
+          button('refresh', 'Refresh', '刷新'),
+          button(undefined, '×', '×', 'secondary'),
+        ),
+      ],
+      tap: 'refresh',
+    },
+    {
+      caption: x(
+        'The page reloads with the new version. Tap × instead to hide the bar for now.',
+        '页面刷新后即为新版本。也可点「×」暂时隐藏提示。',
+      ),
+      screen: [...top, note('Updated', '已是最新版本')],
+    },
+  ],
+});
 
 const staffAdditions = {
   adminAttendance: [
@@ -2501,6 +2676,10 @@ const staffAdditions = {
       adminViewTop('出勤', 'Attendance'),
       'attendance',
     ),
+    manyMessagesDemo('admin-many-messages', [
+      adminBar,
+      view('Attendance', '出勤'),
+    ]),
   ],
   adminPickup: [
     messagesDemo(
@@ -2511,10 +2690,12 @@ const staffAdditions = {
   ],
   adminFaq: [
     notifyDemo('admin-notify', [adminBar, view('Attendance', '出勤')]),
+    updateDemo('admin-update', [adminBar]),
   ],
   teacherAttendance: [
     readyDemo('teacher-ready', [teacherBar, staffTabs(1)]),
     messagesDemo('teacher-attendance-messages', teacherTop(1), 'attendance'),
+    manyMessagesDemo('teacher-many-messages', [teacherBar, staffTabs(1)]),
     notifyDemo('teacher-notify', [teacherBar, staffTabs(1)]),
   ],
   teacherPickup: [
@@ -2527,8 +2708,8 @@ const adminOnlyBox = (checked: boolean, id?: string): DemoNode => ({
   items: [
     {
       text: x(
-        'Administrators only (teachers cannot see it)',
-        '仅管理员可见（勾选后老师看不到）',
+        'Administrators only. Tick to hide this message from teachers.',
+        '仅管理员可见 · 勾选后老师看不到这条留言，只有管理员能看到。',
       ),
       checked,
       id,
@@ -2580,7 +2761,7 @@ const parentAdditions: OperationDemoData[] = [
             x('Brought medicine today', '今天带了药'),
           ),
           adminOnlyBox(false),
-          buttons(button('send', 'Send message', '发送留言')),
+          buttons(button('send', 'Send message', '发送留言', 'secondary')),
         ],
         tap: 'send',
       },
@@ -2592,11 +2773,31 @@ const parentAdditions: OperationDemoData[] = [
         screen: [
           parentBar,
           text('Sent: expected at 8:15 AM', '已发送：预计 8:15 AM 到园'),
-          note('Your message: Brought medicine today', '您的留言：今天带了药'),
+          text(
+            'Attendance message sent. Only teachers and administrators can read it.',
+            '出勤留言已发送，仅本园老师和管理员可见。',
+          ),
+          ownMessage('Brought medicine today', '今天带了药'),
           buttons(
             button(undefined, 'Change', '修改', 'secondary'),
             button(undefined, 'Delete message', '删除留言', 'secondary'),
           ),
+        ],
+      },
+      {
+        caption: x(
+          'If a teacher or administrator replies, the reply shows under your message. Changing or deleting the message removes the reply.',
+          '老师或管理员回复后，回复显示在您的留言下方。修改或删除留言后，原回复会删除。',
+        ),
+        screen: [
+          parentBar,
+          text('Sent: expected at 8:15 AM', '已发送：预计 8:15 AM 到园'),
+          text(
+            'Attendance message sent. Only teachers and administrators can read it.',
+            '出勤留言已发送，仅本园老师和管理员可见。',
+          ),
+          ownMessage('Brought medicine today', '今天带了药'),
+          schoolReply('Got it, after lunch', '收到，午饭后给他吃'),
         ],
       },
     ],
@@ -2607,8 +2808,22 @@ const parentAdditions: OperationDemoData[] = [
     steps: [
       {
         caption: x(
-          'When staff mark your child ready, the page says so. With the bell turned on, a notification also appears while the app is open or in the background.',
-          '老师标记已就绪后，页面会显示提示；打开铃铛通知后还会弹出通知。',
+          'With the bell turned on, a notification appears when staff mark your child ready. It shows no name. Tap it to open the app.',
+          '打开铃铛通知后，老师标记已就绪时会弹出通知，不显示姓名。点通知打开应用。',
+        ),
+        screen: [
+          notice(
+            'Your child is ready for pickup',
+            '孩子已准备好，可以来接了',
+            'notice',
+          ),
+        ],
+        tap: 'notice',
+      },
+      {
+        caption: x(
+          'The page shows which child is ready and since when.',
+          '页面显示哪个孩子已就绪以及就绪时间。',
         ),
         screen: [
           parentBar,
@@ -2649,7 +2864,7 @@ const parentAdditions: OperationDemoData[] = [
             x('Grandma will pick up', '奶奶来接'),
           ),
           adminOnlyBox(false, 'adminOnly'),
-          buttons(button(undefined, 'Send message', '发送留言')),
+          buttons(button(undefined, 'Send message', '发送留言', 'secondary')),
         ],
         tap: 'adminOnly',
       },
@@ -2666,7 +2881,7 @@ const parentAdditions: OperationDemoData[] = [
             x('Grandma will pick up', '奶奶来接'),
           ),
           adminOnlyBox(true),
-          buttons(button('send', 'Send message', '发送留言')),
+          buttons(button('send', 'Send message', '发送留言', 'secondary')),
         ],
         tap: 'send',
       },
@@ -2678,10 +2893,7 @@ const parentAdditions: OperationDemoData[] = [
         screen: [
           parentBar,
           heading('Pickup message', '接领留言'),
-          note(
-            'Your message (administrators only): Grandma will pick up',
-            '您的留言（仅管理员可见）：奶奶来接',
-          ),
+          ownMessage('Grandma will pick up', '奶奶来接', true),
           text(
             'Sent. Only administrators can read it.',
             '接领留言已发送，仅本园管理员可见。',
@@ -2700,11 +2912,8 @@ const parentAdditions: OperationDemoData[] = [
         screen: [
           parentBar,
           heading('Pickup message', '接领留言'),
-          note(
-            'Your message (administrators only): Grandma will pick up',
-            '您的留言（仅管理员可见）：奶奶来接',
-          ),
-          note('School reply: Got it, thank you', '园方回复：收到，谢谢'),
+          ownMessage('Grandma will pick up', '奶奶来接', true),
+          schoolReply('Got it, thank you', '收到，谢谢'),
         ],
       },
     ],
@@ -2725,6 +2934,7 @@ export const operationDemos: Readonly<
   'admin-pickup': [...adminPickup, ...staffAdditions.adminPickup],
   'admin-faq': staffAdditions.adminFaq,
   'parent-message-privacy': [parentNotify],
+  'parent-help': [updateDemo('parent-update', [parentBar])],
   'admin-reports': adminReports.slice(0, 1),
   'admin-report-view': adminReports.slice(1),
   'admin-students': adminStudents,

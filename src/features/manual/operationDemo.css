@@ -263,6 +263,243 @@
   background: var(--surface);
 }
 
+/* Pieces drawn like the real pages (owner, 2026-12-28): the same colours,
+   labels and layout, at the demo's smaller size. */
+.operation-demo-button[data-tone='danger'] {
+  border-color: #b3261e;
+  background: var(--surface);
+  color: #b3261e;
+}
+
+:root[data-app-theme='dark'] .operation-demo-button[data-tone='danger'] {
+  border-color: #f2b8b5;
+  color: #f2b8b5;
+}
+
+.operation-demo-button:has(.operation-demo-detail),
+.operation-demo-tab:has(.operation-demo-detail) {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.operation-demo-detail {
+  color: #b3261e;
+  font-size: 0.68rem;
+  font-weight: var(--weight-semibold);
+}
+
+.operation-demo-header {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  gap: 0.2rem;
+}
+
+.operation-demo-header > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 1.9rem;
+  padding-inline: 0.25rem;
+  border: 1px solid var(--yellow-edge, var(--border-warm));
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 0.68rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.15;
+  text-align: center;
+}
+
+.operation-demo-header > .operation-demo-icon {
+  width: 1.75rem;
+  padding: 0;
+}
+
+.operation-demo-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.operation-demo-header > .operation-demo-icon[data-on] {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.operation-demo-notify {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  box-shadow: 0 0.3rem 0.8rem rgb(0 0 0 / 12%);
+}
+
+.operation-demo-notify > span:last-child {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.operation-demo-notify small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.operation-demo-switch {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-block-start: 0.1rem;
+  border: 1.5px solid var(--muted);
+  border-radius: 0.2rem;
+}
+
+.operation-demo-switch[data-checked] {
+  border-color: var(--green);
+  background: var(--green)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E")
+    center / 80% no-repeat;
+}
+
+.operation-demo-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.9rem;
+  background: rgb(250 250 250 / 96%);
+  box-shadow: 0 0.3rem 1rem rgb(0 0 0 / 20%);
+  color: #1d1d1f;
+}
+
+.operation-demo-notice > span:last-child {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.operation-demo-notice small {
+  margin-inline-start: 0.3rem;
+  color: #6e6e73;
+  font-size: 0.68rem;
+  font-weight: normal;
+}
+
+.operation-demo-notice-icon {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.45rem;
+  background: #f6c548 center / cover no-repeat;
+}
+
+.operation-demo-inbox-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.operation-demo-inbox-head > strong {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.875rem;
+}
+
+.operation-demo-count-badge {
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--yellow-edge);
+  border-radius: 999px;
+  background: var(--pollen);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.operation-demo-card {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--surface);
+}
+
+.operation-demo-card-meta {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.operation-demo-card-meta strong {
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+.operation-demo-card-actions {
+  justify-content: flex-end;
+}
+
+.operation-demo-card-actions .operation-demo-button {
+  min-height: 1.75rem;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.operation-demo-bubble {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-inline-start: 3px solid var(--yellow-edge);
+  border-radius: 0.4rem;
+  background: var(--pollen);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.operation-demo-bubble[data-tone='reply'] {
+  border-inline-start-color: var(--leaf);
+  background: var(--leaf-light);
+}
+
+.operation-demo-bubble-label {
+  margin-inline-end: 0.2rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: var(--weight-semibold);
+}
+
+.operation-demo-admin-only {
+  margin-inline-start: 0.25rem;
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  background: var(--green);
+  color: var(--surface);
+  font-size: 0.62rem;
+  font-weight: var(--weight-bold);
+}
+
+.operation-demo-reply-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.operation-demo-input {
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--border-warm, var(--border));
+  border-radius: 0.45rem;
+  background: var(--field, var(--surface));
+}
+
+.operation-demo-reply-form .operation-demo-button {
+  min-height: 1.75rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+}
+
 /* The button the step taps: outlined, and pulsing while the pointer moves. */
 [data-demo-target][data-active] {
   outline: 3px solid #c4512d;
