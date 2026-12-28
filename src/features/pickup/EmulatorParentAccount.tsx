@@ -59,7 +59,6 @@ import { savePickupMessage, watchChildPickupMessage } from './pickupMessages';
 import { ParentView, createFamilyChild } from './PickupDemo';
 import type { ParentPickupActionStatus, ParentPickupChild } from './PickupDemo';
 import type { ParentProfileDetails } from './ParentProfile';
-import { ParentLeaveRequests } from './ParentLeaveRequests';
 import { useMessageNotifications } from '../../app/messageNotifications';
 import { ParentBoard } from '../board/BoardViews';
 import { useNotificationBell } from '../../app/MessageNotificationToggle';
@@ -871,21 +870,13 @@ function ParentChildren({
           )
         }
       />
-      {/* The board (owner, 2026-12-28): announcements and daily reports. */}
+      {/* Keep the family tabs and their subscriptions available on the home page. */}
       {profileRoute === null && (
         <ParentBoard
+          notifyOn={notifyOn}
           school={school}
           uid={uid}
           today={day}
-          familyChildren={children}
-        />
-      )}
-      {/* Leave requests follow the pickup and attendance view. */}
-      {profileRoute === null && (
-        <ParentLeaveRequests
-          school={school}
-          uid={uid}
-          notifyOn={notifyOn}
           familyChildren={children}
         />
       )}

@@ -106,6 +106,21 @@ test('announcements show only today by default, with folded previews, edits and 
   ).toContain('今天暂无公告');
 });
 
+test('the family announcement filter covers today and six previous school dates', () => {
+  const html = zh(
+    <AnnouncementItems
+      category="parentAnnouncements"
+      today="2026-12-28"
+      announcements={[]}
+    />,
+  );
+  expect(html).toContain('value="today" selected=""');
+  expect(html).toContain('value="past"');
+  expect(html).toContain('value="2026-12-22"');
+  expect(html).not.toContain('value="2026-12-21"');
+  expect(html.match(/<option/g)).toHaveLength(8);
+});
+
 test('teachers and administrators see the empty today view even when yesterday is unread', () => {
   const today = '2026-12-28';
   const announcements = [

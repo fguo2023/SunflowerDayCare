@@ -13,7 +13,7 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { shiftDay } from '../admin/schoolTerm';
-import { boardCutoff, type boardWindows } from './boardRetention';
+import { boardCutoff, type BoardWindow } from './boardRetention';
 
 /**
  * The announcement board and daily reports (owner, 2026-12-28): the
@@ -28,7 +28,7 @@ export const maxEvaluationLength = 200;
 /** School dates in the retention window, starting with today. */
 export function recentBoardDays(
   today: string,
-  part: keyof typeof boardWindows = 'evaluations',
+  part: BoardWindow = 'evaluations',
 ) {
   const cutoff = boardCutoff(today, part);
   const days: string[] = [];
@@ -143,17 +143,20 @@ function parseEvaluation(
 const byNewest = (a: Announcement, b: Announcement) =>
   b.createdAt - a.createdAt || a.id.localeCompare(b.id);
 
-/** Staff and approved parents: the last fourteen days' announcements. */
+/** Staff can read fourteen dates. Parents can read the last seven only. */
 export function watchAnnouncements(
   school: DocumentReference,
   today: string,
+  audience: 'staff' | 'parent',
   onAnnouncements: (announcements: Announcement[]) => void,
   onError: () => void,
 ) {
-  const cutoff = boardCutoff(today, 'announcements');
+  const constraint =
+    audience === 'parent'
+      ? where('day', 'in', recentBoardDays(today, 'parentAnnouncements'))
+      : where('day', '>=', boardCutoff(today, 'announcements'));
   return onSnapshot(
-    // The guardian list rule requires a lower bound on the day field.
-    query(collection(school, 'announcements'), where('day', '>=', cutoff)),
+    query(collection(school, 'announcements'), constraint),
     { includeMetadataChanges: true },
     (snapshot) => {
       // Only what the server has confirmed is shown.

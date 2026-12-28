@@ -2139,7 +2139,11 @@ const parentDemos: Record<string, OperationDemoData[]> = {
           caption: x('Tap Ask for leave.', '点「申请请假」。'),
           screen: [
             parentBar,
-            buttons(button('ask', 'Ask for leave', '申请请假', 'secondary')),
+            buttons(
+              button(undefined, 'Announcements', '园所公告', 'secondary'),
+              button(undefined, 'Teacher notes', '老师留言', 'secondary'),
+              button('ask', 'Ask for leave', '申请请假', 'secondary'),
+            ),
           ],
           tap: 'ask',
         },

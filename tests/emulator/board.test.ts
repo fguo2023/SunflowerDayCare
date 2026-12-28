@@ -180,6 +180,7 @@ test('the administrator posts and changes an announcement; teachers and parents 
   const stop = watchAnnouncements(
     schoolFor('PARENT'),
     today,
+    'parent',
     (next) => seen.push(next),
     () => {},
   );
@@ -513,9 +514,18 @@ test('the administrator clears expired posts while teacher and guardian reads st
     for (const day of [hidden, kept, old])
       await assertFails(getDoc(staffDoc(uid, day)));
     await assertSucceeds(getDoc(staffDoc(uid, first)));
-    await assertSucceeds(
-      getDoc(doc(schoolFor(uid), 'announcements', 'a-' + kept)),
-    );
+    const posts = collection(schoolFor(uid), 'announcements');
+    await assertSucceeds(getDoc(doc(posts, 'a-' + first)));
+    if (uid === 'PARENT') {
+      await assertFails(getDoc(doc(posts, 'a-' + kept)));
+      await assertFails(getDoc(doc(posts, 'a-' + hidden)));
+      await assertFails(getDocs(query(posts, where('day', '>=', kept))));
+      await assertFails(
+        getDocs(query(posts, where('day', 'in', [today, hidden]))),
+      );
+    } else {
+      await assertSucceeds(getDoc(doc(posts, 'a-' + kept)));
+    }
   }
   await assertSucceeds(
     getDocs(
@@ -570,9 +580,23 @@ test('the administrator clears expired posts while teacher and guardian reads st
   await assertFails(
     getDoc(doc(schoolFor('PARENT'), 'announcements', 'a-' + old)),
   );
-  await assertSucceeds(
-    getDoc(doc(schoolFor('PARENT'), 'announcements', 'a-' + kept)),
+  const parentPosts: Announcement[][] = [];
+  const stopPosts = watchAnnouncements(
+    schoolFor('PARENT'),
+    today,
+    'parent',
+    (items) => parentPosts.push(items),
+    () => parentPosts.push([]),
   );
+  try {
+    await expect
+      .poll(() => parentPosts.at(-1)?.map((item) => item.day), {
+        timeout: 10000,
+      })
+      .toEqual([first]);
+  } finally {
+    stopPosts();
+  }
   await assertFails(deleteDoc(staffDoc('TEACHER', kept)));
   await assertFails(
     updateDoc(staffDoc('ADMIN', old), {

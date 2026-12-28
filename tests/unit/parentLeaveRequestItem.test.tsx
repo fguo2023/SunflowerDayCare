@@ -7,9 +7,8 @@ import type { LeaveRequest } from '../../src/features/attendance/leaveRequests';
 import {
   leaveDates,
   ParentLeaveRequestItem,
-  ParentLeaveRequests,
 } from '../../src/features/pickup/ParentLeaveRequests';
-import type { FamilyChild } from '../../src/features/pickup/parentAccountData';
+import { ParentBoard } from '../../src/features/board/BoardViews';
 
 const school = doc(
   getFirestore(initializeApp({ projectId: 'demo-unit' }, 'parent-leave-item')),
@@ -70,18 +69,30 @@ test('a request withdrawn in this visit is marked and cannot be changed', () => 
   expect(markup).toContain('data-status="withdrawn"');
 });
 
-test('the leave area starts as one closed Ask for leave button', () => {
+test('the family tabs open on announcements and keep the note filters and leave form in separate panels', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <ParentLeaveRequests
+      <ParentBoard
         school={school}
         uid="parent"
-        familyChildren={[{ id: 'sample-a', name: 'Sample A' } as FamilyChild]}
+        notifyOn={false}
+        today="2026-12-28"
+        familyChildren={[{ id: 'sample-a', name: 'Sample A' }]}
       />
     </LocaleProvider>,
   );
-  expect(markup).toContain('aria-expanded="false"');
+  expect(markup.match(/role="tab"/g)).toHaveLength(3);
+  expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
+  expect(markup).toMatch(/aria-selected="true"[^>]*aria-label="园所公告"/);
+  expect(markup).toContain('老师留言');
   expect(markup).toContain('申请请假');
-  expect(markup).not.toContain('发送申请');
-  expect(markup).not.toContain('我的请假申请');
+  const panels = markup.split('role="tabpanel"').slice(1);
+  expect(panels).toHaveLength(3);
+  expect(panels[0].split('>')[0]).not.toContain('hidden');
+  expect(panels[1].split('>')[0]).toContain('hidden');
+  expect(panels[1]).toContain('所有孩子');
+  expect(panels[1]).not.toContain('全部学生');
+  expect(panels[2].split('>')[0]).toContain('hidden');
+  expect(panels[2]).toContain('发送申请');
+  expect(panels[2]).toContain('我的请假申请');
 });

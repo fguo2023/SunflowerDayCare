@@ -1,7 +1,11 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
-import { boardCutoff, type boardWindows } from './boardRetention';
+import { boardCutoff, type BoardWindow } from './boardRetention';
+import {
+  ParentLeaveRequests,
+  useParentLeaveRequests,
+} from '../pickup/ParentLeaveRequests';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   AlreadyEvaluatedError,
@@ -136,14 +140,14 @@ function BoardDateFilter({
   disabled,
 }: {
   today: string;
-  category: keyof typeof boardWindows;
+  category: BoardWindow;
   value: string;
   onChange: (day: string) => void;
   unread?: number;
   disabled?: boolean;
 }) {
   const { t } = useLocale();
-  const forAnnouncements = category === 'announcements';
+  const forAnnouncements = category !== 'evaluations';
   return (
     <label>
       {forAnnouncements
@@ -177,6 +181,7 @@ function BoardDateFilter({
 export function AnnouncementItems({
   announcements,
   today,
+  category = 'announcements',
   isNew = () => false,
   onOpen,
   actions,
@@ -185,6 +190,7 @@ export function AnnouncementItems({
 }: {
   announcements: readonly Announcement[];
   today: string;
+  category?: Exclude<BoardWindow, 'evaluations'>;
   isNew?: (announcement: Announcement) => boolean;
   onOpen?: (announcement: Announcement) => void;
   busy?: boolean;
@@ -193,7 +199,7 @@ export function AnnouncementItems({
 }) {
   const { t } = useLocale();
   const [day, setDay] = useState('today');
-  const cutoff = boardCutoff(today, 'announcements');
+  const cutoff = boardCutoff(today, category);
   const earlier = announcements.filter(
     (item) => item.day >= cutoff && item.day < today,
   );
@@ -207,7 +213,7 @@ export function AnnouncementItems({
     <>
       <div className="board-filters">
         <BoardDateFilter
-          category="announcements"
+          category={category}
           today={today}
           value={day}
           disabled={busy}
@@ -223,10 +229,7 @@ export function AnnouncementItems({
           {day === 'today'
             ? t('No announcements today.', '今天暂无公告。')
             : day === 'past'
-              ? t(
-                  'No earlier announcements in the last 14 days.',
-                  '最近 14 天没有往日公告。',
-                )
+              ? t('No past announcements.', '暂无往日公告。')
               : t('No announcements on this date.', '所选日期没有公告。')}
         </p>
       ) : (
@@ -310,7 +313,7 @@ function SaveFailed() {
 
 /**
  * The administrator posts, changes and deletes announcements of up to 600
- * characters; every parent and teacher sees them for 14 days.
+ * characters; parents see seven dates and staff see fourteen.
  */
 export function AnnouncementManager({
   school,
@@ -410,8 +413,8 @@ export function AnnouncementManager({
           />
           <p className="board-hint">
             {t(
-              'Teachers and every linked parent can read it for 14 days. No notification is sent.',
-              '老师和所有已关联家长都能看到，保留 14 天，不发送通知。',
+              'Parents can read it for 7 days and staff for 14 days, including today. No notification is sent.',
+              '已关联家长可查看 7 天，工作人员可查看 14 天，含今天。发布后不发送通知。',
             )}
           </p>
           <div className="board-actions">
@@ -765,6 +768,7 @@ export function filterEvaluations(
 
 function NoteFilters({
   today,
+  forFamily = false,
   students,
   filter,
   onChange,
@@ -772,6 +776,7 @@ function NoteFilters({
 }: {
   today: string;
   students: readonly { id: string; name: string }[];
+  forFamily?: boolean;
   filter: NoteFilter;
   onChange: (filter: NoteFilter) => void;
   unread?: number;
@@ -787,14 +792,18 @@ function NoteFilters({
         unread={unread}
       />
       <label>
-        {t('Student', '学生')}
+        {forFamily ? t('Child', '孩子') : t('Student', '学生')}
         <select
           value={filter.studentId}
           onChange={(event) =>
             onChange({ ...filter, studentId: event.target.value })
           }
         >
-          <option value="">{t('All students', '全部学生')}</option>
+          <option value="">
+            {forFamily
+              ? t('All children', '所有孩子')
+              : t('All students', '全部学生')}
+          </option>
           {students.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
@@ -1169,61 +1178,25 @@ export function EvaluationPanel({
   );
 }
 
-/** One collapsible parent section with its unread count. */
-function ParentBoardSection({
-  title,
-  unreadCount,
-  children,
-}: {
-  title: string;
-  unreadCount: number;
-  children: ReactNode;
-}) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return (
-    <section
-      className="panel family-panel parent-board"
-      aria-labelledby={`${id}-heading`}
-    >
-      <h2 id={`${id}-heading`}>
-        <button
-          className="leave-review-toggle parent-leave-toggle"
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${id}-body`}
-          onClick={() => setOpen(!open)}
-        >
-          <span>{title}</span>
-          <BoardUnread count={unreadCount} />
-          <span aria-hidden="true" className="leave-review-chevron" />
-        </button>
-      </h2>
-      <div id={`${id}-body`} className="parent-board-body" hidden={!open}>
-        {open && children}
-      </div>
-    </section>
-  );
-}
-
-/**
- * Parents (owner, 2026-12-28): the announcement board and the attendance
- * notes for their children, with a red count of
- * unread items. Each item is folded; opening it marks it read. No
- * notification is sent; read marks stay on this device.
- */
+/** Keep all panels mounted so switching tabs preserves a partially entered
+ * request, the selected dates and the request notification subscription. */
 export function ParentBoard({
   school,
   uid,
   today,
   familyChildren,
+  notifyOn,
 }: {
   school: DocumentReference;
+  notifyOn: boolean;
   uid: string;
   today: string;
   familyChildren: readonly { id: string; name: string }[];
 }) {
   const { t } = useLocale();
+  const baseId = useId();
+  const [active, setActive] = useState(0);
+  const requests = useParentLeaveRequests(school, uid, notifyOn);
   const [announcements, setAnnouncements] = useState<Announcement[]>();
   const [announcementsFailed, setAnnouncementsFailed] = useState(false);
   const [evaluations, setEvaluations] = useState<Evaluation[]>();
@@ -1238,7 +1211,7 @@ export function ParentBoard({
   useEffect(() => {
     setAnnouncements(undefined);
     setAnnouncementsFailed(false);
-    return watchAnnouncements(school, today, setAnnouncements, () =>
+    return watchAnnouncements(school, today, 'parent', setAnnouncements, () =>
       setAnnouncementsFailed(true),
     );
   }, [school.path, today]);
@@ -1256,10 +1229,14 @@ export function ParentBoard({
     );
   }, [school.path, today, childKey]);
 
+  const cutoff = boardCutoff(today, 'parentAnnouncements');
+  const recent = announcements?.filter(
+    (item) => item.day >= cutoff && item.day <= today,
+  );
   const announcementMarks = useBoardReadMarks(
     `${school.path}/announcements`,
     uid,
-    announcements?.map(announcementKey),
+    recent?.map(announcementKey),
   );
   const evaluationMarks = useBoardReadMarks(
     `${school.path}/evaluations`,
@@ -1268,12 +1245,93 @@ export function ParentBoard({
   );
   const names = new Map(familyChildren.map(({ id, name }) => [id, name]));
 
+  const pending = Array.isArray(requests)
+    ? requests.filter((request) => request.status === 'pending').length
+    : 0;
+  const tabs = [
+    {
+      label: t('Announcements', '园所公告'),
+      count: announcementMarks.unreadCount,
+    },
+    {
+      label: t('Teacher notes', '老师留言'),
+      count: evaluationMarks.unreadCount,
+    },
+    { label: t('Ask for leave', '申请请假'), count: pending },
+  ];
+  function panel(index: number) {
+    return {
+      role: 'tabpanel',
+      id: baseId + '-panel-' + index,
+      'aria-labelledby': baseId + '-tab-' + index,
+      hidden: index !== active,
+      tabIndex: 0,
+      className: 'parent-board-body',
+    };
+  }
   return (
-    <>
-      <ParentBoardSection
-        title={t('Announcements', '园所公告')}
-        unreadCount={announcementMarks.unreadCount}
+    <section className="panel family-panel parent-board">
+      <div
+        className="parent-board-tabs"
+        role="tablist"
+        aria-label={t('Family updates and leave', '家园信息与请假')}
       >
+        {tabs.map(({ label, count }, index) => {
+          const description =
+            index === 2
+              ? t(`${count} pending`, `${count} 条待审批`)
+              : t(`${count} unread`, `${count} 条未读`);
+          return (
+            <button
+              type="button"
+              role="tab"
+              key={index}
+              id={baseId + '-tab-' + index}
+              aria-selected={active === index}
+              aria-controls={baseId + '-panel-' + index}
+              aria-label={count ? label + ', ' + description : label}
+              tabIndex={active === index ? 0 : -1}
+              onClick={() => setActive(index)}
+              onKeyDown={(event) => {
+                let next;
+                switch (event.key) {
+                  case 'ArrowRight':
+                    next = (index + 1) % tabs.length;
+                    break;
+                  case 'ArrowLeft':
+                    next = (index + tabs.length - 1) % tabs.length;
+                    break;
+                  case 'Home':
+                    next = 0;
+                    break;
+                  case 'End':
+                    next = tabs.length - 1;
+                    break;
+                  default:
+                    return;
+                }
+                event.preventDefault();
+                setActive(next);
+                document.getElementById(baseId + '-tab-' + next)?.focus();
+              }}
+            >
+              <span>{label}</span>
+              {count > 0 && (
+                <span className="board-unread" aria-hidden="true">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div {...panel(0)}>
+        <p className="board-hint">
+          {t(
+            'Announcements from the last 7 days, including today.',
+            '可查看含今天在内的最近 7 天公告。',
+          )}
+        </p>
         {announcementsFailed ? (
           <p role="alert">
             {t(
@@ -1281,12 +1339,13 @@ export function ParentBoard({
               '无法读取公告，请刷新重试。',
             )}
           </p>
-        ) : !announcements ? (
+        ) : !recent ? (
           <p role="status">{t('Loading…', '正在读取…')}</p>
         ) : (
           <AnnouncementItems
             key={today}
-            announcements={announcements}
+            category="parentAnnouncements"
+            announcements={recent}
             today={today}
             isNew={(announcement) =>
               announcementMarks.unread(announcementKey(announcement))
@@ -1296,11 +1355,8 @@ export function ParentBoard({
             }
           />
         )}
-      </ParentBoardSection>
-      <ParentBoardSection
-        title={t('Teacher notes', '老师留言')}
-        unreadCount={evaluationMarks.unreadCount}
-      >
+      </div>
+      <div {...panel(1)}>
         <p className="board-hint">
           {t(
             'Notes are kept for 7 days, including today.',
@@ -1308,6 +1364,7 @@ export function ParentBoard({
           )}
         </p>
         <NoteFilters
+          forFamily
           today={today}
           students={familyChildren}
           filter={filter}
@@ -1359,8 +1416,17 @@ export function ParentBoard({
             })}
           </ul>
         )}
-      </ParentBoardSection>
-    </>
+      </div>
+      <div {...panel(2)}>
+        <ParentLeaveRequests
+          school={school}
+          uid={uid}
+          today={today}
+          familyChildren={familyChildren}
+          requests={requests}
+        />
+      </div>
+    </section>
   );
 }
 
@@ -1381,6 +1447,7 @@ export function AdminAnnouncements({
       watchAnnouncements(
         school,
         today,
+        'staff',
         (next) => {
           setAnnouncements(next);
           setFailed(false);

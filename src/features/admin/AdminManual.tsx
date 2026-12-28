@@ -182,8 +182,8 @@ const adminSections: readonly Section[] = [
     title: ['Announcements and teacher notes', '园所公告与老师留言'],
     points: [
       [
-        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 14 days. To post, tap Add announcement, write up to 600 characters and tap Post. Every teacher and linked parent can read it; no notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
-        '「园所公告」默认只显示今天发布的公告。要查看最近 14 天的往日公告，在「公告日期」中选择「全部往日公告」或具体日期。发布时点「添加园所公告」，写最多 600 字，点「发布」。所有老师和已关联家长都能看到；不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
+        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 14 days. To post, tap Add announcement, write up to 600 characters and tap Post. Teachers can read it for 14 days and linked parents for 7 days. No notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
+        '「园所公告」默认只显示今天发布的公告。要查看最近 14 天的往日公告，在「公告日期」中选择「全部往日公告」或具体日期。发布时点「添加园所公告」，写最多 600 字，点「发布」。老师可查看 14 天，已关联家长可查看 7 天。不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
       ],
       [
         'In Teacher notes, tap Add a note, choose the child (type a name to filter) and write up to 200 characters for their linked parents, then save. Every child on the attendance list also has Add a note, checked in or not. Each child can have up to two notes per day. Teacher notes also defaults to today. Filter by date and student for earlier notes. Administrators can edit and delete any listed note.',
@@ -917,8 +917,8 @@ const parentSections: readonly Section[] = [
     title: ['Announcements and teacher notes', '园所公告与老师留言'],
     points: [
       [
-        'By default, you see only today’s announcements. Under Announcement date, choose All past announcements or a specific date within the last 14 days. Teacher notes also defaults to today. Filter by child and date to see earlier notes. It shows what the teachers or the administrator wrote about your children’s day, for the last 7 days, with who wrote it. Not every child gets a note every day.',
-        '「园所公告」默认只显示今天发布的公告。在「公告日期」中选择「全部往日公告」或最近 14 天内的具体日期可查看往日公告。「老师留言」默认显示今天，可按日期和孩子筛选往日记录。这里显示老师或管理员最近 7 天对您孩子当日表现的记录，并注明是谁写的，不一定每天都有。',
+        'The three tabs are Announcements, Teacher notes and Ask for leave. Announcements opens first. Both announcements and notes show today by default. Use the date filter to see the last 7 days including today. Under Teacher notes, choose All children or one linked child.',
+        '家长首页横排显示「园所公告」「老师留言」「申请请假」，默认打开「园所公告」。公告和留言默认显示今天，可按日期查看含今天在内的最近 7 天内容。「老师留言」可选择「所有孩子」或某个已关联的孩子。每条留言都注明作者，孩子不一定每天都有留言。',
       ],
       [
         'A red count beside each title shows how many are unread. Each item is folded: tap it to read it all, and it counts as read. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',

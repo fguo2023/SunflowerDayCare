@@ -2111,6 +2111,12 @@ service cloud.firestore {
 
       // Published school dates are immutable. Editing an item never restarts
       // retention. Administrators need expired list queries for backup cleanup.
+      // Seven local calendar dates for all notes and for parent announcement reads.
+      function recentBoardDay(day) {
+        let local = schoolLocalTimeAt(request.time);
+        return day >= schoolDate(local - duration.value(6, 'd')) && day <= schoolDate(local);
+      }
+
       function announcementCutoff() {
         return schoolDate(schoolLocalTimeAt(request.time) - duration.value(13, 'd'));
       }
@@ -2118,9 +2124,9 @@ service cloud.firestore {
       match /announcements/{announcementId} {
         allow list: if schoolAdmin(schoolId) && resource.data.day < announcementCutoff();
         allow get: if schoolAdmin(schoolId) && resource == null;
-        allow get, list: if resource.data.day >= announcementCutoff()
-            && (schoolStaff(schoolId)
-              || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId)));
+        allow get, list: if (schoolStaff(schoolId) && resource.data.day >= announcementCutoff())
+          || (request.auth != null && activeSchool(schoolId) && approvedParent(schoolId)
+            && recentBoardDay(resource.data.day));
         allow create: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['text', 'day', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
           && validBoardText(request.resource.data.text, 600)
@@ -2147,11 +2153,6 @@ service cloud.firestore {
       // retained notes. Staff and linked guardians may read only the
       // current school day and its six predecessors. Guardians cannot list.
       match /evaluations/{evaluationId} {
-        function recentNote(day) {
-          let local = schoolLocalTimeAt(request.time);
-          return day >= schoolDate(local - duration.value(6, 'd')) && day <= schoolDate(local);
-        }
-
         function notePlace(data) {
           return evaluationId == data.day + '_' + data.studentId
             || evaluationId == data.day + '_' + data.studentId + '_2';
@@ -2166,9 +2167,9 @@ service cloud.firestore {
 
         allow get: if (resource == null && (schoolStaff(schoolId)
             || canPlanPickup(schoolId, evaluationId.split('_')[1])))
-          || (resource != null && recentNote(resource.data.day)
+          || (resource != null && recentBoardDay(resource.data.day)
             && (schoolStaff(schoolId) || canPlanPickup(schoolId, resource.data.studentId)));
-        allow list: if (schoolStaff(schoolId) && recentNote(resource.data.day))
+        allow list: if (schoolStaff(schoolId) && recentBoardDay(resource.data.day))
           || (schoolAdmin(schoolId) && resource.data.day < schoolDate(schoolLocalTimeAt(request.time) - duration.value(6, 'd')));
         allow create: if schoolStaff(schoolId)
           && request.resource.data.keys().hasOnly(['studentId', 'day', 'text', 'createdAt', 'updatedAt',
@@ -2183,7 +2184,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && evaluationAuthor();
         allow update: if schoolStaff(schoolId)
-          && ((schoolAdmin(schoolId) && recentNote(resource.data.day))
+          && ((schoolAdmin(schoolId) && recentBoardDay(resource.data.day))
             || (resource.data.authorUid == request.auth.uid && isSchoolToday(resource.data.day)))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt', 'updatedBy'])
           && request.resource.data.updatedBy == request.auth.uid

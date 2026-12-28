@@ -266,6 +266,7 @@ function DayAttendance({
         ? watchAnnouncements(
             school,
             day,
+            'staff',
             (next) => {
               setAnnouncements(next);
               setAnnouncementsFailed(false);

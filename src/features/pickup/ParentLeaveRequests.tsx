@@ -1,5 +1,5 @@
 import type { DocumentReference } from 'firebase/firestore';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMessageNotifications } from '../../app/messageNotifications';
 import { useLocale } from '../../app/locale';
 import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmationAction';
@@ -17,7 +17,6 @@ import {
   maxLeaveReasonLength,
 } from '../attendance/studentLeaves';
 import type { FamilyChild } from './parentAccountData';
-import { schoolDayAt } from './schoolPickupTime';
 
 const dayFormats = {
   en: new Intl.DateTimeFormat('en-US', {
@@ -269,39 +268,13 @@ export function ParentLeaveRequestItem({
   );
 }
 
-/**
- * Parents ask the school for leave for a linked child and follow each
- * request. The form stays closed until they choose Ask for leave (owner,
- * 2026-12-25). Nothing is sent offline: a request is shown as sent only
- * once the school's server has it.
- */
-export function ParentLeaveRequests({
-  school,
-  uid,
-  familyChildren,
-  notifyOn = false,
-}: {
-  school: DocumentReference;
-  uid: string;
-  familyChildren: readonly FamilyChild[];
-  /** The header bell is on (owner, 2026-12-28). */
-  notifyOn?: boolean;
-}) {
-  const { t } = useLocale();
-  const id = useId();
-  const today = schoolDayAt(Date.now());
-  const requestWindow = leaveRequestWindow(today);
-  const { earliest, latest } = requestWindow;
+/** The subscription and bell keep working while another family tab is active. */
+export function useParentLeaveRequests(
+  school: DocumentReference,
+  uid: string,
+  notifyOn: boolean,
+) {
   const [requests, setRequests] = useState<LeaveRequest[] | 'failed'>();
-  // Withdrawn requests are deleted; they stay listed until the page reloads.
-  const [withdrawn, setWithdrawn] = useState<LeaveRequest[]>([]);
-  const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const [studentId, setStudentId] = useState('');
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
-  const [reason, setReason] = useState('');
-  const [status, setStatus] = useState<'sending' | 'sent' | 'failed'>();
   useEffect(
     () =>
       watchOwnLeaveRequests(school, uid, setRequests, () =>
@@ -320,6 +293,37 @@ export function ParentLeaveRequests({
           .map(({ id, status }) => `${id}\n${status}`),
     '/parent',
   );
+
+  return requests;
+}
+
+/** The leave tab opens directly on the form and history. Keep drafts and
+ * withdrawals when switching tabs, and wait for server acknowledgement. */
+export function ParentLeaveRequests({
+  school,
+  uid,
+  today,
+  familyChildren,
+  requests,
+}: {
+  school: DocumentReference;
+  uid: string;
+  today: string;
+  familyChildren: readonly Pick<FamilyChild, 'id' | 'name'>[];
+  requests: ReturnType<typeof useParentLeaveRequests>;
+}) {
+  const { t } = useLocale();
+  const requestWindow = leaveRequestWindow(today);
+  const { earliest, latest } = requestWindow;
+  // Withdrawn requests are deleted; they stay listed until the page reloads.
+  const [withdrawn, setWithdrawn] = useState<LeaveRequest[]>([]);
+  const [open, setOpen] = useState(true);
+  const top = useRef<HTMLDivElement>(null);
+  const [studentId, setStudentId] = useState('');
+  const [startDate, setStartDate] = useState(today);
+  const [endDate, setEndDate] = useState(today);
+  const [reason, setReason] = useState('');
+  const [status, setStatus] = useState<'sending' | 'sent' | 'failed'>();
   const chosen = familyChildren.length === 1 ? familyChildren[0].id : studentId;
   const nameOf = (child: string) =>
     familyChildren.find(({ id }) => id === child)?.name ??
@@ -333,8 +337,10 @@ export function ParentLeaveRequests({
 
   function collapse() {
     setOpen(false);
-    toggle.current?.focus({ preventScroll: true });
-    toggle.current?.scrollIntoView({ block: 'nearest' });
+    if (top.current && !top.current.closest('[hidden]')) {
+      top.current.focus({ preventScroll: true });
+      top.current.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   async function send() {
@@ -355,7 +361,10 @@ export function ParentLeaveRequests({
     }
   }
 
-  if (familyChildren.length === 0) return null;
+  if (familyChildren.length === 0)
+    return (
+      <p>{t('Link a child to request leave.', '关联孩子后即可申请请假。')}</p>
+    );
   const listed = Array.isArray(requests) ? requests : [];
   const groups: [RequestGroup, LeaveRequest[]][] = [
     ['pending', listed.filter(({ status }) => status === 'pending')],
@@ -363,38 +372,20 @@ export function ParentLeaveRequests({
     ['declined', listed.filter(({ status }) => status === 'declined')],
     ['withdrawn', withdrawn],
   ];
-  const pendingCount = listed.filter(
-    ({ status }) => status === 'pending',
-  ).length;
   return (
-    <section
-      className="panel family-panel parent-leave-requests"
-      aria-labelledby={`${id}-heading`}
-    >
-      {/* One button opens the whole leave area: the form and the list. */}
-      <h2 id={`${id}-heading`}>
+    <div className="parent-leave-requests" ref={top} tabIndex={-1}>
+      {!open && (
         <button
-          ref={toggle}
-          className="leave-review-toggle parent-leave-toggle"
           type="button"
-          aria-expanded={open}
-          aria-controls={`${id}-body`}
-          aria-disabled={sending || undefined}
+          className="secondary-button"
           onClick={() => {
-            if (sending) return;
-            setOpen(!open);
+            setOpen(true);
             setStatus(undefined);
           }}
         >
-          <span>{t('Ask for leave', '申请请假')}</span>
-          {pendingCount > 0 && (
-            <span className="leave-review-count">
-              {t(`${pendingCount} waiting`, `${pendingCount} 条待审批`)}
-            </span>
-          )}
-          <span aria-hidden="true" className="leave-review-chevron" />
+          {t('Start a request', '填写请假申请')}
         </button>
-      </h2>
+      )}
       {status === 'sent' && (
         <p className="pickup-status" role="status">
           {t(
@@ -403,7 +394,7 @@ export function ParentLeaveRequests({
           )}
         </p>
       )}
-      <div id={`${id}-body`} className="parent-leave-body" hidden={!open}>
+      <div className="parent-leave-body">
         {open && (
           <form
             className="parent-leave-form"
@@ -510,7 +501,7 @@ export function ParentLeaveRequests({
                 disabled={sending}
                 onClick={collapse}
               >
-                {t('Collapse', '收起')}
+                {t('Hide form', '收起表单')}
               </button>
             </div>
             {status === 'failed' && (
@@ -524,51 +515,47 @@ export function ParentLeaveRequests({
           </form>
         )}
 
-        {open && (
-          <>
-            <h3>{t('My requests', '我的请假申请')}</h3>
-            {requests === undefined ? (
-              <p role="status">{t('Loading…', '正在读取…')}</p>
-            ) : requests === 'failed' ? (
-              <p role="alert">
-                {t(
-                  'Could not load your requests. Check the connection and reload.',
-                  '无法读取请假申请，请检查网络后刷新页面。',
-                )}
-              </p>
-            ) : listed.length === 0 && withdrawn.length === 0 ? (
-              <p className="pickup-status">
-                {t('No leave requests yet.', '还没有请假申请。')}
-              </p>
-            ) : (
-              groups
-                .filter(([, items]) => items.length > 0)
-                .map(([group, items]) => (
-                  <div className="parent-leave-group" key={group}>
-                    <h4>
-                      {t(...groupLabels[group])}
-                      <span className="parent-leave-count">{items.length}</span>
-                    </h4>
-                    <ul className="leave-request-list" role="list">
-                      {items.map((request) => (
-                        <ParentLeaveRequestItem
-                          key={request.id}
-                          school={school}
-                          request={request}
-                          childName={nameOf(request.studentId)}
-                          withdrawn={group === 'withdrawn'}
-                          onWithdrawn={(gone) =>
-                            setWithdrawn((current) => [gone, ...current])
-                          }
-                        />
-                      ))}
-                    </ul>
-                  </div>
-                ))
+        <h3>{t('My requests', '我的请假申请')}</h3>
+        {requests === undefined ? (
+          <p role="status">{t('Loading…', '正在读取…')}</p>
+        ) : requests === 'failed' ? (
+          <p role="alert">
+            {t(
+              'Could not load your requests. Check the connection and reload.',
+              '无法读取请假申请，请检查网络后刷新页面。',
             )}
-          </>
+          </p>
+        ) : listed.length === 0 && withdrawn.length === 0 ? (
+          <p className="pickup-status">
+            {t('No leave requests yet.', '还没有请假申请。')}
+          </p>
+        ) : (
+          groups
+            .filter(([, items]) => items.length > 0)
+            .map(([group, items]) => (
+              <div className="parent-leave-group" key={group}>
+                <h4>
+                  {t(...groupLabels[group])}
+                  <span className="parent-leave-count">{items.length}</span>
+                </h4>
+                <ul className="leave-request-list" role="list">
+                  {items.map((request) => (
+                    <ParentLeaveRequestItem
+                      key={request.id}
+                      school={school}
+                      request={request}
+                      childName={nameOf(request.studentId)}
+                      withdrawn={group === 'withdrawn'}
+                      onWithdrawn={(gone) =>
+                        setWithdrawn((current) => [gone, ...current])
+                      }
+                    />
+                  ))}
+                </ul>
+              </div>
+            ))
         )}
       </div>
-    </section>
+    </div>
   );
 }
