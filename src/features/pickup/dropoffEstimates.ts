@@ -1,6 +1,5 @@
 import {
   collection,
-  deleteField,
   doc,
   onSnapshot,
   runTransaction,
@@ -13,6 +12,7 @@ import {
   parseRelationship,
   type RelationshipChoice,
 } from './guardianRelationship';
+import {watchMessageReceipt, writePrivateMessage, type MessageReceipt} from './privateMessages';
 import { pickupRelationship } from './firebasePickupRequests';
 
 /**
@@ -36,7 +36,7 @@ export function dropoffEstimateDocument(
   day: string,
   studentId: string,
 ) {
-  return doc(school, 'dropoffEstimateDays', day, 'records', studentId);
+  return doc(school, 'dropoffEstimateDays', day, 'times', studentId);
 }
 
 /** A time, a message, or both: a message needs no time (owner, 2026-12-27). */
@@ -66,56 +66,108 @@ export function parseDropoffEstimate(
   };
 }
 
-/** Staff and the display: today's estimates by student. */
+/** Staff-only documents, including messages from before the time was split out. */
+export function dropoffMessageDocument(school: DocumentReference, day: string, studentId: string){
+  return doc(school,'dropoffEstimateDays',day,'records',studentId)
+}
+
+export type DropoffTime = { expectedAt: number; relationship: RelationshipChoice };
+export type ParentDropoff = { expectedAt?: number; receipt?: MessageReceipt };
+
+function parseTime(data: DocumentData | undefined): DropoffTime | null {
+  const {minutes,submittedAt} = data ?? {};
+  if(!Number.isInteger(minutes) || !(submittedAt instanceof Timestamp))return null;
+  return {expectedAt:submittedAt.toMillis() + minutes * 60_000,relationship:parseRelationship(data ?? {})}
+}
+
+/** Public arrival times are a separate projection. No message document is fetched. */
+export function watchDropoffTimes(
+  school: DocumentReference,
+  day: string,
+  onTimes: (values: ReadonlyMap<string,DropoffTime> | undefined)=>void,
+  onError: ()=>void,
+) {
+  return onSnapshot(
+    collection(school,'dropoffEstimateDays',day,'times'),
+    {includeMetadataChanges:true},
+    (snapshot)=>{
+      if(snapshot.metadata.fromCache) return onTimes(undefined)
+      if(snapshot.metadata.hasPendingWrites) return
+      const times=new Map<string,DropoffTime>()
+      for (const record of snapshot.docs) {
+        const time=parseTime(record.data())
+        if(time)times.set(record.id,time)
+      }
+      onTimes(times)
+    },onError,
+  )
+}
+
+/** Only staff subscribe to the original collection, which can contain text. */
 export function watchDropoffEstimates(
   school: DocumentReference,
   day: string,
-  onEstimates: (
-    estimates: ReadonlyMap<string, DropoffEstimate> | undefined,
-  ) => void,
-  onError: () => void,
+  onEstimates: (estimates: ReadonlyMap<string, DropoffEstimate> | undefined)=>void,
+  onError: ()=>void,
 ) {
-  return onSnapshot(
-    collection(school, 'dropoffEstimateDays', day, 'records'),
-    { includeMetadataChanges: true },
-    (snapshot) => {
-      if (snapshot.metadata.fromCache) {
-        onEstimates(undefined);
-        return;
-      }
-      if (snapshot.metadata.hasPendingWrites) return;
-      const estimates = new Map<string, DropoffEstimate>();
+  let times: ReadonlyMap<string,DropoffTime>|undefined
+  let messages: ReadonlyMap<string,DropoffEstimate>|undefined
+  function publish(){
+    if(!times || !messages) return onEstimates(undefined)
+    const combined=new Map<string,DropoffEstimate>(times)
+    for (const [id, message] of messages){
+      const time=times.get(id)
+      combined.set(id,time ? {...message,expectedAt:time.expectedAt}:message)
+    }
+    onEstimates(combined)
+  }
+  const stopTimes=watchDropoffTimes(school,day,(values)=>{times=values;publish()},onError)
+  const stopMessages=onSnapshot(
+    collection(school,'dropoffEstimateDays', day, 'records'),
+    {includeMetadataChanges:true},
+    (snapshot)=>{
+      if(snapshot.metadata.fromCache){messages=undefined; publish();return}
+      if(snapshot.metadata.hasPendingWrites) return
+      const next=new Map<string,DropoffEstimate>()
       for (const record of snapshot.docs) {
-        const estimate = parseDropoffEstimate(record.data());
-        if (estimate) estimates.set(record.id, estimate);
+        const estimate=parseDropoffEstimate(record.data())
+        if(estimate) next.set(record.id,estimate)
       }
-      onEstimates(estimates);
-    },
-    onError,
-  );
+      messages=next
+      publish()
+    },onError,
+  )
+  return ()=>{stopMessages();stopTimes()}
 }
 
-/** Parent: one linked child's estimate, or null. */
+/** Parents see only time and their own receipt, even when the child has several guardians. */
 export function watchChildDropoffEstimate(
   school: DocumentReference,
   day: string,
   studentId: string,
-  onEstimate: (estimate: DropoffEstimate | null | undefined) => void,
+  onEstimate: (estimate: ParentDropoff | null | undefined) => void,
   onError: () => void,
 ) {
-  return onSnapshot(
-    dropoffEstimateDocument(school, day, studentId),
-    { includeMetadataChanges: true },
-    (snapshot) => {
-      if (snapshot.metadata.hasPendingWrites) return;
-      onEstimate(
-        snapshot.metadata.fromCache
-          ? undefined
-          : parseDropoffEstimate(snapshot.data()),
-      );
-    },
-    onError,
-  );
+  let time: DropoffTime | null | undefined
+  let receipt: MessageReceipt | null | undefined
+  function publish(){
+    if (time===undefined || receipt===undefined) return onEstimate(undefined)
+    onEstimate(time || receipt ? {...(time&&{expectedAt:time.expectedAt}),...(receipt&&{receipt})}:null)
+  }
+  const stopTime=onSnapshot(
+    dropoffEstimateDocument(school,day,studentId),
+    {includeMetadataChanges:true},
+    (snapshot)=>{
+      if(snapshot.metadata.hasPendingWrites)return
+      time=snapshot.metadata.fromCache?undefined:parseTime(snapshot.data())
+      publish()
+    },onError)
+  const stopReceipt=watchMessageReceipt(school,'dropoffEstimateDays',day,studentId,(value)=>{receipt=value;publish()},()=>{
+    // Another linked guardian's receipt is private; keep the shared time visible.
+    receipt=null
+    publish()
+  })
+  return ()=>{stopTime();stopReceipt()}
 }
 
 /** Resolves once the server has the estimate; never queued offline. */
@@ -135,77 +187,32 @@ export async function submitDropoffEstimate(
   const grant = doc(school, 'guardians', studentId, 'grants', guardianUid);
   const record = dropoffEstimateDocument(school, day, studentId);
   await runTransaction(school.firestore, async (transaction) => {
-    const [grantSnapshot, previous] = await Promise.all([
-      transaction.get(grant),
-      transaction.get(record),
-    ]);
-    const relationship = pickupRelationship(grantSnapshot.data() ?? {});
-    const estimate = parseDropoffEstimate(previous.data());
-    // A time change keeps the message only for the same relationship.
-    const keepMessage =
-      estimate?.relationship.relationship === relationship.relationship &&
-      estimate.relationship.relationshipNote === relationship.relationshipNote;
+    const grantSnapshot = await transaction.get(grant);
+    await transaction.get(record);
     transaction.set(record, {
-      ...relationship,
-      ...(keepMessage && estimate.message && { message: estimate.message }),
+      ...pickupRelationship(grantSnapshot.data() ?? {}),
       minutes,
       submittedAt: serverTimestamp(),
     });
   });
 }
 
-/**
- * Sends, changes or deletes the one message for the child today, with or
- * without a time. Changing the message keeps the time running; a message
- * from another relationship replaces the record (the latest parent wins).
- */
+/** Changing a message does not change the arrival time. */
 export async function saveDropoffMessage(
   school: DocumentReference,
   day: string,
   studentId: string,
   guardianUid: string,
-  expected: DropoffEstimate | undefined,
+  expected: ParentDropoff | undefined,
   message: string,
 ) {
   const trimmed = message.trim();
   if (!validDropoffMessage(trimmed))
     throw new RangeError('Invalid drop-off message.');
-  const grant = doc(school, 'guardians', studentId, 'grants', guardianUid);
-  const record = dropoffEstimateDocument(school, day, studentId);
-  await runTransaction(school.firestore, async (transaction) => {
-    const [grantSnapshot, snapshot] = await Promise.all([
-      transaction.get(grant),
-      transaction.get(record),
-    ]);
-    const current = parseDropoffEstimate(snapshot.data());
-    if (
-      current?.expectedAt !== expected?.expectedAt ||
-      current?.message !== expected?.message
-    )
-      throw new Error('The drop-off estimate changed.');
-    const relationship = pickupRelationship(grantSnapshot.data() ?? {});
-    const sameRelationship =
-      current?.relationship.relationship === relationship.relationship &&
-      current.relationship.relationshipNote === relationship.relationshipNote;
-    if (current && sameRelationship && current.expectedAt !== undefined) {
-      transaction.update(record, { message: trimmed || deleteField() });
-    } else if (trimmed) {
-      transaction.set(record, {
-        ...relationship,
-        message: trimmed,
-        submittedAt: serverTimestamp(),
-      });
-    } else if (current?.expectedAt === undefined) {
-      // Nothing is left once a message-only record loses its message.
-      if (current) transaction.delete(record);
-    } else {
-      // Another relationship's time stays; only they can clear their message.
-      throw new Error('Another guardian sent this drop-off message.');
-    }
-  });
+  await writePrivateMessage(school, 'dropoffEstimateDays', day, studentId, guardianUid, expected?.receipt, trimmed);
 }
 
-/** Withdraws the time; a message, if any, stays. */
+/** Withdrawing a public time leaves the private message alone. */
 export async function cancelDropoffEstimate(
   school: DocumentReference,
   day: string,
@@ -213,14 +220,6 @@ export async function cancelDropoffEstimate(
 ) {
   const record = dropoffEstimateDocument(school, day, studentId);
   await runTransaction(school.firestore, async (transaction) => {
-    const current = parseDropoffEstimate(
-      (await transaction.get(record)).data(),
-    );
-    if (current?.message)
-      transaction.update(record, {
-        minutes: deleteField(),
-        submittedAt: serverTimestamp(),
-      });
-    else transaction.delete(record);
+    if ((await transaction.get(record)).exists()) transaction.delete(record);
   });
 }

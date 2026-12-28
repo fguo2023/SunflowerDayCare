@@ -20,7 +20,9 @@ import { ParentProfileForm, type ParentProfileDetails } from './ParentProfile';
 import { pickupMapUrl, type PickupLocation } from './pickupLocation';
 import { PickupTimePicker } from './PickupTimePicker';
 import { DropoffTimePanel } from './DropoffTimePanel';
-import type { DropoffEstimate } from './dropoffEstimates';
+import { PickupMessageField } from './PickupMessageField';
+import type { MessageReceipt } from './privateMessages';
+import type { ParentDropoff } from './dropoffEstimates';
 import { SchoolTime } from './SchoolTime';
 import {
   formatPickupCountdown,
@@ -282,7 +284,9 @@ export type ParentPickupChild = {
   /** When staff marked the child ready for pickup, if they did. */
   readyAt?: number;
   /** The drop-off estimate the server holds, if any. */
-  dropoff?: DropoffEstimate;
+  dropoff?: ParentDropoff;
+  /** Today's pickup message the server holds, if any. */
+  pickupMessage?: MessageReceipt;
 };
 
 function ParentPickupCard({
@@ -304,7 +308,13 @@ function ParentPickupCard({
   onSaveDropoffMessage,
   onSendDropoff,
   onCancelDropoff,
+  pickupMessage,
+  onSavePickupMessage,
 }: ParentPickupChild & {
+  onSavePickupMessage?: (
+    expected: MessageReceipt | undefined,
+    message: string,
+  ) => Promise<void>;
   onArrive: () => void;
   onCancel: () => void;
   onSavePickupTime: (time: Date, minutes: number) => void;
@@ -312,7 +322,7 @@ function ParentPickupCard({
   closingSoon: boolean;
   onSendDropoff?: (minutes: number) => Promise<void>;
   onSaveDropoffMessage?: (
-    estimate: DropoffEstimate | undefined,
+    estimate: ParentDropoff | undefined,
     message: string,
   ) => Promise<void>;
   onCancelDropoff?: () => Promise<void>;
@@ -435,6 +445,14 @@ function ParentPickupCard({
           maxMinutes={maxMinutes}
         />
       )}
+      {/* One pickup message, with or without a countdown (owner,
+          2026-12-28). */}
+      {canUpdatePickup && !offersDropoff && onSavePickupMessage && (
+        <PickupMessageField
+          saved={pickupMessage}
+          onSave={onSavePickupMessage}
+        />
+      )}
     </section>
   );
 }
@@ -460,12 +478,19 @@ export function ParentView({
   onSendDropoff,
   onSaveDropoffMessage,
   onCancelDropoff,
+  onSavePickupMessage,
 }: {
+  /** Sends, changes or deletes a pickup message; resolves once saved. */
+  onSavePickupMessage?: (
+    studentId: string,
+    expected: MessageReceipt | undefined,
+    message: string,
+  ) => Promise<void>;
   /** Sends a drop-off estimate; resolves once the server has it. */
   onSendDropoff?: (child: DemoChild, minutes: number) => Promise<void>;
   onSaveDropoffMessage?: (
     studentId: string,
-    estimate: DropoffEstimate | undefined,
+    estimate: ParentDropoff | undefined,
     message: string,
   ) => Promise<void>;
   onCancelDropoff?: (childId: string) => Promise<void>;
@@ -634,6 +659,11 @@ export function ParentView({
                 }
                 onCancelDropoff={
                   onCancelDropoff && (() => onCancelDropoff(child.id))
+                }
+                onSavePickupMessage={
+                  onSavePickupMessage &&
+                  ((expected, message) =>
+                    onSavePickupMessage(child.id, expected, message))
                 }
               />
             );

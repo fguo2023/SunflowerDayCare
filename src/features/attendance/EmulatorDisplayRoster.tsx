@@ -29,8 +29,8 @@ import {
   type DisplayPickupEstimate,
 } from '../pickup/firebasePickupEstimates';
 import {
-  watchDropoffEstimates,
-  type DropoffEstimate,
+  watchDropoffTimes,
+  type DropoffTime,
 } from '../pickup/dropoffEstimates';
 import {
   watchActivePickups,
@@ -216,7 +216,7 @@ function DayDisplayRoster({
     useState<ReadonlyMap<string, DisplayPickupEstimate>>();
   // Drop-off estimates (owner, 2026-12-27); a read failure just hides them.
   const [dropoffs, setDropoffs] =
-    useState<ReadonlyMap<string, DropoffEstimate>>();
+    useState<ReadonlyMap<string, DropoffTime>>();
   const [offlineFeeds, setOfflineFeeds] = useState(noFeeds);
   const [failedFeeds, setFailedFeeds] = useState(noFeeds);
   const [attempt, setAttempt] = useState(0);
@@ -329,7 +329,7 @@ function DayDisplayRoster({
             markFailed('pickups');
           },
         );
-        stopDropoffs = watchDropoffEstimates(
+        stopDropoffs = watchDropoffTimes(
           school,
           day,
           (values) => {

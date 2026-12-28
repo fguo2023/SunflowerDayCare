@@ -260,6 +260,36 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   expect(leave).not.toContain('dropoff-time-panel');
 });
 
+test('after a message alone, the minute buttons stay to add a time', () => {
+  const messageOnly = zh(
+    <DropoffTimePanel
+      childName="Sample"
+      estimate={{ relationship: dropoff.relationship, message: '今天晚点到' }}
+      onSaveMessage={toggle}
+      onSend={toggle}
+      onCancel={toggle}
+    />,
+  );
+  expect(messageOnly).toContain('data-folded="true"');
+  expect(messageOnly).toContain('已发送留言：');
+  expect(messageOnly).toContain('还有几分钟送Sample到园？');
+  expect(messageOnly).toContain('pickup-minute-options');
+  expect(messageOnly).toContain('>15 分钟</button>');
+  expect(messageOnly).not.toContain('撤回预计时间');
+  // Once a time is sent, the summary shows it instead of the buttons.
+  const timed = zh(
+    <DropoffTimePanel
+      childName="Sample"
+      estimate={dropoff}
+      onSaveMessage={toggle}
+      onSend={toggle}
+      onCancel={toggle}
+    />,
+  );
+  expect(timed).toContain('已发送：预计 ');
+  expect(timed).not.toContain('pickup-minute-options');
+});
+
 test('Change opens the drop-off panel with the message form', () => {
   const open = zh(
     <DropoffTimePanel
@@ -289,7 +319,7 @@ test('Change opens the drop-off panel with the message form', () => {
   expect(optional).toContain('发送留言');
 });
 
-function SampleInbox() {
+function SampleInbox({ compact = false }: { compact?: boolean }) {
   const inbox = useDropoffMessages(
     'schools/sample',
     'staff',
@@ -303,8 +333,18 @@ function SampleInbox() {
       { id: 'quiet', name: 'Sample Quiet' },
     ],
   );
-  return <DropoffMessageInbox {...inbox} />;
+  return <DropoffMessageInbox {...inbox} compact={compact} />;
 }
+
+test('teacher messages expand separately from the read button', () => {
+  const markup = zh(<SampleInbox compact />);
+  expect(markup).toContain('dropoff-compact');
+  expect(markup).toMatch(
+    /<summary><strong>Sample Coming<\/strong>.*<bdi>.*<\/bdi><\/summary>/,
+  );
+  expect(markup).toMatch(/<\/details><button type="button"/);
+  expect(markup).not.toContain('dropoff-message"');
+});
 
 test('the attendance reminder names the unread count and disappears at zero', () => {
   const markup = zh(

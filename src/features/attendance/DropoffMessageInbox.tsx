@@ -1,5 +1,6 @@
 import { useLocale } from '../../app/locale';
 import type { DropoffInbox } from './useDropoffMessages';
+import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 import { relationshipLabel } from '../pickup/guardianRelationship';
 import { SchoolTime } from '../pickup/SchoolTime';
 
@@ -16,12 +17,57 @@ export function DropoffReminder({ count }: { count: number }) {
   );
 }
 
-export function DropoffMessageInbox({ names, unread, markSeen }: DropoffInbox) {
+/** Keep the preview separate from both the read button and check-in actions. */
+export function DropoffPreview({
+  name,
+  estimate,
+}: {
+  name?: string;
+  estimate: DropoffEstimate;
+}) {
+  const { t, localize } = useLocale();
+  const who = relationshipLabel(estimate.relationship, localize);
+  return (
+    <details className="dropoff-preview">
+      <summary>
+        <strong>{name ?? who}</strong>
+        {estimate.expectedAt !== undefined && (
+          <span className="dropoff-preview-time">
+            <SchoolTime at={estimate.expectedAt} />
+          </span>
+        )}
+        <bdi>{estimate.message}</bdi>
+      </summary>
+      {(name || estimate.expectedAt !== undefined) && (
+        <p>
+          {estimate.expectedAt === undefined ? (
+            who
+          ) : (
+            <>
+              {t(`${who} expects to arrive at `, `${who}预计 `)}
+              <SchoolTime at={estimate.expectedAt} />
+              {t('', ' 到园')}
+            </>
+          )}
+        </p>
+      )}
+    </details>
+  );
+}
+
+export function DropoffMessageInbox({
+  names,
+  unread,
+  markSeen,
+  compact = false,
+}: DropoffInbox & { compact?: boolean }) {
   const { t, localize } = useLocale();
   if (unread.length === 0) return null;
   return (
     <section
-      className="panel dropoff-inbox"
+      className={
+        compact ? 'panel dropoff-inbox dropoff-compact' : 'panel dropoff-inbox'
+      }
       aria-label={t('Unread drop-off messages', '待读留言')}
     >
       <h2>
@@ -32,22 +78,28 @@ export function DropoffMessageInbox({ names, unread, markSeen }: DropoffInbox) {
           const name = names.get(id)!;
           return (
             <li key={id}>
-              <p>
-                <strong>{name}</strong>
-                {' · '}
-                {relationshipLabel(estimate.relationship, localize)}
-                {estimate.expectedAt !== undefined && (
-                  <>
-                    {t(' expected at ', ' 预计 ')}
-                    <SchoolTime at={estimate.expectedAt} />
-                    {t('', ' 到园')}
-                  </>
-                )}
-              </p>
-              <p className="dropoff-message">
-                {t('Message: ', '留言：')}
-                <bdi>{estimate.message}</bdi>
-              </p>
+              {compact ? (
+                <DropoffPreview name={name} estimate={estimate} />
+              ) : (
+                <>
+                  <p>
+                    <strong>{name}</strong>
+                    {' · '}
+                    {relationshipLabel(estimate.relationship, localize)}
+                    {estimate.expectedAt !== undefined && (
+                      <>
+                        {t(' expected at ', ' 预计 ')}
+                        <SchoolTime at={estimate.expectedAt} />
+                        {t('', ' 到园')}
+                      </>
+                    )}
+                  </p>
+                  <p className="dropoff-message">
+                    {t('Message: ', '留言：')}
+                    <bdi>{estimate.message}</bdi>
+                  </p>
+                </>
+              )}
               <button
                 type="button"
                 className="secondary-button"

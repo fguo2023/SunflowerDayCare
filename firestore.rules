@@ -590,15 +590,22 @@ service cloud.firestore {
     match /schools/{schoolId}/{parent}/{day}/{child}/{recordId} {
       allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
           'displayClockOutDays', 'pickupEstimateDays', 'managementActivityDays', 'pickupReadyDays',
-          'dropoffEstimateDays']
+          'dropoffEstimateDays', 'pickupMessageDays']
         && resetDay(schoolId, day);
       allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
-          'displayClockOutDays', 'pickupEstimateDays', 'pickupReadyDays', 'dropoffEstimateDays']
+          'displayClockOutDays', 'pickupEstimateDays', 'pickupReadyDays', 'dropoffEstimateDays',
+          'pickupMessageDays']
         && testWipeDay(schoolId, day);
       allow create: if recordId.matches('^[A-Za-z0-9_-]{1,120}$')
         && ((parent in ['attendanceDays', 'displayAttendanceDays', 'displayClockOutDays'] && child == 'records')
           || (parent == 'pickupEstimateDays' && child in ['records', 'owners'])
-          || (parent in ['pickupReadyDays', 'dropoffEstimateDays'] && child == 'records')
+          || (parent == 'pickupReadyDays' && child == 'records')
+          || (parent in ['dropoffEstimateDays', 'pickupMessageDays'] && child in ['records','owners'])
+          || (parent == 'dropoffEstimateDays' && child == 'times'
+            && request.resource.data.keys().hasOnly(['minutes','submittedAt','relationship','relationshipNote'])
+            && request.resource.data.minutes is int && request.resource.data.minutes >= 1
+            && request.resource.data.minutes <= 240 && request.resource.data.submittedAt is timestamp
+            && validRelationship(request.resource.data, true))
           || (parent == 'managementActivityDays' && child == 'events')
           || (parent == 'attendanceArchives' && child in ['records', 'corrections', 'scheduledRecords', 'makeups']))
         && restoreDay(schoolId, day);
@@ -1713,32 +1720,75 @@ service cloud.firestore {
         allow delete: if isSchoolToday(day) && schoolStaff(schoolId);
       }
 
-      // Drop-off estimate (owner, 2026-12-27): before check-in a linked
-      // parent tells staff how many minutes until arrival. Teachers, the
-      // administrator and the display see it; check-in deletes it. No
-      // account id is stored. The optional message is visible on the display.
-      match /dropoffEstimateDays/{day}/records/{studentId} {
+      // Only staff may read text, including legacy documents that mixed
+      // messages and estimates. A parent transaction reads a separate receipt.
+      function messageDay(parent) {
+        return parent in ['dropoffEstimateDays', 'pickupMessageDays'];
+      }
+
+      function messageReceipt(parent, day, studentId) {
+        return /databases/$(database)/documents/schools/$(schoolId)/$(parent)/$(day)/owners/$(studentId);
+      }
+
+      function privateMessage(parent, day, studentId) {
+        return /databases/$(database)/documents/schools/$(schoolId)/$(parent)/$(day)/records/$(studentId);
+      }
+
+      function canSendMessage(parent, day, studentId) {
+        return messageDay(parent) && isSchoolToday(day) && canPlanPickup(schoolId, studentId)
+          && (parent == 'pickupMessageDays'
+            ? notCheckedOut(schoolId, day, studentId)
+            : !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)));
+      }
+
+      match /{parent}/{day}/records/{studentId} {
+        allow get, list: if messageDay(parent) && isSchoolToday(day) && schoolStaff(schoolId);
+        allow create, update: if canSendMessage(parent, day, studentId)
+          && (resource == null || get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid)
+          && getAfter(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid
+          && getAfter(messageReceipt(parent, day, studentId)).data.submittedAt == request.time
+          && request.resource.data.keys().hasOnly(['message', 'submittedAt', 'relationship', 'relationshipNote'])
+          && request.resource.data.message is string
+          && request.resource.data.message.matches('[^\\p{Cc}\\p{Zl}\\p{Zp}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]{1,20}')
+          && request.resource.data.message.matches('.*\\S.*')
+          && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
+          && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
+          && request.resource.data.submittedAt == request.time;
+        allow delete: if messageDay(parent) && isSchoolToday(day)
+          && (schoolStaff(schoolId)
+            || (canPlanPickup(schoolId, studentId)
+              && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid
+              && !existsAfter(messageReceipt(parent, day, studentId))));
+      }
+
+      // This receipt contains only the sender and write time, never text.
+      match /{parent}/{day}/owners/{studentId} {
+        allow get: if messageDay(parent) && isSchoolToday(day) && canPlanPickup(schoolId, studentId)
+          && (resource == null || resource.data.guardianUid == request.auth.uid);
+        allow create, update: if canSendMessage(parent, day, studentId)
+          && (resource == null || resource.data.guardianUid == request.auth.uid)
+          && request.resource.data.keys().hasOnly(['guardianUid', 'submittedAt'])
+          && request.resource.data.guardianUid == request.auth.uid
+          && request.resource.data.submittedAt == request.time
+          && getAfter(privateMessage(parent, day, studentId)).data.submittedAt == request.time;
+        allow delete: if messageDay(parent) && isSchoolToday(day)
+          && (schoolStaff(schoolId)
+            || (canPlanPickup(schoolId, studentId) && resource.data.guardianUid == request.auth.uid
+              && !existsAfter(privateMessage(parent, day, studentId))));
+      }
+
+      // The display and family clients subscribe only to the time projection.
+      match /dropoffEstimateDays/{day}/times/{studentId} {
         allow get: if isSchoolToday(day)
           && (schoolStaff(schoolId) || schoolDisplay(schoolId) || canPlanPickup(schoolId, studentId));
         allow list: if isSchoolToday(day) && (schoolStaff(schoolId) || schoolDisplay(schoolId));
-        allow create, update: if isSchoolToday(day) && canPlanPickup(schoolId, studentId)
-          && !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
-          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'relationship', 'relationshipNote', 'message'])
-          // One record per child: a time, a message of up to 20 characters,
-          // or both (owner, 2026-12-27); a message needs no time.
-          && ('minutes' in request.resource.data || 'message' in request.resource.data)
-          && (!('message' in request.resource.data)
-            || (request.resource.data.message is string
-              && request.resource.data.message.matches('[^\\p{Cc}\\p{Zl}\\p{Zp}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]{1,20}')
-              && request.resource.data.message.matches('.*\\S.*')))
+        allow create, update: if canSendMessage('dropoffEstimateDays', day, studentId)
+          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'relationship', 'relationshipNote'])
           && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
           && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
-          && (!('minutes' in request.resource.data)
-            || (request.resource.data.minutes is int
-              && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240))
-          && (request.resource.data.submittedAt == request.time
-            || (resource != null
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['message'])));
+          && request.resource.data.minutes is int
+          && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240
+          && request.resource.data.submittedAt == request.time;
         allow delete: if isSchoolToday(day)
           && (schoolStaff(schoolId) || canPlanPickup(schoolId, studentId));
       }

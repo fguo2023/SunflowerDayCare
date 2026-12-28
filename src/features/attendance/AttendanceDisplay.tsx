@@ -32,7 +32,7 @@ import {
   type RelationshipChoice,
 } from '../pickup/guardianRelationship';
 import type { DisplayAttendanceTimes } from './firebaseAttendance';
-import type { DropoffEstimate } from '../pickup/dropoffEstimates';
+import type { DropoffTime } from '../pickup/dropoffEstimates';
 
 export type DisplayChild = { id: string; displayName: string };
 
@@ -55,7 +55,7 @@ export function AttendanceDisplay({
   dropoffs,
 }: {
   /** Parents' drop-off estimates before check-in, by student. */
-  dropoffs?: ReadonlyMap<string, DropoffEstimate>;
+  dropoffs?: ReadonlyMap<string, DropoffTime>;
   signOutButton?: ReactNode;
   roster: DisplayChild[];
   records: DemoAttendance;
@@ -107,7 +107,7 @@ export function AttendanceDisplay({
   // A drop-off notice alone does not change attendance or absence totals.
   const unlisted = roster.filter(
     (child) =>
-      dropoffs?.has(child.id) &&
+      dropoffs?.get(child.id)?.expectedAt !== undefined &&
       confirmed(child) &&
       !absenceWindow?.onLeave?.has(child.id) &&
       !expected(child),
@@ -168,22 +168,13 @@ export function AttendanceDisplay({
     return (
       <li className="tv-absent-student" data-status={status} key={child.id}>
         {renderAbsentName?.(child) ?? child.displayName}
-        {dropoff && (
+        {dropoff?.expectedAt !== undefined && (
           <span className="tv-dropoff">
             {' · '}
             {relationshipLabel(dropoff.relationship, localize)}
-            {dropoff.expectedAt !== undefined ? (
-              <>
-                {t(' expected at ', '预计 ')}
-                <SchoolTime at={dropoff.expectedAt} shortZone />
-                {t('', ' 到园')}
-              </>
-            ) : (
-              t(': ', '：')
-            )}
-            {dropoff.message && (
-              <bdi className="dropoff-message">{dropoff.message}</bdi>
-            )}
+            {t(' expected at ', '预计 ')}
+            <SchoolTime at={dropoff.expectedAt} shortZone />
+            {t('', ' 到园')}
           </span>
         )}
       </li>

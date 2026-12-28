@@ -63,7 +63,7 @@ const pathPatterns: readonly [RegExp, 'day' | 'endDate' | 'listDay'][] = [
   ],
   [
     new RegExp(
-      `^(pickupReadyDays|dropoffEstimateDays)/${day}/records/${idPattern}$`,
+      `^(pickupReadyDays/${day}/records|dropoffEstimateDays/${day}/(records|times|owners)|pickupMessageDays/${day}/(records|owners))/${idPattern}$`,
     ),
     'day',
   ],

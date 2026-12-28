@@ -4,7 +4,7 @@ import { SchoolTime } from './SchoolTime';
 import {
   maximumDropoffCharacters,
   validDropoffMessage,
-  type DropoffEstimate,
+  type ParentDropoff,
 } from './dropoffEstimates';
 
 const presets = [5, 10, 15, 20, 30, 45, 60];
@@ -25,10 +25,10 @@ export function DropoffTimePanel({
 }: {
   childName: string;
   /** What the server holds, if anything. */
-  estimate?: DropoffEstimate;
+  estimate?: ParentDropoff;
   /** Sends, changes or (with '') deletes the one message. */
   onSaveMessage?: (
-    estimate: DropoffEstimate | undefined,
+    estimate: ParentDropoff | undefined,
     message: string,
   ) => Promise<void>;
   onSend: (minutes: number) => Promise<void>;
@@ -42,8 +42,8 @@ export function DropoffTimePanel({
   const inputId = useId();
   const hintId = useId();
   const [draft, setDraft] = useState<string>();
-  const saved = estimate?.message ?? '';
-  const message = draft ?? saved;
+  const saved = estimate?.receipt !== undefined;
+  const message = draft ?? '';
   const trimmed = message.trim();
   const count = Array.from(message).length;
   const valid = validDropoffMessage(message);
@@ -72,7 +72,7 @@ export function DropoffTimePanel({
       setState('failed');
     }
   }
-  const withdrawTime = () => run(onCancel, !estimate?.message);
+  const withdrawTime = () => run(onCancel, !saved);
   const deleteMessage = () =>
     onSaveMessage && run(() => onSaveMessage(estimate, ''), !timed);
 
@@ -87,6 +87,22 @@ export function DropoffTimePanel({
         '园所服务未确认，请检查网络后重试。',
       )}
     </p>
+  );
+
+  const minuteOptions = (
+    <div className="pickup-minute-options">
+      {presets.map((minutes) => (
+        <button
+          key={minutes}
+          className="secondary-button"
+          type="button"
+          disabled={busy}
+          onClick={() => void run(() => onSend(minutes), false)}
+        >
+          {t(`${minutes} min`, `${minutes} 分钟`)}
+        </button>
+      ))}
+    </div>
   );
 
   if (folded)
@@ -106,14 +122,23 @@ export function DropoffTimePanel({
         )}
         {saved && (
           <p className="pickup-status" role="status">
-            {t('Message sent: ', '已发送留言：')}
-            <bdi>{saved}</bdi>
+            {t('Drop-off message sent. Only teachers and administrators can read it.', '送园留言已发送，仅本园老师和管理员可见。')}
           </p>
         )}
         {!estimate && (
           <p className="pickup-status" role="status">
             {t('Sent.', '已发送。')}
           </p>
+        )}
+        {/* With only a message sent, the time can still be chosen here
+            (owner, 2026-12-28). */}
+        {!timed && (
+          <>
+            <p className="pickup-status">
+              {t('Minutes until you arrive?', `还有几分钟送${childName}到园？`)}
+            </p>
+            {minuteOptions}
+          </>
         )}
         <div className="board-links">
           <button
@@ -169,33 +194,21 @@ export function DropoffTimePanel({
       ) : (
         <p className="pickup-status">
           {t(
-            'Optional. Teachers, administrators and the school display see it.',
-            '选填。老师、管理员和园内显示屏可见。',
+            'The optional arrival time is visible on the school display.',
+            '预计到园时间选填，园内显示屏会显示时间。',
           )}
         </p>
       )}
-      <div className="pickup-minute-options">
-        {presets.map((minutes) => (
-          <button
-            key={minutes}
-            className="secondary-button"
-            type="button"
-            disabled={busy}
-            onClick={() => void run(() => onSend(minutes), false)}
-          >
-            {t(`${minutes} min`, `${minutes} 分钟`)}
-          </button>
-        ))}
-      </div>
+      {minuteOptions}
       {onSaveMessage && (
         <form
           className="dropoff-message-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!valid || trimmed === saved) return;
+            if (!valid || !trimmed) return;
             void run(
               () => onSaveMessage(estimate, trimmed),
-              trimmed === '' && !timed,
+              false,
             );
           }}
         >
@@ -211,11 +224,12 @@ export function DropoffTimePanel({
           <input
             id={inputId}
             autoComplete="off"
+            spellCheck={false}
+            placeholder={saved ? t('Enter a replacement message', '请输入新留言') : t('e.g. Traffic', '例如：路上堵车')}
             value={message}
             disabled={busy}
             aria-describedby={hintId}
             aria-invalid={!valid}
-            placeholder={t('e.g. 5 min late', '例如：可能会迟到5分钟')}
             onChange={(event) => {
               setDraft(event.target.value);
               setState('idle');
@@ -224,19 +238,13 @@ export function DropoffTimePanel({
           <button
             type="submit"
             className="secondary-button"
-            disabled={busy || !valid || trimmed === saved}
+            disabled={busy || !valid || !trimmed}
           >
-            {saved
-              ? trimmed
-                ? t('Update message', '更新留言')
-                : t('Delete message', '删除留言')
-              : t('Send message', '发送留言')}
+            {saved ? t('Update message', '更新留言') : t('Send message', '发送留言')}
           </button>
           <p id={hintId} className="pickup-status">
-            {t(
-              'One message a day, up to 20 characters; you can update or delete it. Teachers, administrators, the school display and the child’s other linked guardians can see it. Avoid private details.',
-              '每天一条，最多20个字，发送后可更新或删除。老师、管理员、园内显示屏和孩子的其他关联家长可见，请勿填写隐私信息。',
-            )}
+            <strong>{t('Only teachers and administrators at this school can read your drop-off message.', '送园留言仅本园老师和管理员可见。')}</strong>
+            {t(' Other guardians and the school display cannot see it. You will see only a confirmation. Up to 20 characters. You can replace or delete it.', '其他家长和园内显示屏都看不到留言。发送后只显示发送状态。最多20个字，可更新或删除。')}
           </p>
           {!valid && (
             <p role="alert">

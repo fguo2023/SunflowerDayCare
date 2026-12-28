@@ -1,0 +1,253 @@
+import { readFileSync } from 'node:fs';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  writeBatch,
+} from 'firebase/firestore';
+import { afterAll, beforeEach, expect, test } from 'vitest';
+import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
+import {
+  parsePickupMessage,
+  pickupMessageDocument,
+  savePickupMessage,
+} from '../../src/features/pickup/pickupMessages';
+import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
+
+const projectId = 'demo-sunflower-pickup-message';
+const today = schoolDayAt(Date.now());
+const [year, month, date] = today.split('-').map(Number);
+const yesterday = new Date(Date.UTC(year, month - 1, date - 1))
+  .toISOString()
+  .slice(0, 10);
+const [emulatorHost, emulatorPort] = (
+  process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
+).split(':');
+let environment: RulesTestEnvironment | undefined;
+let schoolId = '';
+let schoolCount = 0;
+
+function schoolFor(uid: string) {
+  const db = environment!
+    .authenticatedContext(uid, { email_verified: true })
+    .firestore();
+  return doc(db, 'schools', schoolId);
+}
+
+/** One school: an administrator, a teacher, a display, two parents (one
+ * linked to kid-1 as mother, one linked to kid-2), and two students. */
+async function seed() {
+  schoolId = `pickup-message-school-${++schoolCount}`;
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    const batch = writeBatch(context.firestore());
+    batch.set(school, { active: true });
+    for (const [uid, role] of [
+      ['ADMIN', 'ADMIN'],
+      ['TEACHER', 'TEACHER'],
+      ['DISPLAY', 'DISPLAY'],
+      ['PARENT', 'PARENT'],
+      ['OTHER_PARENT', 'PARENT'],
+    ])
+      batch.set(doc(school, 'members', uid), {
+        role,
+        active: true,
+        displayName: `Sample ${uid}`,
+      });
+    for (const id of ['kid-1', 'kid-2'])
+      batch.set(doc(school, 'students', id), { active: true, name: id });
+    batch.set(doc(school, 'guardians', 'kid-1', 'grants', 'PARENT'), {
+      authorized: true,
+      relationship: 'mother',
+      relationshipNote: '',
+    });
+    batch.set(doc(school, 'guardians', 'kid-2', 'grants', 'OTHER_PARENT'), {
+      authorized: true,
+      relationship: 'father',
+      relationshipNote: '',
+    });
+    await batch.commit();
+  });
+}
+
+async function serverDoc(path: string[]) {
+  let data: Record<string, unknown> | undefined;
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const [first, ...rest] = path;
+    data = (
+      await getDoc(
+        doc(doc(context.firestore(), 'schools', schoolId), first, ...rest),
+      )
+    ).data();
+  });
+  return data;
+}
+
+async function checkIn(studentId: string) {
+  const admin = schoolFor('ADMIN');
+  await saveAttendance(admin, today, studentId, 'in', undefined, 'ADMIN');
+  const record = await serverDoc([
+    'attendanceDays',
+    today,
+    'records',
+    studentId,
+  ]);
+  return {
+    clockInAt: (record!.clockInAt as Timestamp).toMillis(),
+  };
+}
+
+beforeEach(async () => {
+  environment ??= await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      host: emulatorHost,
+      port: Number(emulatorPort),
+      rules: readFileSync('firestore.rules', 'utf8'),
+    },
+  });
+  await seed();
+});
+
+afterAll(async () => {
+  await environment?.cleanup();
+});
+
+test('a parent sends one pickup message with no countdown, updates and deletes it; staff read it, the display does not', async () => {
+  const parent = schoolFor('PARENT');
+  const record = (role: string) =>
+    pickupMessageDocument(schoolFor(role), today, 'kid-1');
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '奶奶来接',
+  );
+  const sent = parsePickupMessage((await getDoc(record('TEACHER'))).data());
+  expect(sent).toMatchObject({
+    message: '奶奶来接',
+    relationship: { relationship: 'mother', relationshipNote: '' },
+  });
+  expect((await getDoc(record('ADMIN'))).data()).not.toHaveProperty(
+    'guardianUid',
+  );
+  await assertSucceeds(
+    getDocs(
+      collection(schoolFor('ADMIN'), 'pickupMessageDays', today, 'records'),
+    ),
+  );
+  // Not on the display, nor for another child's parent.
+  await assertFails(getDoc(record('DISPLAY')));
+  await assertFails(
+    getDocs(
+      collection(schoolFor('DISPLAY'), 'pickupMessageDays', today, 'records'),
+    ),
+  );
+  await assertFails(getDoc(record('OTHER_PARENT')));
+  await assertFails(
+    getDocs(collection(parent, 'pickupMessageDays', today, 'records')),
+  );
+  // Only one: a new message must start from the one there.
+  await expect(
+    savePickupMessage(parent, today, 'kid-1', 'PARENT', undefined, '另一条'),
+  ).rejects.toThrow();
+  await savePickupMessage(parent, today, 'kid-1', 'PARENT', sent!, '晚十分钟');
+  const updated = parsePickupMessage((await getDoc(record('ADMIN'))).data());
+  expect(updated?.message).toBe('晚十分钟');
+  await savePickupMessage(parent, today, 'kid-1', 'PARENT', updated!, '');
+  expect((await getDoc(record('ADMIN'))).exists()).toBe(false);
+});
+
+test('clock-out deletes the pickup message and no new one is accepted after it', async () => {
+  const parent = schoolFor('PARENT');
+  const expected = await checkIn('kid-1');
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '爸爸来接',
+  );
+  await saveAttendance(
+    schoolFor('TEACHER'),
+    today,
+    'kid-1',
+    'out',
+    expected,
+    'TEACHER',
+  );
+  expect(
+    await serverDoc(['pickupMessageDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+  await expect(
+    savePickupMessage(parent, today, 'kid-1', 'PARENT', undefined, '迟到'),
+  ).rejects.toThrow();
+});
+
+test('the rules refuse forged pickup messages', async () => {
+  const parent = schoolFor('PARENT');
+  const record = pickupMessageDocument(parent, today, 'kid-1');
+  const message = (extra: Record<string, unknown> = {}) => ({
+    message: '奶奶来接',
+    submittedAt: serverTimestamp(),
+    relationship: 'mother',
+    relationshipNote: '',
+    ...extra,
+  });
+  for (const text of [
+    '一二三四五六七八九十一二三四五六七八九十多',
+    '   ',
+    'a\nb',
+    '',
+    5,
+    null,
+  ])
+    await assertFails(setDoc(record, message({ message: text })));
+  await assertFails(setDoc(record, message({ guardianUid: 'PARENT' })));
+  await assertFails(setDoc(record, message({ relationship: 'father' })));
+  await assertFails(setDoc(record, message({ submittedAt: Timestamp.now() })));
+  await assertFails(setDoc(record, message({ minutes: 10 })));
+  await assertFails(
+    setDoc(pickupMessageDocument(parent, yesterday, 'kid-1'), message()),
+  );
+  for (const role of ['TEACHER', 'ADMIN', 'DISPLAY'])
+    await assertFails(
+      setDoc(pickupMessageDocument(schoolFor(role), today, 'kid-1'), message()),
+    );
+  await assertFails(
+    setDoc(
+      pickupMessageDocument(schoolFor('OTHER_PARENT'), today, 'kid-1'),
+      message({ relationship: 'father' }),
+    ),
+  );
+  await assertSucceeds(
+    setDoc(
+      record,
+      message({ message: '一二三四五六七八九十一二三四五六七八九十' }),
+    ),
+  );
+  await assertFails(
+    deleteDoc(pickupMessageDocument(schoolFor('DISPLAY'), today, 'kid-1')),
+  );
+  await assertFails(
+    deleteDoc(pickupMessageDocument(schoolFor('OTHER_PARENT'), today, 'kid-1')),
+  );
+  // Staff may clear it.
+  await assertSucceeds(
+    deleteDoc(pickupMessageDocument(schoolFor('TEACHER'), today, 'kid-1')),
+  );
+});

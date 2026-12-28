@@ -169,29 +169,78 @@ h4 {
 }
 
 .update-notice {
+  position: fixed;
+  z-index: 50;
+  inset-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  inset-inline-start: 50%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: end;
-  gap: 0.5rem;
-  padding: 0.5rem 0.8rem;
-  border: 1px solid var(--yellow-edge);
-  border-radius: 0.85rem;
-  background: var(--surface-soft);
-  color: var(--ink);
+  gap: 0.4rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.3rem 0.3rem 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.28);
+  color: var(--surface);
+  font-size: 0.95rem;
+  translate: -50% 0;
 }
 
 .update-notice p {
-  flex: 1 1 16rem;
-  min-width: 0;
+  margin: 0;
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.update-notice-dot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--yellow);
 }
 
 .update-notice button {
-  min-height: 2.75rem;
+  flex: none;
+  min-width: 0;
+  min-height: 2.25rem;
+  border: 0;
+  white-space: nowrap;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
 }
 
-.workspace-display .update-notice {
-  margin-inline: 4vw;
+.update-notice-refresh {
+  padding-inline: 0.9rem;
+  background: var(--yellow);
+  color: var(--on-yellow, #2b1b0d);
+  font-weight: var(--weight-bold);
+}
+
+.update-notice-later {
+  width: 2.25rem;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.update-notice button:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .update-notice-dot {
+    animation: update-notice-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes update-notice-pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .workspace-display .content:has(.display-access-hero) {
@@ -7245,21 +7294,6 @@ div.school-term-reminder {
     0 1px 1px #0000000a;
 }
 
-.teacher-shell .teacher-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
-  gap: 0.6rem;
-}
-
-.teacher-shell .teacher-student {
-  border-radius: 0.9rem;
-}
-
-.teacher-shell .teacher-student-action {
-  gap: 0.2rem;
-  min-height: 3.75rem;
-  padding: 0.6rem 0.75rem;
-}
-
 .teacher-shell .pickup-card {
   gap: 0.45rem;
   padding: 0.7rem;
@@ -7267,9 +7301,165 @@ div.school-term-reminder {
   box-shadow: 0 1px 2px var(--warm-shadow);
 }
 
-.teacher-shell .attendance-filters button {
-  border-radius: 999px;
-  padding-inline: 0.85rem;
+/* Teacher attendance: the count and label are one target, even at large text sizes. */
+.teacher-shell .attendance-panel {
+  container: teacher-attendance / inline-size;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  box-shadow: none;
+}
+
+.teacher-shell .attendance-panel > .attendance-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.teacher-shell .attendance-panel .attendance-filters button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  padding: 0.35rem 0.1rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.teacher-shell .attendance-filters button strong {
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.teacher-shell .attendance-panel .attendance-filters [aria-pressed='true'] {
+  background: var(--segment-selected);
+  border-color: var(--border-warm);
+  color: var(--ink);
+}
+
+@container teacher-attendance (max-width: 48rem) {
+  .teacher-shell .attendance-panel .attendance-filters button {
+    flex-direction: column-reverse;
+    gap: 0.1rem;
+    min-height: 3.25rem;
+    font-size: var(--text-caption);
+  }
+}
+
+@container teacher-attendance (max-width: 29em) {
+  .teacher-shell:lang(en) .attendance-filters button {
+    flex-basis: 29%;
+  }
+}
+
+@container teacher-attendance (max-width: 23em) {
+  .teacher-shell .attendance-filters:has([data-status='needsCheckIn']) button {
+    flex-basis: 29%;
+  }
+}
+
+@container teacher-attendance (max-width: 16em) {
+  .teacher-shell .attendance-panel .attendance-filters button {
+    flex-basis: 29%;
+  }
+}
+
+/* A flat roster: a dot and text indicate status; only the action is tappable. */
+.teacher-shell .attendance-panel .teacher-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr));
+  gap: 0 1.25rem;
+  min-width: 0;
+}
+
+.teacher-shell .teacher-student {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 0.4rem;
+  padding-block: 0.45rem;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.teacher-shell .teacher-student .teacher-student-action {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  min-width: 0;
+  min-height: 2.9rem;
+  gap: 0.2rem;
+  padding: 0.25rem 0.2rem;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+}
+
+.teacher-shell .teacher-student-action strong::before {
+  content: '';
+  display: inline-block;
+  width: 0.48em;
+  height: 0.48em;
+  margin-inline-end: 0.4em;
+  border-radius: 50%;
+  background: var(--status-accent);
+  vertical-align: 0.08em;
+}
+
+.teacher-shell .teacher-student-action span {
+  padding-inline-start: 1.1em;
+  color: var(--muted);
+}
+
+.teacher-shell .teacher-student-program,
+.teacher-shell .teacher-student-extra {
+  grid-column: 2;
+  max-width: 9em;
+  justify-self: end;
+  padding: 0;
+  text-align: end;
+}
+
+.teacher-shell .teacher-student-program {
+  grid-row: 1;
+}
+
+.teacher-shell .teacher-student-program .student-program-badge {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: 1.3;
+}
+
+.teacher-shell .teacher-student-extra .secondary-button {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.55rem;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--text-small);
+}
+
+.teacher-student-dropoff {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-inline-start: 1.1em;
 }
 
 /* Leave requests: one line each, "name - days"; details open below
@@ -7959,4 +8149,155 @@ html {
 .dropoff-inbox-list button {
   grid-column: 2;
   grid-row: 1 / span 2;
+}
+
+/* Leave the whole preview tappable, separate from the read action. */
+.panel.dropoff-compact {
+  container-type: inline-size;
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  padding: 0.15rem 0.75rem;
+  box-shadow: none;
+}
+
+.dropoff-compact h2 {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.dropoff-compact:not(:has(> button)) h2 {
+  display: none;
+}
+
+.dropoff-compact .dropoff-inbox-list {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+  gap: 0;
+}
+
+.dropoff-compact .dropoff-inbox-list li {
+  grid-template-rows: auto;
+  gap: 0.4rem;
+  padding: 0;
+}
+
+.dropoff-compact:not(:has(> button)) li:first-child {
+  border: 0;
+}
+
+.dropoff-compact button.secondary-button {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.4rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--green);
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  box-shadow: none;
+}
+
+.dropoff-preview {
+  min-width: 0;
+  font-size: var(--text-small);
+}
+
+.dropoff-preview summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.dropoff-preview summary::-webkit-details-marker {
+  display: none;
+}
+
+.dropoff-preview summary::after {
+  content: '';
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline: auto 0.15rem;
+  border-inline-end: 2px solid var(--muted);
+  border-block-end: 2px solid var(--muted);
+  transform: rotate(45deg);
+}
+
+.dropoff-preview summary strong {
+  flex: none;
+  max-width: 38%;
+}
+
+.dropoff-preview-time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dropoff-preview[open] .dropoff-preview-time {
+  display: none;
+}
+
+@container (max-width: 33em) {
+  .dropoff-compact .dropoff-preview-time {
+    display: none;
+  }
+}
+
+.dropoff-preview:not([open]) :is(strong, bdi) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dropoff-preview[open] summary {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+  padding-block: 0.5rem;
+}
+
+.dropoff-preview[open] summary::after {
+  transform: rotate(225deg);
+}
+
+.dropoff-preview p {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+
+/* Parents' pickup messages, staff only (owner, 2026-12-28). */
+.pickup-message-field {
+  margin-block-start: 0.5rem;
+}
+
+.pickup-message-list h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.pickup-message-list ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickup-message-list li {
+  padding-block: 0.4rem;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.pickup-message-list li p {
+  margin: 0.15rem 0 0;
 }

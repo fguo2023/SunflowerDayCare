@@ -20,6 +20,11 @@ import {
   watchDropoffEstimates,
   type DropoffEstimate,
 } from '../pickup/dropoffEstimates';
+import {
+  watchPickupMessages,
+  type PickupMessage,
+} from '../pickup/pickupMessages';
+import { PickupMessageList } from '../pickup/PickupMessageField';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { ProgramAttendanceRoster } from './ProgramAttendanceRoster';
 import { ClockOutAllAction } from './ClockOutAllAction';
@@ -123,6 +128,9 @@ function DayAttendance({
   const [dropoffs, setDropoffs] =
     useState<ReadonlyMap<string, DropoffEstimate>>();
   const [dropoffsFailed, setDropoffsFailed] = useState(false);
+  // Parents' pickup messages (owner, 2026-12-28); staff only.
+  const [pickupMessages, setPickupMessages] =
+    useState<ReadonlyMap<string, PickupMessage>>();
   const inbox = useDropoffMessages(
     school.path,
     actorUid,
@@ -190,6 +198,12 @@ function DayAttendance({
       setDropoffs(undefined);
       setDropoffsFailed(true);
     });
+    const stopMessages = watchPickupMessages(
+      school,
+      day,
+      setPickupMessages,
+      () => setPickupMessages(undefined),
+    );
     return () => {
       stopAttendance();
       stopPickups();
@@ -197,6 +211,7 @@ function DayAttendance({
       stopEstimates();
       stopReady();
       stopDropoffs();
+      stopMessages();
     };
   }, [school, day]);
 
@@ -486,7 +501,12 @@ function DayAttendance({
     />
   );
 
-  const dropoffInbox = <DropoffMessageInbox {...inbox} />;
+  const dropoffInbox = (
+    <DropoffMessageInbox {...inbox} compact={role === 'teacher'} />
+  );
+  const pickupMessageList = (
+    <PickupMessageList messages={pickupMessages} students={students} />
+  );
 
   return (
     <div
@@ -555,7 +575,12 @@ function DayAttendance({
               {t('Leave', '请假')}
             </button>
           </nav>
-          {teacherTab === 'pickup' && pickupBoard}
+          {teacherTab === 'pickup' && (
+            <>
+              {pickupMessageList}
+              {pickupBoard}
+            </>
+          )}
           {teacherTab === 'attendance' && (
             <>
               {dropoffInbox}
@@ -616,6 +641,7 @@ function DayAttendance({
       ) : adminView === 'pickup' ? (
         <>
           {dropoffInbox}
+          {pickupMessageList}
           {pickupBoard}
         </>
       ) : (

@@ -84,35 +84,35 @@ export function UpdateNotice() {
   }, []);
 
   if (!available || available === later) return null;
+  // A small, high-contrast pill fixed at the bottom (owner, 2026-12-28):
+  // easy to see without covering the page or moving its layout.
   return (
-    <aside className="update-notice">
+    <aside className="update-notice" aria-label={t('App update', '应用更新')}>
+      <span className="update-notice-dot" aria-hidden="true" />
       <p role="status">
         {wait
-          ? t(
-              'Finish the current action and try again when online.',
-              '请联网并完成当前操作后再试。',
-            )
-          : t(
-              'An update is available. Save your work before refreshing.',
-              '有新版本，请保存当前操作后刷新。',
-            )}
+          ? t('Finish the current action first.', '请先完成当前操作')
+          : t('New version', '有新版本')}
       </p>
       <button
         type="button"
-        className="secondary-button"
-        onClick={() => setLater(available)}
-      >
-        {t('Later', '稍后')}
-      </button>
-      <button
-        type="button"
-        className="primary-button"
+        className="update-notice-refresh"
+        title={t('Save your work before refreshing.', '请保存当前操作后刷新。')}
         onClick={() => {
           if (!navigator.onLine || occupied()) setWait(true);
           else window.location.reload();
         }}
       >
-        {t('Refresh', '刷新更新')}
+        {t('Refresh', '刷新')}
+      </button>
+      <button
+        type="button"
+        className="update-notice-later"
+        aria-label={t('Refresh later', '稍后刷新')}
+        title={t('Later', '稍后')}
+        onClick={() => setLater(available)}
+      >
+        ×
       </button>
     </aside>
   );
