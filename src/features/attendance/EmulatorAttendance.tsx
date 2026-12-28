@@ -131,6 +131,7 @@ function DayAttendance({
   // Parents' pickup messages (owner, 2026-12-28); staff only.
   const [pickupMessages, setPickupMessages] =
     useState<ReadonlyMap<string, PickupMessage>>();
+  const [pickupMessagesFailed, setPickupMessagesFailed] = useState(false);
   const inbox = useDropoffMessages(
     school.path,
     actorUid,
@@ -201,8 +202,14 @@ function DayAttendance({
     const stopMessages = watchPickupMessages(
       school,
       day,
-      setPickupMessages,
-      () => setPickupMessages(undefined),
+      (messages) => {
+        setPickupMessages(messages);
+        if (messages) setPickupMessagesFailed(false);
+      },
+      () => {
+        setPickupMessages(undefined);
+        setPickupMessagesFailed(true);
+      },
     );
     return () => {
       stopAttendance();
@@ -504,7 +511,16 @@ function DayAttendance({
   const dropoffInbox = (
     <DropoffMessageInbox {...inbox} compact={role === 'teacher'} />
   );
-  const pickupMessageList = (
+  // Shown on both the pickup and the attendance pages, so staff see a
+  // parent's pickup message wherever they are (owner, 2026-12-28).
+  const pickupMessageList = pickupMessagesFailed ? (
+    <p role="alert">
+      {t(
+        'Could not load pickup messages. Refresh to retry.',
+        '无法读取接领留言，请刷新重试。',
+      )}
+    </p>
+  ) : (
     <PickupMessageList messages={pickupMessages} students={students} />
   );
 
@@ -584,6 +600,7 @@ function DayAttendance({
           {teacherTab === 'attendance' && (
             <>
               {dropoffInbox}
+              {pickupMessageList}
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
@@ -647,6 +664,7 @@ function DayAttendance({
       ) : (
         <>
           {dropoffInbox}
+          {pickupMessageList}
           {clockOutAllAction}
           {dropoffNotices}
           <AttendancePanel

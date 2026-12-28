@@ -23,6 +23,7 @@ import {
   parsePickupMessage,
   pickupMessageDocument,
   savePickupMessage,
+  watchPickupMessages,
 } from '../../src/features/pickup/pickupMessages';
 import { messageOwnerDocument } from '../../src/features/pickup/privateMessages';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
@@ -209,6 +210,35 @@ test('a parent sends one pickup message with no countdown, updates and deletes i
   expect(updated?.message).toBe('晚十分钟');
   await savePickupMessage(parent, today, 'kid-1', 'PARENT', updated!, '');
   expect((await getDoc(record('ADMIN'))).exists()).toBe(false);
+});
+
+test('teachers and administrators receive a pickup message live', async () => {
+  for (const role of ['TEACHER', 'ADMIN']) {
+    const received = new Promise<string | undefined>((resolve, reject) => {
+      const stop = watchPickupMessages(
+        schoolFor(role),
+        today,
+        (messages) => {
+          const message = messages?.get('kid-1')?.message;
+          if (message) {
+            stop();
+            resolve(message);
+          }
+        },
+        () => reject(new Error(`${role} could not watch pickup messages`)),
+      );
+    });
+    if (role === 'TEACHER')
+      await savePickupMessage(
+        schoolFor('PARENT'),
+        today,
+        'kid-1',
+        'PARENT',
+        undefined,
+        '奶奶来接',
+      );
+    await expect(received).resolves.toBe('奶奶来接');
+  }
 });
 
 test('clock-out deletes the pickup message and no new one is accepted after it', async () => {
