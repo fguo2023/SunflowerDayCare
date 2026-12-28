@@ -22,8 +22,10 @@ import { watchChildOnLeave } from '../attendance/studentLeaves';
 import { watchChildPickupReady } from '../attendance/pickupReady';
 import {
   cancelDropoffEstimate,
+  saveDropoffMessage,
   submitDropoffEstimate,
   watchChildDropoffEstimate,
+  type DropoffEstimate,
 } from './dropoffEstimates';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
@@ -394,9 +396,9 @@ function ParentChildren({
   const [readyTimes, setReadyTimes] = useState<ReadonlyMap<string, number>>(
     new Map(),
   );
-  const [dropoffTimes, setDropoffTimes] = useState<ReadonlyMap<string, number>>(
-    new Map(),
-  );
+  const [dropoffEstimates, setDropoffEstimates] = useState<
+    ReadonlyMap<string, DropoffEstimate>
+  >(new Map());
   const [onLeave, setOnLeave] = useState<ReadonlyMap<string, boolean>>();
   const [reopenedRequests, setReopenedRequests] = useState<
     ReadonlyMap<string, string>
@@ -486,7 +488,7 @@ function ParentChildren({
     setOnLeave(undefined);
     setSharedPickups(new Map());
     setReadyTimes(new Map());
-    setDropoffTimes(new Map());
+    setDropoffEstimates(new Map());
     if (studentIdsKey === undefined) return;
     const studentIds = studentIdsKey ? studentIdsKey.split('/') : [];
     // Shown only once every child's leave has been heard from the server.
@@ -537,19 +539,19 @@ function ParentChildren({
         },
       ),
     );
-    const dropoffs = new Map<string, number>();
+    const dropoffs = new Map<string, DropoffEstimate>();
     const stopDropoffs = studentIds.map((id) =>
       watchChildDropoffEstimate(
         school,
         day,
         id,
         (estimate) => {
-          if (estimate) dropoffs.set(id, estimate.expectedAt);
+          if (estimate) dropoffs.set(id, estimate);
           else if (!dropoffs.delete(id)) return;
-          setDropoffTimes(new Map(dropoffs));
+          setDropoffEstimates(new Map(dropoffs));
         },
         () => {
-          if (dropoffs.delete(id)) setDropoffTimes(new Map(dropoffs));
+          if (dropoffs.delete(id)) setDropoffEstimates(new Map(dropoffs));
         },
       ),
     );
@@ -681,7 +683,7 @@ function ParentChildren({
         onLeave: onLeave.get(id) === true,
         awaitingCheckIn: attendance[id] === undefined,
         readyAt: readyTimes.get(id),
-        dropoffAt: dropoffTimes.get(id),
+        dropoff: dropoffEstimates.get(id),
       },
     ];
   });
@@ -782,6 +784,9 @@ function ParentChildren({
         maxPickupMinutes={maximumPickupMinutes}
         onSendDropoff={(child, minutes) =>
           submitDropoffEstimate(school, day, child.id, uid, minutes)
+        }
+        onSaveDropoffMessage={(id, estimate, message) =>
+          saveDropoffMessage(school, day, id, estimate, message)
         }
         onCancelDropoff={(childId) =>
           cancelDropoffEstimate(school, day, childId)

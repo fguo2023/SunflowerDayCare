@@ -32,6 +32,7 @@ import {
   type RelationshipChoice,
 } from '../pickup/guardianRelationship';
 import type { DisplayAttendanceTimes } from './firebaseAttendance';
+import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 
 export type DisplayChild = { id: string; displayName: string };
 
@@ -51,7 +52,10 @@ export function AttendanceDisplay({
   speech,
   renderAbsentName,
   absenceWindow,
+  dropoffs,
 }: {
+  /** Parents' drop-off estimates before check-in, by student. */
+  dropoffs?: ReadonlyMap<string, DropoffEstimate>;
   signOutButton?: ReactNode;
   roster: DisplayChild[];
   records: DemoAttendance;
@@ -473,15 +477,34 @@ export function AttendanceDisplay({
                     : t('Students not checked in', '未签到学生')
                 }
               >
-                {absentStudents.map((child) => (
-                  <li
-                    className="tv-absent-student"
-                    data-status="notArrived"
-                    key={child.id}
-                  >
-                    {renderAbsentName?.(child) ?? child.displayName}
-                  </li>
-                ))}
+                {absentStudents.map((child) => {
+                  const dropoff = dropoffs?.get(child.id);
+                  return (
+                    <li
+                      className="tv-absent-student"
+                      data-status="notArrived"
+                      key={child.id}
+                    >
+                      {renderAbsentName?.(child) ?? child.displayName}
+                      {dropoff && (
+                        <span className="tv-dropoff">
+                          {' · '}
+                          {t(
+                            `${relationshipLabel(dropoff.relationship, localize)} expected at `,
+                            `${relationshipLabel(dropoff.relationship, localize)}预计 `,
+                          )}
+                          <SchoolTime at={dropoff.expectedAt} shortZone />
+                          {t('', ' 到园')}
+                          {dropoff.message && (
+                            <bdi className="dropoff-message">
+                              {dropoff.message}
+                            </bdi>
+                          )}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </li>
           )}

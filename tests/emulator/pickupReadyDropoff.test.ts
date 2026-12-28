@@ -14,6 +14,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
@@ -27,6 +28,8 @@ import {
 import {
   cancelDropoffEstimate,
   dropoffEstimateDocument,
+  parseDropoffEstimate,
+  saveDropoffMessage,
   submitDropoffEstimate,
 } from '../../src/features/pickup/dropoffEstimates';
 import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
@@ -245,10 +248,11 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   ]);
   expect(saved).toMatchObject({
     minutes: 15,
-    guardianUid: 'PARENT',
     relationship: 'mother',
     relationshipNote: '',
   });
+  // The display never receives a guardian account id.
+  expect(saved).not.toHaveProperty('guardianUid');
   // A new estimate replaces it.
   await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 5);
   expect(
@@ -256,7 +260,8 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
       ?.minutes,
   ).toBe(5);
 
-  // Staff read the list; the parent reads only their own child's record.
+  // Staff and the display read the list; the parent reads only their own
+  // child's record.
   await assertSucceeds(
     getDocs(
       collection(schoolFor('TEACHER'), 'dropoffEstimateDays', today, 'records'),
@@ -265,10 +270,14 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   await assertFails(
     getDocs(collection(parent, 'dropoffEstimateDays', today, 'records')),
   );
-  await assertFails(
+  await assertSucceeds(
     getDocs(
       collection(schoolFor('DISPLAY'), 'dropoffEstimateDays', today, 'records'),
     ),
+  );
+  // The display only reads.
+  await assertFails(
+    deleteDoc(dropoffEstimateDocument(schoolFor('DISPLAY'), today, 'kid-1')),
   );
   await assertFails(
     getDoc(dropoffEstimateDocument(schoolFor('OTHER_PARENT'), today, 'kid-1')),
@@ -302,18 +311,70 @@ test('a linked parent sends a drop-off estimate before check-in; check-in ends i
   ).rejects.toThrow();
 });
 
+test('a message follows the existing estimate, preserving the arrival time until check-in', async () => {
+  const parent = schoolFor('PARENT');
+  const record = (role: string) =>
+    dropoffEstimateDocument(schoolFor(role), today, 'kid-1');
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 15);
+  const original = parseDropoffEstimate(
+    (await getDoc(record('PARENT'))).data(),
+  )!;
+  const message = '路上堵车可能迟到五分';
+  await saveDropoffMessage(parent, today, 'kid-1', original, message);
+  for (const role of ['ADMIN', 'TEACHER', 'DISPLAY', 'PARENT']) {
+    const data = (await getDoc(record(role))).data();
+    expect(parseDropoffEstimate(data)).toEqual({ ...original, message });
+    expect(data).not.toHaveProperty('guardianUid');
+  }
+  for (const role of ['DISPLAY', 'TEACHER', 'ADMIN', 'OTHER_PARENT'])
+    await assertFails(updateDoc(record(role), { message: '堵车' }));
+  await expect(
+    saveDropoffMessage(parent, today, 'kid-1', original, '旧留言'),
+  ).rejects.toThrow();
+  const sent = { ...original, message };
+  await saveDropoffMessage(parent, today, 'kid-1', sent, '迟到5分钟');
+  await saveDropoffMessage(
+    parent,
+    today,
+    'kid-1',
+    { ...original, message: '迟到5分钟' },
+    '',
+  );
+  expect((await getDoc(record('DISPLAY'))).data()).not.toHaveProperty(
+    'message',
+  );
+  await saveDropoffMessage(parent, today, 'kid-1', original, '交通堵塞');
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 20);
+  expect((await getDoc(record('DISPLAY'))).data()).toMatchObject({
+    minutes: 20,
+    message: '交通堵塞',
+  });
+  await checkIn('kid-1');
+  expect((await getDoc(record('TEACHER'))).exists()).toBe(false);
+  await assertFails(updateDoc(record('PARENT'), { message: '迟到' }));
+});
+
 test('the rules refuse forged drop-off estimates', async () => {
   const parent = schoolFor('PARENT');
   const estimate = (extra: Record<string, unknown> = {}) => ({
     minutes: 10,
     submittedAt: serverTimestamp(),
-    guardianUid: 'PARENT',
     relationship: 'mother',
     relationshipNote: '',
     ...extra,
   });
   const record = dropoffEstimateDocument(parent, today, 'kid-1');
-  await assertFails(setDoc(record, estimate({ guardianUid: 'OTHER_PARENT' })));
+  await assertFails(updateDoc(record, { message: '交通堵塞' }));
+  for (const message of [
+    '一二三四五六七八九十多',
+    '   ',
+    'a\nb',
+    5,
+    null,
+    ['abc'],
+  ])
+    await assertFails(setDoc(record, estimate({ message })));
+  await assertFails(setDoc(record, estimate({ guardianUid: 'PARENT' })));
   await assertFails(setDoc(record, estimate({ relationship: 'father' })));
   await assertFails(setDoc(record, estimate({ minutes: 0 })));
   await assertFails(setDoc(record, estimate({ minutes: 241 })));
@@ -327,16 +388,18 @@ test('the rules refuse forged drop-off estimates', async () => {
   await assertFails(
     setDoc(
       dropoffEstimateDocument(schoolFor('OTHER_PARENT'), today, 'kid-1'),
-      estimate({ guardianUid: 'OTHER_PARENT', relationship: 'father' }),
+      estimate({ relationship: 'father' }),
     ),
   );
   await assertFails(
     setDoc(
       dropoffEstimateDocument(schoolFor('TEACHER'), today, 'kid-1'),
-      estimate({ guardianUid: 'TEACHER' }),
+      estimate(),
     ),
   );
   await assertSucceeds(setDoc(record, estimate()));
+  await assertFails(updateDoc(record, { message: '一二三四五六七八九十多' }));
+  await assertFails(updateDoc(record, { message: '堵车', minutes: 30 }));
   // Another child's parent cannot delete it.
   await assertFails(
     deleteDoc(

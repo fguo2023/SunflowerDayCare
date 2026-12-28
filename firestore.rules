@@ -1714,21 +1714,27 @@ service cloud.firestore {
       }
 
       // Drop-off estimate (owner, 2026-12-27): before check-in a linked
-      // parent tells staff how many minutes until arrival. Only the
-      // attendance list shows it; check-in deletes it.
+      // parent tells staff how many minutes until arrival. Teachers, the
+      // administrator and the display see it; check-in deletes it. No
+      // account id is stored. The optional message is visible on the display.
       match /dropoffEstimateDays/{day}/records/{studentId} {
         allow get: if isSchoolToday(day)
-          && (schoolStaff(schoolId) || canPlanPickup(schoolId, studentId));
-        allow list: if isSchoolToday(day) && schoolStaff(schoolId);
+          && (schoolStaff(schoolId) || schoolDisplay(schoolId) || canPlanPickup(schoolId, studentId));
+        allow list: if isSchoolToday(day) && (schoolStaff(schoolId) || schoolDisplay(schoolId));
         allow create, update: if isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
-          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'guardianUid', 'relationship', 'relationshipNote'])
-          && request.resource.data.guardianUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'relationship', 'relationshipNote', 'message'])
+          && (!('message' in request.resource.data)
+            || (request.resource.data.message is string
+              && request.resource.data.message.matches('[^\\p{Cc}\\p{Zl}\\p{Zp}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]{1,10}')
+              && request.resource.data.message.matches('.*\\S.*')))
           && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
           && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
           && request.resource.data.minutes is int
           && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240
-          && request.resource.data.submittedAt == request.time;
+          && (request.resource.data.submittedAt == request.time
+            || (resource != null
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['message'])));
         allow delete: if isSchoolToday(day)
           && (schoolStaff(schoolId) || canPlanPickup(schoolId, studentId));
       }

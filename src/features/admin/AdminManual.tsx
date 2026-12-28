@@ -104,8 +104,8 @@ const adminSections: readonly Section[] = [
         '已就绪：已签到学员旁点「标记已就绪」，关联家长打开应用即可看到「（姓名）已准备好，可以来接了（时间）」，不会推送通知。点「取消就绪」可撤回；签退后自动清除。这只是提示，交接仍须当面核验接领人。',
       ],
       [
-        'Drop-off estimates: before check-in, a parent can tell you how many minutes until they arrive. Attendance shows “Mother expects to arrive at 8:15” under the child; the display shows nothing and nothing is read aloud. Checking the child in clears it.',
-        '入园预计：签到前家长可告知还有几分钟到园，出勤列表在该学员下显示「妈妈预计 8:15 到园」。显示屏不显示，也不会语音播报。签到后自动清除。',
+        'Before check-in, parents can send an estimated arrival time and then add an optional message of up to 10 characters, such as “5 min late”. Teachers and administrators see both on the attendance list. The school display shows them next to the child’s name without reading them aloud. Check-in clears both.',
+        '签到前，家长发送预计到园时间后，可选填最多10个字的留言，例如「可能会迟到5分钟」。教师端和管理端的出勤列表、显示屏的未签到名单都会在孩子姓名旁显示预计时间和留言。显示屏静音显示，签到时自动清除这两项。',
       ],
       [
         'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',

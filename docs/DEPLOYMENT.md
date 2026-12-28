@@ -48,6 +48,15 @@ firebase hosting:channel:deploy ui-preview --project sunflower-connect --expires
 
 上线前还须把家长请假申请的日期范围从测试版的「30 天前到一年后」改为「今天到 30 天后」（所有者决定，2026-12-25）：改 `src/features/attendance/studentLeaves.ts` 的 `leaveRequestPastDays`、`leaveRequestFutureDays`，以及 `firestore.rules` 中 `leaveRequests` 的 `create` 条件，并更新模拟器测试和使用手册。
 
+上线前还须移除测试工具「测试重置学生出勤」（所有者决定，2026-12-27）：
+
+- 生产园所的 `schools/{园所ID}` 千万不要设置 `testTools` 字段。
+- 删除所有园所记录上的 `testTools` 字段（云端测试项目的也删除）。
+- 删除测试按钮及其代码：`src/features/attendance/testDayClear.ts`、`AttendanceResetAction.tsx` 中的 `TestDayClearAction`、`AttendancePanel` 的 `onClearTodayForTesting`、`EmulatorAttendance` 中的 `clearToday`，以及 `.test-only-note` 样式。
+- 删除 `firestore.rules` 中的 `testWipeDay` 函数和引用它的三条规则，删除 `tests/emulator/testDayClear.test.ts`，并更新使用手册、`DECISIONS.md` 和 `SECURITY_DESIGN.md`。
+- 同时关闭管理端「重置今日出勤」的测试开关 `adminAttendanceResetEnabled`。
+- 测试期间想临时关掉测试重置，把 `testTools` 改为 `false` 或删除该字段即可，无需改代码。
+
 先手动部署，再使用设有审批和保护措施的工作流。严禁部署测试模式的规则。先为试点开设合成账号，隐私事项获批后再为身份已核验的真实用户开设账号。分别回滚 Hosting 版本及与之兼容的规则，并记录迁移步骤。监控配额、清理任务、错误和账号权限撤销情况。规划未假定有托管备份，园方须批准恢复方案、数据保留方式及人工备用流程。本项目模板未创建任何实际 Firebase 项目。
 
 ## 在平板或电视上测试显示屏（局域网模式）

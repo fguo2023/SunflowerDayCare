@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   onSnapshot,
   runTransaction,
@@ -16,10 +17,19 @@ import { pickupRelationship } from './firebasePickupRequests';
 
 /**
  * Drop-off estimate (owner, 2026-12-27): before check-in a linked parent
- * tells staff how many minutes until arrival. Only the attendance list
- * shows it, with no display or voice; check-in deletes it.
+ * tells staff how many minutes until arrival. The teacher and administrator
+ * attendance lists and the display show it, with no voice; check-in
+ * deletes the estimate and optional message together.
  */
 export const maximumDropoffMinutes = 240;
+export const maximumDropoffCharacters = 10;
+
+export function validDropoffMessage(message: string) {
+  return (
+    Array.from(message).length <= maximumDropoffCharacters &&
+    !/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(message)
+  );
+}
 
 export function dropoffEstimateDocument(
   school: DocumentReference,
@@ -31,28 +41,27 @@ export function dropoffEstimateDocument(
 
 export type DropoffEstimate = {
   expectedAt: number;
-  guardianUid: string;
   relationship: RelationshipChoice;
+  message?: string;
 };
 
 export function parseDropoffEstimate(
   data: DocumentData | undefined,
 ): DropoffEstimate | null {
-  const { minutes, submittedAt, guardianUid } = data ?? {};
-  if (
-    !Number.isInteger(minutes) ||
-    !(submittedAt instanceof Timestamp) ||
-    typeof guardianUid !== 'string'
-  )
+  const { minutes, submittedAt, message } = data ?? {};
+  if (!Number.isInteger(minutes) || !(submittedAt instanceof Timestamp))
     return null;
   return {
     expectedAt: submittedAt.toMillis() + (minutes as number) * 60_000,
-    guardianUid,
     relationship: parseRelationship(data ?? {}),
+    ...(typeof message === 'string' &&
+      validDropoffMessage(message) && {
+        message,
+      }),
   };
 }
 
-/** Staff: today's estimates by student. */
+/** Staff and the display: today's estimates by student. */
 export function watchDropoffEstimates(
   school: DocumentReference,
   day: string,
@@ -119,14 +128,49 @@ export async function submitDropoffEstimate(
   )
     throw new RangeError('The drop-off estimate is out of range.');
   const grant = doc(school, 'guardians', studentId, 'grants', guardianUid);
+  const record = dropoffEstimateDocument(school, day, studentId);
   await runTransaction(school.firestore, async (transaction) => {
-    const grantSnapshot = await transaction.get(grant);
-    transaction.set(dropoffEstimateDocument(school, day, studentId), {
-      ...pickupRelationship(grantSnapshot.data() ?? {}),
+    const [grantSnapshot, previous] = await Promise.all([
+      transaction.get(grant),
+      transaction.get(record),
+    ]);
+    const relationship = pickupRelationship(grantSnapshot.data() ?? {});
+    const estimate = parseDropoffEstimate(previous.data());
+    // A time change keeps the message only for the same relationship.
+    const keepMessage =
+      estimate?.relationship.relationship === relationship.relationship &&
+      estimate.relationship.relationshipNote === relationship.relationshipNote;
+    transaction.set(record, {
+      ...relationship,
+      ...(keepMessage && estimate.message && { message: estimate.message }),
       minutes,
       submittedAt: serverTimestamp(),
-      guardianUid,
     });
+  });
+}
+
+/** Update only the message. Re-sending the minutes would restart the timer. */
+export async function saveDropoffMessage(
+  school: DocumentReference,
+  day: string,
+  studentId: string,
+  estimate: DropoffEstimate,
+  message: string,
+) {
+  const trimmed = message.trim();
+  if (!validDropoffMessage(trimmed))
+    throw new RangeError('Invalid drop-off message.');
+  const record = dropoffEstimateDocument(school, day, studentId);
+  await runTransaction(school.firestore, async (transaction) => {
+    const current = parseDropoffEstimate(
+      (await transaction.get(record)).data(),
+    );
+    if (
+      current?.expectedAt !== estimate.expectedAt ||
+      current.message !== estimate.message
+    )
+      throw new Error('The drop-off estimate changed.');
+    transaction.update(record, { message: trimmed || deleteField() });
   });
 }
 

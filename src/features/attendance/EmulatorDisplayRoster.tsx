@@ -29,6 +29,10 @@ import {
   type DisplayPickupEstimate,
 } from '../pickup/firebasePickupEstimates';
 import {
+  watchDropoffEstimates,
+  type DropoffEstimate,
+} from '../pickup/dropoffEstimates';
+import {
   watchActivePickups,
   type ActivePickup,
 } from '../pickup/firebasePickupRequests';
@@ -210,6 +214,9 @@ function DayDisplayRoster({
   const [pickups, setPickups] = useState<ActivePickup[]>();
   const [estimates, setEstimates] =
     useState<ReadonlyMap<string, DisplayPickupEstimate>>();
+  // Drop-off estimates (owner, 2026-12-27); a read failure just hides them.
+  const [dropoffs, setDropoffs] =
+    useState<ReadonlyMap<string, DropoffEstimate>>();
   const [offlineFeeds, setOfflineFeeds] = useState(noFeeds);
   const [failedFeeds, setFailedFeeds] = useState(noFeeds);
   const [attempt, setAttempt] = useState(0);
@@ -256,6 +263,7 @@ function DayDisplayRoster({
     let stopRoster: (() => void) | undefined;
     let stopPickups: (() => void) | undefined;
     let stopEstimates: (() => void) | undefined;
+    let stopDropoffs: (() => void) | undefined;
     // A new subscription's first snapshot is a baseline, never a new arrival.
     tracker.pause();
     // Expected times already read; undefined until a confirmed baseline.
@@ -321,6 +329,16 @@ function DayDisplayRoster({
             markFailed('pickups');
           },
         );
+        stopDropoffs = watchDropoffEstimates(
+          school,
+          day,
+          (values) => {
+            if (mounted) setDropoffs(values);
+          },
+          () => {
+            if (mounted) setDropoffs(undefined);
+          },
+        );
         stopEstimates = watchDisplayPickupEstimates(
           school,
           day,
@@ -363,6 +381,7 @@ function DayDisplayRoster({
       stopRoster?.();
       stopPickups?.();
       stopEstimates?.();
+      stopDropoffs?.();
       tracker.pause();
       stopSpeech();
       for (const name of ['roster', 'pickups', 'estimates'] as const)
@@ -523,6 +542,7 @@ function DayDisplayRoster({
       staleSince={stale ? (staleSince ?? Date.now()) : undefined}
       onReconnect={reconnect}
       absenceWindow={absenceWindow}
+      dropoffs={dropoffs}
       chime={{ status: chimeStatus, onToggle: onToggleChime }}
       speech={{ status: speechStatus, onToggle: onToggleSpeech }}
       renderAbsentName={

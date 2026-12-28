@@ -69,7 +69,7 @@ export function PickupReadyAction({
   );
 }
 
-/** "Mother expects to arrive at 8:15": attendance lists only. */
+/** Staff attendance lists show the estimate and the parent's optional message. */
 export function DropoffEstimateNote({
   estimate,
 }: {
@@ -82,6 +82,12 @@ export function DropoffEstimateNote({
       {t(`${who} expects to arrive at `, `${who}预计 `)}
       <SchoolTime at={estimate.expectedAt} />
       {t('', ' 到园')}
+      {estimate.message && (
+        <span className="dropoff-message">
+          {t('Message: ', '留言：')}
+          <bdi>{estimate.message}</bdi>
+        </span>
+      )}
     </p>
   );
 }

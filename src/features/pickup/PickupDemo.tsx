@@ -20,6 +20,7 @@ import { ParentProfileForm, type ParentProfileDetails } from './ParentProfile';
 import { pickupMapUrl, type PickupLocation } from './pickupLocation';
 import { PickupTimePicker } from './PickupTimePicker';
 import { DropoffTimePanel } from './DropoffTimePanel';
+import type { DropoffEstimate } from './dropoffEstimates';
 import { SchoolTime } from './SchoolTime';
 import {
   formatPickupCountdown,
@@ -281,7 +282,7 @@ export type ParentPickupChild = {
   /** When staff marked the child ready for pickup, if they did. */
   readyAt?: number;
   /** The drop-off estimate the server holds, if any. */
-  dropoffAt?: number;
+  dropoff?: DropoffEstimate;
 };
 
 function ParentPickupCard({
@@ -299,7 +300,8 @@ function ParentPickupCard({
   closingSoon,
   awaitingCheckIn,
   readyAt,
-  dropoffAt,
+  dropoff,
+  onSaveDropoffMessage,
   onSendDropoff,
   onCancelDropoff,
 }: ParentPickupChild & {
@@ -309,6 +311,10 @@ function ParentPickupCard({
   maxMinutes?: number;
   closingSoon: boolean;
   onSendDropoff?: (minutes: number) => Promise<void>;
+  onSaveDropoffMessage?: (
+    estimate: DropoffEstimate,
+    message: string,
+  ) => Promise<void>;
   onCancelDropoff?: () => Promise<void>;
 }) {
   const { t, localize } = useLocale();
@@ -393,7 +399,8 @@ function ParentPickupCard({
       {offersDropoff && (
         <DropoffTimePanel
           childName={child.name}
-          expectedAt={dropoffAt}
+          estimate={dropoff}
+          onSaveMessage={onSaveDropoffMessage}
           onSend={onSendDropoff!}
           onCancel={onCancelDropoff!}
         />
@@ -451,10 +458,16 @@ export function ParentView({
   signedInEmail,
   passwordChange,
   onSendDropoff,
+  onSaveDropoffMessage,
   onCancelDropoff,
 }: {
   /** Sends a drop-off estimate; resolves once the server has it. */
   onSendDropoff?: (child: DemoChild, minutes: number) => Promise<void>;
+  onSaveDropoffMessage?: (
+    studentId: string,
+    estimate: DropoffEstimate,
+    message: string,
+  ) => Promise<void>;
   onCancelDropoff?: (childId: string) => Promise<void>;
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
@@ -613,6 +626,11 @@ export function ParentView({
                 closingSoon={closingSoon}
                 onSendDropoff={
                   onSendDropoff && ((minutes) => onSendDropoff(child, minutes))
+                }
+                onSaveDropoffMessage={
+                  onSaveDropoffMessage &&
+                  ((estimate, message) =>
+                    onSaveDropoffMessage(child.id, estimate, message))
                 }
                 onCancelDropoff={
                   onCancelDropoff && (() => onCancelDropoff(child.id))

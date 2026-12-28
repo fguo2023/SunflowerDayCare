@@ -5658,7 +5658,8 @@ button.teacher-student-action:hover {
 
 /* iOS Safari sizes date fields to their own content and lets them spill
    out of the card; keep them inside their column. */
-:is(.parent-leave-dates, .student-leave-dates, .leave-return) input[type='date'] {
+:is(.parent-leave-dates, .student-leave-dates, .leave-return)
+  input[type='date'] {
   box-sizing: border-box;
   min-width: 0;
   display: block;
@@ -5669,7 +5670,8 @@ button.teacher-student-action:hover {
   line-height: 3rem;
 }
 
-:is(.parent-leave-dates, .student-leave-dates, .leave-return) input[type='date']::-webkit-date-and-time-value {
+:is(.parent-leave-dates, .student-leave-dates, .leave-return)
+  input[type='date']::-webkit-date-and-time-value {
   text-align: start;
 }
 
@@ -7867,4 +7869,38 @@ html {
 .dropoff-time-panel h3 {
   margin: 0;
   font-size: 1rem;
+}
+
+.tv-dropoff {
+  font-weight: var(--weight-bold);
+}
+
+.dropoff-message-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}
+
+.dropoff-message-form input {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.65rem;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.dropoff-message-form p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.dropoff-message {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-bold);
 }
