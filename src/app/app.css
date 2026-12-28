@@ -9213,20 +9213,20 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   font-size: var(--text-small);
 }
 
-.evaluation-filters {
+.board-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.65rem;
 }
 
-.evaluation-filters label {
+.board-filters label {
   display: grid;
   gap: 0.25rem;
   min-width: 0;
   font-size: var(--text-small);
 }
 
-.evaluation-filters select {
+.board-filters select {
   min-width: 0;
   width: 100%;
   padding: 0.55rem;

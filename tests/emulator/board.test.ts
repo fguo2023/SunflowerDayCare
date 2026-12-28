@@ -405,8 +405,19 @@ test('the rules refuse forged notes', async () => {
     await assertFails(
       write(uid, { ...valid, authorUid: uid, authorRole: 'PARENT' }),
     );
-  await assertFails(
+  // Any active student may get a note, checked in or not (kid2 is not), so
+  // it reaches that child's parents.
+  await assertSucceeds(
     write('TEACHER', { ...valid, studentId: 'kid2' }, `${today}_kid2`),
+  );
+  expect(
+    await serverDoc(['attendanceDays', today, 'records', 'kid2']),
+  ).toBeUndefined();
+  await assertSucceeds(
+    getDoc(doc(schoolFor('OTHER_PARENT'), 'evaluations', `${today}_kid2`)),
+  );
+  await assertFails(
+    getDoc(doc(schoolFor('PARENT'), 'evaluations', `${today}_kid2`)),
   );
   // Notes carry no rating, and there is no third place.
   await assertFails(write('TEACHER', { ...valid, stars: 4 }));

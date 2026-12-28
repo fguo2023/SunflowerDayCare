@@ -693,12 +693,13 @@ function DayAttendance({
       }
     />
   );
-  // Teacher notes (owner, 2026-12-28): for the children checked in today.
+  // Teacher notes (owner, 2026-12-28): for every active student on the
+  // list, checked in or not, as the rules allow.
   function evaluationAction(student: { id: string; name: string }) {
     if (
       evaluationsFailed ||
       !evaluations ||
-      records?.[student.id]?.clockInAt === undefined
+      !studentsById.get(student.id)?.active
     )
       return null;
     return (
@@ -721,12 +722,8 @@ function DayAttendance({
       actorUid={actorUid}
       isAdmin={role === 'admin'}
       students={students.map(({ id, name }) => ({ id, name }))}
-      checkedIn={
-        new Set(
-          students.flatMap(({ id }) =>
-            records[id]?.clockInAt !== undefined ? [id] : [],
-          ),
-        )
+      writable={
+        new Set(students.flatMap(({ id, active }) => (active ? [id] : [])))
       }
       evaluations={evaluations}
       failed={evaluationsFailed}

@@ -392,7 +392,7 @@ test('the leave filter is hidden when no student on the list is on leave', () =>
   expect(markup).not.toContain('data-status="onLeave"');
 });
 
-test('both rosters offer notes after check-in, including after clock-out', () => {
+test('both rosters offer notes for every listed child, checked in or not', () => {
   const action = ({ id }: { id: string }) => <span>{'note-' + id}</span>;
   const panels = [
     <AttendancePanel {...attendance} today={today} evaluationAction={action} />,
@@ -409,7 +409,8 @@ test('both rosters offer notes after check-in, including after clock-out', () =>
     );
     expect(html).toContain('note-here');
     expect(html).toContain('note-done');
-    expect(html).not.toContain('note-waiting');
-    expect(html).not.toContain('note-away');
+    expect(html).toContain('note-waiting');
+    // On leave today too: a note can still reach the parents.
+    expect(html).toContain('note-away');
   }
 });

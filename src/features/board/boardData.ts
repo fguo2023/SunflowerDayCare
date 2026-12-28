@@ -13,7 +13,7 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { shiftDay } from '../admin/schoolTerm';
-import { boardCutoff } from './boardRetention';
+import { boardCutoff, type boardWindows } from './boardRetention';
 
 /**
  * The announcement board and daily reports (owner, 2026-12-28): the
@@ -25,9 +25,12 @@ import { boardCutoff } from './boardRetention';
 export const maxAnnouncementLength = 600;
 export const maxEvaluationLength = 200;
 
-/** All roles see the same seven school dates, including today. */
-export function recentBoardDays(today: string) {
-  const cutoff = boardCutoff(today, 'evaluations');
+/** School dates in the retention window, starting with today. */
+export function recentBoardDays(
+  today: string,
+  part: keyof typeof boardWindows = 'evaluations',
+) {
+  const cutoff = boardCutoff(today, part);
   const days: string[] = [];
   for (let day = today; day >= cutoff; day = shiftDay(day, -1)) days.push(day);
   return days;

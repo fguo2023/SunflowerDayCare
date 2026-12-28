@@ -2140,7 +2140,9 @@ service cloud.firestore {
 
       // Teacher notes (owner, 2026-12-28): at most two per child per day, as
       // the only ids are `${day}_${studentId}` and `${day}_${studentId}_2`;
-      // Text only. Only an administrator can query expired notes for cleanup.
+      // Text only. Staff may write for any active student, checked in or not
+      // (owner, 2026-12-28), so a note can reach that child's parents.
+      // Only an administrator can query expired notes for cleanup.
       // Teachers manage their own notes today, and administrators manage all
       // retained notes. Staff and linked guardians may read only the
       // current school day and its six predecessors. Guardians cannot list.
@@ -2176,7 +2178,6 @@ service cloud.firestore {
           && isSchoolToday(request.resource.data.day)
           && notePlace(request.resource.data)
           && activeStudent(schoolId, request.resource.data.studentId)
-          && get(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(request.resource.data.day)/records/$(request.resource.data.studentId)).data.clockInAt is timestamp
           && validBoardText(request.resource.data.text, 200)
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time

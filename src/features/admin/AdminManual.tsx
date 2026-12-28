@@ -182,12 +182,12 @@ const adminSections: readonly Section[] = [
     title: ['Announcements and teacher notes', '园所公告与老师留言'],
     points: [
       [
-        'Announcements: open Announcements, tap Add announcement, write up to 600 characters and tap Post. Every teacher and linked parent can read it; no notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
-        '园所公告：打开「园所公告」，点「添加园所公告」，写最多 600 字，点「发布」。所有老师和已关联家长都能看到；不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
+        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 14 days. To post, tap Add announcement, write up to 600 characters and tap Post. Every teacher and linked parent can read it; no notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
+        '「园所公告」默认只显示今天发布的公告。要查看最近 14 天的往日公告，在「公告日期」中选择「全部往日公告」或具体日期。发布时点「添加园所公告」，写最多 600 字，点「发布」。所有老师和已关联家长都能看到；不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
       ],
       [
-        'Tap Add a note beside a child who checked in today. Write up to 200 characters and save. Each child can have up to two notes per day. Teacher notes opens on today. Filter by date and student for earlier notes. Administrators can edit and delete any listed note.',
-        '在出勤名单点已签到孩子旁的「写老师留言」，输入最多 200 字，点「保存」。每位孩子每天最多两条。「老师留言」默认显示今天，可按日期和学生筛选往日记录。管理员可修改或删除最近 7 天的任何一条。',
+        'In Teacher notes, tap Add a note, choose the child (type a name to filter) and write up to 200 characters for their linked parents, then save. Every child on the attendance list also has Add a note, checked in or not. Each child can have up to two notes per day. Teacher notes also defaults to today. Filter by date and student for earlier notes. Administrators can edit and delete any listed note.',
+        '在「老师留言」点「添加老师留言」，选择孩子（可输入姓名筛选），写给该孩子的关联家长，最多 200 字，点「保存」。出勤名单里每个孩子旁也有「写老师留言」，未签到也可以写。每位孩子每天最多两条。「老师留言」默认显示今天，可按日期和学生筛选往日记录。管理员可修改或删除最近 7 天的任何一条。',
       ],
       [
         'Parents see who wrote a note: “Administrator” or the teacher’s name. Only that child’s linked parents can read it.',
@@ -723,12 +723,12 @@ const teacherSections: readonly Section[] = [
     title: ['Announcements and teacher notes', '公告与老师留言'],
     points: [
       [
-        'Announcements shows the administrator’s announcements from the last 14 days, folded, with a red count of unread ones. Tap one to read it; it then counts as read. Teachers can read them but not post, change or delete.',
-        '「公告」显示管理员最近 14 天发布的公告，默认折叠，红点显示未读条数。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
+        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 14 days. A red count shows unread items. Tap one to read it; it then counts as read. Teachers can read them but not post, change or delete.',
+        '「公告」默认只显示今天发布的公告。在「公告日期」选择「全部往日公告」或最近 14 天内的具体日期可查看往日公告。每条公告默认折叠，红点显示未读条数。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
       ],
       [
-        'Tap Add a note beside a child who checked in today. Write up to 200 characters and save. Each child can have up to two notes a day. Filter by date and student for earlier notes.',
-        '在出勤名单里点已签到孩子旁的「写老师留言」，输入最多 200 字，再点「保存」。每人每天最多两条。默认显示今天，可按日期和学生筛选往日记录。',
+        'In Teacher notes, tap Add a note, choose the child (type a name to filter) and write up to 200 characters for their linked parents, then save. Every child on the attendance list also has Add a note, checked in or not. Each child can have up to two notes a day. Filter by date and student for earlier notes.',
+        '在「老师留言」点「添加老师留言」，选择孩子（可输入姓名筛选），写给该孩子的关联家长，最多 200 字，再点「保存」。出勤名单里每个孩子旁也有「写老师留言」，未签到也可以写。每人每天最多两条。默认显示今天，可按日期和学生筛选往日记录。',
       ],
       [
         'Today’s notes are listed folded, with who wrote them. You can change or delete your own the same day. Only that child’s linked parents can read it, with your name, for 7 days.',
@@ -917,8 +917,8 @@ const parentSections: readonly Section[] = [
     title: ['Announcements and teacher notes', '园所公告与老师留言'],
     points: [
       [
-        'Announcements shows what the school posted in the last 14 days. Teacher notes opens on today. Filter by child and date to see earlier notes. It shows what the teachers or the administrator wrote about your children’s day, for the last 7 days, with who wrote it. Not every child gets a note every day.',
-        '「园所公告」显示园方最近 14 天的公告；「老师留言」默认显示今天，可按日期和孩子筛选往日记录。这里显示老师或管理员最近 7 天对您孩子当日表现的记录，并注明是谁写的，不一定每天都有。',
+        'By default, you see only today’s announcements. Under Announcement date, choose All past announcements or a specific date within the last 14 days. Teacher notes also defaults to today. Filter by child and date to see earlier notes. It shows what the teachers or the administrator wrote about your children’s day, for the last 7 days, with who wrote it. Not every child gets a note every day.',
+        '「园所公告」默认只显示今天发布的公告。在「公告日期」中选择「全部往日公告」或最近 14 天内的具体日期可查看往日公告。「老师留言」默认显示今天，可按日期和孩子筛选往日记录。这里显示老师或管理员最近 7 天对您孩子当日表现的记录，并注明是谁写的，不一定每天都有。',
       ],
       [
         'A red count beside each title shows how many are unread. Each item is folded: tap it to read it all, and it counts as read. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',

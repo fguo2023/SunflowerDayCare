@@ -274,7 +274,7 @@ export function AttendancePanel({
                 // student comes after all.
                 <ClockInAction child={child} onClockIn={onClockIn} />
               )}
-              {entry?.clockInAt !== undefined && evaluationAction?.(child)}
+              {evaluationAction?.(child)}
             </li>
           );
         })}

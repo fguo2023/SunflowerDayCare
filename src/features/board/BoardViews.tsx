@@ -1,7 +1,7 @@
 import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
-import { boardCutoff } from './boardRetention';
+import { boardCutoff, type boardWindows } from './boardRetention';
 import { SchoolTime } from '../pickup/SchoolTime';
 import {
   AlreadyEvaluatedError,
@@ -127,48 +127,131 @@ function BoardEntry({
   );
 }
 
-/** Announcements, newest first, each folded. */
+function BoardDateFilter({
+  today,
+  category,
+  value,
+  onChange,
+  unread,
+  disabled,
+}: {
+  today: string;
+  category: keyof typeof boardWindows;
+  value: string;
+  onChange: (day: string) => void;
+  unread?: number;
+  disabled?: boolean;
+}) {
+  const { t } = useLocale();
+  const forAnnouncements = category === 'announcements';
+  return (
+    <label>
+      {forAnnouncements
+        ? t('Announcement date', '公告日期')
+        : t('Date', '日期')}
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="today">{t('Today', '今天')}</option>
+        <option value="past">
+          {forAnnouncements
+            ? t('All past announcements', '全部往日公告')
+            : t('All past days', '全部历史日期')}
+          {unread ? t(` (${unread} unread)`, `（${unread} 条未读）`) : ''}
+        </option>
+        {recentBoardDays(today, category)
+          .slice(1)
+          .map((day) => (
+            <option key={day} value={day}>
+              {day}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+}
+
+/** The same opt-in history view for administrators, teachers and families. */
 export function AnnouncementItems({
   announcements,
   today,
   isNew = () => false,
   onOpen,
   actions,
+  onDateChange,
+  busy,
 }: {
   announcements: readonly Announcement[];
   today: string;
   isNew?: (announcement: Announcement) => boolean;
   onOpen?: (announcement: Announcement) => void;
+  busy?: boolean;
+  onDateChange?: () => void;
   actions?: (announcement: Announcement) => ReactNode;
 }) {
   const { t } = useLocale();
-  if (announcements.length === 0)
-    return (
-      <p className="board-empty">
-        {t('No announcements in the last 14 days.', '最近 14 天没有公告。')}
-      </p>
-    );
+  const [day, setDay] = useState('today');
+  const cutoff = boardCutoff(today, 'announcements');
+  const earlier = announcements.filter(
+    (item) => item.day >= cutoff && item.day < today,
+  );
+  const shown =
+    day === 'today'
+      ? announcements.filter((item) => item.day === today)
+      : day === 'past'
+        ? earlier
+        : earlier.filter((item) => item.day === day);
   return (
-    <ul className="board-list">
-      {announcements.map((announcement) => (
-        <BoardEntry
-          key={announcement.id}
-          text={announcement.text}
-          isNew={isNew(announcement)}
-          onOpen={() => onOpen?.(announcement)}
-          meta={
-            <>
-              <BoardDay day={announcement.day} today={today} />{' '}
-              <SchoolTime at={announcement.createdAt} />
-              {announcement.updatedAt !== announcement.createdAt &&
-                t(' · Edited', ' · 已修改')}
-            </>
-          }
-        >
-          {actions?.(announcement)}
-        </BoardEntry>
-      ))}
-    </ul>
+    <>
+      <div className="board-filters">
+        <BoardDateFilter
+          category="announcements"
+          today={today}
+          value={day}
+          disabled={busy}
+          onChange={(next) => {
+            setDay(next);
+            onDateChange?.();
+          }}
+          unread={earlier.filter(isNew).length}
+        />
+      </div>
+      {shown.length === 0 ? (
+        <p role="status" className="board-empty">
+          {day === 'today'
+            ? t('No announcements today.', '今天暂无公告。')
+            : day === 'past'
+              ? t(
+                  'No earlier announcements in the last 14 days.',
+                  '最近 14 天没有往日公告。',
+                )
+              : t('No announcements on this date.', '所选日期没有公告。')}
+        </p>
+      ) : (
+        <ul className="board-list" key={day}>
+          {shown.map((announcement) => (
+            <BoardEntry
+              key={announcement.id}
+              text={announcement.text}
+              isNew={isNew(announcement)}
+              onOpen={() => onOpen?.(announcement)}
+              meta={
+                <>
+                  <BoardDay day={announcement.day} today={today} />{' '}
+                  <SchoolTime at={announcement.createdAt} />
+                  {announcement.updatedAt !== announcement.createdAt &&
+                    t(' · Edited', ' · 已修改')}
+                </>
+              }
+            >
+              {actions?.(announcement)}
+            </BoardEntry>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -200,6 +283,7 @@ export function TeacherAnnouncements({
         <p role="status">{t('Loading…', '正在读取…')}</p>
       ) : (
         <AnnouncementItems
+          key={today}
           announcements={announcements}
           today={today}
           isNew={(announcement) => marks.unread(announcementKey(announcement))}
@@ -282,6 +366,8 @@ export function AnnouncementManager({
           disabled={busy}
           onClick={() => {
             setStatus(undefined);
+            setEditing(undefined);
+            setConfirmingDelete(undefined);
             setComposing(true);
           }}
         >
@@ -367,7 +453,6 @@ export function AnnouncementManager({
           )}
         </p>
       )}
-      <h3>{t('Last 14 days', '最近 14 天')}</h3>
       {failed ? (
         <p role="alert">
           {t(
@@ -379,8 +464,15 @@ export function AnnouncementManager({
         <p role="status">{t('Loading…', '正在读取…')}</p>
       ) : (
         <AnnouncementItems
+          key={composing ? 'new' : today}
           announcements={announcements}
           today={today}
+          busy={busy}
+          onDateChange={() => {
+            setStatus(undefined);
+            setEditing(undefined);
+            setConfirmingDelete(undefined);
+          }}
           actions={(announcement) =>
             editing?.id === announcement.id ? (
               <form
@@ -686,27 +778,14 @@ function NoteFilters({
 }) {
   const { t } = useLocale();
   return (
-    <div className="evaluation-filters">
-      <label>
-        {t('Date', '日期')}
-        <select
-          value={filter.day}
-          onChange={(event) => onChange({ ...filter, day: event.target.value })}
-        >
-          <option value="today">{t('Today', '今天')}</option>
-          <option value="past">
-            {t('All past days', '全部历史日期')}
-            {unread ? t(` (${unread} unread)`, `（${unread} 条未读）`) : ''}
-          </option>
-          {recentBoardDays(today)
-            .slice(1)
-            .map((day) => (
-              <option key={day} value={day}>
-                {day}
-              </option>
-            ))}
-        </select>
-      </label>
+    <div className="board-filters">
+      <BoardDateFilter
+        category="evaluations"
+        today={today}
+        value={filter.day}
+        onChange={(day) => onChange({ ...filter, day })}
+        unread={unread}
+      />
       <label>
         {t('Student', '学生')}
         <select
@@ -733,7 +812,7 @@ export function EvaluationPanel({
   actorUid,
   isAdmin,
   students,
-  checkedIn,
+  writable,
   evaluations,
   failed,
 }: {
@@ -743,8 +822,8 @@ export function EvaluationPanel({
   isAdmin: boolean;
   /** Every student, for names. */
   students: readonly { id: string; name: string }[];
-  /** Who may get a note today: the children checked in. */
-  checkedIn: ReadonlySet<string>;
+  /** Who may get a note today: every active student. */
+  writable: ReadonlySet<string>;
   evaluations: ReadonlyMap<string, Evaluation> | undefined;
   failed: boolean;
 }) {
@@ -778,7 +857,9 @@ export function EvaluationPanel({
   const access = { school, actorUid, today, isAdmin };
   const names = new Map(students.map(({ id, name }) => [id, name]));
   const nameOf = (id: string) => names.get(id) ?? t('Student', '学员');
-  const candidates = students.filter(({ id }) => checkedIn.has(id));
+  const candidates = students
+    .filter(({ id }) => writable.has(id))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
   const matches = candidates.filter(({ name }) => matchesName(name, search));
   const source = past ? history : evaluations;
   const written = filterEvaluations(
@@ -819,8 +900,8 @@ export function EvaluationPanel({
       <h2 id={headingId}>{t('Teacher notes', '老师留言')}</h2>
       <p className="board-hint">
         {t(
-          'Each child checked in today can have up to two notes, 200 characters each. Notes expire after 7 days, including today.',
-          '每位今天已签到的孩子每天最多 2 条，每条 200 字以内。留言保留 7 天，含今天。',
+          'Choose a child to write to their linked parents. Each child can have up to two notes a day, 200 characters each. Notes expire after 7 days, including today.',
+          '选择孩子后写给该孩子的关联家长。每位孩子每天最多 2 条，每条 200 字以内。留言保留 7 天，含今天。',
         )}
       </p>
       {failed ? (
@@ -854,22 +935,19 @@ export function EvaluationPanel({
             ) : chosen === undefined ? (
               <div className="evaluation-picker">
                 <label htmlFor={searchId} className="board-label">
-                  {t('Find a child', '搜索孩子')}
+                  {t('Choose a child', '选择孩子')}
                 </label>
                 <input
                   id={searchId}
                   type="search"
                   value={search}
                   autoComplete="off"
-                  placeholder={t('Type a name', '输入姓名')}
+                  placeholder={t('Type a name to filter', '输入姓名筛选')}
                   onChange={(event) => setSearch(event.target.value)}
                 />
                 {candidates.length === 0 ? (
                   <p className="board-empty">
-                    {t(
-                      'No child is checked in yet today. A note can be added after check-in.',
-                      '今天还没有已签到的孩子，签到后才能写老师留言。',
-                    )}
+                    {t('No students yet.', '还没有在读学员。')}
                   </p>
                 ) : matches.length === 0 ? (
                   <p className="board-empty">
@@ -968,8 +1046,8 @@ export function EvaluationPanel({
                 {past || filter.studentId
                   ? t(`${written.length} notes`, `共 ${written.length} 条`)
                   : t(
-                      `Today (${written.length} of ${candidates.length} checked in)`,
-                      `今天已写 ${written.length} 条（已签到 ${candidates.length} 位）`,
+                      `Today: ${written.length} notes`,
+                      `今天已写 ${written.length} 条`,
                     )}
               </h3>
               {written.length === 0 ? (
@@ -1130,7 +1208,7 @@ function ParentBoardSection({
 
 /**
  * Parents (owner, 2026-12-28): the announcement board and the attendance
- * notes for their children for seven days, with a red count of
+ * notes for their children, with a red count of
  * unread items. Each item is folded; opening it marks it read. No
  * notification is sent; read marks stay on this device.
  */
@@ -1207,6 +1285,7 @@ export function ParentBoard({
           <p role="status">{t('Loading…', '正在读取…')}</p>
         ) : (
           <AnnouncementItems
+            key={today}
             announcements={announcements}
             today={today}
             isNew={(announcement) =>

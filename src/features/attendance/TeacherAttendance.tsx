@@ -211,8 +211,7 @@ export function TeacherAttendance({
                     <span>{localize(group.label)}</span>
                   </div>
                 )}
-                {records[child.id]?.clockInAt !== undefined &&
-                  evaluationAction?.(child)}
+                {evaluationAction?.(child)}
                 {dropoff && (
                   <div className="teacher-student-dropoff">
                     {/* The full message, as on the administrator's page

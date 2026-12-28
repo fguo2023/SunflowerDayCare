@@ -8,6 +8,7 @@ import { LocaleProvider } from '../../src/app/locale';
 import {
   AnnouncementItems,
   AnnouncementManager,
+  TeacherAnnouncements,
   BoardUnread,
   EvaluationPanel,
   EvaluationForm,
@@ -55,7 +56,7 @@ test('announcements hold up to 600 characters, reports up to 200', () => {
   expect(validEvaluation('好'.repeat(201))).toBe(false);
 });
 
-test('announcements show newest first, folded, with today, edits and the new tag', () => {
+test('announcements show only today by default, with folded previews, edits and the new tag', () => {
   const html = zh(
     <AnnouncementItems
       today="2026-12-28"
@@ -68,6 +69,13 @@ test('announcements show newest first, folded, with today, edits and the new tag
           updatedAt: at + 1,
         },
         {
+          id: 'c',
+          text: '今天有绘画课',
+          day: '2026-12-28',
+          createdAt: at - 1,
+          updatedAt: at - 1,
+        },
+        {
           id: 'a',
           text: '周五放学早',
           day: '2026-12-26',
@@ -78,14 +86,54 @@ test('announcements show newest first, folded, with today, edits and the new tag
       isNew={({ id }) => id === 'b'}
     />,
   );
-  expect(html.indexOf('明天是睡衣日')).toBeLessThan(html.indexOf('周五放学早'));
+  expect(html).toContain('明天是睡衣日');
+  expect(html).toContain('今天有绘画课');
+  expect(html.indexOf('明天是睡衣日')).toBeLessThan(
+    html.indexOf('今天有绘画课'),
+  );
+  expect(html).not.toContain('周五放学早');
+  expect(html).toContain('公告日期');
+  expect(html).toContain('value="today" selected=""');
+  expect(html).toContain('全部往日公告');
+  expect(html).toContain('value="2026-12-15"');
+  expect(html).not.toContain('value="2026-12-14"');
   expect(html).toContain('今天');
   expect(html).toContain('已修改');
   expect(html.match(/board-new/g)).toHaveLength(1);
   expect(html.match(/<details class="board-entry"/g)).toHaveLength(2);
   expect(
     zh(<AnnouncementItems today="2026-12-28" announcements={[]} />),
-  ).toContain('最近 14 天没有公告');
+  ).toContain('今天暂无公告');
+});
+
+test('teachers and administrators see the empty today view even when yesterday is unread', () => {
+  const today = '2026-12-28';
+  const announcements = [
+    {
+      id: 'old',
+      text: '往日测试内容',
+      day: '2026-12-27',
+      createdAt: at - 86400000,
+      updatedAt: at - 86400000,
+    },
+  ];
+  const props = { school, today, announcements, failed: false };
+  const teacher = zh(
+    <TeacherAnnouncements
+      {...props}
+      marks={{ unread: () => true, unreadCount: 1, markRead: () => {} }}
+    />,
+  );
+  const admin = zh(<AnnouncementManager {...props} actorUid="ADMIN" />);
+  for (const html of [teacher, admin]) {
+    expect(html).toContain('今天暂无公告');
+    expect(html).toContain('公告日期');
+    expect(html).toContain('value="2026-12-27"');
+    expect(html).not.toContain('往日测试内容');
+    expect(html).not.toContain('board-entry');
+  }
+  expect(teacher).toContain('全部往日公告（1 条未读）');
+  expect(admin).not.toContain('确认删除');
 });
 
 test('the red count reads N unread and hides at zero', () => {
@@ -112,6 +160,7 @@ test('the administrator opens the composer on demand and can change and delete',
     />,
   );
   expect(html).toContain('添加园所公告');
+  expect(html).not.toContain('最近 14 天</h3>');
   expect(html).not.toContain('<textarea');
   expect(html).toContain('修改');
   expect(html).toContain('删除');
@@ -148,7 +197,7 @@ test('teacher notes are added by searching for a child and listed folded with th
         { id: 'kid2', name: '阿宝' },
         { id: 'kid3', name: '豆豆' },
       ]}
-      checkedIn={new Set(['kid1', 'kid2'])}
+      writable={new Set(['kid1', 'kid2'])}
       evaluations={
         new Map(
           [
@@ -161,7 +210,7 @@ test('teacher notes are added by searching for a child and listed folded with th
   );
   expect(html).toContain('老师留言');
   expect(html).toContain('添加老师留言');
-  expect(html).toContain('今天已写 2 条（已签到 2 位）');
+  expect(html).toContain('今天已写 2 条');
   // Folded: a summary with the first line, the whole text inside.
   expect(html.match(/<details class="board-entry"/g)).toHaveLength(2);
   expect(html).not.toContain('<details class="board-entry" open');
@@ -240,7 +289,7 @@ test('notes are text only, and administrators can edit teacher notes', () => {
       {...access}
       failed={false}
       students={[student]}
-      checkedIn={new Set([student.id])}
+      writable={new Set([student.id])}
       evaluations={new Map([[original.id, original]])}
     />,
   );
