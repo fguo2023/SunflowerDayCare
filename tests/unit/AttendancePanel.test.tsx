@@ -522,7 +522,7 @@ test('teachers see leave starting in the next 7 days under today’s, earliest f
   ].map((id) => ({ id, name: id, active: id !== 'sample-e' }));
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <TeacherLeaveUpcoming
+      <TeacherLeaveUpcoming pending={[]}
         day={day}
         students={students}
         leaves={upcoming}
@@ -538,7 +538,7 @@ test('teachers see leave starting in the next 7 days under today’s, earliest f
   expect(
     renderToStaticMarkup(
       <LocaleProvider initialLocale="zh-CN">
-        <TeacherLeaveUpcoming
+        <TeacherLeaveUpcoming pending={[]}
           day={day}
           students={students}
           leaves={[]}
@@ -601,7 +601,7 @@ test('teachers also see pending requests in the 7-day window, marked and read on
 test('the 7-day list starts folded, showing only how many there are', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <TeacherLeaveUpcoming
+      <TeacherLeaveUpcoming pending={[]}
         day="2026-12-31"
         students={[{ id: 'sample-a', name: 'sample-a', active: true }]}
         leaves={[leave('sample-a', '2027-01-02', '2027-01-04', 'synthetic')]}

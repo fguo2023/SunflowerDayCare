@@ -918,7 +918,7 @@ export function TeacherLeaveReview({
       className="panel admin-leave-requests"
       aria-labelledby={`${id}-heading`}
     >
-      <h2 id={`${id}-heading`}>{w('leaveRequests')}</h2>
+      <h2 id={`${id}-heading`}>{t('Leave requests', '请假消息')}</h2>
       <p className="pickup-status">
         {t(
           'Read only. The administrator decides requests and changes leave.',

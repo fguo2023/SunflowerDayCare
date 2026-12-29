@@ -169,14 +169,14 @@ const rangeFormats = {
 export function TeacherLeaveUpcoming({
   students,
   leaves,
-  pending = [],
+  pending,
   day,
   defaultOpen = false,
 }: {
   students: readonly { id: string; name: string; active: boolean }[];
   leaves: readonly StudentLeave[] | 'failed' | undefined;
   /** Pending requests in the same window; teachers cannot decide them. */
-  pending?: readonly LeaveRequest[] | 'failed';
+  pending: undefined | readonly LeaveRequest[] | 'failed';
   day: string;
   /** Starts folded; tests may start it open. */
   defaultOpen?: boolean;
@@ -263,9 +263,9 @@ export function TeacherLeaveUpcoming({
               <p role="alert">
                 {t('Could not load upcoming leave.', '无法读取未来请假记录。')}
               </p>
-            ) : leaves === undefined ? (
+            ) : leaves === undefined || pending === undefined ? (
               <p role="status">{t('Loading…', '正在读取…')}</p>
-            ) : rows.length === 0 ? (
+            ) : rows.length === 0 && pending === 'failed' ? null : rows.length === 0 ? (
               <p className="pickup-status">
                 {t(
                   'No leave is recorded for the next 7 days.',
