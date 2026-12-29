@@ -16,9 +16,35 @@ type Section = {
   warning?: Text;
 };
 
+const controls: Section = {
+  id: 'start',
+  title: ['Using this guide and the top buttons', '使用手册和顶部按钮'],
+  points: [
+    [
+      'Tap a topic in the contents to jump to its steps. Expand an operation demo to see each tap. The examples use fictional names and never change school records.',
+      '点目录标题跳到相应步骤。展开「操作演示」查看每一步点哪里。演示使用虚构姓名，播放时不会改动园所记录。',
+    ],
+    [
+      'Tap 中文 or English at the top to switch languages. On a Chinese page, tap the flower or speech bubble to cycle the button labels. To match the Chinese examples here, stop at 💬. The text and icon change together and the browser remembers your choice.',
+      '点顶部的「中文」或「English」切换语言。在中文页面，每点一次顶部的花朵或气泡图标，图标和按钮文字会一起变。想对照手册中的中文按钮操作，点到 💬 即可。浏览器会记住选择。',
+    ],
+    [
+      'Tap Text size to cycle through the available sizes. When available, the bell opens notification settings. On a shared device, check the account before acting and sign out when you finish.',
+      '用页面顶部的「字号」调整文字大小，看到铃铛时可点开设置通知。共用设备上先核对登录账号，用完后点「退出」。',
+    ],
+  ],
+};
+
 // The guides for each side. They read on a phone and print to PDF from the
 // browser's print dialog; print styles show only the guides.
 const adminSections: readonly Section[] = [
+  {
+    ...controls,
+    intro: [
+      'Start with Students, Teachers and Pending parents to set up access. For daily work, check pending items, then open Attendance. Use Back to school pages to leave this guide.',
+      '首次设置先看「学生名册」「教师名单」和「待关联家长」。日常先看待处理事项，再进「出勤」。点「返回园所页面」退出手册。',
+    ],
+  },
   {
     id: 'daily',
     title: ['A school day at a glance', '每日工作流程'],
@@ -36,8 +62,8 @@ const adminSections: readonly Section[] = [
         '接领时当面核验接领人身份，交接孩子后再为孩子签退。',
       ],
       [
-        'During the day, read parents’ messages under Attendance and Pickup. Tap the bell beside Text size to get a notification when a new one arrives.',
-        '白天在「葵籽送接」页查看家长的出勤留言和接领留言；点「字号」右边的铃铛，可在有新留言时收到通知。',
+        'Read the family messages in Drop-off and pickup before check-in and before handoff. Use the bell at the top to turn on message notifications.',
+        '签到前和交接前，先到「送接」查看家长留言。点顶部铃铛可开启留言通知。',
       ],
       [
         'When every child is clocked out or absent, open Reports and select Save today’s attendance.',
@@ -108,16 +134,16 @@ const adminSections: readonly Section[] = [
         '已就绪：已签到学员旁点「标记已就绪」，关联家长打开应用即可看到「（姓名）已准备好，可以来接了（时间）」；打开了铃铛通知的家长还会收到通知。点「取消就绪」可撤回；签退后自动清除。这只是提示，交接仍须当面核验接领人。',
       ],
       [
-        'Before check-in, families may send an arrival time, a private attendance message, or both. Only this school’s teachers and administrators can read the message in Attendance. The school display shows the estimated time only. Check-in clears both.',
-        '签到前，家长可发送预计到园时间、出勤留言或两者。本园老师和管理员可在出勤页阅读留言。显示屏只显示预计到园时间。签到时自动清除这两项。',
+        'Before check-in, families may send an arrival time, a private attendance message, or both. Only this school’s teachers and administrators can read the message under Drop-off and pickup. The school display shows the estimated time only. Check-in clears both.',
+        '签到前，家长可发送预计到园时间、出勤留言或两者。本园老师和管理员可在「送接」页阅读留言。显示屏只显示预计到园时间。签到时自动清除这两项。',
       ],
       [
-        'Attendance messages are on Attendance and pickup messages are on Pickup; each page button shows its own unread count, for example 2 unread messages. Each message is a small card with the name, relationship and time, the message in a yellow box and the buttons below it. Tap Read to close it on this device, or Mark all read beside the heading; the parent who sent it sees Read by the school, no reply yet. With more than three, tap Show more for the rest. Tap Delete, then Confirm delete, to remove it for everyone, including the parent who sent it. Read marks are local to this browser and account. Edited messages appear again. Check-in clears attendance messages; clock-out clears pickup messages. A message the parent marked Administrators only is shown only to administrators, with that tag; teachers never receive it. The parent who sent a message can see it and change or delete it; other parents cannot. Tap Reply to answer once, in up to 20 characters; the parent sees it as School reply under their message, and the message is marked read. A reply goes when the parent changes or deletes the message, and at check-in or clock-out.',
-        '出勤留言和接领留言都在「葵籽送接」页：出勤留言在上方「☀️ 追光入园」，接领留言在下方「🌙 星光接园」，「葵籽送接」按钮下显示两者合计的待读数，例如「2 条留言待读」。每条是一张小卡片：姓名、关系和时间，留言内容在黄色框里，按钮在下方。点「已读」在本机收起该条，也可点标题旁的「全部已读」，发送的家长会看到「园方已读，暂未回复」。超过 3 条时，点「显示其余 N 条」查看其余留言。点「删除」再点「确认删除」，会为所有人删除这条留言，发送的家长那边也会消失。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后出勤留言自动消失，签退后接领留言自动消失。家长勾选「仅管理员可见」的留言只显示在管理员端，并带有该标记，老师端收不到。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。点「回复」可回复一次，最多 20 字，家长会在自己的留言下看到「园方回复」，该条随即标为已读。家长修改或删除留言、签到或签退时，回复一并删除。',
+        'Open Drop-off and pickup. The count covers unread attendance messages in Drop-off and pickup messages in Pickup. Each message is a small card with the name, relationship and time, the message in a yellow box and the buttons below it. Tap Read to close it on this device, or Mark all read beside the heading; the parent who sent it sees Read by the school, no reply yet. With more than three, tap Show more for the rest. Tap Delete, then Confirm delete, to remove it for everyone, including the parent who sent it. Read marks are local to this browser and account. Edited messages appear again. Check-in clears attendance messages; clock-out clears pickup messages. A message the parent marked Administrators only is shown only to administrators, with that tag; teachers never receive it. The parent who sent a message can see it and change or delete it; other parents cannot. Tap Reply to answer once, in up to 20 characters; the parent sees it as School reply under their message, and the message is marked read. A reply goes when the parent changes or deletes the message, and at check-in or clock-out.',
+        '出勤留言和接领留言都在「送接」页：出勤留言在上方「☀️ 送园」，接领留言在下方「🌙 接园」，「送接」按钮下显示两者合计的待读数，例如「2 条留言待读」。每条是一张小卡片：姓名、关系和时间，留言内容在黄色框里，按钮在下方。点「已读」在本机收起该条，也可点标题旁的「全部已读」，发送的家长会看到「园方已读，暂未回复」。超过 3 条时，点「显示其余 N 条」查看其余留言。点「删除」再点「确认删除」，会为所有人删除这条留言，发送的家长那边也会消失。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后出勤留言自动消失，签退后接领留言自动消失。家长勾选「仅管理员可见」的留言只显示在管理员端，并带有该标记，老师端收不到。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。点「回复」可回复一次，最多 20 字，家长会在自己的留言下看到「园方回复」，该条随即标为已读。家长修改或删除留言、签到或签退时，回复一并删除。',
       ],
       [
-        'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',
-        '教师端可切换「葵籽送接」「葵籽打卡」「葵籽请假」等标签。今日请假的学员只列在「葵籽请假」页。默认只显示姓名，点姓名可展开或收起日期、原因和登记时间，也可点「全部展开」或「全部收起」。请假审批及变更由管理员处理。「葵籽打卡」页可筛选在园、已签退或未到园的学员。',
+        'To check who is on leave, open Leave on the teacher page and tap a name for dates and details. Administrators approve requests or record an early return. Staff must still check the child in on arrival.',
+        '老师在「请假」点姓名可查看日期和详情。审批申请或办理提前返园由管理员操作。孩子实际到园后，工作人员还要为孩子签到。',
       ],
     ],
     warning: [
@@ -157,19 +183,19 @@ const adminSections: readonly Section[] = [
   },
   {
     id: 'pickup',
-    title: ['Drop-off and pickup', '葵籽送接：送园与接领'],
+    title: ['Drop-off and pickup', '送接：送园与接领'],
     points: [
       [
         'Drop-off and pickup has two parts. Drop-off, at the top, lists unread drop-off messages and Expected this morning: children not yet checked in whose parent sent a drop-off time, soonest first. Pickup, below, holds unread pickup messages and the pickup queue. A drop-off time is not a check-in: check each child in on Attendance.',
-        '「葵籽送接」页分两段。上方「☀️ 追光入园」列出待读出勤留言和「今天预计到园」：尚未签到、家长发了到园时间的孩子，按时间先后每人一行；不在今日名单上的孩子标「今日名单外」，不会因此加入签到名单。还在待读区的留言不会在下面重复显示。每条待读留言下的「已读」「回复」「删除」等宽，占满一行。两段的标题都可点击收起或展开，收起时标题旁显示概况，例如「3 人预计到园」「2 人预计接领」和待读数。还有孩子没签到时，「追光入园」自动展开、「星光接园」收起；全部签到后反过来，把位置留给接园。接领人已到园或有待读接领留言时，「星光接园」总会自动展开。手动点过后，情况变化时会重新自动安排。下方「🌙 星光接园」是待读接领留言和接领队列。家长发的到园时间不等于签到，仍须在「出勤」为孩子签到。',
+        '「送接」页分两段。上方「☀️ 送园」列出待读出勤留言和「今天预计到园」：尚未签到、家长发了到园时间的孩子，按时间先后每人一行；不在今日名单上的孩子标「今日名单外」，不会因此加入签到名单。还在待读区的留言不会在下面重复显示。每条待读留言下的「已读」「回复」「删除」等宽，占满一行。两段的标题都可点击收起或展开，收起时标题旁显示概况，例如「3 人预计到园」「2 人预计接领」和待读数。还有孩子没签到时，「送园」自动展开、「接园」收起；全部签到后反过来，把位置留给接园。接领人已到园或有待读接领留言时，「接园」总会自动展开。手动点过后，情况变化时会重新自动安排。下方「🌙 接园」是待读接领留言和接领队列。家长发的到园时间不等于签到，仍须在「出勤」为孩子签到。',
       ],
       [
         'Each expected pickup card shows, on the name’s line in small text, how the account that submitted the time is related to that student, for example “Ming · Expected pickup · Father”, with the countdown and Confirm pickup beside each other below. Older links without a relationship show “Parent”. On phones each card takes a full row.',
         '家长提交预计到园时间后，学员卡片在姓名同一行用小字显示提交账号与该学员的关系，例如「小满 · 预计接领 · 爸爸」，下方倒计时和「确认接领」并排。旧记录缺少关系时显示「预计接领 · 家长」。手机上每张卡片占一整行。',
       ],
       [
-        'Pickup messages: after check-in, a linked parent may leave one message of up to 20 characters, such as who is coming. Unread pickup messages appear above the queue, with Read, Reply and Delete; after Read the parent sees Read by the school, no reply yet. The Pickup button shows how many are unread. Only teachers and administrators can read them; the display never shows them. Clock-out clears the message.',
-        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「葵籽送接」页下方「星光接园」在队列上方显示「待读接领留言」，可点「已读」「回复」或「删除」，点「已读」后家长会看到「园方已读，暂未回复」，「葵籽送接」按钮下显示待读数。只有老师和管理员能看到，显示屏不显示。签退后留言和回复自动清除。',
+        'Pickup messages: after check-in, a linked parent may leave one message of up to 20 characters, such as who is coming. Unread pickup messages appear above the queue, with Read, Reply and Delete; after Read the parent sees Read by the school, no reply yet. The Drop-off and pickup button shows the combined unread count. Only teachers and administrators can read them; the display never shows them. Clock-out clears the message.',
+        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「送接」页下方「接园」在队列上方显示「待读接领留言」，可点「已读」「回复」或「删除」，点「已读」后家长会看到「园方已读，暂未回复」，「送接」按钮下显示待读数。只有老师和管理员能看到，显示屏不显示。签退后留言和回复自动清除。',
       ],
       [
         'Confirm a pickup only after verifying the caregiver in person and handing over the child.',
@@ -183,23 +209,55 @@ const adminSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and teacher notes', '葵园公告与园丁悄悄话'],
+    title: [
+      'Post, correct or remove an announcement',
+      '发布、修改和删除园所公告',
+    ],
     points: [
       [
-        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 14 days. To post, tap Add announcement, write up to 600 characters and tap Post. Teachers and linked parents can read it for 7 days, including the posting day. No notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
-        '「葵园公告」（园所公告）默认只显示今天发布的公告。要查看最近 14 天的往日公告，在「公告日期」中选择「全部往日公告」或具体日期。发布时点「添加葵园公告」，写最多 600 字，点「发布」。老师和已关联家长可查看 7 天，含发布当天。不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
+        'Open Announcements and tap Add announcement to show the editor. Write up to 600 characters. Check that the text is suitable for every family, then tap Post and wait for “Announcement posted.”',
+        '打开「园所公告」，点「添加园所公告」展开输入框。填写最多 600 字，核对内容适合全园家庭阅读后点「发布」，等到页面显示「公告已发布」。',
       ],
       [
-        'Open Teacher notes and choose Add a note or View notes. Search by the student’s preferred or registered English name when adding or viewing a note. Only students checked in today (or since clocked out) can receive notes, up to two per day and 200 characters each. When adding, Cancel sits at the top, beside the search box. To review, choose a date and tap View students or View teachers to open a search over every student or teacher. Enter part of a name to filter notes immediately. Choose a name to select one person. Reset filters returns to today. The attendance list places Mark ready, Confirm pickup and clock out and Note in one row. A full Note button shows Limit reached. Administrators can change or delete any note from the last 7 days, including today.',
-        '在「园丁悄悄话」（老师留言）点「添加园丁悄悄话」，输入常用名或登记英文名，选择学生，在「给小葵籽某某的悄悄话」中填写并保存。只有今天已签到或已签退的学生可以写，每人每天最多 2 条，每条最多 200 字。添加时「取消」在最上方搜索框旁。点「查看悄悄话」默认显示今天，每条标题写成「秀秀园丁 → 小葵籽来来的悄悄话」。选择日期，点「查看学生」或「查看老师」才会展开搜索框，可搜索所有学生或老师。输入部分姓名时，名单和留言会一起筛选。点选姓名可锁定一人，点「重置筛选」可回到今天的全部留言。点「往日悄悄话」可查看之前的留言。管理员可修改或删除含今天在内最近 7 天的任何留言。出勤名单的「标记已就绪」「确认接领并签退」「写悄悄话」并排显示。写满两条后，该按钮只显示「悄悄话已满」。',
+        'Today is selected when you open the page. To find an older post, tap Past announcements or choose a date under Announcement date. Tap the preview, then Change and Save, or Delete and Confirm delete.',
+        '进入页面先看到今天的公告。查旧公告时点「往日公告」，或在「公告日期」选具体日期。点开公告后可点「修改」并保存，或点「删除」再点「确认删除」。',
       ],
       [
-        'Parents see who wrote a note: “Administrator” or the teacher’s name. Only that child’s linked parents can read it.',
-        '家长会看到是谁写的：「管理员」或「某某老师」。只有该孩子的关联家长能看到。',
+        'Only administrators manage announcements. You can review 14 days. Teachers and linked families can read 7 days. Count the posting day as day one, even after an edit. Ask families to check the page, as posting sends no alert.',
+        '只有管理员能发布、修改和删除。管理员可查 14 天，老师和已关联家长可查 7 天。发布当天算第 1 天，修改后仍按原发布日期计算。发布公告不会推送通知，请提醒家长打开页面查看。',
+      ],
+    ],
+  },
+  {
+    id: 'notes',
+    title: [
+      'Write, find and correct a child’s note',
+      '写老师留言、按学生和老师查找、纠错',
+    ],
+    points: [
+      [
+        'Open Attendance and tap Note on the child’s card. For a checked-in child, Note is beside Mark ready and Confirm pickup and clock out. For a child already picked up, use Teacher notes → Add a note and search by preferred or registered English name.',
+        '打开「出勤」，在学员卡片点「写留言」。在园时它与「标记已就绪」「确认接领并签退」并排。孩子已签退也可从「老师留言」点「添加留言」，用常用名或登记英文名查找。',
       ],
       [
-        'Announcements expire after 14 days and all student notes after 7 days. The first day counts. Edits do not extend either period.',
-        '公告保留 14 天，所有学生留言统一保留 7 天。发布当天算第 1 天，修改后仍按原发布日期计算。',
+        'Check the name, write up to 200 characters and tap Save. Wait for confirmation. Linked parents see the author. Only children who checked in today qualify. Teachers and administrators share a limit of two notes per child per day. A full button shows Limit reached.',
+        '核对孩子姓名，写好内容后点「保存」，等页面提示家长可以看到。家长能看到署名。仅可给今天签到过的孩子写，每条最多 200 字。管理员和老师合计每个孩子每天最多 2 条，写满后按钮显示「留言已满」。',
+      ],
+      [
+        'Open Teacher notes → View notes. Start with today or select a past date. Tap View students or View teachers to reveal the corresponding search box. Type part of a name, then choose a match. Combine both filters to find one teacher’s notes for one child.',
+        '点「老师留言」→「查看留言」，默认显示今天。要查以前的记录，先选日期。点「查看学生」或「查看老师」才会出现相应搜索框。输入部分姓名，再点选匹配的人。两项可同时使用，查某位老师给某个孩子写的留言。',
+      ],
+      [
+        'Open a note and check the child, author and date. You may change any teacher’s or administrator’s note and save it, or select Delete and Confirm delete. Reset filters returns to today and clears the names.',
+        '点开留言，核对孩子、作者和日期。管理员可以修改自己或老师写的留言并保存，也可以点「删除」再点「确认删除」。点「重置筛选」清除姓名并回到今天。',
+      ],
+      [
+        'All notes expire after 7 days including the original day. Editing does not restart the count. Parents see only notes for children linked to their account.',
+        '所有学生留言统一保留 7 天，含写下当天。修改后仍从原日期算起。家长只能查看自己关联孩子的留言。',
+      ],
+      [
+        'Can’t find the student? Check today’s attendance first. To review an earlier note, use View notes. The Add list only contains children who checked in today.',
+        '写留言时搜不到学生？先核对今天的签到记录。「添加留言」只列今天签到过的孩子。查以前的内容请走「查看留言」入口。',
       ],
     ],
   },
@@ -428,8 +486,8 @@ const adminSections: readonly Section[] = [
         '开关园时间决定未到园的学员何时显示为「缺席」。',
       ],
       [
-        'The app runs one school with one administrator. After you sign in, the management navigation, including Attendance and School settings, opens for the school. The Print role links and Guide buttons are beside Sign out in the header.',
-        '一个应用只管理一个园所、一个管理员。登录后直接显示本园的出勤、园所设置等管理导航。打印各端入口与使用手册按钮位于页首退出登录按钮之前。',
+        'Use Print role links to share the correct sign-in page. Guide opens the administrator, parent and teacher manuals. Print / save as PDF includes all three in English and Chinese.',
+        '点「打印各端入口」分发对应的登录入口。点「使用手册」可查阅管理员、家长和教师三份说明。「打印 / 保存为 PDF」一次包含三份中英文手册。',
       ],
       [
         'New term: under New term in School settings, choose Set the term and enter the opening day (from a year back up to 400 days ahead) and the end day (after the opening day, not before today, at most 18 months later; it defaults to a year after the opening day), for example 28 December 2026 to 28 December 2027. The card shows the Current term; Change current term adjusts it. Closure days and the weekend program follow this term. From 15 days before the end day (and after it, until a new term is set) a reminder shows the days left: Export and clear opens Export and clear term data at the bottom of Reports, Set new term opens this card; the reminder also links to the student roster and to waiting and linked parents. After clearing, set the new opening and end day here (the opening day defaults to the old end day). Export and clear term data in School settings also opens that section in Reports.',
@@ -460,6 +518,10 @@ const adminSections: readonly Section[] = [
         '假期（闭园日）：用顶部的年份按钮选择年份，手机上滚动时年份按钮和「保存闭园日」固定在屏幕顶部。设置范围为「新学期开园」中设置的周期，从开园日到结束日（例如 2026 年 12 月 28 日至 2027 年 12 月 28 日）；开园日尚未到来时，今天到开园日之间的日子也包括在内。不显示园所开始使用本应用以前或已清除的日期。未设置周期时不能设置假期。常见假日、添加日期和年份都只在这个范围内，范围外已保存的闭园日仍保存，只是不列出；要设置更晚的假期，请先设置新的周期。勾选常见假日，或在「其他闭园日」点「添加闭园日」打开表单，填写开始、结束日期和名称；起止日期相同时添加一天，日期须在本周期内，添加后表单自动收起。「常见假日」到当天开园时间或上午 8:30（以洛杉矶时间较早者为准）就会隐藏今天的选项。可在日期范围卡片上更改、移除整段日期或「设置开园」。「添加常见假日」可保存每年重复的固定月日选项，在需要闭园的年份勾选它。「保存闭园日」在年份旁和底部各有一个。假期要开园时，点击卡片上的「设置开园」，选择常规班时间、周末班时间或自定义时间，卡片随即显示开园时间；选「闭园（不开园）」会立即收起，保持闭园的日子不显示时间标签；选常规班或周末班时间时，以后更改该班型的时间也会跟着更新。保持闭园的假期学员不显示缺席，教师不能签到（出勤名单中为当天添加的学员除外，按常规班时间）；开园的假期按设置的时间，只有当天出勤名单中的学员算应到。假期家长都不会收到关园提醒。范围内已过的闭园日继续列出并标「已过」，可在顶部选择以前的年份查看。已过的日期只能查看，不能修改，也不能新增从今天以前开始的闭园日，以免改变过去的出勤报表。已过的常见假日只在当时设为闭园日时显示。',
       ],
       [
+        'School name: in School settings, choose Edit name on the School name card, enter up to 60 characters and choose Save name; Cancel keeps the old name. The name shows at the top of the administrator and teacher pages.',
+        '园所名称：在「园所设置」的「园所名称」卡片点「编辑名称」，输入最多 60 个字符后点「保存名称」；点「取消」保留原名称。名称显示在管理端和教师端页面顶部。',
+      ],
+      [
         'Edit or delete the address at the top of the School address card. Choose the state first, then the city from its list; if the city is not listed, choose Other and type it. Opening Google Maps sends the address or confirmed coordinates to Google. The map link helps parents find the entrance.',
         '在「园所地址」卡片上方可更改或删除地址。先选择州，再从该州的城市列表中选择城市；列表中没有时选「其他（手动填写）」并输入城市名。点击 Google Maps 链接会向 Google 发送地址或已核对的坐标，帮助家长找到入口。',
       ],
@@ -468,8 +530,20 @@ const adminSections: readonly Section[] = [
         '显示屏为只读，显示全部学员人数，以及在园、已签退、未签到或缺席人数。',
       ],
       [
-        'Print role links and Guide sit in their own area under the account bar, apart from management: print the sign-in links for parents, or read this guide. While either is open, the school list only switches school (no Add school); Back to school pages returns to the school’s attendance and other pages. Activity log records administrator actions.',
-        '「打印各端入口」和「使用手册」在账号栏下方单独一栏，不属于管理层级：用来打印给家长的登录入口，或阅读本手册。打开这两项时，园所选择框只用来切换园所，不显示「添加园所」；点「返回园所页面」回到该园所的出勤等页面。「操作记录」记录管理员的操作。',
+        'On the display, use the clock controls for 12 or 24 hours and to show or hide seconds. Set the text size and light or dark theme for the room. After refreshing, tap once to restore sound. If the display loses connection, verify attendance on a connected staff device.',
+        '显示屏顶部可以切换 12 或 24 小时制、显示或隐藏秒数，按观看距离调字号，按室内光线切换浅色或深色。刷新后点一次屏幕恢复声音。显示屏断线时，请在已联网的工作人员设备核对出勤。',
+      ],
+      [
+        'Screen settings at the top of the display opens Screen fit: Auto fit, Fill width (the smallest margins) or Safe margins (wider edges, for a TV that crops the picture). Full screen hides the browser bars and Exit full screen brings them back; if the browser does not allow it, use the browser menu. The panel also shows the browser viewport and pixel ratio for setting up the screen. The fit is remembered on that display. Close settings hides the panel.',
+        '显示屏顶部点「屏幕设置」打开「画面适配」：「自动适配」、「铺满宽度」（边距最小）或「防裁边」（边距加宽，适合会裁掉画面边缘的电视）。点「全屏显示」隐藏浏览器栏，「退出全屏」恢复；浏览器不允许时，请在浏览器菜单中选择全屏。面板还显示「浏览器可用画面」和「像素比」，便于调试屏幕。画面适配按显示屏保存，点「收起设置」关闭面板。',
+      ],
+      [
+        'Below the checked-in students, the display lists Unscheduled drop-offs (children a parent is bringing who are not on today’s list), then students not checked in, shown as absent once the absence time passes, and students on leave. Attendance pending means a student’s record has not loaded yet. If the connection drops, a notice shows the last sync time and arrival sounds pause; the display updates by itself when the connection returns. If some updates could not load, tap Reconnect.',
+        '显示屏在已签到学员下方依次列出「名单外送园」（家长要送来、但不在今日名单上的孩子）、未签到学员（过了缺席时间显示为缺席）和请假学员。「出勤待同步」表示该学员的记录尚未读到。连接中断时，顶部提示最后同步时间并暂停到园提示音，连接恢复后自动更新；提示部分信息无法读取时，点「重新连接」。',
+      ],
+      [
+        'Tap Back to school pages to return to daily work. Open Activity log to check the time and details of administrator actions.',
+        '读完手册或打印入口后，点「返回园所页面」继续处理园务。到「操作记录」可核对管理员的操作时间和内容。',
       ],
     ],
   },
@@ -550,8 +624,8 @@ const adminSections: readonly Section[] = [
     title: ['Common questions', '常见问题'],
     points: [
       [
-        'Message notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, turn on the Notifications switch and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device. Unread messages also count in the browser tab title and on the app icon.',
-        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。未读留言也会计入浏览器标签标题和应用图标上的数字。',
+        'Message notifications: tap the bell at the top of the page, read the note below it, turn on the Notifications switch and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device. Unread messages also count in the browser tab title and on the app icon.',
+        '留言通知：点页面顶部的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。未读留言也会计入浏览器标签标题和应用图标上的数字。',
       ],
       [
         'On iPhone, a notification banner while the app is open can stop the Chinese keyboard working, so there notifications show only while the app is in the background; while it is open, new messages show on the page. If the keyboard still types only English, close the app from the app switcher (swipe it away) and open it again; refreshing is not enough. This is an iOS problem.',
@@ -603,6 +677,13 @@ const adminSections: readonly Section[] = [
 
 const teacherSections: readonly Section[] = [
   {
+    ...controls,
+    intro: [
+      'Check drop-off messages before clocking children in. Read pickup messages and verify the caregiver in person before handoff. Write about the child’s day under Teacher notes.',
+      '早上先在「送接」看出勤留言，再到「出勤」签到。放学前看接领留言，交接时当面核验接领人。要告诉家长孩子今天的表现，请用「老师留言」。',
+    ],
+  },
+  {
     id: 'sign-in',
     title: ['Sign in and password', '登录与密码'],
     points: [
@@ -648,15 +729,15 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'attendance',
-    title: ['Attendance', '葵籽打卡：出勤'],
+    title: ['Attendance', '出勤'],
     points: [
       [
-        'The teacher page has five tabs: Pickup, Attendance, Leave, Announcements and Teacher notes. Students not yet checked in show Waiting to clock in.',
-        '教师端有「葵籽送接」（送园与接领）「葵籽打卡」（出勤）「葵籽请假」（请假）「向阳播报」（公告）「园丁传信」（老师留言）五个标签，每个标签上方有图标。尚未签到的学员显示「待签到」。',
+        'Use Drop-off and pickup for family messages, Attendance for check-in, Leave for today’s absences, Announcements for school news and Teacher notes for messages to linked parents.',
+        '家长的接送信息在「送接」，签到在「出勤」，当天的请假名单在「请假」。园方发布的通知在「公告」，写给孩子家长的内容在「老师留言」。',
       ],
       [
         'In Attendance, select All, then Clock in remaining students. Check that every child listed is here before confirming. Each check-in asks you to confirm the child’s name.',
-        '在「葵籽打卡」页点「全部」，再点「签到剩余学员」，逐一核对名单上的孩子都已到园后再确认。单个签到也须确认学员姓名。',
+        '在「出勤」页点「全部」，再点「签到剩余学员」，逐一核对名单上的孩子都已到园后再确认。单个签到也须确认学员姓名。',
       ],
       [
         'Teachers can check in only during school hours. Ask an administrator if you need to outside them.',
@@ -664,19 +745,19 @@ const teacherSections: readonly Section[] = [
       ],
       [
         'Students on leave today are listed only under Leave. Tap a name to see the dates and reason. Administrators approve and change leave.',
-        '今日请假的学员只列在「葵籽请假」页，点姓名可查看日期和原因。请假审批和更改由管理员处理。',
+        '今日请假的学员只列在「请假」页，点姓名可查看日期和原因。请假审批和更改由管理员处理。',
       ],
       [
-        'Attendance messages: the Attendance button shows how many are unread, for example 2 unread messages. At the top of Attendance, Unread attendance messages lists each one in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone. Tap Reply to answer once, in up to 20 characters; the message is then marked read. Attendance messages also show on the student’s card until check-in.',
-        '出勤留言：「葵籽送接」按钮下显示待读数（与接领留言合计），例如「2 条留言待读」。打开「葵籽送接」，上方「追光入园」列出「待读出勤留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」；点「删除」再点「确认删除」，会为所有人删除这条留言。点「回复」可回复一次，最多 20 字，发送后该条标为已读。出勤留言在签到前也会显示在该学员的卡片上。',
+        'Open Drop-off and pickup to see the combined unread count. The upper Drop-off panel lists each unread attendance message in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone. Tap Reply to answer once, in up to 20 characters; the message is then marked read. Attendance messages also show on the student’s card until check-in.',
+        '出勤留言：「送接」按钮下显示待读数（与接领留言合计），例如「2 条留言待读」。打开「送接」，上方「送园」列出「待读出勤留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」；点「删除」再点「确认删除」，会为所有人删除这条留言。点「回复」可回复一次，最多 20 字，发送后该条标为已读。',
       ],
       [
         'What you close is kept for your account on this device only; other staff still see the message until they read it. The parent sees Read by the school, no reply yet. A message the parent changes shows as unread again. Check-in clears attendance messages; clock-out clears pickup messages. Replies are cleared with them.',
         '收起状态只保存在本机、按您的账号记录，其他老师仍会看到，直到他们自己点「已读」。家长那边会显示「园方已读，暂未回复」。家长修改留言后会重新显示为待读。签到后出勤留言自动消失，签退后接领留言自动消失，回复也一并删除。',
       ],
       [
-        'Message notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, turn on the Notifications switch and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device.',
-        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。',
+        'Message notifications: tap the bell icon at the top of the page, read the note below it, turn on the Notifications switch and allow notifications when the browser asks. A new message then shows a notification such as “1 new pickup message”, without the child’s name or the text; tap it to open the app. It works only while the app is open or in the background, not after it is closed. On iPhone, add the app to the Home Screen first. The choice is kept for your account on this device.',
+        '留言通知：点页面顶部的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。之后有新留言会弹出通知，例如「有 1 条新的接领留言」，不显示孩子姓名和留言内容，点通知即可打开应用。只在应用打开或在后台时有效，应用完全关闭后不会通知。iPhone 请先把应用添加到主屏幕。开关按账号保存在本设备。',
       ],
       [
         'On iPhone, a notification banner while the app is open can stop the Chinese keyboard working, so there notifications show only while the app is in the background; while it is open, new messages show on the page. If the keyboard still types only English, close the app from the app switcher (swipe it away) and open it again; refreshing is not enough. This is an iOS problem.',
@@ -698,15 +779,15 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'pickup',
-    title: ['Drop-off, pickup and clock-out', '葵籽送接：送园、接领与签退'],
+    title: ['Drop-off, pickup and clock-out', '送接：送园、接领与签退'],
     points: [
       [
-        'Pickup shows each parent’s estimated arrival time and who has arrived, with their relationship to the child.',
-        '「葵籽送接」页上方「☀️ 追光入园」列出待读出勤留言和「今天预计到园」（尚未签到、家长发了到园时间的孩子，按时间先后排列），签到仍在「葵籽打卡」当面完成。下方「🌙 星光接园」显示家长预计接领时间和已到园通知，并显示与孩子的关系。',
+        'In Drop-off and pickup, tap either heading to open or close it. Drop-off lists unread messages and expected arrivals in time order. Check children in under Attendance when they arrive. Pickup shows countdowns, arrival notices and the sender’s relationship to the child.',
+        '在「送接」点标题可展开或收起。上方「送园」按时间列出预计到园的孩子，待读留言在名单上方。孩子实际到园后，请到「出勤」签到。下方「接园」显示倒计时、到园通知和提交人与孩子的关系。',
       ],
       [
-        'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Pickup button shows how many are unread. Tap Read to close one, and the parent sees Read by the school, no reply yet; Reply to answer once in up to 20 characters; or Delete, then Confirm delete, to remove it for everyone.',
-        '家长的接领留言（例如由谁来接）在「星光接园」段的队列上方显示为「待读接领留言」，「葵籽送接」按钮下显示待读数。点「已读」即收起，家长会看到「园方已读，暂未回复」；点「回复」可回复一次，最多 20 字；点「删除」再点「确认删除」，会为所有人删除这条留言。',
+        'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Drop-off and pickup button counts both kinds of unread message. Tap Read to close one, and the parent sees Read by the school, no reply yet; Reply to answer once in up to 20 characters; or Delete, then Confirm delete, to remove it for everyone.',
+        '家长的接领留言（例如由谁来接）在「接园」段的队列上方显示为「待读接领留言」，「送接」按钮下显示待读数。点「已读」即收起，家长会看到「园方已读，暂未回复」；点「回复」可回复一次，最多 20 字；点「删除」再点「确认删除」，会为所有人删除这条留言。',
       ],
       [
         'Verify the pickup person in person. After handing over the child, select Confirm pickup and clock out.',
@@ -724,19 +805,37 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and teacher notes', '向阳播报与园丁传信'],
+    title: ['Read today’s and earlier announcements', '阅读今天和往日的公告'],
     points: [
       [
-        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 7 days including today. Past announcements shows the earlier unread count. Back to today returns to today’s posts. Tap an announcement to open it; it then counts as read. Teachers can read them but not post, change or delete.',
-        '「向阳播报」默认只显示今天发布的公告。在「公告日期」选择「全部往日公告」或具体日期，可查看最近 7 天的公告，含今天。每条公告默认折叠，点「往日公告」可看之前的公告，旁边的红点显示往日未读数。点「回到今天」可返回。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
+        'Open Announcements and tap a preview to read the full post and mark it read. The first list shows today only. Teachers can read posts. Ask the administrator to publish or correct one.',
+        '打开「公告」，点开预览即可阅读全文并标为已读。默认只列今天发布的公告。老师有阅读权限，需要发布或更正时请联系管理员。',
       ],
       [
-        'Open Teacher notes to choose Add a note or View notes. To write a note, tap Add a note, search for and choose a student checked in today (or since clocked out), enter up to 200 characters and save; Cancel is at the top, beside the search box. Each student can have two notes a day. View notes changes to Hide notes when the list opens. Start with today, choose a date, or tap View students to search by name and choose a student. Past notes opens earlier entries. On the attendance list, a checked-in child has Mark ready and Note side by side under the name; Note shows today’s count, and Limit reached once two are written.',
-        '「园丁传信」（老师留言）默认只显示「写传信」和「查看传信」。点「写传信」，页面标题变为「🐝 派蜜蜂送信」；搜索并选择今天已签到或已签退的学生，在「给小葵籽某某的悄悄话」中填写最多 200 字后保存；「取消」在最上方搜索框旁。每位学生每天最多两条。点「查看传信」默认显示今天，可选日期，或点「查看学生」展开搜索框，输入姓名并选一人。点「往日传信」可直接查看较早的留言。展开后按钮变为「收起留言」，点它即可收起。出勤名单里已签到的孩子，姓名下方并排显示「标记已就绪」和「写传信」，按键内显示今天已写条数，写满两条显示「传信已满」。',
+        'If today is empty but you see unread items, tap Past announcements or pick a date under Announcement date. You can view today and the previous six days. Tap Back to today to return.',
+        '今天没有公告但还有未读数时，点「往日公告」，或在「公告日期」选一天。可以查看今天及前 6 天的公告。点「回到今天」返回。',
+      ],
+    ],
+  },
+  {
+    id: 'notes',
+    title: ['Write, review and correct teacher notes', '写、查和更正老师留言'],
+    points: [
+      [
+        'On Attendance, find a child who checked in today and tap Note under the name. A child already picked up still qualifies. You can also open Teacher notes → Add a note, search by name and choose the child. Cancel beside the search box closes the list.',
+        '打开「出勤」，在今天签到过的孩子姓名下点「写留言」。已签退的孩子当天也能写。也可以进「老师留言」点「添加留言」，搜索姓名并选择孩子。选错时可点搜索框旁的「取消」。',
       ],
       [
-        'Today’s notes are listed folded, with who wrote them. You can change or delete your own the same day. Only that child’s linked parents can read it, with your name, for 7 days.',
-        '今天写过的园丁传信折叠列出，标题写成「秀秀园丁 → 小葵籽来来的悄悄话」，即谁写给哪个孩子。自己写的当天可「修改」或「删除」。只有该孩子的关联家长能看到，并显示您的名字，保留 7 天。',
+        'Check the name above the text box, write up to 200 characters and tap Save. Wait for the saved message. Linked parents see your name. The count includes all staff. Limit reached means the child already has two notes today.',
+        '核对输入框上方的姓名，填写最多 200 字，点「保存」并等待成功提示。关联家长能看到您的署名。按钮上的条数包含其他老师和管理员写的留言。「留言已满」表示孩子今天已有两条。',
+      ],
+      [
+        'Tap View notes to open today’s list. Choose a date or Past notes, then tap View students to open the search box. Enter part of a name and choose the student. Reset filters clears the name and returns to today. Hide notes closes the list.',
+        '点「查看留言」展开今天的列表。选日期或点「往日留言」，再点「查看学生」展开搜索框。输入部分姓名，点选学生。点「重置筛选」清除姓名并回到今天，点「收起留言」关闭列表。',
+      ],
+      [
+        'Open your own note today to change and save it, or tap Delete and Confirm delete. For another author’s note or a correction on an earlier day, contact the administrator. All notes are kept for 7 days including the day written.',
+        '点开自己今天写的留言，可「修改」后保存，或点「删除」再点「确认删除」。往日留言或其他人写的留言需要更正时，请联系管理员。所有留言保留 7 天，含写下当天。',
       ],
     ],
   },
@@ -752,6 +851,10 @@ const teacherSections: readonly Section[] = [
         'Report attendance mistakes from earlier days to an administrator: a child who came but was not checked in, a missing clock-out, or leave that was not recorded. Administrators can make up attendance, record past leave and correct leave dates; each change is recorded.',
         '以前日期的出勤有误时，请告诉管理员处理：孩子来了但没签到、漏了签退、请假没登记等。管理员可以补记出勤、补登记请假、修改请假日期，每次更正都会记录在案。',
       ],
+      [
+        'A family sent a message but you cannot find it? Check both halves of Drop-off and pickup. A message marked Administrators only goes to the administrator. Check-in clears the drop-off message and clock-out clears the pickup message. Teacher notes are a separate list.',
+        '家长说发了消息却找不到时，先展开「送接」上下两段。「仅管理员可见」的留言请管理员查看。签到后出勤留言清除，签退后接领留言清除。写给家长的「老师留言」另有列表。',
+      ],
     ],
   },
   {
@@ -766,11 +869,48 @@ const teacherSections: readonly Section[] = [
         'With voice on, the display reads each new or changed pickup estimate, such as "Sam: Father will arrive in 15 minutes. Please get ready.", and reads arrivals after the arrival tune. An estimate or arrival notice is never proof of identity: staff still check the adult in person.',
         '开启语音后，家长发出或更改预计到园时间时，显示屏会读出例如「小满：爸爸还有15分钟到园。请准备。」；家长到园时，先播放提示音再读出。预计时间和到园通知都不能作为交接依据，仍须当面核验接领人身份。',
       ],
+      [
+        'If the edges of the picture are cut off or the text is too small, open Screen settings on the display and choose Safe margins or Fill width, or Full screen. The display also lists Unscheduled drop-offs, students not checked in or absent, and students on leave.',
+        '画面边缘被裁掉或文字太小时，点显示屏上的「屏幕设置」，选择「防裁边」或「铺满宽度」，也可点「全屏显示」。显示屏还会列出「名单外送园」、未签到或缺席学员和请假学员。',
+      ],
     ],
   },
 ];
 
 const parentSections: readonly Section[] = [
+  {
+    ...controls,
+    intro: [
+      'First visit? Start with Register. Once linked, use your child’s card for drop-off and pickup. Open Announcements, Teacher notes or Leave below the cards. How to use at the bottom reopens this guide.',
+      '第一次使用请先看「注册账号」。关联后在孩子卡片上登记接送。在首页可查看「园所公告」「老师留言」或申请「请假」。点页面底部的「使用说明」可再次打开本手册。',
+    ],
+  },
+  {
+    id: 'register',
+    title: ['Register', '注册账号'],
+    steps: [
+      [
+        'Open the parent page from the school’s QR code or link, and choose Register a parent account.',
+        '扫描园方提供的二维码或打开链接，进入家长端，点「注册家长账号」。',
+      ],
+      [
+        'Required: your name, login email and password (at least 6 characters), and your relationship to the child. Optional: contact email, phone number and children’s names.',
+        '必填：姓名、登录邮箱、密码（至少 6 个字符），并选择与孩子的关系。选填：联系邮箱、联系电话、孩子姓名。',
+      ],
+      [
+        'The login email is used to sign in and to reset a forgotten password. Use an email you can open.',
+        '登录邮箱用于登录和找回密码，请填写自己能收到邮件的邮箱。',
+      ],
+      [
+        'Wait for the school to verify you in person and link your children. Show the application number on your page if asked.',
+        '等待园方当面核验身份并关联孩子；园方需要时，请出示页面上的申请编号。',
+      ],
+      [
+        'Signed in but no child appears? If Request a child link is shown, choose your relationship and submit the form once. If you see an application number, show it to the administrator. For a missing sibling or an unfamiliar name, contact the school before sending any requests.',
+        '登录后找不到孩子时，如果看到「申请关联孩子」，先选与孩子的关系并提交一次。已有申请编号时，把编号出示给管理员核对。少了一个孩子或出现陌生姓名时，请先联系园方核对关联，再办理接送或请假。',
+      ],
+    ],
+  },
   {
     id: 'message-privacy',
     title: [
@@ -795,30 +935,8 @@ const parentSections: readonly Section[] = [
         '老师或管理员读过后，您的留言下会显示「园方已读，暂未回复」。他们可回复一次，最多 20 字，显示在您的留言下方「园方回复」。修改或删除留言后，原回复会删除；签到或签退时留言和回复一并清除。',
       ],
       [
-        'Notifications: tap the bell icon to the right of Text size at the top of the page, read the note below it, then turn on Notifications and allow them when the browser asks. You are notified when your child is marked ready for pickup, the school replies to your message or decides a leave request, without names or text. It works only while the app is open or in the background. On iPhone, add the app to the Home Screen first.',
-        '留言通知：点页面顶部「字号」右边的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。孩子被标记为已就绪、园方回复您的留言或处理您的请假申请时会弹出通知，不显示姓名和内容。只在应用打开或在后台时有效；iPhone 请先把应用添加到主屏幕。',
-      ],
-    ],
-  },
-  {
-    id: 'register',
-    title: ['Register', '注册账号'],
-    steps: [
-      [
-        'Open the parent page from the school’s QR code or link, and choose Register a parent account.',
-        '扫描园方提供的二维码或打开链接，进入家长端，点「注册家长账号」。',
-      ],
-      [
-        'Required: your name, login email and password (at least 6 characters), and your relationship to the child. Optional: contact email, phone number and children’s names.',
-        '必填：姓名、登录邮箱、密码（至少 6 个字符），并选择与孩子的关系。选填：联系邮箱、联系电话、孩子姓名。',
-      ],
-      [
-        'The login email is used to sign in and to reset a forgotten password. Use an email you can open.',
-        '登录邮箱用于登录和找回密码，请填写自己能收到邮件的邮箱。',
-      ],
-      [
-        'Wait for the school to verify you in person and link your children. Show the application number on your page if asked.',
-        '等待园方当面核验身份并关联孩子；园方需要时，请出示页面上的申请编号。',
+        'Notifications: tap the bell icon at the top of the page, read the note below it, then turn on Notifications and allow them when the browser asks. You are notified when your child is marked ready for pickup, the school replies to your message or decides a leave request, without names or text. It works only while the app is open or in the background. On iPhone, add the app to the Home Screen first.',
+        '留言通知：点页面顶部的铃铛图标，下方会显示用途说明，打开「留言通知」开关，浏览器询问时点「允许」。孩子被标记为已就绪、园方回复您的留言或处理您的请假申请时会弹出通知，不显示姓名和内容。只在应用打开或在后台时有效；iPhone 请先把应用添加到主屏幕。',
       ],
     ],
   },
@@ -857,7 +975,7 @@ const parentSections: readonly Section[] = [
   },
   {
     id: 'pickup',
-    title: ['Drop-off and pickup', '葵籽送接：送园与接园'],
+    title: ['Drop-off and pickup', '送园与接园'],
     steps: [
       [
         'After signing in, your page lists the children the school linked to your account.',
@@ -865,7 +983,7 @@ const parentSections: readonly Section[] = [
       ],
       [
         'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive and tap Send in the box that opens, or write an attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent, with Change and Delete message.',
-        '早上孩子签到前：在「追光入园」（送园）区选择还有几分钟到园，并在弹出的确认框点「确认发送」，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
+        '早上孩子签到前：在「送园」区选择还有几分钟到园，并在弹出的确认框点「确认发送」，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
       ],
       [
         'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. With the bell turned on, you also get a notification while the app is open or in the background.',
@@ -876,8 +994,8 @@ const parentSections: readonly Section[] = [
         '孩子签到后，可留一条最多 20 字的「接领留言」，例如「奶奶来接」。发送后在「接领留言」下显示「您的留言」，可修改或删除。园方读过后显示「园方已读，暂未回复」，回复会显示在下方「园方回复」。',
       ],
       [
-        'Under How many minutes until you arrive?, choose the minutes and confirm to start the countdown. You can change it on the way.',
-        '在「您还有几分钟到园？」选择分钟数，确认后开始倒计时；途中可重新选择并确认。',
+        'Under How many minutes until you arrive?, choose 5, 10, 15, 20, 30, 45 or 60 minutes, or Custom; use − and + to change it a minute at a time, then tap Confirm to start the countdown. You can change it on the way.',
+        '在「您还有几分钟到园？」选择 5、10、15、20、30、45 或 60 分钟，或点「自定义」；可用「−」「+」每次减少或增加 1 分钟，再点「确认」开始倒计时。途中可重新选择并确认。',
       ],
       ['When you reach the school, tap I’m here.', '到园时点「我到了」。'],
       [
@@ -892,19 +1010,23 @@ const parentSections: readonly Section[] = [
   },
   {
     id: 'leave',
-    title: ['Leave requests', '葵籽请假：请假申请'],
+    title: ['Leave requests', '申请请假与查看审批结果'],
     points: [
       [
-        'Select Ask for leave, choose the child and dates, add a reason if you like, and select Send request. It is sent only when the school confirms receipt; nothing is queued offline.',
-        '点「葵籽请假」，选择孩子和日期，可填写原因，再点「发送申请」。收到园方确认才算送达，不会离线排队。',
+        'Open Leave → Ask for leave. Choose a child, first day and last day. For a single day, use the same date twice. A reason is optional. Tap Send request and wait for the school to confirm receipt. A pending request still needs approval.',
+        '点「请假」→「申请请假」，选择孩子、开始和结束日期。只请一天时，两个日期选同一天。原因选填。点「发送申请」，看到已送达后再等园方审批。',
+      ],
+      [
+        'Collapse beside Send request keeps your draft while the page stays open. If sending fails, reconnect, check My leave requests and retry if it is missing. Requests are never queued offline.',
+        '点「发送申请」旁的「收起」可暂存本页草稿。发送失败时，联网后先查看「我的请假申请」，没有这条再重试。离线时申请不会自动排队发送。',
       ],
       [
         'While a request is waiting you can edit its reason or withdraw it. After the school answers, it shows Approved or Not approved with any reply, and can no longer be changed.',
         '审批前可修改原因或撤回申请；园方处理后显示「已同意」或「未同意」及回复，不能再更改。',
       ],
       [
-        'Tap the bell beside Text size at the top and turn on Notifications to be told when the school answers, while the app is open or in the background.',
-        '点页面顶部「字号」右边的铃铛并打开「留言通知」，园方处理申请后会弹出通知（应用打开或在后台时有效）。',
+        'Tap the bell at the top and turn on Notifications to be told when the school answers, while the app is open or in the background.',
+        '点页面顶部的铃铛并打开「留言通知」，园方处理申请后会弹出通知（应用打开或在后台时有效）。',
       ],
       [
         'On a day your child is on leave, pickup is paused on your page. Ask the school to record an early return if needed.',
@@ -918,15 +1040,27 @@ const parentSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and teacher notes', '向阳播报与园丁传信'],
+    title: ['Find an announcement or a teacher note', '查找园所公告和老师留言'],
     points: [
       [
-        'Announcements, Teacher notes and Ask for leave start folded. Tap one to open it and tap it again to fold it. The arrow at the end of the row folds or reopens all three shortcuts. Tap ⓘ beside the filters or leave form for details. Both announcements and notes show today by default. Use the date filter to see the last 7 days including today. Under Teacher notes, choose All children or one linked child.',
-        '家长首页横排显示「向阳播报」（园所公告）「园丁传信」（老师留言）「葵籽请假」（申请请假），默认全部收起，点哪个打开哪个，再点一次收起。点右侧箭头可收起或展开整个「葵园动态」区。点筛选器或请假表单旁的「ⓘ」可查看说明。公告和留言默认显示今天，可按日期查看含今天在内的最近 7 天内容。「园丁传信」可选择「所有孩子」或某个已关联的孩子。每条传信的标题写明谁写给哪个孩子，例如「秀秀园丁 → 小葵籽来来的悄悄话」；管理员写的显示「管理员 → …」。孩子不一定每天都有传信。',
+        'Tap the arrow on the home page to show or hide the Announcements, Teacher notes and Leave tabs. Tap a tab to open it and tap it again to close it. Tap ⓘ beside a filter or form for help.',
+        '在首页用右侧箭头展开或收起整栏。「园所公告」「老师留言」「请假」横排显示，点一项打开，再点一次收起。点筛选器或表单旁的 ⓘ 查看说明。',
       ],
       [
-        'A red count beside each title shows how many are unread. Tap Past announcements or Past notes to open earlier items. Each item is folded: tap it to read it all, and it counts as read. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',
-        '标题旁的红点显示未读条数。点「往日公告」或「往日传信」可看之前的内容。每一条默认折叠，点开即可看全文，并算作已读。不会发送通知。已读记录只保存在当前浏览器，换手机会重新显示为未读。',
+        'Open Announcements for school news or Teacher notes for a child’s day. Under Child, choose All children or just one linked child. Check the author and child in the heading, then tap the preview to read the full text.',
+        '园所通知看「园所公告」，孩子当天的表现看「老师留言」。在「孩子」中选择「所有孩子」或一个已关联的孩子。核对标题中的作者和孩子，点开预览阅读全文。',
+      ],
+      [
+        'Both lists start on today. If you see an unread count but no entries, tap Past announcements or Past notes, or select a date. You can see today and the previous six days. Clear the child filter with Reset filters or tap Back to today.',
+        '两份列表都默认显示今天。有未读数却看不到内容时，点「往日公告」或「往日留言」，也可选具体日期。可查看最近 7 天，含今天。选过孩子时点「重置筛选」，只改过日期时点「回到今天」。',
+      ],
+      [
+        'Opening an item marks it read in this browser. A new device may show it as unread. Check these tabs directly for updates. Staff can write a note after check-in, so some days have none.',
+        '展开一条内容后，本浏览器会记为已读，换设备可能再次显示未读。公告和老师留言要主动打开查看。孩子签到后园方才能写老师留言，有些日子会没有留言。',
+      ],
+      [
+        'To tell the school about today’s handoff, use the child’s drop-off or pickup message. Use Leave for an absence that needs approval.',
+        '要告诉园方今天谁来接，请在孩子的接园区发「接领留言」。孩子要请假，请到「请假」提交申请，等园方审批。',
       ],
     ],
   },
@@ -957,6 +1091,10 @@ const parentSections: readonly Section[] = [
       [
         'Android and computers: turning the bell on sends a test notification at once, and the panel has Send a test notification. If none appears, allow notifications for this app (or Chrome) in the phone’s Settings and check Do Not Disturb. The LAN test version (http) cannot show notifications.',
         'Android 和电脑：打开铃铛时会立即发一条测试通知，面板里也有「发送测试通知」。若没有弹出，请在手机「设置」里允许本应用（或 Chrome）的通知，并检查勿扰模式。局域网测试版（http）无法弹出通知。',
+      ],
+      [
+        'If the page goes blank after sign-in, check the connection and reopen the school’s original sign-in link. On the school Wi-Fi, reconnect to the same network. If it still fails, tell the school your browser and device model and whether the page went blank before or after sign-in. Keep passwords and children’s details out of screenshots.',
+        '登录后白屏时，先检查网络，再用园方发的原链接重新打开。园内局域网入口需要连回园方指定的 Wi-Fi。若仍白屏，请告诉园方设备型号、浏览器和白屏发生在登录前还是登录后。截图请遮住账号和孩子资料。',
       ],
     ],
   },

@@ -1,4 +1,5 @@
 import { lazy, StrictMode, Suspense } from 'react';
+import { AccountPending } from './app/AccountPending';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './app/App';
@@ -72,21 +73,21 @@ createRoot(root).render(
           lanAccountTest={access.lanAccounts}
           adminAccount={
             AdminAccounts && (
-              <Suspense>
+              <Suspense fallback={<AccountPending withHero />}>
                 <AdminAccounts />
               </Suspense>
             )
           }
           firebaseDisplay={
             FirebaseDisplay && (
-              <Suspense>
+              <Suspense fallback={<AccountPending withHero />}>
                 <FirebaseDisplay />
               </Suspense>
             )
           }
           firebaseTeacher={
             FirebaseTeacher && (
-              <Suspense>
+              <Suspense fallback={<AccountPending withHero />}>
                 <FirebaseTeacher allowAdminSignIn={access.management} />
               </Suspense>
             )
@@ -95,9 +96,11 @@ createRoot(root).render(
             ParentAccount ? (
               <Suspense
                 fallback={
-                  <ParentConnectionStatus>
-                    Sunflower Connect…
-                  </ParentConnectionStatus>
+                  <AccountPending withHero>
+                    <ParentConnectionStatus>
+                      Sunflower Connect…
+                    </ParentConnectionStatus>
+                  </AccountPending>
                 }
               >
                 <ParentAccount />

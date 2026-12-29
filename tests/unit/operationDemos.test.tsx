@@ -98,3 +98,33 @@ test('a demo opens on its first step with the controls', () => {
   expect(markup).toContain('上一步');
   expect(markup).toContain('下一步');
 });
+
+test('all three guides link to their own board instructions and operation demos', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AdminManual />
+    </LocaleProvider>,
+  );
+  const links = Array.from(
+    markup.matchAll(/href="#(manual-[^"]+)"/g),
+    (match) => match[1],
+  );
+  expect(links.length).toBeGreaterThan(0);
+  for (const anchor of links) {
+    expect(markup.split('id="' + anchor + '"').length, anchor).toBe(2);
+  }
+  for (const key of Object.keys(operationDemos)) {
+    expect(markup).toContain('id="manual-' + key + '"');
+  }
+  for (const role of ['teacher', 'parent'] as const) {
+    const guide = renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <RoleGuide role={role} />
+      </LocaleProvider>,
+    );
+    expect(guide).toContain('href="#manual-' + role + '-board"');
+    expect(guide).not.toContain('id="manual-admin-');
+    expect(guide).toContain('id="manual-' + role + '-board"');
+    expect(guide).toContain(role === 'parent' ? '所有孩子' : '查看学生');
+  }
+});

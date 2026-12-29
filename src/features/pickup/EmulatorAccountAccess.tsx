@@ -1,3 +1,4 @@
+import { AccountPending } from '../../app/AccountPending';
 import {
   createUserWithEmailAndPassword,
   onIdTokenChanged,
@@ -488,14 +489,17 @@ export default function EmulatorAccountAccess({
       {role === 'teacher' && account && !awaitingStaffVerification && (
         <h1 className="visually-hidden">{heading}</h1>
       )}
-      {account === undefined &&
-        (role === 'parent' ? (
-          <ParentConnectionStatus>
-            {t('Checking sign-in…', '正在检查登录状态…')}
-          </ParentConnectionStatus>
-        ) : (
-          <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
-        ))}
+      {account === undefined && (
+        <AccountPending>
+          {role === 'parent' ? (
+            <ParentConnectionStatus>
+              {t('Checking sign-in…', '正在检查登录状态…')}
+            </ParentConnectionStatus>
+          ) : (
+            <p role="status">{t('Checking sign-in…', '正在检查登录状态…')}</p>
+          )}
+        </AccountPending>
+      )}
       {account === null && !resettingPassword && (
         <section
           className={`panel family-panel account-access-panel${role === 'admin' ? ' admin-login-panel' : ''}`}

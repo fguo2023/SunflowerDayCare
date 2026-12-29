@@ -120,7 +120,11 @@ function DemoApp({
   const isAdmin = useMatch('/admin') !== null;
   const isTeacher = useMatch('/teacher') !== null;
   const page = useMatch('/:page')?.params.page?.toLowerCase();
-  const isParent = page === 'parent' || page === 'login' || page === 'profile';
+  // The root redirects to /parent; counting it here keeps the header and the
+  // shell from changing (and the page from jumping) on that first frame.
+  const isRoot = useMatch('/') !== null;
+  const isParent =
+    isRoot || page === 'parent' || page === 'login' || page === 'profile';
   // Parents, teachers and admins choose their own text size (owner, 2026-12-25).
   const [fontSize, selectFontSize] = useFontSize();
   const showFontSize = isTeacher || isParent || isAdmin;

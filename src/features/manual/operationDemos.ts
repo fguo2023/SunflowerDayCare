@@ -56,7 +56,7 @@ export type DemoNode =
       items: readonly { text: DemoText; checked?: boolean; id?: string }[];
     }
   | { kind: 'buttons'; items: readonly DemoButton[] }
-  /** The page header tools, with the bell beside Text size. */
+  /** The page header tools, with the bell. */
   | { kind: 'header'; bell: 'on' | 'off'; id?: string }
   /** The panel under the bell: what it does and the switch. */
   | {
@@ -621,11 +621,11 @@ const adminPickup: OperationDemoData[] = [
       {
         caption: x(
           'Pickup queue shows each family’s expected time. When a parent taps I’m here, the card shows who arrived.',
-          '「葵籽送接」下方「星光接园」的接领队列显示家长的预计到园时间；家长点「我到了」后，卡片显示已到园及关系。',
+          '「送接」下方「接园」的接领队列显示家长的预计到园时间；家长点「我到了」后，卡片显示已到园及关系。',
         ),
         screen: [
           adminBar,
-          view('Drop-off and pickup', '葵籽送接'),
+          view('Drop-off and pickup', '送接'),
           row(
             ming,
             [x('Pickup person has arrived · Mother', '接领人已到园 · 妈妈')],
@@ -652,7 +652,7 @@ const adminPickup: OperationDemoData[] = [
         ),
         screen: [
           adminBar,
-          view('Drop-off and pickup', '葵籽送接'),
+          view('Drop-off and pickup', '送接'),
           dialog(
             x('Has Ming been picked up?', '小明 已经被接走了吗？'),
             [
@@ -674,7 +674,7 @@ const adminPickup: OperationDemoData[] = [
         ),
         screen: [
           adminBar,
-          view('Drop-off and pickup', '葵籽送接'),
+          view('Drop-off and pickup', '送接'),
           row(
             hong,
             [
@@ -1580,15 +1580,15 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'The page opens on Pickup, Attendance and Leave.',
-            '登录后显示「葵籽送接」「葵籽打卡」「葵籽请假」等标签。',
+            '登录后显示「送接」「出勤」「请假」等标签。',
           ),
           screen: [
             teacherBar,
             tabs(
               0,
-              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
-              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
-              button(undefined, 'Leave', '葵籽请假', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '送接', 'secondary'),
+              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Leave', '请假', 'secondary'),
             ),
             row(
               ming,
@@ -1705,15 +1705,15 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'In Attendance tap Clock in on a child, or under All tap Clock in remaining students.',
-            '在「葵籽打卡」为单个孩子点「签到」，或在「全部」下点「签到剩余学员」。',
+            '在「出勤」为单个孩子点「签到」，或在「全部」下点「签到剩余学员」。',
           ),
           screen: [
             teacherBar,
             tabs(
               1,
-              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
-              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
-              button(undefined, 'Leave', '葵籽请假', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '送接', 'secondary'),
+              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Leave', '请假', 'secondary'),
             ),
             buttons(
               button(
@@ -1772,15 +1772,15 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'Open Leave. Tap a name to show the dates and reason.',
-            '打开「葵籽请假」，点姓名查看日期和原因。',
+            '打开「请假」，点姓名查看日期和原因。',
           ),
           screen: [
             teacherBar,
             tabs(
               2,
-              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
-              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
-              button(undefined, 'Leave', '葵籽请假', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '送接', 'secondary'),
+              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Leave', '请假', 'secondary'),
             ),
             row(
               an,
@@ -1824,15 +1824,15 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'Pickup shows expected times and who has arrived. Verify the adult in person and hand over the child.',
-            '「葵籽送接」页下方「星光接园」显示预计接领时间和已到园通知。当面核验接领人并交接孩子。',
+            '「送接」页下方「接园」显示预计接领时间和已到园通知。当面核验接领人并交接孩子。',
           ),
           screen: [
             teacherBar,
             tabs(
               0,
-              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
-              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
-              button(undefined, 'Leave', '葵籽请假', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '送接', 'secondary'),
+              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Leave', '请假', 'secondary'),
             ),
             row(
               ming,
@@ -2133,19 +2133,31 @@ const parentDemos: Record<string, OperationDemoData[]> = {
   leave: [
     {
       id: 'parent-ask-leave',
-      title: x('Ask for leave', '葵籽请假'),
+      title: x('Ask for leave', '申请请假'),
       steps: [
         {
-          caption: x('Tap Ask for leave.', '点「葵籽请假」。'),
+          caption: x('Open Leave on the home page.', '在首页点「请假」。'),
           screen: [
             parentBar,
             buttons(
-              button(undefined, 'Announcements', '向阳播报', 'secondary'),
-              button(undefined, 'Teacher notes', '园丁传信', 'secondary'),
-              button('ask', 'Ask for leave', '葵籽请假', 'secondary'),
+              button(undefined, 'Announcements', '公告', 'secondary'),
+              button(undefined, 'Teacher notes', '老师留言', 'secondary'),
+              button('ask', 'Leave', '请假', 'secondary'),
             ),
           ],
           tap: 'ask',
+        },
+        {
+          caption: x(
+            'Tap Ask for leave above your requests.',
+            '在申请记录上方点「申请请假」。',
+          ),
+          screen: [
+            parentBar,
+            heading('Leave', '请假'),
+            buttons(button('form', 'Ask for leave', '申请请假', 'secondary')),
+          ],
+          tap: 'form',
         },
         {
           caption: x(
@@ -2211,12 +2223,12 @@ const parentDemos: Record<string, OperationDemoData[]> = {
         },
         {
           caption: x(
-            'Open Ask for leave to see My leave requests.',
-            '点「葵籽请假」查看「我的请假申请」。',
+            'Open Leave to see My leave requests.',
+            '点「请假」查看「我的请假申请」。',
           ),
           screen: [
             parentBar,
-            buttons(button('ask', 'Ask for leave', '申请请假', 'secondary')),
+            buttons(button('ask', 'Leave', '请假', 'secondary')),
           ],
           tap: 'ask',
         },
@@ -2254,7 +2266,7 @@ const staffTabs = (active: number, id?: string, unread?: number) =>
       ...button(
         active === 0 ? id : undefined,
         'Drop-off and pickup',
-        '葵籽送接',
+        '送接',
         'secondary',
       ),
       ...(unread === 0 && { detail: unreadOne }),
@@ -2263,12 +2275,12 @@ const staffTabs = (active: number, id?: string, unread?: number) =>
       ...button(
         active === 1 ? id : undefined,
         'Attendance',
-        '葵籽打卡',
+        '出勤',
         'secondary',
       ),
       ...(unread === 1 && { detail: unreadOne }),
     },
-    button(undefined, 'Leave', '葵籽请假', 'secondary'),
+    button(undefined, 'Leave', '请假', 'secondary'),
   );
 const message = (en: string, zh: string, adminOnly?: boolean): DemoBubble => ({
   tone: 'message',
@@ -2315,7 +2327,7 @@ const inboxHead = (
   count,
   button: extra,
 });
-// The header tools, with the bell right of Text size (owner, 2026-12-28).
+// The header tools, with the bell in the toolbar (owner, 2026-12-28).
 const header = (on: boolean, id?: string): DemoNode => ({
   kind: 'header',
   bell: on ? 'on' : 'off',
@@ -2404,11 +2416,11 @@ const messagesDemo = (
         caption: pickup
           ? x(
               'The Drop-off and pickup button shows how many messages are unread. Open it; pickup messages are under Pickup.',
-              '「葵籽送接」按钮下显示待读数。打开「葵籽送接」，接领留言在下方「星光接园」。',
+              '「送接」按钮下显示待读数。打开「送接」，接领留言在下方「接园」。',
             )
           : x(
               'The Drop-off and pickup button shows how many messages are unread. Open it; drop-off messages are under Drop-off.',
-              '「葵籽送接」按钮下显示待读数。打开「葵籽送接」，出勤留言在上方「追光入园」。',
+              '「送接」按钮下显示待读数。打开「送接」，出勤留言在上方「送园」。',
             ),
         screen: top('open', true),
         tap: 'open',
@@ -2512,8 +2524,8 @@ const notifyDemo = (
   steps: [
     {
       caption: x(
-        'At the top of the page, tap the bell to the right of Text size.',
-        '点页面顶部「字号」右边的铃铛图标。',
+        'At the top of the page, tap the bell.',
+        '点页面顶部的铃铛图标。',
       ),
       screen: [header(false, 'bell'), ...top],
       tap: 'bell',
@@ -2689,18 +2701,18 @@ const staffAdditions = {
     readyDemo('admin-ready', [adminBar, view('Attendance', '出勤')]),
     messagesDemo(
       'admin-attendance-messages',
-      adminViewTop('葵籽送接', 'Drop-off and pickup'),
+      adminViewTop('送接', 'Drop-off and pickup'),
       'attendance',
     ),
     manyMessagesDemo('admin-many-messages', [
       adminBar,
-      view('Drop-off and pickup', '葵籽送接'),
+      view('Drop-off and pickup', '送接'),
     ]),
   ],
   adminPickup: [
     messagesDemo(
       'admin-pickup-messages',
-      adminViewTop('葵籽送接', 'Drop-off and pickup'),
+      adminViewTop('送接', 'Drop-off and pickup'),
       'pickup',
     ),
   ],
@@ -2741,7 +2753,7 @@ const parentAdditions: OperationDemoData[] = [
       {
         caption: x(
           'Before your child is checked in, choose how many minutes until you arrive. The time may show on the school display.',
-          '孩子签到前，在「追光入园」区选择还有几分钟到园。预计时间可能显示在园内显示屏上。',
+          '孩子签到前，在「送园」区选择还有几分钟到园。预计时间可能显示在园内显示屏上。',
         ),
         screen: [
           parentBar,
@@ -2983,6 +2995,330 @@ const parentAdditions: OperationDemoData[] = [
 
 const parentNotify = notifyDemo('parent-notify', [parentBar], 'parent');
 
+const sampleNote = text(
+  'Ming watered the flowers with a friend today.',
+  '小明今天和同伴一起给花浇了水。',
+);
+const samplePost = text('Please bring a raincoat tomorrow.', '明天请带雨衣。');
+const notesTab = heading('Teacher notes', '老师留言');
+const announcementTab = heading('Announcements', '园所公告');
+const studentSearch = button(
+  'students',
+  'View students',
+  '查看学生',
+  'secondary',
+);
+const pastNotes = button('past', 'Past notes', '往日留言', 'secondary');
+
+const postAnnouncement: OperationDemoData = {
+  id: 'admin-post-announcement',
+  title: x('Publish an announcement', '发布园所公告'),
+  steps: [
+    {
+      caption: x(
+        'Open Announcements. Tap Add announcement to start writing.',
+        '在「园所公告」点「添加园所公告」展开输入框。',
+      ),
+      screen: [
+        adminBar,
+        announcementTab,
+        buttons(button('add', 'Add announcement', '添加园所公告')),
+      ],
+      tap: 'add',
+    },
+    {
+      caption: x(
+        'Check the text before posting. Every linked family can read it.',
+        '核对内容，确认可以发给全园家长后点「发布」。',
+      ),
+      screen: [
+        adminBar,
+        field(
+          'New announcement for all parents',
+          '新公告（发给所有家长）',
+          x('Please bring a raincoat tomorrow.', '明天请带雨衣。'),
+        ),
+        buttons(
+          button('post', 'Post', '发布'),
+          button(undefined, 'Cancel', '取消', 'secondary'),
+        ),
+      ],
+      tap: 'post',
+    },
+    {
+      caption: x(
+        'Wait for confirmation. Open today’s post to check it or correct it.',
+        '看到发布成功提示后，在今天的列表点开公告，核对或修改。',
+      ),
+      screen: [
+        adminBar,
+        note('Announcement posted.', '公告已发布。'),
+        heading('Today', '今天'),
+        samplePost,
+        buttons(
+          button(undefined, 'Change', '修改', 'secondary'),
+          button(undefined, 'Delete', '删除', 'danger'),
+        ),
+      ],
+    },
+  ],
+};
+
+const writeNote: OperationDemoData = {
+  id: 'teacher-write-note',
+  title: x('Write a note from Attendance', '从出勤名单写老师留言'),
+  steps: [
+    {
+      caption: x(
+        'Find the child in Attendance. Check today’s count and tap Note.',
+        '在「出勤」核对孩子姓名和今天已写的条数，点「写留言」。',
+      ),
+      screen: [
+        teacherBar,
+        heading('Attendance', '出勤'),
+        row(ming, checkedIn('8:15 AM'), 'in'),
+        buttons(
+          button(undefined, 'Mark ready', '标记已就绪', 'secondary'),
+          button('write', 'Note', '写留言'),
+        ),
+      ],
+      tap: 'write',
+    },
+    {
+      caption: x(
+        'Check the name above the text. Write a short note, then tap Save.',
+        '核对输入框上方的姓名，写好留言后点「保存」。',
+      ),
+      screen: [
+        teacherBar,
+        field(
+          'Teacher note for Ming',
+          '小明的老师留言',
+          x(
+            'Ming watered the flowers with a friend today.',
+            '小明今天和同伴一起给花浇了水。',
+          ),
+        ),
+        buttons(
+          button('save', 'Save', '保存'),
+          button(undefined, 'Cancel', '取消', 'secondary'),
+        ),
+      ],
+      tap: 'save',
+    },
+    {
+      caption: x(
+        'Check the saved message. The child’s linked parents can now read it.',
+        '看到保存成功后，孩子的关联家长就可以查看这条留言。',
+      ),
+      screen: [
+        teacherBar,
+        note('Saved. The parents can read it.', '已保存，家长可以看到。'),
+        row(ming, checkedIn('8:15 AM'), 'in'),
+        buttons({
+          ...button(undefined, 'Note', '写留言'),
+          detail: x('1 / 2', '1 / 2'),
+        }),
+      ],
+    },
+  ],
+};
+
+const findNote: OperationDemoData = {
+  id: 'admin-find-note',
+  title: x('Find a past note by student and teacher', '按学生和老师查往日留言'),
+  steps: [
+    {
+      caption: x(
+        'Open Teacher notes, then tap View notes.',
+        '在「老师留言」点「查看留言」。',
+      ),
+      screen: [
+        adminBar,
+        notesTab,
+        buttons(
+          button(undefined, 'Add a note', '添加留言'),
+          button('view', 'View notes', '查看留言', 'secondary'),
+        ),
+      ],
+      tap: 'view',
+    },
+    {
+      caption: x(
+        'The list starts on today. Tap Past notes to include earlier dates.',
+        '默认只显示今天，点「往日留言」查更早的日期。',
+      ),
+      screen: [
+        adminBar,
+        heading('Today', '今天'),
+        buttons(
+          studentSearch,
+          button(undefined, 'View teachers', '查看老师', 'secondary'),
+        ),
+        buttons(pastNotes),
+      ],
+      tap: 'past',
+    },
+    {
+      caption: x(
+        'Tap View students to open the student search.',
+        '点「查看学生」打开学生搜索框。',
+      ),
+      screen: [
+        adminBar,
+        heading('All past days', '全部历史日期'),
+        buttons(
+          studentSearch,
+          button(undefined, 'View teachers', '查看老师', 'secondary'),
+        ),
+      ],
+      tap: 'students',
+    },
+    {
+      caption: x(
+        'Type part of the name. Choose the matching student.',
+        '输入部分姓名，再点选对应学生。',
+      ),
+      screen: [
+        adminBar,
+        field('Search all students', '搜索所有学生', x('Mi', '明')),
+        buttons(button('child', ...ming)),
+      ],
+      tap: 'child',
+    },
+    {
+      caption: x(
+        'Keep the student selected and tap View teachers.',
+        '保留已选学生，点「查看老师」。',
+      ),
+      screen: [
+        adminBar,
+        buttons(
+          button(undefined, ...ming, 'secondary'),
+          button('authors', 'View teachers', '查看老师', 'secondary'),
+        ),
+      ],
+      tap: 'authors',
+    },
+    {
+      caption: x(
+        'Search for the author and choose a name.',
+        '输入老师姓名并点选。',
+      ),
+      screen: [
+        adminBar,
+        field('Search by teacher name', '搜索老师姓名', x('Wang', '王')),
+        buttons(button('choose', 'Ms. Wang', '王老师')),
+      ],
+      tap: 'choose',
+    },
+    {
+      caption: x(
+        'Check the filtered result. Open it to correct it. Reset filters returns to today.',
+        '核对筛选结果，展开后可修改。点「重置筛选」回到今天。',
+      ),
+      screen: [
+        adminBar,
+        heading('Ming · Ms. Wang', '小明 · 王老师'),
+        sampleNote,
+        buttons(
+          button(undefined, 'Change', '修改', 'secondary'),
+          button(undefined, 'Reset filters', '重置筛选', 'secondary'),
+        ),
+      ],
+    },
+  ],
+};
+
+const readNote: OperationDemoData = {
+  id: 'parent-read-note',
+  title: x('Read an earlier note for one child', '查看一个孩子的往日留言'),
+  steps: [
+    {
+      caption: x(
+        'Tap Teacher notes on the home page.',
+        '在首页点「老师留言」。',
+      ),
+      screen: [
+        parentBar,
+        buttons(
+          button(undefined, 'Announcements', '园所公告', 'secondary'),
+          button('notes', 'Teacher notes', '老师留言', 'secondary'),
+          button(undefined, 'Leave', '请假', 'secondary'),
+        ),
+      ],
+      tap: 'notes',
+    },
+    {
+      caption: x(
+        'If you have several children, select one under Child.',
+        '有多个孩子时，点「孩子」下方的「所有孩子」。',
+      ),
+      screen: [
+        parentBar,
+        notesTab,
+        {
+          kind: 'select',
+          id: 'children',
+          label: x('Child', '孩子'),
+          value: x('All children', '所有孩子'),
+        },
+      ],
+      tap: 'children',
+    },
+    {
+      caption: x('Choose a linked child.', '选择要查看的孩子。'),
+      screen: [
+        parentBar,
+        buttons(
+          button('ming', ...ming),
+          button(undefined, ...hong, 'secondary'),
+        ),
+      ],
+      tap: 'ming',
+    },
+    {
+      caption: x(
+        'Today is selected. Tap Past notes to see earlier notes for this child.',
+        '默认显示今天。点「往日留言」查看这个孩子之前的留言。',
+      ),
+      screen: [
+        parentBar,
+        heading(...ming),
+        text('No teacher notes today.', '今天暂无老师留言。'),
+        buttons(pastNotes),
+      ],
+      tap: 'past',
+    },
+    {
+      caption: x(
+        'Tap the preview to read the full note.',
+        '点开预览阅读全文。',
+      ),
+      screen: [
+        parentBar,
+        heading('Yesterday', '昨天'),
+        buttons(
+          button('open', 'Ming · Ms. Wang', '小明 · 王老师', 'secondary'),
+        ),
+      ],
+      tap: 'open',
+    },
+    {
+      caption: x(
+        'Check the author and date. Reset filters returns to all children today.',
+        '核对作者和日期。点「重置筛选」返回今天所有孩子的留言。',
+      ),
+      screen: [
+        parentBar,
+        heading('Ming · Ms. Wang', '小明 · 王老师'),
+        sampleNote,
+        buttons(button(undefined, 'Reset filters', '重置筛选', 'secondary')),
+      ],
+    },
+  ],
+};
+
 /**
  * Demos for each guide section, keyed by `${guide}-${section}` (the ids the
  * user guides use).
@@ -2990,6 +3326,10 @@ const parentNotify = notifyDemo('parent-notify', [parentBar], 'parent');
 export const operationDemos: Readonly<
   Record<string, readonly OperationDemoData[]>
 > = {
+  'admin-board': [postAnnouncement],
+  'admin-notes': [findNote],
+  'teacher-notes': [writeNote],
+  'parent-board': [readNote],
   'admin-attendance': [...adminAttendance, ...staffAdditions.adminAttendance],
   'admin-leave-requests': adminLeave,
   'admin-pickup': [...adminPickup, ...staffAdditions.adminPickup],

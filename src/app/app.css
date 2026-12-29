@@ -390,7 +390,7 @@ h4 {
 .teacher-access-hero,
 .parent-access-hero,
 .account-access-panel,
-.content:has(.account-access-panel) > .role-manual,
+.content:has(.account-access-panel, .account-access-pending) > .role-manual,
 .admin-shell
   .content:has(.admin-access-hero:not(.admin-signed-in-hero))
   > .product-statement {
@@ -465,12 +465,33 @@ h4 {
   }
 }
 
-.workspace:has(.account-access-panel) {
+.workspace:has(.account-access-panel, .account-access-pending) {
   padding-block: 0.8rem 2rem;
 }
 
-.content:has(.account-access-panel) {
+.content:has(.account-access-panel, .account-access-pending) {
   gap: 0.75rem;
+}
+
+/* Holds the sign-in card's height (and the artwork's, before the page code
+   arrives) so the guide below does not jump (owner, 2026-12-28). */
+.account-access-pending {
+  --pending-card: 21.5rem;
+  --pending-hero: 6.8rem;
+  width: min(100%, 38rem);
+  min-height: var(--pending-card);
+  justify-self: center;
+}
+
+.account-access-pending[data-with-hero] {
+  min-height: calc(var(--pending-hero) + 0.75rem + var(--pending-card));
+}
+
+@media (min-width: 48rem) {
+  .account-access-pending {
+    --pending-card: 22.5rem;
+    --pending-hero: 9.8rem;
+  }
 }
 
 .admin-signed-in-hero {
