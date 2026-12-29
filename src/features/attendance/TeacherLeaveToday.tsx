@@ -26,15 +26,11 @@ export function TeacherLeaveToday({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [showWithoutLeave, setShowWithoutLeave] = useState(false);
-  const activeStudents = students.filter(({ active }) => active);
-  const rows = activeStudents.flatMap(({ id, name }) => {
-    if (!leaves || leaves === 'failed') return [];
+  const rows = students.flatMap(({ id, name, active }) => {
+    if (!active || !leaves || leaves === 'failed') return [];
     const leave = leaves.get(id);
     return leave ? [{ name, leave }] : [];
   });
-  const withoutLeave = activeStudents.length - rows.length;
-  const showingRoster = showWithoutLeave && withoutLeave > 0;
   const allOpen = rows.every(({ leave }) => expanded.has(leave.studentId));
 
   function toggleStudent(id: string) {
@@ -51,8 +47,9 @@ export function TeacherLeaveToday({
       <div className="teacher-leave-heading">
         <h2>
           <FunTitle emoji="🍃">{w('leaveToday')}</FunTitle>
+          {rows.length > 0 && <span className="teacher-leave-count">{rows.length}</span>}
         </h2>
-        {rows.length > 0 && !showingRoster && (
+        {rows.length > 0 && (
           <button
             className="secondary-button"
             type="button"
@@ -71,51 +68,12 @@ export function TeacherLeaveToday({
           </button>
         )}
       </div>
-      {leaves && leaves !== 'failed' && (
-        <div
-          className="attendance-filters"
-          role="group"
-          aria-label={t('Today’s leave status', '今日请假状态')}
-        >
-          <button
-            type="button"
-            aria-pressed={!showingRoster}
-            onClick={() => setShowWithoutLeave(false)}
-          >
-            {w('filterLeave')} <strong>{rows.length}</strong>
-          </button>
-          <button
-            type="button"
-            aria-pressed={showingRoster}
-            disabled={withoutLeave === 0}
-            onClick={() => setShowWithoutLeave(true)}
-          >
-            {t('No recorded leave', '未请假')} <strong>{withoutLeave}</strong>
-          </button>
-        </div>
-      )}
       {leaves === 'failed' ? (
         <p role="alert">
           {t('Could not load today’s leave.', '无法读取今日请假记录。')}
         </p>
       ) : leaves === undefined ? (
         <p role="status">{t('Loading…', '正在读取…')}</p>
-      ) : showingRoster ? (
-        <>
-          <p className="pickup-status">
-            {t(
-              'Pending requests count as no recorded leave until approved.',
-              '待审批的申请在批准前仍计入未请假。',
-            )}
-          </p>
-          <ul className="teacher-no-leave" role="list">
-            {activeStudents
-              .filter(({ id }) => !leaves.has(id))
-              .map(({ id, name }) => (
-                <li key={id}>{name}</li>
-              ))}
-          </ul>
-        </>
       ) : rows.length === 0 ? (
         <p className="pickup-status">
           {t('No students are on leave today.', '今天没有学员请假。')}
@@ -127,7 +85,7 @@ export function TeacherLeaveToday({
             const detailsId = listId + '-' + leave.id;
             return (
               <li key={leave.studentId} data-expanded={open}>
-                {/* One line each, like the 7-day list (owner, 2026-12-29). */}
+
                 <button
                   type="button"
                   aria-expanded={open}
@@ -211,7 +169,7 @@ const rangeFormats = {
 export function TeacherLeaveUpcoming({
   students,
   leaves,
-  pending,
+  pending = [],
   day,
   defaultOpen = false,
 }: {
@@ -261,7 +219,15 @@ export function TeacherLeaveUpcoming({
   const formatRange = (value: string) =>
     rangeFormats[locale].format(new Date(`${value}T00:00:00Z`));
 
-  const loaded = leaves !== undefined && leaves !== 'failed';
+  const byDate = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const date = row.leave.startDate;
+    const group = byDate.get(date);
+    if (group) group.push(row);
+    else byDate.set(date, [row]);
+  }
+  const pendingCount = rows.filter((row) => row.pending).length;
+  const loaded = Array.isArray(leaves) && Array.isArray(pending);
   return (
     <section className="panel family-panel teacher-today-leave teacher-upcoming-leave">
       {/* Folded until opened (owner, 2026-12-29); the count shows first. */}
@@ -284,17 +250,15 @@ export function TeacherLeaveUpcoming({
             : t('Hide', '收起')}
         </button>
       </div>
+      {pending === 'failed' && leaves !== 'failed' && (
+        <p role="alert">{t('Could not load pending requests.', '无法读取待审批的请假申请。')}</p>
+      )}
+      {loaded && pendingCount > 0 && (
+        <p className="teacher-week-summary">{t(`${rows.length - pendingCount} recorded · ${pendingCount} pending`, `已登记 ${rows.length - pendingCount} 条 · 待审批 ${pendingCount} 条`)}</p>
+      )}
       <div id={listId + '-body'} hidden={folded}>
         {!folded && (
           <>
-            {pending === 'failed' && leaves !== 'failed' && (
-              <p role="alert">
-                {t(
-                  'Could not load leave requests awaiting approval.',
-                  '无法读取待审批的请假申请。',
-                )}
-              </p>
-            )}
             {leaves === 'failed' ? (
               <p role="alert">
                 {t('Could not load upcoming leave.', '无法读取未来请假记录。')}
@@ -309,30 +273,36 @@ export function TeacherLeaveUpcoming({
                 )}
               </p>
             ) : (
-              <ul role="list" className="teacher-upcoming-list">
-                {rows.map((row) => {
+              <div className="teacher-week">
+                {Array.from(byDate, ([date, entries]) => (
+                  <section key={date} className="teacher-week-day">
+                    <h3><time dateTime={date}>{format(date)}</time></h3>
+                    <ul role="list" className="teacher-upcoming-list">
+                {entries.map((row) => {
                   const { name, leave, key } = row;
                   const expanded = open === key;
                   const detailsId = listId + '-' + key;
                   const dates =
-                    leave.startDate === leave.endDate
-                      ? format(leave.startDate)
-                      : `${formatRange(leave.startDate)} – ${formatRange(leave.endDate)}`;
+                    `${formatRange(leave.startDate)} – ${formatRange(leave.endDate)}`;
                   return (
                     <li key={key} data-expanded={expanded}>
-                      {/* One line each, the same height: who and which days. */}
+
                       <button
                         type="button"
                         aria-expanded={expanded}
                         aria-controls={detailsId}
                         onClick={() => setOpen(expanded ? undefined : key)}
                       >
-                        <span className="teacher-upcoming-name">{name}</span>
-                        <span className="teacher-upcoming-dates">{dates}</span>
-                        {row.pending && (
+                        <span className="teacher-week-student">
+                          <span className="teacher-upcoming-name">{name}</span>
+                          {leave.startDate !== leave.endDate && <span className="teacher-upcoming-dates">{dates}</span>}
+                        </span>
+                        {row.pending ? (
                           <span className="teacher-upcoming-pending">
                             {t('Awaiting approval', '待审批')}
                           </span>
+                        ) : (
+                          <span className="teacher-week-recorded">{t('Recorded','已登记')}</span>
                         )}
                         <span
                           aria-hidden="true"
@@ -366,6 +336,9 @@ export function TeacherLeaveUpcoming({
                   );
                 })}
               </ul>
+                  </section>
+                ))}
+              </div>
             )}
           </>
         )}

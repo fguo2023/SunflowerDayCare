@@ -56,6 +56,7 @@ import {
 import { AttendancePanel } from './AttendancePanel';
 import { ExpectedDropoffs, expectedDropoffRows } from './ExpectedDropoffs';
 import { SendPickupSection, sendPickupAutoOpen } from './SendPickupSection';
+import { TeacherLeaveReview } from './AdminLeaveRequests';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
 import {
   pendingWithinDays,
@@ -97,7 +98,7 @@ import {
   type Evaluation,
 } from '../board/boardData';
 import { announcementKey, useBoardReadMarks } from '../board/useBoardReadMarks';
-import { TeacherTabIcon } from './TeacherTabIcon';
+import { TeacherTabIcon, type TeacherTab } from './TeacherTabIcon';
 
 type AttendanceProps = {
   school: DocumentReference;
@@ -246,14 +247,12 @@ function DayAttendance({
     () => new Map<string, number>(),
   );
   const [updateFailed, setUpdateFailed] = useState<'in' | 'out'>();
-  const [teacherTab, setTeacherTab] = useState<
-    'pickup' | 'attendance' | 'leave' | 'announcements' | 'evaluations'
-  >('pickup');
+  const [teacherTab, setTeacherTab] = useState<TeacherTab>('pickup');
   // Teachers see parents' requests still awaiting approval, read only.
   const [pendingRequests, setPendingRequests] = useState<
     LeaveRequest[] | 'failed'
   >();
-  const watchPending = role === 'teacher' && teacherTab === 'leave';
+  const watchPending = role === 'teacher' && (teacherTab === 'leave' || teacherTab === 'leaveRequests');
   useEffect(() => {
     if (!watchPending) return;
     setPendingRequests(undefined);
@@ -980,6 +979,15 @@ function DayAttendance({
             <button
               className="secondary-button"
               type="button"
+              aria-pressed={teacherTab === 'leaveRequests'}
+              onClick={() => setTeacherTab('leaveRequests')}
+            >
+              <TeacherTabIcon tab="leaveRequests" />
+              {t('Leave requests', '请假消息')}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
               aria-pressed={teacherTab === 'announcements'}
               onClick={() => setTeacherTab('announcements')}
             >
@@ -1078,6 +1086,18 @@ function DayAttendance({
                 day={day}
               />
             </>
+          )}
+          {teacherTab === 'leaveRequests' && (
+              <TeacherLeaveReview
+                school={school}
+                today={day}
+                pending={pendingRequests}
+                students={students}
+                studentName={(id) =>
+                  students.find((student) => student.id === id)?.name ??
+                  t('Removed student', '已删除的学生')
+                }
+              />
           )}
         </>
       ) : adminView === 'evaluations' ? (

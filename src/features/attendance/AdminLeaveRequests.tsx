@@ -430,6 +430,8 @@ export function AdminLeaveRequests({
   const programs = enrollments instanceof Map ? enrollments : undefined;
   // Both staff entries and leave recorded on approval use the same listener.
   const leaves = useStudentLeaves(school, leaveRetentionCutoff(today));
+  // Before the early returns: hooks run in the same order on every render.
+  const dayLock = useAttendanceLock(school, today);
   const [deleted, setDeleted] = useState(false);
   const [declinedDeleted, setDeclinedDeleted] = useState(false);
   const [answeredStatus, setAnsweredStatus] = useState<
@@ -464,7 +466,6 @@ export function AdminLeaveRequests({
     );
   // Only answered records past the retention cutoff use a separate server read.
   const expiredList = Array.isArray(expired) ? expired : [];
-  const dayLock = useAttendanceLock(school, today);
   const touchesToday = (range: { startDate: string; endDate: string }) =>
     Boolean(dayLock) && range.startDate <= today && range.endDate >= today;
   const groups = groupLeaveRequests(requests, today);
@@ -873,6 +874,156 @@ function DeclinedRequestDelete({
 }
 
 /** Calendar days a request covers, first and last day included. */
+/**
+ * Teacher: the administrator's Waiting and Leave records sections, read
+ * only (owner, 2026-12-29). Teachers read pending requests and recorded
+ * leave; answered requests and parents' names stay with the administrator.
+ */
+export function TeacherLeaveReview({
+  school,
+  today,
+  pending,
+  students,
+  studentName,
+}: {
+  school: DocumentReference;
+  today: string;
+  pending: readonly LeaveRequest[] | 'failed' | undefined;
+  students: readonly { id: string; name: string; active?: boolean }[];
+  studentName: (studentId: string) => string;
+}) {
+  const { locale, t, w } = useLocale();
+  const id = useId();
+  const enrollments = useStudentEnrollments(school);
+  const programs = enrollments instanceof Map ? enrollments : undefined;
+  const leaves = useStudentLeaves(school, leaveRetentionCutoff(today));
+  const filters = { students, programs, studentName };
+  const waiting = Array.isArray(pending)
+    ? [...pending].sort(
+        (a, b) =>
+          a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id),
+      )
+    : [];
+  const cutoff = leaveRetentionCutoff(today);
+  const records = Array.isArray(leaves)
+    ? leaves
+        .filter((leave) => leave.endDate > cutoff)
+        .sort(
+          (a, b) =>
+            b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id),
+        )
+    : [];
+  return (
+    <section
+      className="panel admin-leave-requests"
+      aria-labelledby={`${id}-heading`}
+    >
+      <h2 id={`${id}-heading`}>{w('leaveRequests')}</h2>
+      <p className="pickup-status">
+        {t(
+          'Read only. The administrator decides requests and changes leave.',
+          '仅供查看，由管理员审批申请和修改请假。',
+        )}
+      </p>
+      <LeaveRequestSection
+        {...filters}
+        kind="waiting"
+        title={t('Waiting', '待审批')}
+        requests={waiting}
+      >
+        {(shown) =>
+          pending === 'failed' ? (
+            <p role="alert">
+              {t(
+                'Could not load leave requests awaiting approval.',
+                '无法读取待审批的请假申请。',
+              )}
+            </p>
+          ) : pending === undefined ? (
+            <p role="status">{t('Loading…', '正在读取…')}</p>
+          ) : shown.length === 0 ? (
+            <p className="pickup-status">
+              {t('No requests waiting.', '暂无待审批的请假申请。')}
+            </p>
+          ) : (
+            <ul className="leave-request-list" role="list">
+              {shown.map((request) => (
+                <li
+                  key={request.id}
+                  className="leave-request"
+                  data-status="pending"
+                >
+                  <LeaveRequestFold
+                    request={request}
+                    studentName={studentName(request.studentId)}
+                  >
+                    <RequestSummary
+                      request={request}
+                      studentName={studentName(request.studentId)}
+                      parentName={t('Parent', '家长')}
+                      programs={programs}
+                      expired={request.endDate < today}
+                    />
+                  </LeaveRequestFold>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </LeaveRequestSection>
+      <LeaveRequestSection
+        {...filters}
+        kind="answered"
+        title={t('Leave records', '请假记录')}
+        defaultMonth={today.slice(0, 7)}
+        requests={records}
+      >
+        {(shown) =>
+          leaves === 'failed' ? (
+            <p role="alert">
+              {t('Could not read leave records.', '无法读取请假记录。')}
+            </p>
+          ) : leaves === undefined ? (
+            <p role="status">
+              {t('Loading leave records…', '正在读取请假记录…')}
+            </p>
+          ) : shown.length === 0 ? (
+            <p className="pickup-status">
+              {t('No matching records.', '暂无符合条件的记录。')}
+            </p>
+          ) : (
+            <ul className="leave-request-list" role="list">
+              {shown.map((leave) => {
+                const reason = leave.reason.trim();
+                return (
+                  <li
+                    key={leave.id}
+                    className="leave-request"
+                    data-status="approved"
+                  >
+                    <LeaveRequestFold
+                      request={{ ...leave, status: 'approved' }}
+                      studentName={studentName(leave.studentId)}
+                    >
+                      <p className="pickup-status">
+                        {leaveDates(locale, leave, 'full')}
+                        {' · '}
+                        {reason
+                          ? t(`Reason: ${reason}`, `原因：${reason}`)
+                          : t('No reason given', '未填写原因')}
+                      </p>
+                    </LeaveRequestFold>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        }
+      </LeaveRequestSection>
+    </section>
+  );
+}
+
 export function leaveRequestDays(request: {
   startDate: string;
   endDate: string;

@@ -332,9 +332,9 @@ test('teacher leave lists current students once for the school day, with read-on
     leave('sample-b', day, day, 'overlap'),
   ]);
   expect(markup).toContain('今日葵籽请假');
-  expect(markup).toContain('请假 <strong>2</strong>');
-  expect(markup).toContain('未请假 <strong>2</strong>');
-  expect(render(otherDays)).toContain('未请假 <strong>4</strong>');
+  expect(markup).toContain('teacher-leave-count">2</span>');
+  expect(markup).not.toContain('未请假');
+  expect(render(otherDays)).not.toContain('sample-');
   expect(markup).toContain('sample-a');
   expect(markup).toContain('sample-b');
   expect(markup.match(/<li /g)).toHaveLength(2);
@@ -592,7 +592,9 @@ test('teachers also see pending requests in the 7-day window, marked and read on
     </LocaleProvider>,
   );
   expect(markup.match(/<li /g)).toHaveLength(3);
-  expect(markup.match(/待审批/g)).toHaveLength(2);
+  expect(markup.match(/teacher-upcoming-pending/g)).toHaveLength(2);
+  expect(markup).toContain('已登记 1 条 · 待审批 2 条');
+  expect(markup).toContain('dateTime="2027-01-03"');
   expect(markup).not.toMatch(/synthetic|recorded|同意|拒绝|<form|<textarea/);
 });
 
