@@ -4970,6 +4970,16 @@ button.teacher-student-action:hover {
   gap: 0.4rem;
 }
 
+.teacher-no-leave {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .teacher-leave-heading h2 {
   margin: 0;
 }

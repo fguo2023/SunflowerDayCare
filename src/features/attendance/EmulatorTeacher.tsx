@@ -3,6 +3,7 @@ import { SchoolNameHeading } from '../admin/SchoolNameHeading';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { CurrentVersion } from '../../app/CurrentVersion';
+import { ChangePasswordFields } from '../pickup/PasswordFields';
 import { useLocale } from '../../app/locale';
 import teacherIllustration from '../../assets/teacher-sunflower.webp';
 import {
@@ -468,38 +469,7 @@ function TeacherAccountControls({
             }}
           >
             <h3>{t('Password', '密码')}</h3>
-            <label className="family-field">
-              {t('Current password', '当前密码')}
-              <input
-                name="current"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </label>
-            <label className="family-field">
-              {t(
-                'New password (at least 6 characters)',
-                '新密码（至少 6 个字符）',
-              )}
-              <input
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={6}
-                required
-              />
-            </label>
-            <label className="family-field">
-              {t('Confirm new password', '确认新密码')}
-              <input
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-                minLength={6}
-                required
-              />
-            </label>
+            <ChangePasswordFields />
             <div className="board-links">
               <button className="primary-button" type="submit" disabled={busy}>
                 {busy

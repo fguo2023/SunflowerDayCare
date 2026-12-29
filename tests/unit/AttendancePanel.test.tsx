@@ -332,6 +332,9 @@ test('teacher leave lists current students once for the school day, with read-on
     leave('sample-b', day, day, 'overlap'),
   ]);
   expect(markup).toContain('今日葵籽请假');
+  expect(markup).toContain('请假 <strong>2</strong>');
+  expect(markup).toContain('未请假 <strong>2</strong>');
+  expect(render(otherDays)).toContain('未请假 <strong>4</strong>');
   expect(markup).toContain('sample-a');
   expect(markup).toContain('sample-b');
   expect(markup.match(/<li /g)).toHaveLength(2);

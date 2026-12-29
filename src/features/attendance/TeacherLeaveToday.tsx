@@ -26,11 +26,15 @@ export function TeacherLeaveToday({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const rows = students.flatMap(({ id, name, active }) => {
-    if (!active || !leaves || leaves === 'failed') return [];
+  const [showWithoutLeave, setShowWithoutLeave] = useState(false);
+  const activeStudents = students.filter(({ active }) => active);
+  const rows = activeStudents.flatMap(({ id, name }) => {
+    if (!leaves || leaves === 'failed') return [];
     const leave = leaves.get(id);
     return leave ? [{ name, leave }] : [];
   });
+  const withoutLeave = activeStudents.length - rows.length;
+  const showingRoster = showWithoutLeave && withoutLeave > 0;
   const allOpen = rows.every(({ leave }) => expanded.has(leave.studentId));
 
   function toggleStudent(id: string) {
@@ -48,7 +52,7 @@ export function TeacherLeaveToday({
         <h2>
           <FunTitle emoji="🍃">{w('leaveToday')}</FunTitle>
         </h2>
-        {rows.length > 0 && (
+        {rows.length > 0 && !showingRoster && (
           <button
             className="secondary-button"
             type="button"
@@ -67,12 +71,51 @@ export function TeacherLeaveToday({
           </button>
         )}
       </div>
+      {leaves && leaves !== 'failed' && (
+        <div
+          className="attendance-filters"
+          role="group"
+          aria-label={t('Today’s leave status', '今日请假状态')}
+        >
+          <button
+            type="button"
+            aria-pressed={!showingRoster}
+            onClick={() => setShowWithoutLeave(false)}
+          >
+            {w('filterLeave')} <strong>{rows.length}</strong>
+          </button>
+          <button
+            type="button"
+            aria-pressed={showingRoster}
+            disabled={withoutLeave === 0}
+            onClick={() => setShowWithoutLeave(true)}
+          >
+            {t('No recorded leave', '未请假')} <strong>{withoutLeave}</strong>
+          </button>
+        </div>
+      )}
       {leaves === 'failed' ? (
         <p role="alert">
           {t('Could not load today’s leave.', '无法读取今日请假记录。')}
         </p>
       ) : leaves === undefined ? (
         <p role="status">{t('Loading…', '正在读取…')}</p>
+      ) : showingRoster ? (
+        <>
+          <p className="pickup-status">
+            {t(
+              'Pending requests count as no recorded leave until approved.',
+              '待审批的申请在批准前仍计入未请假。',
+            )}
+          </p>
+          <ul className="teacher-no-leave" role="list">
+            {activeStudents
+              .filter(({ id }) => !leaves.has(id))
+              .map(({ id, name }) => (
+                <li key={id}>{name}</li>
+              ))}
+          </ul>
+        </>
       ) : rows.length === 0 ? (
         <p className="pickup-status">
           {t('No students are on leave today.', '今天没有学员请假。')}

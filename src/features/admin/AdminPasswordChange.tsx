@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChangePasswordFields } from '../pickup/PasswordFields';
 import { useLocale } from '../../app/locale';
 import { emulatorBrowser } from '../../config/firebaseEmulatorBrowser';
 import { changeAccountPassword } from './teacherAccess';
@@ -6,7 +7,6 @@ import { changeAccountPassword } from './teacherAccess';
 export function AdminPasswordChange() {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
-  const [showPasswords, setShowPasswords] = useState(false);
   const [status, setStatus] = useState<
     'saving' | 'mismatch' | 'failed' | 'saved'
   >();
@@ -20,7 +20,6 @@ export function AdminPasswordChange() {
         disabled={busy}
         onClick={() => {
           setOpen(!open);
-          setShowPasswords(false);
           setStatus(undefined);
         }}
       >
@@ -45,52 +44,12 @@ export function AdminPasswordChange() {
               .then(() => {
                 form.reset();
                 setOpen(false);
-                setShowPasswords(false);
                 setStatus('saved');
               })
               .catch(() => setStatus('failed'));
           }}
         >
-          <label className="family-field">
-            {t('Current password', '当前密码')}
-            <input
-              name="current"
-              type={showPasswords ? 'text' : 'password'}
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          <label className="family-field">
-            {t(
-              'New password (at least 6 characters)',
-              '新密码（至少 6 个字符）',
-            )}
-            <input
-              name="password"
-              type={showPasswords ? 'text' : 'password'}
-              autoComplete="new-password"
-              minLength={6}
-              required
-            />
-          </label>
-          <label className="family-field">
-            {t('Confirm new password', '确认新密码')}
-            <input
-              name="confirm"
-              type={showPasswords ? 'text' : 'password'}
-              autoComplete="new-password"
-              minLength={6}
-              required
-            />
-          </label>
-          <label className="password-visibility">
-            <input
-              type="checkbox"
-              checked={showPasswords}
-              onChange={(event) => setShowPasswords(event.target.checked)}
-            />
-            {t('Show passwords', '显示密码')}
-          </label>
+          <ChangePasswordFields />
           <button className="primary-button" type="submit" disabled={busy}>
             {t('Save password', '保存密码')}
           </button>

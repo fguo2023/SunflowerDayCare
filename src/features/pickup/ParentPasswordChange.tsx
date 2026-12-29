@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { Auth } from 'firebase/auth';
+import { ChangePasswordFields } from './PasswordFields';
 import { useLocale } from '../../app/locale';
 import { changeAccountPassword } from '../admin/teacherAccess';
 
@@ -65,38 +66,7 @@ export function ParentPasswordChange({
               .catch(() => setStatus('failed'));
           }}
         >
-          <label className="family-field">
-            {t('Current password', '当前密码')}
-            <input
-              name="current"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          <label className="family-field">
-            {t(
-              'New password (at least 6 characters)',
-              '新密码（至少 6 个字符）',
-            )}
-            <input
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-            />
-          </label>
-          <label className="family-field">
-            {t('Confirm new password', '确认新密码')}
-            <input
-              name="confirm"
-              type="password"
-              autoComplete="new-password"
-              minLength={6}
-              required
-            />
-          </label>
+          <ChangePasswordFields />
           <div className="board-links">
             <button className="primary-button" type="submit" disabled={busy}>
               {busy

@@ -20,6 +20,7 @@ import {
   emulatorBrowser,
   localSchoolId,
 } from '../../config/firebaseEmulatorBrowser';
+import { PasswordVisibility } from './PasswordFields';
 import { requestPasswordReset } from './passwordReset';
 import { submitParentApplication } from './parentAccountData';
 import {
@@ -254,7 +255,7 @@ export default function EmulatorAccountAccess({
   const [adminTeacherLogin, setAdminTeacherLogin] = useState(false);
   const teacherSignIn = role === 'teacher' && !adminTeacherLogin;
   const [resettingPassword, setResettingPassword] = useState(false);
-  const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const registrationId = useId();
   const [registrationAttempted, setRegistrationAttempted] = useState(false);
   const [registrationFieldErrors, setRegistrationFieldErrors] =
@@ -432,7 +433,7 @@ export default function EmulatorAccountAccess({
         void run(async () => {
           await signOut(auth);
           setRegistering(false);
-          setShowAdminPassword(false);
+          setShowPassword(false);
         }, 'action-error')
       }
     >
@@ -576,6 +577,7 @@ export default function EmulatorAccountAccess({
                   ? await teacherLoginEmail(localSchoolId, username)
                   : String(fields.get('email') ?? '').trim();
                 if (registering) {
+                  setShowPassword(false);
                   registeringAccount.current = true;
                   try {
                     const credential = await createUserWithEmailAndPassword(
@@ -651,7 +653,7 @@ export default function EmulatorAccountAccess({
                   }
                 } else {
                   await signInWithEmailAndPassword(auth, email, password);
-                  setShowAdminPassword(false);
+                  setShowPassword(false);
                 }
               }, 'auth-error');
             }}
@@ -757,9 +759,9 @@ export default function EmulatorAccountAccess({
                 : t('Password', '密码')}
               <input
                 name="password"
-                type={
-                  role === 'admin' && showAdminPassword ? 'text' : 'password'
-                }
+                type={showPassword ? 'text' : 'password'}
+                autoCapitalize="none"
+                spellCheck={false}
                 autoComplete={registering ? 'new-password' : 'current-password'}
                 minLength={registering ? 6 : undefined}
                 required
@@ -767,17 +769,11 @@ export default function EmulatorAccountAccess({
               />
               {parentRegistration && fieldError('password')}
             </label>
-            {role === 'admin' && (
-              <label className="password-visibility">
-                <input
-                  type="checkbox"
-                  checked={showAdminPassword}
-                  onChange={(event) =>
-                    setShowAdminPassword(event.target.checked)
-                  }
-                />
-                {t('Show password', '显示密码')}
-              </label>
+            {role !== 'display' && (
+              <PasswordVisibility
+                visible={showPassword}
+                onChange={setShowPassword}
+              />
             )}
             {registering && (
               <p className="pickup-status">
@@ -813,6 +809,7 @@ export default function EmulatorAccountAccess({
                   type="button"
                   disabled={busy}
                   onClick={() => {
+                    setShowPassword(false);
                     setRegistering(!registering);
                     setFeedback(undefined);
                     setRegistrationAttempted(false);
@@ -832,6 +829,7 @@ export default function EmulatorAccountAccess({
                   type="button"
                   disabled={busy}
                   onClick={() => {
+                    setShowPassword(false);
                     setAdminTeacherLogin(!adminTeacherLogin);
                     setFeedback(undefined);
                   }}
@@ -847,6 +845,7 @@ export default function EmulatorAccountAccess({
                   type="button"
                   disabled={busy}
                   onClick={() => {
+                    setShowPassword(false);
                     setResettingPassword(true);
                     setFeedback(undefined);
                   }}
