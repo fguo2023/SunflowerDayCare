@@ -1036,7 +1036,7 @@ function DemoApp({
             </Routes>
             {isAdmin && allowManagementPreviews && <ProductStatement />}
             {isTeacher && <RoleGuide role="teacher" />}
-            {isParent && <RoleGuide role="parent" />}
+            {isParent && !isRoot && <RoleGuide role="parent" />}
           </main>
         </div>
       </div>
