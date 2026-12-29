@@ -286,6 +286,10 @@ const adminSections: readonly Section[] = [
         '保存前，卡片会列出今天应到（未请假）但没有签到的学员，保存后他们记为缺席。如孩子来过，请先到出勤页补签到；全部学员都没签到时会特别提示。当天如需更正，请联系管理员撤销归档。',
       ],
       [
+        'Archiving also closes drop-off and pickup for families. Arrival, cancellation, countdowns, ready notices and handoff messages are read-only. To contact the school after archiving, use the usual phone number. Future leave requests stay open.',
+        '归档后，家长端关闭送园和接园操作。到达登记、取消、倒计时、接领就绪和送接留言均已锁定。需要联系时请直接致电园方。仍可申请以后日期的请假。',
+      ],
+      [
         'The card then shows that today’s attendance is saved, with the time. When enabled, the 20:50 PT archive skips days already saved here.',
         '卡片随后显示「今日出勤状态已保存」及保存时间。若已启用 20:50 PT 自动归档，任务会跳过已手动保存的当天。',
       ],
@@ -570,8 +574,8 @@ const adminSections: readonly Section[] = [
     ],
     points: [
       [
-        'A child came but was not checked in. Today, before saving: check in on the attendance page (Awaiting clock-in). Already saved, or an earlier day: Reports → choose the day → Make up attendance (up to a year back). The day then counts as attended and the absence count drops.',
-        '孩子来了但没签到：当天保存前，在出勤页「等待签到」直接签到；已保存或以前的日期，在「出勤报表」选该日期 →「补记出勤」（一年内）。补记后该日计为出勤，缺席天数相应减少。',
+        'Missed a check-in today? If saved, the administrator first reopens attendance in Reports. Verify the handoff and save again after correcting the record. For an earlier day, choose its date in Reports and use Make up attendance (within one year).',
+        '今天漏签到：如已归档，先由管理员在「出勤报表」撤销归档，核实实际接送情况后更正并重新保存。往日漏签到，在「出勤报表」选择对应日期使用「补记出勤」（一年内）。',
       ],
       [
         'A child was absent with leave that was never recorded. Record the leave under Student roster → Leave with the real dates (from 60 days back). Those days then count as leave instead of absence.',
@@ -784,6 +788,10 @@ const teacherSections: readonly Section[] = [
       [
         'In Drop-off and pickup, tap either heading to open or close it. Drop-off lists unread messages and expected arrivals in time order. Check children in under Attendance when they arrive. Pickup shows countdowns, arrival notices and the sender’s relationship to the child.',
         '在「送接」点标题可展开或收起。上方「送园」按时间列出预计到园的孩子，待读留言在名单上方。孩子实际到园后，请到「出勤」签到。下方「接园」显示倒计时、到园通知和提交人与孩子的关系。',
+      ],
+      [
+        'When today is archived, arrival, pickup, ready status, messages and replies are read-only. Ask the administrator to reopen attendance for corrections. Always verify the adult in person.',
+        '今日归档后，送园、接园、接领就绪、送接留言和回复均为只读。如需修改，请联系管理员撤销归档。交接时仍须当面核验接领人。',
       ],
       [
         'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Drop-off and pickup button counts both kinds of unread message. Tap Read to close one, and the parent sees Read by the school, no reply yet; Reply to answer once in up to 20 characters; or Delete, then Confirm delete, to remove it for everyone.',
@@ -1031,6 +1039,10 @@ const parentSections: readonly Section[] = [
       [
         'On a day your child is on leave, pickup is paused on your page. Ask the school to record an early return if needed.',
         '孩子请假当天，家长端会暂停接送登记；需要提前返园时请联系园方。',
+      ],
+      [
+        'Once attendance is archived, the child card is read-only. Contact the school directly about a handoff. Leave requests for future days are still available.',
+        '今日出勤归档后，孩子的接送卡片只能查看。若有接送需求，请直接联系园方。仍可申请未来日期的请假。',
       ],
       [
         'If the school later corrects the dates of approved leave, your request still shows the dates you asked for; the school’s record uses the corrected dates. A request that was not approved may be removed by the school.',
