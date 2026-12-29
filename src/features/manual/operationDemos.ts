@@ -621,11 +621,11 @@ const adminPickup: OperationDemoData[] = [
       {
         caption: x(
           'Pickup queue shows each family’s expected time. When a parent taps I’m here, the card shows who arrived.',
-          '「接领队列」显示家长的预计到园时间；家长点「我到了」后，卡片显示已到园及关系。',
+          '「葵籽送接」下方「星光接园」的接领队列显示家长的预计到园时间；家长点「我到了」后，卡片显示已到园及关系。',
         ),
         screen: [
           adminBar,
-          view('Pickup queue', '接领队列'),
+          view('Drop-off and pickup', '葵籽送接'),
           row(
             ming,
             [x('Pickup person has arrived · Mother', '接领人已到园 · 妈妈')],
@@ -652,7 +652,7 @@ const adminPickup: OperationDemoData[] = [
         ),
         screen: [
           adminBar,
-          view('Pickup queue', '接领队列'),
+          view('Drop-off and pickup', '葵籽送接'),
           dialog(
             x('Has Ming been picked up?', '小明 已经被接走了吗？'),
             [
@@ -674,7 +674,7 @@ const adminPickup: OperationDemoData[] = [
         ),
         screen: [
           adminBar,
-          view('Pickup queue', '接领队列'),
+          view('Drop-off and pickup', '葵籽送接'),
           row(
             hong,
             [
@@ -1580,14 +1580,14 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'The page opens on Pickup, Attendance and Leave.',
-            '登录后显示「星光接园」「出勤」「葵籽请假」等标签。',
+            '登录后显示「葵籽送接」「葵籽打卡」「葵籽请假」等标签。',
           ),
           screen: [
             teacherBar,
             tabs(
               0,
-              button(undefined, 'Pickup', '星光接园', 'secondary'),
-              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
+              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
               button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             row(
@@ -1705,14 +1705,14 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'In Attendance tap Clock in on a child, or under All tap Clock in remaining students.',
-            '在「出勤」为单个孩子点「签到」，或在「全部」下点「签到剩余学员」。',
+            '在「葵籽打卡」为单个孩子点「签到」，或在「全部」下点「签到剩余学员」。',
           ),
           screen: [
             teacherBar,
             tabs(
               1,
-              button(undefined, 'Pickup', '星光接园', 'secondary'),
-              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
+              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
               button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             buttons(
@@ -1778,8 +1778,8 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
             teacherBar,
             tabs(
               2,
-              button(undefined, 'Pickup', '星光接园', 'secondary'),
-              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
+              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
               button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             row(
@@ -1824,14 +1824,14 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'Pickup shows expected times and who has arrived. Verify the adult in person and hand over the child.',
-            '「星光接园」页显示预计到园时间和已到园通知。当面核验接领人并交接孩子。',
+            '「葵籽送接」页下方「星光接园」显示预计接领时间和已到园通知。当面核验接领人并交接孩子。',
           ),
           screen: [
             teacherBar,
             tabs(
               0,
-              button(undefined, 'Pickup', '星光接园', 'secondary'),
-              button(undefined, 'Attendance', '出勤', 'secondary'),
+              button(undefined, 'Drop-off and pickup', '葵籽送接', 'secondary'),
+              button(undefined, 'Attendance', '葵籽打卡', 'secondary'),
               button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             row(
@@ -2253,8 +2253,8 @@ const staffTabs = (active: number, id?: string, unread?: number) =>
     {
       ...button(
         active === 0 ? id : undefined,
-        'Pickup',
-        '星光接园',
+        'Drop-off and pickup',
+        '葵籽送接',
         'secondary',
       ),
       ...(unread === 0 && { detail: unreadOne }),
@@ -2263,7 +2263,7 @@ const staffTabs = (active: number, id?: string, unread?: number) =>
       ...button(
         active === 1 ? id : undefined,
         'Attendance',
-        '出勤',
+        '葵籽打卡',
         'secondary',
       ),
       ...(unread === 1 && { detail: unreadOne }),
@@ -2403,12 +2403,12 @@ const messagesDemo = (
       {
         caption: pickup
           ? x(
-              'The Pickup button shows how many pickup messages are unread. Open Pickup.',
-              '「星光接园」按钮下显示接领留言待读数。打开「星光接园」。',
+              'The Drop-off and pickup button shows how many messages are unread. Open it; pickup messages are under Pickup.',
+              '「葵籽送接」按钮下显示待读数。打开「葵籽送接」，接领留言在下方「星光接园」。',
             )
           : x(
-              'The Attendance button shows how many attendance messages are unread. Open Attendance.',
-              '「出勤」按钮下显示出勤留言待读数。打开「出勤」。',
+              'The Drop-off and pickup button shows how many messages are unread. Open it; drop-off messages are under Drop-off.',
+              '「葵籽送接」按钮下显示待读数。打开「葵籽送接」，出勤留言在上方「追光入园」。',
             ),
         screen: top('open', true),
         tap: 'open',
@@ -2689,18 +2689,18 @@ const staffAdditions = {
     readyDemo('admin-ready', [adminBar, view('Attendance', '出勤')]),
     messagesDemo(
       'admin-attendance-messages',
-      adminViewTop('出勤', 'Attendance'),
+      adminViewTop('葵籽送接', 'Drop-off and pickup'),
       'attendance',
     ),
     manyMessagesDemo('admin-many-messages', [
       adminBar,
-      view('Attendance', '出勤'),
+      view('Drop-off and pickup', '葵籽送接'),
     ]),
   ],
   adminPickup: [
     messagesDemo(
       'admin-pickup-messages',
-      adminViewTop('接领队列', 'Pickup'),
+      adminViewTop('葵籽送接', 'Drop-off and pickup'),
       'pickup',
     ),
   ],
@@ -2710,8 +2710,8 @@ const staffAdditions = {
   ],
   teacherAttendance: [
     readyDemo('teacher-ready', [teacherBar, staffTabs(1)]),
-    messagesDemo('teacher-attendance-messages', teacherTop(1), 'attendance'),
-    manyMessagesDemo('teacher-many-messages', [teacherBar, staffTabs(1)]),
+    messagesDemo('teacher-attendance-messages', teacherTop(0), 'attendance'),
+    manyMessagesDemo('teacher-many-messages', [teacherBar, staffTabs(0)]),
     notifyDemo('teacher-notify', [teacherBar, staffTabs(1)]),
   ],
   teacherPickup: [

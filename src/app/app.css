@@ -3084,6 +3084,23 @@ button.history-day-chip:disabled {
   overflow-wrap: anywhere;
 }
 
+/* 葵籽送接 (owner, 2026-12-28): 追光入园 and 星光接园, each a heading
+   with its panels under it. */
+.send-pickup-part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.send-pickup-part + .send-pickup-part {
+  margin-top: 0.6rem;
+}
+
+.send-pickup-part > h2 {
+  margin: 0.2rem 0 0;
+}
+
 /* Line icon above each teacher view's name (owner, 2026-12-28). */
 .teacher-views button:has(.teacher-tab-icon) {
   display: flex;
@@ -9688,13 +9705,17 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   white-space: nowrap;
 }
 
-.teacher-student-tools
+/* A full note button only says it is full (owner, 2026-12-28): the
+   administrator's 写悄悄话 / 悄悄话已满 would otherwise take two lines. */
+:is(.teacher-student-tools, .admin-shell .roster-evaluation)
   .roster-note-button:disabled
   > span:not(.roster-note-count) {
   display: none;
 }
 
-.teacher-student-tools .roster-note-button:disabled .roster-note-count {
+:is(.teacher-student-tools, .admin-shell .roster-evaluation)
+  .roster-note-button:disabled
+  .roster-note-count {
   background: transparent;
   padding: 0;
   color: inherit;

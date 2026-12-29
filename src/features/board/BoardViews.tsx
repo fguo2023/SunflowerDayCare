@@ -239,7 +239,7 @@ function BoardResults({
   day,
   onDay,
   announcements = false,
-  fun = false,
+  noun = '留言',
   unread = 0,
   disabled = false,
   onReset,
@@ -248,8 +248,9 @@ function BoardResults({
   day: string;
   onDay: (day: string) => void;
   announcements?: boolean;
-  /** Teachers and families call notes 传信 (owner, 2026-12-28). */
-  fun?: boolean;
+  /** What notes are called: 传信 for teachers and families, 悄悄话 for the
+   * administrator (owner, 2026-12-28). */
+  noun?: string;
   unread?: number;
   disabled?: boolean;
   onReset?: () => void;
@@ -258,16 +259,13 @@ function BoardResults({
   const today = day === 'today';
   const history = announcements
     ? t('Past announcements', '往日公告')
-    : t('Past notes', fun ? '往日传信' : '往日留言');
+    : t('Past notes', `往日${noun}`);
   const total = announcements
     ? t(
         count === 1 ? '1 announcement' : `${count} announcements`,
         `共 ${count} 条公告`,
       )
-    : t(
-        count === 1 ? '1 note' : `${count} notes`,
-        `共 ${count} 条${fun ? '传信' : '留言'}`,
-      );
+    : t(count === 1 ? '1 note' : `${count} notes`, `共 ${count} 条${noun}`);
   return (
     <div className="note-results">
       <span role="status">{total}</span>
@@ -856,8 +854,8 @@ export function RosterEvaluation({
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const full = notes.length >= maxNotesPerDay;
-  // Teachers write 园丁传信; the administrator keeps 留言 (owner, 2026-12-28).
-  const word = access.isAdmin ? '留言' : '传信';
+  // Teachers write 园丁传信, the administrator 园丁悄悄话 (owner, 2026-12-28).
+  const word = access.isAdmin ? '悄悄话' : '传信';
   const longWord = access.isAdmin ? '园丁悄悄话' : '园丁传信';
   const form =
     open && !full ? (
@@ -1203,7 +1201,7 @@ export function EvaluationPanel({
               >
                 {/* One label; the open state shows in the theme's yellow,
                     like the other tabs (owner, 2026-12-28). */}
-                {t('View notes', isAdmin ? '查看留言' : '查看传信')}
+                {t('View notes', isAdmin ? '查看悄悄话' : '查看传信')}
               </button>
             </div>
           )}
@@ -1220,12 +1218,12 @@ export function EvaluationPanel({
                   <FamilyHelp
                     label={t(
                       'Who can receive a note',
-                      isAdmin ? '留言规则' : '传信规则',
+                      isAdmin ? '悄悄话规则' : '传信规则',
                     )}
                   >
                     {t(
                       'Choose a student who checked in today, including one already picked up. Up to 2 notes per day, 200 characters each. Notes are kept for 7 days.',
-                      `可给今天已签到或已签退的学生写${isAdmin ? '留言' : '传信'}。每人每天最多 2 条，每条最多 200 字，保留 7 天。`,
+                      `可给今天已签到或已签退的学生写${isAdmin ? '悄悄话' : '传信'}。每人每天最多 2 条，每条最多 200 字，保留 7 天。`,
                     )}
                   </FamilyHelp>
                   <button
@@ -1334,7 +1332,7 @@ export function EvaluationPanel({
               />
               {source && !(past && historyFailed) && (
                 <BoardResults
-                  fun={!isAdmin}
+                  noun={isAdmin ? '悄悄话' : '传信'}
                   count={written.length}
                   day={filter.day}
                   onDay={(day) => changeFilter({ ...filter, day })}
@@ -1713,7 +1711,7 @@ export function ParentBoard({
         />
         {evaluations && !evaluationsFailed && (
           <BoardResults
-            fun
+            noun="传信"
             count={visible.length}
             day={filter.day}
             unread={earlierUnread}

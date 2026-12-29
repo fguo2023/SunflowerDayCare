@@ -1578,12 +1578,12 @@ test('admin preview separates pickup, attendance and management into navigable v
     pressed: attributes.includes('aria-pressed="true"'),
   }));
   expect(views.filter((view) => view.pressed).map((view) => view.name)).toEqual(
-    ['Pickup'],
+    ['Drop-off and pickup'],
   );
   expect(views.map((view) => view.name)).toEqual([
     'School settings',
     'Attendance',
-    'Pickup',
+    'Drop-off and pickup',
     'Directory',
     'Reports',
     'Activity log',

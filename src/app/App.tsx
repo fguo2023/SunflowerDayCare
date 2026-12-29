@@ -628,7 +628,7 @@ function DemoApp({
               onClick={() => setTeacherTab('pickup')}
             >
               <TeacherTabIcon tab="pickup" />
-              {t('Pickup', '星光接园')}
+              {t('Drop-off and pickup', '葵籽送接')}
             </button>
             <button
               className="secondary-button"
@@ -882,7 +882,10 @@ function DemoApp({
                                 id: 'attendance',
                                 label: t('Attendance', '出勤'),
                               },
-                              { id: 'pickup', label: t('Pickup', '接领队列') },
+                              {
+                                id: 'pickup',
+                                label: t('Drop-off and pickup', '葵籽送接'),
+                              },
                               {
                                 id: 'directory',
                                 label: t('Directory', '人员名册'),

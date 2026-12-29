@@ -55,6 +55,8 @@ import {
 } from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
 import { UnscheduledDropoffs } from './UnscheduledDropoffs';
+import { ExpectedDropoffs } from './ExpectedDropoffs';
+import { FunTitle } from '../../app/FunTitle';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
 import { TeacherLeaveToday } from './TeacherLeaveToday';
 import {
@@ -626,12 +628,20 @@ function DayAttendance({
       )}
     </p>
   ) : (
-    <UnscheduledDropoffs
-      roster={roster}
-      records={withReports}
-      absenceWindow={absenceWindow}
-      dropoffs={dropoffs}
-    />
+    <>
+      <ExpectedDropoffs
+        roster={roster}
+        records={withReports}
+        absenceWindow={absenceWindow}
+        dropoffs={dropoffs}
+      />
+      <UnscheduledDropoffs
+        roster={roster}
+        records={withReports}
+        absenceWindow={absenceWindow}
+        dropoffs={dropoffs}
+      />
+    </>
   );
   const clockOutAllAction = (
     <ClockOutAllAction students={remaining} onConfirm={clockOutAll} />
@@ -645,6 +655,7 @@ function DayAttendance({
   };
   const pickupBoard = (
     <PickupBoard
+      subheading
       collapsible={role === 'teacher'}
       queue={arrivals}
       upcoming={upcoming}
@@ -657,8 +668,8 @@ function DayAttendance({
     />
   );
 
-  // Each message shows once: drop-off messages on Attendance, pickup
-  // messages on Pickup. Staff may delete one for everyone (owner, 2026-12-28).
+  // Each message shows once, both on 葵籽送接 (owner, 2026-12-28): drop-off
+  // messages under 追光入园, pickup messages under 星光接园. Staff may delete one for everyone (owner, 2026-12-28).
   // Read also tells the sender, once the server has it (owner, 2026-12-28).
   // The read marks on this device still apply if that fails.
   function tellSenders(
@@ -763,6 +774,27 @@ function DayAttendance({
       }
     />
   );
+  // 葵籽送接 (owner, 2026-12-28): the morning drop-off above, the evening
+  // pickup below, for teachers and administrators alike. Check-in and
+  // clock-out stay on the attendance list.
+  const dropoffAndPickup = (
+    <>
+      <section className="send-pickup-part" aria-labelledby="dropoff-part">
+        <h2 id="dropoff-part">
+          <FunTitle emoji="☀️">{t('Drop-off', '追光入园')}</FunTitle>
+        </h2>
+        {dropoffInbox}
+        {dropoffNotices}
+      </section>
+      <section className="send-pickup-part" aria-labelledby="pickup-part">
+        <h2 id="pickup-part">
+          <FunTitle emoji="🌙">{t('Pickup', '星光接园')}</FunTitle>
+        </h2>
+        {pickupMessageInbox}
+        {pickupBoard}
+      </section>
+    </>
+  );
 
   return (
     <div
@@ -814,8 +846,8 @@ function DayAttendance({
               {/* Playful names and line icons for teachers (owner,
                   2026-12-28). */}
               <TeacherTabIcon tab="pickup" />
-              {t('Pickup', '星光接园')}
-              <DropoffReminder count={unreadPickupCount} />
+              {t('Drop-off and pickup', '葵籽送接')}
+              <DropoffReminder count={unreadCount + unreadPickupCount} />
             </button>
             <button
               className="secondary-button"
@@ -825,7 +857,6 @@ function DayAttendance({
             >
               <TeacherTabIcon tab="attendance" />
               {t('Attendance', '葵籽打卡')}
-              <DropoffReminder count={unreadCount} />
             </button>
             <button
               className="secondary-button"
@@ -856,20 +887,13 @@ function DayAttendance({
               {t('Teacher notes', '园丁传信')}
             </button>
           </nav>
-          {teacherTab === 'pickup' && (
-            <>
-              {pickupMessageInbox}
-              {pickupBoard}
-            </>
-          )}
+          {teacherTab === 'pickup' && dropoffAndPickup}
           {teacherTab === 'attendance' && (
             <>
-              {dropoffInbox}
               {attendanceArchiveEnabled && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
               {clockOutAllAction}
-              {dropoffNotices}
               <TeacherAttendance
                 evaluationAction={evaluationAction}
                 roster={roster}
@@ -932,15 +956,10 @@ function DayAttendance({
       ) : adminView === 'evaluations' ? (
         evaluationPanel
       ) : adminView === 'pickup' ? (
-        <>
-          {pickupMessageInbox}
-          {pickupBoard}
-        </>
+        dropoffAndPickup
       ) : (
         <>
-          {dropoffInbox}
           {clockOutAllAction}
-          {dropoffNotices}
           <AttendancePanel
             evaluationAction={evaluationAction}
             initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}

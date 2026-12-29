@@ -443,7 +443,6 @@ function Approvals({
             {
               id: 'attendance',
               label: t('Attendance', '出勤'),
-              detail: <DropoffReminder count={unreadDropoffs} />,
             },
             {
               id: 'leaveRequests',
@@ -452,8 +451,14 @@ function Approvals({
             },
             {
               id: 'pickup',
-              label: t('Pickup', '接领队列'),
-              detail: <DropoffReminder count={unreadPickupMessages} />,
+              // Drop-off and pickup together, as for teachers (owner,
+              // 2026-12-28).
+              label: t('Drop-off and pickup', '葵籽送接'),
+              detail: (
+                <DropoffReminder
+                  count={unreadDropoffs + unreadPickupMessages}
+                />
+              ),
             },
             { id: 'announcements', label: t('Announcements', '葵园公告') },
             { id: 'evaluations', label: t('Teacher notes', '园丁悄悄话') },

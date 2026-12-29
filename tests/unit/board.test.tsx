@@ -309,7 +309,7 @@ test('a child has at most two notes a day, listed oldest first', () => {
   );
   expect(adminFull).toMatch(/<button[^>]*roster-note-button[^>]*disabled/);
   expect(adminFull).toContain(
-    '写留言</span><span class="roster-note-count">留言已满</span></button>',
+    '写悄悄话</span><span class="roster-note-count">悄悄话已满</span></button>',
   );
   expect(adminFull).not.toContain('evaluation-count');
   const none = zh(
@@ -377,7 +377,7 @@ test('notes are text only, and administrators can edit teacher notes', () => {
   // Folded like the teacher's: the list and filters open under View notes.
   expect(panel).toContain('<h2 id="_R_0_">园丁悄悄话</h2>');
   expect(panel).toContain('添加园丁悄悄话');
-  expect(panel).toContain('查看留言');
+  expect(panel).toContain('查看悄悄话');
   expect(panel).toContain('aria-expanded="false"');
   for (const hidden of ['<select', '午睡很好', '修改', '删除'])
     expect(panel).not.toContain(hidden);

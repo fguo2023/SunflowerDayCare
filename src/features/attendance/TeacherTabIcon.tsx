@@ -3,8 +3,9 @@ export type TeacherTab =
   'pickup' | 'attendance' | 'leave' | 'announcements' | 'evaluations';
 
 const paths: Record<TeacherTab, string> = {
-  // A moon and a star: evening pickup.
-  pickup: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z M17 3v4m-2-2h4',
+  // The sun on the horizon, morning and evening: drop-off and pickup.
+  pickup:
+    'M3 18h18 M7 18a5 5 0 0 1 10 0 M12 4v3 M5 9.5l2 2 M19 9.5l-2 2 M8 21h8',
   // A clipboard with a tick: check-in.
   attendance: 'M9 3h6v3H9z M7 4.5H5V21h14V4.5h-2 M8.5 13.5l2.5 2.5 5-5',
   // The same calendar as the families' leave tab.

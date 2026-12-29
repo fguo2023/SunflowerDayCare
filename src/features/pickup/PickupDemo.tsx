@@ -991,6 +991,7 @@ export function PickupBoard({
   makeUpCheckIn,
   pickupClockOut,
   collapsible = false,
+  subheading = false,
 }: {
   queue: DemoPickup[];
   upcoming: DemoPickupPlan[];
@@ -998,8 +999,11 @@ export function PickupBoard({
   makeUpCheckIn?: MakeUpCheckIn;
   pickupClockOut?: PickupClockOut;
   collapsible?: boolean;
+  /** Under the 星光接园 heading of 葵籽送接 (owner, 2026-12-28). */
+  subheading?: boolean;
 }) {
   const { t, localize } = useLocale();
+  const Heading = subheading ? 'h3' : 'h2';
   const isPending = ({ child }: { child: DemoChild }) => {
     const record = pickupClockOut?.records[child.id];
     return (
@@ -1013,7 +1017,9 @@ export function PickupBoard({
   const pendingReports = reportedPickups.filter(isPending);
   return (
     <section className="pickup-board" aria-labelledby="pickup-board-heading">
-      <h2 id="pickup-board-heading">{t('Pickup queue', '接领队列')}</h2>
+      <Heading id="pickup-board-heading">
+        {t('Pickup queue', '接领队列')}
+      </Heading>
       {pendingReports.length > 0 && (
         <section
           className="board-section"

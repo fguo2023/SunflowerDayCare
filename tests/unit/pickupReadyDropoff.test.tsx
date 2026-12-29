@@ -5,6 +5,7 @@ import { LocaleProvider } from '../../src/app/locale';
 import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
 import { UnscheduledDropoffs } from '../../src/features/attendance/UnscheduledDropoffs';
+import { ExpectedDropoffs } from '../../src/features/attendance/ExpectedDropoffs';
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
 import {
   DropoffMessageInbox,
@@ -66,6 +67,41 @@ test('staff see off-list drop-offs without adding anyone to check-in actions', (
   expect(markup).toContain(dropoff.message);
   expect(markup.match(/Sample /g)).toHaveLength(1);
   expect(markup).not.toContain('<button');
+});
+
+test('葵籽送接 lists expected drop-offs not yet checked in, soonest first', () => {
+  const monday = { day: '2026-12-28', onLeave: new Set(['leave']) };
+  const roster = ['late', 'early', 'leave', 'checked', 'silent'].map((id) => ({
+    id,
+    name: 'Sample ' + id,
+  }));
+  const markup = zh(
+    <ExpectedDropoffs
+      roster={roster}
+      records={{ checked: { clockInAt: at } }}
+      absenceWindow={monday}
+      dropoffs={
+        new Map<string, DropoffEstimate>([
+          ['late', { ...dropoff, expectedAt: at + 600_000 }],
+          ['early', dropoff],
+          ['leave', dropoff],
+          ['checked', dropoff],
+        ])
+      }
+    />,
+  );
+  expect(markup).toContain('今天预计到园');
+  expect(markup.match(/Sample \w+/g)).toEqual(['Sample early', 'Sample late']);
+  expect(markup).not.toContain('<button');
+  const none = zh(
+    <ExpectedDropoffs
+      roster={roster}
+      records={{}}
+      absenceWindow={monday}
+      dropoffs={new Map()}
+    />,
+  );
+  expect(none).toContain('暂无未签到孩子的到园时间');
 });
 
 test('the board shows drop-offs even when nobody is scheduled, without counting an absence', () => {

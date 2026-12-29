@@ -37,7 +37,7 @@ const adminSections: readonly Section[] = [
       ],
       [
         'During the day, read parents’ messages under Attendance and Pickup. Tap the bell beside Text size to get a notification when a new one arrives.',
-        '白天在「出勤」和「接领」页查看家长留言；点「字号」右边的铃铛，可在有新留言时收到通知。',
+        '白天在「葵籽送接」页查看家长的出勤留言和接领留言；点「字号」右边的铃铛，可在有新留言时收到通知。',
       ],
       [
         'When every child is clocked out or absent, open Reports and select Save today’s attendance.',
@@ -113,11 +113,11 @@ const adminSections: readonly Section[] = [
       ],
       [
         'Attendance messages are on Attendance and pickup messages are on Pickup; each page button shows its own unread count, for example 2 unread messages. Each message is a small card with the name, relationship and time, the message in a yellow box and the buttons below it. Tap Read to close it on this device, or Mark all read beside the heading; the parent who sent it sees Read by the school, no reply yet. With more than three, tap Show more for the rest. Tap Delete, then Confirm delete, to remove it for everyone, including the parent who sent it. Read marks are local to this browser and account. Edited messages appear again. Check-in clears attendance messages; clock-out clears pickup messages. A message the parent marked Administrators only is shown only to administrators, with that tag; teachers never receive it. The parent who sent a message can see it and change or delete it; other parents cannot. Tap Reply to answer once, in up to 20 characters; the parent sees it as School reply under their message, and the message is marked read. A reply goes when the parent changes or deletes the message, and at check-in or clock-out.',
-        '出勤留言在「出勤」页，接领留言在「接领」页，两页按钮下各自显示待读数，例如「2 条留言待读」。每条是一张小卡片：姓名、关系和时间，留言内容在黄色框里，按钮在下方。点「已读」在本机收起该条，也可点标题旁的「全部已读」，发送的家长会看到「园方已读，暂未回复」。超过 3 条时，点「显示其余 N 条」查看其余留言。点「删除」再点「确认删除」，会为所有人删除这条留言，发送的家长那边也会消失。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后出勤留言自动消失，签退后接领留言自动消失。家长勾选「仅管理员可见」的留言只显示在管理员端，并带有该标记，老师端收不到。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。点「回复」可回复一次，最多 20 字，家长会在自己的留言下看到「园方回复」，该条随即标为已读。家长修改或删除留言、签到或签退时，回复一并删除。',
+        '出勤留言和接领留言都在「葵籽送接」页：出勤留言在上方「☀️ 追光入园」，接领留言在下方「🌙 星光接园」，「葵籽送接」按钮下显示两者合计的待读数，例如「2 条留言待读」。每条是一张小卡片：姓名、关系和时间，留言内容在黄色框里，按钮在下方。点「已读」在本机收起该条，也可点标题旁的「全部已读」，发送的家长会看到「园方已读，暂未回复」。超过 3 条时，点「显示其余 N 条」查看其余留言。点「删除」再点「确认删除」，会为所有人删除这条留言，发送的家长那边也会消失。已读标记按账号保存在当前浏览器。家长更新留言后会再次提醒。签到后出勤留言自动消失，签退后接领留言自动消失。家长勾选「仅管理员可见」的留言只显示在管理员端，并带有该标记，老师端收不到。发送留言的家长本人可以看到、修改或删除自己的留言，其他家长看不到。点「回复」可回复一次，最多 20 字，家长会在自己的留言下看到「园方回复」，该条随即标为已读。家长修改或删除留言、签到或签退时，回复一并删除。',
       ],
       [
         'Teachers can switch between Pickup, Attendance and Leave. Attendance excludes students on leave today. In Leave, tap a name to show or hide the dates, reason and time recorded. Expand all and Collapse all work on the whole list. Administrators handle requests and changes. Attendance filters show who is checked in, picked up or not yet at school.',
-        '教师端可切换「接领」「出勤」「请假」。今日请假的学员只列在「请假」页。默认只显示姓名，点姓名可展开或收起日期、原因和登记时间，也可点「全部展开」或「全部收起」。请假审批及变更由管理员处理。「出勤」页可筛选在园、已签退或未到园的学员。',
+        '教师端可切换「葵籽送接」「葵籽打卡」「葵籽请假」等标签。今日请假的学员只列在「葵籽请假」页。默认只显示姓名，点姓名可展开或收起日期、原因和登记时间，也可点「全部展开」或「全部收起」。请假审批及变更由管理员处理。「葵籽打卡」页可筛选在园、已签退或未到园的学员。',
       ],
     ],
     warning: [
@@ -157,15 +157,19 @@ const adminSections: readonly Section[] = [
   },
   {
     id: 'pickup',
-    title: ['Pickup queue', '接领队列'],
+    title: ['Drop-off and pickup', '葵籽送接：送园与接领'],
     points: [
+      [
+        'Drop-off and pickup has two parts. Drop-off, at the top, lists unread drop-off messages and Expected this morning: children not yet checked in whose parent sent a drop-off time, soonest first. Pickup, below, holds unread pickup messages and the pickup queue. A drop-off time is not a check-in: check each child in on Attendance.',
+        '「葵籽送接」页分两段。上方「☀️ 追光入园」列出待读出勤留言和「今天预计到园」：尚未签到、家长发了到园时间的孩子，按时间先后排列。下方「🌙 星光接园」是待读接领留言和接领队列。家长发的到园时间不等于签到，仍须在「出勤」为孩子签到。',
+      ],
       [
         'Each expected pickup card shows, on the name’s line in small text, how the account that submitted the time is related to that student, for example “Ming · Expected pickup · Father”, with the countdown and Confirm pickup beside each other below. Older links without a relationship show “Parent”. On phones each card takes a full row.',
         '家长提交预计到园时间后，学员卡片在姓名同一行用小字显示提交账号与该学员的关系，例如「小满 · 预计接领 · 爸爸」，下方倒计时和「确认接领」并排。旧记录缺少关系时显示「预计接领 · 家长」。手机上每张卡片占一整行。',
       ],
       [
         'Pickup messages: after check-in, a linked parent may leave one message of up to 20 characters, such as who is coming. Unread pickup messages appear above the queue, with Read, Reply and Delete; after Read the parent sees Read by the school, no reply yet. The Pickup button shows how many are unread. Only teachers and administrators can read them; the display never shows them. Clock-out clears the message.',
-        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「接领」页在队列上方显示「待读接领留言」，可点「已读」「回复」或「删除」，点「已读」后家长会看到「园方已读，暂未回复」，「接领」按钮下显示待读数。只有老师和管理员能看到，显示屏不显示。签退后留言和回复自动清除。',
+        '接领留言：孩子签到后，关联家长可留一条最多 20 字的留言，例如由谁来接。「葵籽送接」页下方「星光接园」在队列上方显示「待读接领留言」，可点「已读」「回复」或「删除」，点「已读」后家长会看到「园方已读，暂未回复」，「葵籽送接」按钮下显示待读数。只有老师和管理员能看到，显示屏不显示。签退后留言和回复自动清除。',
       ],
       [
         'Confirm a pickup only after verifying the caregiver in person and handing over the child.',
@@ -179,7 +183,7 @@ const adminSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and teacher notes', '葵园公告与老师留言'],
+    title: ['Announcements and teacher notes', '葵园公告与园丁悄悄话'],
     points: [
       [
         'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 14 days. To post, tap Add announcement, write up to 600 characters and tap Post. Teachers and linked parents can read it for 7 days, including the posting day. No notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
@@ -187,7 +191,7 @@ const adminSections: readonly Section[] = [
       ],
       [
         'Open Teacher notes and choose Add a note or View notes. Search by the student’s preferred or registered English name when adding or viewing a note. Only students checked in today (or since clocked out) can receive notes, up to two per day and 200 characters each. When adding, Cancel sits at the top, beside the search box. To review, choose a date and tap View students or View teachers to open a search over every student or teacher. Enter part of a name to filter notes immediately. Choose a name to select one person. Reset filters returns to today. The attendance list places Mark ready, Confirm pickup and clock out and Note in one row. A full Note button shows Limit reached. Administrators can change or delete any note from the last 7 days, including today.',
-        '在「老师留言」点「添加老师留言」，输入常用名或登记英文名，选择学生后填写并保存。只有今天已签到或已签退的学生可以写，每人每天最多 2 条，每条最多 200 字。添加时「取消」在最上方搜索框旁。点「查看留言」默认显示今天。选择日期，点「查看学生」或「查看老师」才会展开搜索框，可搜索所有学生或老师。输入部分姓名时，名单和留言会一起筛选。点选姓名可锁定一人，点「重置筛选」可回到今天的全部留言。管理员可修改或删除含今天在内最近 7 天的任何留言。出勤名单的「标记已就绪」「确认接领并签退」「写留言」并排显示。写满两条后，「写留言」按钮内显示「留言已满」。',
+        '在「园丁悄悄话」（老师留言）点「添加园丁悄悄话」，输入常用名或登记英文名，选择学生，在「给小葵籽某某的悄悄话」中填写并保存。只有今天已签到或已签退的学生可以写，每人每天最多 2 条，每条最多 200 字。添加时「取消」在最上方搜索框旁。点「查看悄悄话」默认显示今天，每条标题写成「秀秀园丁 → 小葵籽来来的悄悄话」。选择日期，点「查看学生」或「查看老师」才会展开搜索框，可搜索所有学生或老师。输入部分姓名时，名单和留言会一起筛选。点选姓名可锁定一人，点「重置筛选」可回到今天的全部留言。管理员可修改或删除含今天在内最近 7 天的任何留言。出勤名单的「标记已就绪」「确认接领并签退」「写悄悄话」并排显示。写满两条后，该按钮只显示「悄悄话已满」。',
       ],
       [
         'Parents see who wrote a note: “Administrator” or the teacher’s name. Only that child’s linked parents can read it.',
@@ -644,15 +648,15 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'attendance',
-    title: ['Attendance', '出勤'],
+    title: ['Attendance', '葵籽打卡：出勤'],
     points: [
       [
         'The teacher page has five tabs: Pickup, Attendance, Leave, Announcements and Teacher notes. Students not yet checked in show Waiting to clock in.',
-        '教师端有「星光接园」（接领）「出勤」「葵籽请假」（请假）「向阳播报」（公告）「园丁传信」（老师留言）五个标签。尚未签到的学员显示「待签到」。',
+        '教师端有「葵籽送接」（送园与接领）「葵籽打卡」（出勤）「葵籽请假」（请假）「向阳播报」（公告）「园丁传信」（老师留言）五个标签，每个标签上方有图标。尚未签到的学员显示「待签到」。',
       ],
       [
         'In Attendance, select All, then Clock in remaining students. Check that every child listed is here before confirming. Each check-in asks you to confirm the child’s name.',
-        '在「出勤」页点「全部」，再点「签到剩余学员」，逐一核对名单上的孩子都已到园后再确认。单个签到也须确认学员姓名。',
+        '在「葵籽打卡」页点「全部」，再点「签到剩余学员」，逐一核对名单上的孩子都已到园后再确认。单个签到也须确认学员姓名。',
       ],
       [
         'Teachers can check in only during school hours. Ask an administrator if you need to outside them.',
@@ -664,7 +668,7 @@ const teacherSections: readonly Section[] = [
       ],
       [
         'Attendance messages: the Attendance button shows how many are unread, for example 2 unread messages. At the top of Attendance, Unread attendance messages lists each one in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone. Tap Reply to answer once, in up to 20 characters; the message is then marked read. Attendance messages also show on the student’s card until check-in.',
-        '出勤留言：「出勤」按钮下显示待读数，例如「2 条留言待读」。打开「出勤」，顶部列出「待读出勤留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」；点「删除」再点「确认删除」，会为所有人删除这条留言。点「回复」可回复一次，最多 20 字，发送后该条标为已读。出勤留言在签到前也会显示在该学员的卡片上。',
+        '出勤留言：「葵籽送接」按钮下显示待读数（与接领留言合计），例如「2 条留言待读」。打开「葵籽送接」，上方「追光入园」列出「待读出勤留言」，每条显示姓名、关系和时间，留言内容放在黄色框里。点「已读」即收起该条，也可点「全部已读」；点「删除」再点「确认删除」，会为所有人删除这条留言。点「回复」可回复一次，最多 20 字，发送后该条标为已读。出勤留言在签到前也会显示在该学员的卡片上。',
       ],
       [
         'What you close is kept for your account on this device only; other staff still see the message until they read it. The parent sees Read by the school, no reply yet. A message the parent changes shows as unread again. Check-in clears attendance messages; clock-out clears pickup messages. Replies are cleared with them.',
@@ -694,15 +698,15 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'pickup',
-    title: ['Pickup and clock-out', '星光接园：接领与签退'],
+    title: ['Drop-off, pickup and clock-out', '葵籽送接：送园、接领与签退'],
     points: [
       [
         'Pickup shows each parent’s estimated arrival time and who has arrived, with their relationship to the child.',
-        '「星光接园」页显示家长预计到园时间和已到园通知，并显示与孩子的关系。',
+        '「葵籽送接」页上方「☀️ 追光入园」列出待读出勤留言和「今天预计到园」（尚未签到、家长发了到园时间的孩子，按时间先后排列），签到仍在「葵籽打卡」当面完成。下方「🌙 星光接园」显示家长预计接领时间和已到园通知，并显示与孩子的关系。',
       ],
       [
         'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Pickup button shows how many are unread. Tap Read to close one, and the parent sees Read by the school, no reply yet; Reply to answer once in up to 20 characters; or Delete, then Confirm delete, to remove it for everyone.',
-        '家长的接领留言（例如由谁来接）在队列上方显示为「待读接领留言」，「星光接园」按钮下显示待读数。点「已读」即收起，家长会看到「园方已读，暂未回复」；点「回复」可回复一次，最多 20 字；点「删除」再点「确认删除」，会为所有人删除这条留言。',
+        '家长的接领留言（例如由谁来接）在「星光接园」段的队列上方显示为「待读接领留言」，「葵籽送接」按钮下显示待读数。点「已读」即收起，家长会看到「园方已读，暂未回复」；点「回复」可回复一次，最多 20 字；点「删除」再点「确认删除」，会为所有人删除这条留言。',
       ],
       [
         'Verify the pickup person in person. After handing over the child, select Confirm pickup and clock out.',
@@ -728,7 +732,7 @@ const teacherSections: readonly Section[] = [
       ],
       [
         'Open Teacher notes to choose Add a note or View notes. To write a note, tap Add a note, search for and choose a student checked in today (or since clocked out), enter up to 200 characters and save; Cancel is at the top, beside the search box. Each student can have two notes a day. View notes starts with today: choose a date, or tap View students to search every student and select one. On the attendance list, a checked-in child has Mark ready and Note side by side under the name; Note shows today’s count, and Limit reached once two are written.',
-        '「园丁传信」（老师留言）默认只显示「写传信」和「查看传信」。点「写传信」，搜索并选择今天已签到或已签退的学生，填写最多 200 字后保存；「取消」在最上方搜索框旁。每位学生每天最多两条。点「查看传信」默认显示今天，可选日期，或点「查看学生」展开搜索框，搜索所有学生并选一人；再点一次「查看传信」即可收起。出勤名单里已签到的孩子，姓名下方并排显示「标记已就绪」和「写传信」，按键内显示今天已写条数，写满两条显示「传信已满」。',
+        '「园丁传信」（老师留言）默认只显示「写传信」和「查看传信」。点「写传信」，页面标题变为「🐝 派蜜蜂送信」；搜索并选择今天已签到或已签退的学生，在「给小葵籽某某的悄悄话」中填写最多 200 字后保存；「取消」在最上方搜索框旁。每位学生每天最多两条。点「查看传信」默认显示今天，可选日期，或点「查看学生」展开搜索框，搜索所有学生并选一人；再点一次「查看传信」即可收起。出勤名单里已签到的孩子，姓名下方并排显示「标记已就绪」和「写传信」，按键内显示今天已写条数，写满两条显示「传信已满」。',
       ],
       [
         'Today’s notes are listed folded, with who wrote them. You can change or delete your own the same day. Only that child’s linked parents can read it, with your name, for 7 days.',
