@@ -7799,6 +7799,11 @@ div.school-term-reminder {
   }
 }
 
+/* The local name-only preview offers just pickup and attendance. */
+.teacher-shell .teacher-views:has(> button:nth-child(2):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .teacher-shell .teacher-views button:hover:enabled {
   background: var(--segment-hover);
 }
