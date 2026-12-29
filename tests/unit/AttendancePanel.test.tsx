@@ -337,6 +337,9 @@ test('teacher leave lists current students once for the school day, with read-on
   expect(markup.match(/<li /g)).toHaveLength(2);
   expect(markup).toContain('全部展开');
   expect(markup.match(/aria-expanded="false"/g)).toHaveLength(2);
+  // One line each: the name and the leave days.
+  expect(markup.match(/teacher-upcoming-dates/g)).toHaveLength(2);
+  expect(markup).toContain('12月30日 – 12月31日');
   expect(markup).not.toMatch(
     /sample-[cde]|overlap|synthetic reason|未填写原因|登记于|<form|<textarea|<select|<input|<details|修改原因|提前返园/,
   );
@@ -516,7 +519,12 @@ test('teachers see leave starting in the next 7 days under today’s, earliest f
   ].map((id) => ({ id, name: id, active: id !== 'sample-e' }));
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <TeacherLeaveUpcoming day={day} students={students} leaves={upcoming} />
+      <TeacherLeaveUpcoming
+        day={day}
+        students={students}
+        leaves={upcoming}
+        defaultOpen
+      />
     </LocaleProvider>,
   );
   expect(markup).toContain('未来 7 天请假');
@@ -527,7 +535,12 @@ test('teachers see leave starting in the next 7 days under today’s, earliest f
   expect(
     renderToStaticMarkup(
       <LocaleProvider initialLocale="zh-CN">
-        <TeacherLeaveUpcoming day={day} students={students} leaves={[]} />
+        <TeacherLeaveUpcoming
+          day={day}
+          students={students}
+          leaves={[]}
+          defaultOpen
+        />
       </LocaleProvider>,
     ),
   ).toContain('未来 7 天没有学员请假。');
@@ -571,10 +584,27 @@ test('teachers also see pending requests in the 7-day window, marked and read on
         students={students}
         leaves={[leave('sample-b', '2027-01-03', '2027-01-03', 'recorded')]}
         pending={shown}
+        defaultOpen
       />
     </LocaleProvider>,
   );
   expect(markup.match(/<li /g)).toHaveLength(3);
   expect(markup.match(/待审批/g)).toHaveLength(2);
   expect(markup).not.toMatch(/synthetic|recorded|同意|拒绝|<form|<textarea/);
+});
+
+test('the 7-day list starts folded, showing only how many there are', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <TeacherLeaveUpcoming
+        day="2026-12-31"
+        students={[{ id: 'sample-a', name: 'sample-a', active: true }]}
+        leaves={[leave('sample-a', '2027-01-02', '2027-01-04', 'synthetic')]}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('未来 7 天请假');
+  expect(markup).toContain('展开（1）');
+  expect(markup).toContain('aria-expanded="false"');
+  expect(markup).not.toMatch(/<li |sample-a|synthetic/);
 });

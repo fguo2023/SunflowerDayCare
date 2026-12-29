@@ -14,8 +14,15 @@ export function TeacherLeaveToday({
   leaves: ReadonlyMap<string, StudentLeave> | 'failed' | undefined;
   day: string;
 }) {
-  const { t, w } = useLocale();
+  const { locale, t, w } = useLocale();
   const listId = useId();
+  const dates = (leave: StudentLeave) => {
+    const at = (value: string, formats: typeof dayFormats) =>
+      formats[locale].format(new Date(`${value}T00:00:00Z`));
+    return leave.startDate === leave.endDate
+      ? at(leave.startDate, dayFormats)
+      : `${at(leave.startDate, rangeFormats)} – ${at(leave.endDate, rangeFormats)}`;
+  };
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -71,24 +78,22 @@ export function TeacherLeaveToday({
           {t('No students are on leave today.', '今天没有学员请假。')}
         </p>
       ) : (
-        <ul id={listId} role="list" className="teacher-leave-grid">
+        <ul id={listId} role="list" className="teacher-upcoming-list">
           {rows.map(({ name, leave }) => {
             const open = expanded.has(leave.studentId);
             const detailsId = listId + '-' + leave.id;
             return (
-              <li
-                key={leave.studentId}
-                className="teacher-leave-card"
-                data-expanded={open}
-              >
+              <li key={leave.studentId} data-expanded={open}>
+                {/* One line each, like the 7-day list (owner, 2026-12-29). */}
                 <button
                   type="button"
                   aria-expanded={open}
                   aria-controls={detailsId}
                   onClick={() => toggleStudent(leave.studentId)}
                 >
-                  {name}
-                  {open && <span aria-hidden="true">−</span>}
+                  <span className="teacher-upcoming-name">{name}</span>
+                  <span className="teacher-upcoming-dates">{dates(leave)}</span>
+                  <span aria-hidden="true" className="leave-review-chevron" />
                 </button>
                 <div id={detailsId} hidden={!open}>
                   {open && (
@@ -141,6 +146,20 @@ export function pendingWithinDays(
   );
 }
 
+// A range drops the weekday so the row stays on one line on a phone.
+const rangeFormats = {
+  en: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }),
+  'zh-CN': new Intl.DateTimeFormat('zh-CN', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }),
+};
+
 /**
  * Leave recorded for the next seven days, under today's list, so teachers
  * can plan ahead (owner, 2026-12-29), with the parents' requests still
@@ -151,16 +170,20 @@ export function TeacherLeaveUpcoming({
   leaves,
   pending,
   day,
+  defaultOpen = false,
 }: {
   students: readonly { id: string; name: string; active: boolean }[];
   leaves: readonly StudentLeave[] | 'failed' | undefined;
   /** Pending requests in the same window; teachers cannot decide them. */
   pending?: readonly LeaveRequest[] | 'failed';
   day: string;
+  /** Starts folded; tests may start it open. */
+  defaultOpen?: boolean;
 }) {
   const { locale, t } = useLocale();
   const listId = useId();
   const [open, setOpen] = useState<string>();
+  const [folded, setFolded] = useState(!defaultOpen);
   const names = new Map(
     students.filter(({ active }) => active).map(({ id, name }) => [id, name]),
   );
@@ -192,87 +215,118 @@ export function TeacherLeaveUpcoming({
     );
   const format = (value: string) =>
     dayFormats[locale].format(new Date(`${value}T00:00:00Z`));
+  const formatRange = (value: string) =>
+    rangeFormats[locale].format(new Date(`${value}T00:00:00Z`));
 
+  const loaded = leaves !== undefined && leaves !== 'failed';
   return (
-    <section className="panel family-panel teacher-today-leave">
+    <section className="panel family-panel teacher-today-leave teacher-upcoming-leave">
+      {/* Folded until opened (owner, 2026-12-29); the count shows first. */}
       <div className="teacher-leave-heading">
         <h2>{t('Leave in the next 7 days', '未来 7 天请假')}</h2>
+        <button
+          className="secondary-button"
+          type="button"
+          aria-expanded={!folded}
+          aria-controls={listId + '-body'}
+          onClick={() => {
+            setFolded(!folded);
+            setOpen(undefined);
+          }}
+        >
+          {folded
+            ? loaded
+              ? t(`Show (${rows.length})`, `展开（${rows.length}）`)
+              : t('Show', '展开')
+            : t('Hide', '收起')}
+        </button>
       </div>
-      {pending === 'failed' && leaves !== 'failed' && (
-        <p role="alert">
-          {t(
-            'Could not load leave requests awaiting approval.',
-            '无法读取待审批的请假申请。',
-          )}
-        </p>
-      )}
-      {leaves === 'failed' ? (
-        <p role="alert">
-          {t('Could not load upcoming leave.', '无法读取未来请假记录。')}
-        </p>
-      ) : leaves === undefined ? (
-        <p role="status">{t('Loading…', '正在读取…')}</p>
-      ) : rows.length === 0 ? (
-        <p className="pickup-status">
-          {t(
-            'No leave is recorded for the next 7 days.',
-            '未来 7 天没有学员请假。',
-          )}
-        </p>
-      ) : (
-        <ul id={listId} role="list" className="teacher-leave-grid">
-          {rows.map((row) => {
-            const { name, leave, key } = row;
-            const expanded = open === key;
-            const detailsId = listId + '-' + key;
-            const dates =
-              leave.startDate === leave.endDate
-                ? format(leave.startDate)
-                : `${format(leave.startDate)} – ${format(leave.endDate)}`;
-            return (
-              <li
-                key={key}
-                className="teacher-leave-card"
-                data-expanded={expanded}
-              >
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-controls={detailsId}
-                  onClick={() => setOpen(expanded ? undefined : key)}
-                >
-                  {name} · {dates}
-                  {row.pending && ` · ${t('Awaiting approval', '待审批')}`}
-                  {expanded && <span aria-hidden="true">−</span>}
-                </button>
-                <div id={detailsId} hidden={!expanded}>
-                  {expanded &&
-                    (row.pending ? (
-                      <div className="attendance-leave">
-                        <p>
-                          {leave.reason.trim() ||
-                            t('No reason given', '未填写原因')}
-                        </p>
-                        <p className="pickup-status">
-                          {t(
-                            'A parent’s request, waiting for the administrator.',
-                            '家长申请，等待管理员审批。',
-                          )}
-                        </p>
+      <div id={listId + '-body'} hidden={folded}>
+        {!folded && (
+          <>
+            {pending === 'failed' && leaves !== 'failed' && (
+              <p role="alert">
+                {t(
+                  'Could not load leave requests awaiting approval.',
+                  '无法读取待审批的请假申请。',
+                )}
+              </p>
+            )}
+            {leaves === 'failed' ? (
+              <p role="alert">
+                {t('Could not load upcoming leave.', '无法读取未来请假记录。')}
+              </p>
+            ) : leaves === undefined ? (
+              <p role="status">{t('Loading…', '正在读取…')}</p>
+            ) : rows.length === 0 ? (
+              <p className="pickup-status">
+                {t(
+                  'No leave is recorded for the next 7 days.',
+                  '未来 7 天没有学员请假。',
+                )}
+              </p>
+            ) : (
+              <ul role="list" className="teacher-upcoming-list">
+                {rows.map((row) => {
+                  const { name, leave, key } = row;
+                  const expanded = open === key;
+                  const detailsId = listId + '-' + key;
+                  const dates =
+                    leave.startDate === leave.endDate
+                      ? format(leave.startDate)
+                      : `${formatRange(leave.startDate)} – ${formatRange(leave.endDate)}`;
+                  return (
+                    <li key={key} data-expanded={expanded}>
+                      {/* One line each, the same height: who and which days. */}
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={detailsId}
+                        onClick={() => setOpen(expanded ? undefined : key)}
+                      >
+                        <span className="teacher-upcoming-name">{name}</span>
+                        <span className="teacher-upcoming-dates">{dates}</span>
+                        {row.pending && (
+                          <span className="teacher-upcoming-pending">
+                            {t('Awaiting approval', '待审批')}
+                          </span>
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className="leave-review-chevron"
+                        />
+                      </button>
+                      <div id={detailsId} hidden={!expanded}>
+                        {expanded &&
+                          (row.pending ? (
+                            <div className="attendance-leave">
+                              <p>
+                                {leave.reason.trim() ||
+                                  t('No reason given', '未填写原因')}
+                              </p>
+                              <p className="pickup-status">
+                                {t(
+                                  'A parent’s request, waiting for the administrator.',
+                                  '家长申请，等待管理员审批。',
+                                )}
+                              </p>
+                            </div>
+                          ) : (
+                            <LeaveDetails
+                              leave={row.leave}
+                              today={day}
+                              studentName={name}
+                            />
+                          ))}
                       </div>
-                    ) : (
-                      <LeaveDetails
-                        leave={row.leave}
-                        today={day}
-                        studentName={name}
-                      />
-                    ))}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }
