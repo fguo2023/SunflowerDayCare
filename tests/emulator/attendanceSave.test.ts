@@ -20,6 +20,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
+  archiveAndResetAttendance,
   BeforeClosingError,
   isAfterClosing,
   readAttendanceSaveState,
@@ -158,12 +159,12 @@ async function liveRecords() {
   );
 }
 
-test('an admin save freezes today like the 20:50 save and resets the board', async () => {
+test('an admin save freezes today like the 20:50 save and keeps the board', async () => {
   const before = await liveRecords();
   const admin = schoolFor('ADMIN');
   await assertSucceeds(saveTodayAttendance(admin, day, 'ADMIN'));
 
-  expect(await liveRecords()).toEqual({});
+  expect(await liveRecords()).toEqual(before);
   const state = await readAttendanceSaveState(admin, day);
   expect(state).toMatchObject({ saved: true, manual: true });
 
@@ -183,8 +184,11 @@ test('an admin save freezes today like the 20:50 save and resets the board', asy
   );
   expect(header).toMatchObject({ frozen: true, savedBy: 'ADMIN' });
   expect(header?.scheduledAt).toBeInstanceOf(Timestamp);
-  expect(control?.resetAt).toBeInstanceOf(Timestamp);
-  expect(display.empty).toBe(true);
+  expect(control?.resetAt).toBeUndefined();
+  expect(display.docs.map((record) => record.data().status)).toEqual([
+    'pickedUp',
+    'pickedUp',
+  ]);
   expect(records.size).toBe(2);
   expect(
     Object.fromEntries(frozen.docs.map((record) => [record.id, record.data()])),
@@ -287,7 +291,7 @@ test('an early save freezes the report, can be reset and can then be saved norma
     savedBy: 'ADMIN',
   });
   expect((await getDocs(collection(header, 'scheduledRecords'))).size).toBe(2);
-  expect(await liveRecords()).toEqual({});
+  expect(await liveRecords()).toEqual(before);
   await assertSucceeds(undoTodayAttendanceSave(admin, day));
   expect(await liveRecords()).toEqual(before);
   expect((await getDoc(header)).data()).not.toHaveProperty(
@@ -329,7 +333,7 @@ async function bypassBatch(earlySaveClosingTime?: string) {
     studentId: 'kid-c',
     generation: control!.generation,
     archivedAt: serverTimestamp(),
-    archiveSource: 'manual-reset',
+    archiveSource: 'manual-save',
     capturedRevision: control!.revision,
   };
   const recordId = `g${control!.generation}_kid-c`;
@@ -342,13 +346,10 @@ async function bypassBatch(earlySaveClosingTime?: string) {
     doc(admin, 'attendanceArchives', day, 'scheduledRecords', recordId),
     archived,
   );
-  batch.delete(doc(admin, 'attendanceDays', day, 'records', 'kid-c'));
-  batch.delete(doc(admin, 'displayAttendanceDays', day, 'records', 'kid-c'));
-  batch.delete(doc(admin, 'displayClockOutDays', day, 'records', 'kid-c'));
   batch.set(doc(admin, 'attendanceArchives', day), {
     day,
     archivedAt: serverTimestamp(),
-    archiveSource: 'manual-reset',
+    archiveSource: 'manual-save',
     generation: control!.generation,
     capturedRevision: control!.revision,
     archivedBy: 'ADMIN',
@@ -357,11 +358,8 @@ async function bypassBatch(earlySaveClosingTime?: string) {
     savedBy: 'ADMIN',
     ...(earlySaveClosingTime && { earlySaveClosingTime }),
   });
-  batch.set(doc(admin, 'attendanceDays', day), {
-    generation: control!.generation + 1,
+  batch.update(doc(admin, 'attendanceDays', day), {
     revision: control!.revision + 1,
-    resetAt: serverTimestamp(),
-    resetBy: 'ADMIN',
   });
   return batch.commit();
 }
@@ -377,7 +375,7 @@ test('teachers and admins can save, only an admin resets, and saved copies must 
     saved: true,
     manual: true,
   });
-  expect(await liveRecords()).toEqual({});
+  expect(await liveRecords()).toEqual(before);
   // Teachers read only today's save state, never earlier archives.
   const [year, month, date] = day.split('-').map(Number);
   const yesterday = new Date(Date.UTC(year, month - 1, date - 1))
@@ -411,7 +409,7 @@ test('teachers and admins can save, only an admin resets, and saved copies must 
   );
 });
 
-test('undo restores the saved check-ins and clock-outs to the board', async () => {
+test('reopening keeps live times and removes today’s frozen report', async () => {
   const before = await liveRecords();
   const admin = schoolFor('ADMIN');
   await saveTodayAttendance(admin, day, 'ADMIN');
@@ -419,7 +417,10 @@ test('undo restores the saved check-ins and clock-outs to the board', async () =
   await assertSucceeds(undoTodayAttendanceSave(admin, day));
 
   expect(await liveRecords()).toEqual(before);
-  expect(await readAttendanceSaveState(admin, day)).toEqual({ saved: false });
+  expect(await readAttendanceSaveState(admin, day)).toMatchObject({
+    saved: false,
+    reopened: true,
+  });
   const { header, records, frozen, control, display, clockOuts } =
     await asOwner(async (school) => {
       const archive = doc(school, 'attendanceArchives', day);
@@ -471,9 +472,9 @@ test('undo restores the saved check-ins and clock-outs to the board', async () =
     getDocs(collection(school, 'attendanceArchives', day, 'scheduledRecords')),
   );
   expect(frozenAgain.docs.map(({ id }) => id).sort()).toEqual([
-    'g1_kid-a',
-    'g1_kid-b',
-    'g1_kid-c',
+    'g0_kid-a',
+    'g0_kid-b',
+    'g0_kid-c',
   ]);
 });
 
@@ -511,35 +512,44 @@ test('a class of 15 can be saved and restored in one step', async () => {
   expect(Object.keys(before)).toHaveLength(15);
   const admin = schoolFor('ADMIN');
   await assertSucceeds(saveTodayAttendance(admin, day, 'ADMIN'));
-  expect(await liveRecords()).toEqual({});
+  expect(await liveRecords()).toEqual(before);
   await assertSucceeds(undoTodayAttendanceSave(admin, day));
   expect(await liveRecords()).toEqual(before);
 });
 
-test('a child checked in after the save keeps the new record on undo', async () => {
+test('manual save locks new and repeat check-in until admin reopens today', async () => {
   const admin = schoolFor('ADMIN');
+  const before = await liveRecords();
   await saveTodayAttendance(admin, day, 'ADMIN');
-  await saveAttendance(
-    schoolFor('TEACHER'),
-    day,
-    'kid-a',
-    'in',
-    undefined,
-    'TEACHER',
+  for (const uid of ['TEACHER', 'ADMIN']) {
+    const staff = schoolFor(uid);
+    await assertFails(
+      saveAttendance(staff, day, 'kid-c', 'in', undefined, uid),
+    );
+    const prior = before['kid-a'];
+    await assertFails(
+      saveAttendance(
+        staff,
+        day,
+        'kid-a',
+        'in',
+        {
+          firstClockInAt: prior.firstClockInAt.toMillis(),
+          clockInAt: prior.clockInAt.toMillis(),
+          clockOut: { at: prior.clockOutAt.toMillis(), method: 'manual' },
+        },
+        uid,
+      ),
+    );
+  }
+  expect(await liveRecords()).toEqual(before);
+  await assertSucceeds(undoTodayAttendanceSave(admin, day));
+  await assertSucceeds(
+    saveAttendance(admin, day, 'kid-c', 'in', undefined, 'ADMIN'),
   );
-  const fresh = (await liveRecords())['kid-a'];
-  await undoTodayAttendanceSave(admin, day);
-
-  const live = await liveRecords();
-  expect(live['kid-a']).toEqual(fresh);
-  expect(live['kid-b'].clockOutAt).toBeInstanceOf(Timestamp);
-  const kept = await asOwner(async (school) =>
-    getDoc(doc(school, 'attendanceArchives', day, 'records', 'g0_kid-a')),
-  );
-  expect(kept.exists()).toBe(true);
 });
 
-test('undo cannot forge times, and the 20:50 save cannot be undone', async () => {
+test('undo cannot forge times or bypass the lock', async () => {
   const admin = schoolFor('ADMIN');
   await saveTodayAttendance(admin, day, 'ADMIN');
   const db = admin.firestore;
@@ -625,31 +635,113 @@ test('undo cannot forge times, and the 20:50 save cannot be undone', async () =>
       { merge: true },
     ),
   );
+});
 
-  // The scheduled save has no savedBy: it stays frozen.
-  await environment!.withSecurityRulesDisabled(async (context) => {
-    await setDoc(
-      doc(context.firestore(), 'schools', schoolId, 'attendanceArchives', day),
-      { savedBy: deleteField(), archivedBy: 'scheduled-archive' },
-      { merge: true },
-    );
+test('automatic archive locks check-in and clock-out even when a child is still in', async () => {
+  const admin = schoolFor('ADMIN');
+  const teacher = schoolFor('TEACHER');
+  await saveAttendance(teacher, day, 'kid-c', 'in', undefined, 'TEACHER');
+  const before = await liveRecords();
+  await asOwner(async (school) => {
+    const archive = doc(school, 'attendanceArchives', day);
+    const batch = writeBatch(school.firestore);
+    for (const [studentId, value] of Object.entries(before)) {
+      const record = {
+        ...value,
+        studentId,
+        generation: 0,
+        archivedAt: serverTimestamp(),
+        archiveSource: 'scheduled',
+      };
+      for (const part of ['records', 'scheduledRecords'])
+        batch.set(doc(archive, part, 'g0_' + studentId), record);
+    }
+    batch.set(archive, {
+      day,
+      archiveSource: 'scheduled',
+      archivedBy: 'scheduled-archive',
+      generation: 0,
+      scheduledAt: serverTimestamp(),
+      frozen: true,
+    });
+    await batch.commit();
   });
   expect(await readAttendanceSaveState(admin, day)).toMatchObject({
     saved: true,
     manual: false,
   });
-  await expect(undoTodayAttendanceSave(admin, day)).rejects.toThrow();
+  await assertFails(undoTodayAttendanceSave(teacher, day));
+  await expect(
+    archiveAndResetAttendance(admin, day, 'ADMIN'),
+  ).rejects.toThrow();
   await assertFails(
-    setDoc(
-      doc(admin, 'attendanceArchives', day),
+    saveAttendance(
+      teacher,
+      day,
+      'kid-a',
+      'in',
       {
-        scheduledAt: deleteField(),
-        frozen: deleteField(),
-        undoneAt: serverTimestamp(),
+        firstClockInAt: before['kid-a'].firstClockInAt.toMillis(),
+        clockInAt: before['kid-a'].clockInAt.toMillis(),
+        clockOut: {
+          at: before['kid-a'].clockOutAt.toMillis(),
+          method: 'manual',
+        },
       },
-      { merge: true },
+      'TEACHER',
     ),
   );
+  // A stale client can submit a valid clock-out directly, without reading the header.
+  const control = doc(admin, 'attendanceDays', day);
+  const records = collection(
+    admin,
+    'attendanceArchives',
+    day,
+    'scheduledRecords',
+  );
+  const revision = (await getDoc(control)).data()!.revision;
+  function directClockOut() {
+    const batch = writeBatch(admin.firestore);
+    batch.update(control, { revision: revision + 1 });
+    batch.update(doc(control, 'records', 'kid-c'), {
+      clockOutAt: serverTimestamp(),
+      clockOutBy: 'ADMIN',
+      clockOutByName: 'Sample ADMIN',
+    });
+    batch.set(doc(admin, 'displayAttendanceDays', day, 'records', 'kid-c'), {
+      status: 'pickedUp',
+    });
+    batch.set(doc(admin, 'displayClockOutDays', day, 'records', 'kid-c'), {
+      clockInAt: before['kid-c'].clockInAt,
+      clockOutAt: serverTimestamp(),
+    });
+    return batch.commit();
+  }
+  await assertFails(directClockOut());
+  await assertFails(clockOut('kid-c'));
+  await assertFails(
+    saveAttendance(
+      admin,
+      day,
+      'kid-c',
+      'out',
+      {
+        firstClockInAt: before['kid-c'].firstClockInAt.toMillis(),
+        clockInAt: before['kid-c'].clockInAt.toMillis(),
+      },
+      'ADMIN',
+    ),
+  );
+  expect(await liveRecords()).toEqual(before);
+  await assertSucceeds(undoTodayAttendanceSave(admin, day));
+  expect(await readAttendanceSaveState(admin, day)).toMatchObject({
+    saved: false,
+    reopened: true,
+  });
+  expect((await getDocs(records)).empty).toBe(true);
+  expect(await liveRecords()).toEqual(before);
+  await assertSucceeds(directClockOut());
+  await assertSucceeds(saveTodayAttendance(admin, day, 'ADMIN'));
 });
 
 // Who clocked the child out (owner, 2026-12-25): the account and its member

@@ -34,6 +34,7 @@ const statusFilters = [
 ] as const;
 
 export function AttendancePanel({
+  locked = false,
   roster,
   records,
   onClockIn,
@@ -54,6 +55,7 @@ export function AttendancePanel({
   dropoffs,
   evaluationAction,
 }: {
+  locked?: boolean;
   evaluationAction?: (student: AttendanceChild) => ReactNode;
   /** When each checked-in child was marked ready for pickup. */
   ready?: ReadonlyMap<string, number>;
@@ -141,7 +143,7 @@ export function AttendancePanel({
             </button>
           ))}
       </div>
-      {onClockInAll && activeFilter === 'awaiting' && (
+      {!locked && onClockInAll && activeFilter === 'awaiting' && (
         <ClockInAllAction students={orderedRoster} onConfirm={onClockInAll} />
       )}
       <ul
@@ -239,7 +241,9 @@ export function AttendancePanel({
                   </p>
                 )}
               </div>
-              {entry?.clockOut ? (
+              {locked ? (
+                clockedIn && evaluationAction?.(child)
+              ) : entry?.clockOut ? (
                 // Leave recorded after a pickup: no new check-in until the
                 // leave is deleted (owner, 2026-12-27).
                 leave ? (

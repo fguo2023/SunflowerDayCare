@@ -112,6 +112,26 @@ test.skipIf(!isolatedEmulator)(
 );
 
 test.skipIf(!isolatedEmulator)(
+  'a summer retry respects a same-day admin reopen after 20:50',
+  async () => {
+    await school.set({ active: true });
+    const day = '2026-07-20';
+    const archive = archives.doc(day);
+    await archive.set({
+      day,
+      archiveSource: 'scheduled',
+      undoneAt: Timestamp.fromDate(new Date('2026-07-21T04:10:00Z')),
+    });
+    await runAttendanceArchive(
+      db,
+      'scheduled',
+      new Date('2026-07-21T04:50:00Z'),
+    );
+    expect((await archive.get()).data()?.scheduledAt).toBeUndefined();
+  },
+);
+
+test.skipIf(!isolatedEmulator)(
   'backfills a missed archive and retains prior reset generations',
   async () => {
     await school.set({ active: true });

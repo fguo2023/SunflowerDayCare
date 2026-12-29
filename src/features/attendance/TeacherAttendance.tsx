@@ -24,6 +24,7 @@ import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 import type { EnrollmentMap } from './studentPrograms';
 
 export function TeacherAttendance({
+  locked = false,
   roster,
   records,
   arrivals,
@@ -38,6 +39,7 @@ export function TeacherAttendance({
   dropoffs,
   evaluationAction,
 }: {
+  locked?: boolean;
   evaluationAction?: (student: { id: string; name: string }) => ReactNode;
   /** When each checked-in child was marked ready for pickup. */
   ready?: ReadonlyMap<string, number>;
@@ -133,7 +135,7 @@ export function TeacherAttendance({
             </button>
           ))}
       </div>
-      {onClockInAll && (
+      {!locked && onClockInAll && (
         <ClockInAllAction
           remaining={filter === 'all'}
           students={checkInAll}
@@ -159,6 +161,7 @@ export function TeacherAttendance({
                 ? dropoffs?.get(child.id)
                 : undefined;
             const showReady =
+              !locked &&
               checkedIn &&
               onToggleReady !== undefined &&
               rosterIds.has(child.id);
@@ -173,8 +176,13 @@ export function TeacherAttendance({
                 data-status={group.key}
                 key={child.id}
               >
-                {group.key === 'awaitingClockOut' ||
-                group.key === 'checkedIn' ? (
+                {locked ? (
+                  <div className="teacher-student-action">
+                    <strong>{child.name}</strong>
+                    <span>{localize(group.label)}</span>
+                  </div>
+                ) : group.key === 'awaitingClockOut' ||
+                  group.key === 'checkedIn' ? (
                   <ClockOutAction
                     child={child}
                     onClockOut={onClockOut}

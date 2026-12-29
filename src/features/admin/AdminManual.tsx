@@ -278,29 +278,29 @@ const adminSections: readonly Section[] = [
         '确认所有学员都已签退或缺席。若还有学员未签退，点提醒下方的「前往出勤签退」，查看「已签到」名单。当面确认交接后，可逐个签退，也可点「签退剩余所有学员」核对姓名后确认「全部签退」。完成后回到「出勤报表」保存。',
       ],
       [
-        'Select Save today’s attendance and confirm. The report shows today’s check-in and clock-out times, and the attendance screens and TV return every student to not checked in.',
-        '点击「保存今日出勤」并确认。报表显示今日的签到、签退时间，出勤页面和显示屏上的学员恢复为「未签到」。',
+        'Select Save today’s attendance and confirm. The report shows today’s check-in and clock-out times, and the attendance screens and TV keep today’s final status.',
+        '点击「保存今日出勤」并确认。报表显示今日的签到、签退时间，出勤页面和显示屏保留当天最终状态。',
       ],
       [
-        'Before saving, the card lists expected students (not on leave) with no check-in; they will be counted absent. If a child came, check them in on the attendance page first. When nobody was checked in at all, the card says so. After saving, only Make up attendance can correct it.',
-        '保存前，卡片会列出今天应到（未请假）但没有签到的学员，保存后他们记为缺席。如孩子来过，请先到出勤页补签到；全部学员都没签到时会特别提示。保存后只能用「补记出勤」更正。',
+        'Before saving, the card lists expected students (not on leave) with no check-in; they will be counted absent. If a child came, check them in on the attendance page first. When nobody was checked in at all, the card says so. To correct today’s times, ask the administrator to reopen attendance.',
+        '保存前，卡片会列出今天应到（未请假）但没有签到的学员，保存后他们记为缺席。如孩子来过，请先到出勤页补签到；全部学员都没签到时会特别提示。当天如需更正，请联系管理员撤销归档。',
       ],
       [
         'The card then shows that today’s attendance is saved, with the time. When enabled, the 20:50 PT archive skips days already saved here.',
         '卡片随后显示「今日出勤状态已保存」及保存时间。若已启用 20:50 PT 自动归档，任务会跳过已手动保存的当天。',
       ],
       [
-        'Reset appears only after today is saved. To change something, select Reset: each student’s saved check-in and clock-out return to the attendance screens and TV; correct them and save again.',
-        '保存今日出勤后才会出现「重置」。如需修改，点击「重置」：每位学员保存时的签到、签退状态恢复到出勤页面和显示屏，修改后可再次保存。',
+        'Manual and automatic saves lock check-in and clock-out for all staff. To make changes today, an administrator selects Reopen attendance in Reports. Existing entries are kept. Save again after corrections.',
+        '手动保存或自动归档后，所有人都无法签到、签退。当天如需修改，管理员可在「出勤报表」选择「撤销归档」，保留原有记录并恢复操作。修改后请重新保存。',
       ],
       [
-        'Teachers can expand Today’s attendance below the attendance list to save the day. Select Go to clock-out to return to the clock-out button. Only an administrator can reset a saved day.',
-        '教师在「出勤」名单下方点「今日出勤」可展开保存区，再点一次收起。若有学员未签退，点「前往签退」可回到签退按钮。只有管理员可以重置已保存的当天。',
+        'Teachers can expand Today’s attendance below the attendance list to save the day. Select Go to clock-out to return to the clock-out button. Only an administrator can reopen attendance.',
+        '教师在「出勤」名单下方点「今日出勤」可展开保存区，再点一次收起。若有学员未签退，点「前往签退」可回到签退按钮。只有管理员可以撤销当天归档。',
       ],
     ],
     warning: [
-      'Reset works on the same day only. After midnight the card shows Save today’s attendance for the new day, and the previous day cannot be restored; use Make up attendance instead. The 20:50 automatic save cannot be reset.',
-      '「重置」只能在当天使用。过了午夜，卡片变回新一天的「保存今日出勤」，前一天无法恢复，需用「补记出勤」更正。20:50 自动保存不能重置。',
+      'Only today’s archive can be reopened. A new attendance day starts at midnight Pacific time. Use Make up attendance for missed attendance on earlier days.',
+      '只能撤销当天的归档。洛杉矶时间午夜自动开始新一天。往日漏记请使用「补记出勤」。',
     ],
   },
   {

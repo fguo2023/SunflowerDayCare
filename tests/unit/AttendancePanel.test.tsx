@@ -96,6 +96,28 @@ const attendance = {
   onClockOut: () => undefined,
 };
 
+test('archived attendance shows the final roster without individual or batch clock actions', () => {
+  const props = { ...attendance, locked: true, onClockInAll: async () => {} };
+  const output = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendancePanel {...props} today={today} />
+      <TeacherAttendance
+        {...props}
+        arrivals={[]}
+        upcoming={[]}
+        absenceWindow={{ onLeave: new Set<string>() }}
+      />
+    </LocaleProvider>,
+  );
+  expect(output).toContain('done');
+  expect(output).toContain('here');
+  expect(output).not.toContain('签到剩余学员');
+  expect(output).not.toContain('全部签到（');
+  expect(output).not.toMatch(/aria-label="(签到|签退|补签到)/);
+  expect(output).not.toContain('确认接领并签退');
+  expect(output).not.toContain('再次签到');
+});
+
 test('admin lists checked-in and waiting students above leave, with repeat check-in last', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">

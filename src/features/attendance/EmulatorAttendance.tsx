@@ -71,6 +71,8 @@ import {
   backfillDisplayAttendanceTimes,
   saveAttendance,
   watchAttendance,
+  watchAttendanceSaveState,
+  type AttendanceSaveState,
 } from './firebaseAttendance';
 import { useSchoolDay } from './useSchoolDay';
 import type { SchoolStudent } from './useStudentRoster';
@@ -296,8 +298,13 @@ function DayAttendance({
   const saving = useRef(new Set<string>());
   const resetting = useRef(false);
   const absenceWindow = useAbsenceWindow(school, day);
-  // Re-reads today's save state after a teacher saves.
-  const [saveRevision, setSaveRevision] = useState(0);
+  // Wait for the server even on a new tab or after reconnecting.
+  const [saveState, setSaveState] = useState<AttendanceSaveState | 'error'>();
+  useEffect(
+    () => watchAttendanceSaveState(school, day, setSaveState),
+    [school, day],
+  );
+  const locked = !saveState || saveState === 'error' || saveState.saved;
   // Each student's program badge; none if the enrollments cannot be read.
   const enrollments = useStudentEnrollments(school);
   const programs = enrollments === 'failed' ? undefined : enrollments;
@@ -413,7 +420,13 @@ function DayAttendance({
   }
 
   async function update(studentId: string, action: 'in' | 'out') {
-    if (resetting.current || saving.current.has(studentId) || !records) return;
+    if (
+      locked ||
+      resetting.current ||
+      saving.current.has(studentId) ||
+      !records
+    )
+      return;
     const expected = records[studentId];
     if (
       action === 'out' &&
@@ -645,7 +658,7 @@ function DayAttendance({
       unreadMessages={new Set(inbox.unread.map(([id]) => id))}
     />
   );
-  const clockOutAllAction = (
+  const clockOutAllAction = !locked && (
     <ClockOutAllAction students={remaining} onConfirm={clockOutAll} />
   );
   const pickupClockOut = {
@@ -662,11 +675,15 @@ function DayAttendance({
       queue={arrivals}
       upcoming={upcoming}
       reportedPickups={reportedPickups}
-      makeUpCheckIn={{
-        ids: pendingCheckInIds,
-        onCheckIn: (id) => void update(id, 'in'),
-      }}
-      pickupClockOut={pickupClockOut}
+      makeUpCheckIn={
+        locked
+          ? undefined
+          : {
+              ids: pendingCheckInIds,
+              onCheckIn: (id) => void update(id, 'in'),
+            }
+      }
+      pickupClockOut={locked ? undefined : pickupClockOut}
     />
   );
 
@@ -849,6 +866,29 @@ function DayAttendance({
       ref={reviewClockOuts ? focusClockOuts : attendanceRef}
       aria-busy={pendingActions.size > 0}
     >
+      {locked && (
+        <p
+          className="pickup-status"
+          role={saveState === 'error' ? 'alert' : 'status'}
+        >
+          {saveState === 'error'
+            ? t(
+                'Cannot verify today’s archive. Refresh before taking attendance.',
+                '无法核实今日归档状态，请刷新后再操作。',
+              )
+            : !saveState
+              ? t('Checking today’s archive…', '正在核对今日归档状态…')
+              : role === 'admin'
+                ? t(
+                    'Attendance is locked. Reopen today’s archive in Attendance reports to make changes.',
+                    '今日出勤已归档，签到和签退已锁定。如需修改，请在「出勤报表」撤销归档。',
+                  )
+                : t(
+                    'Attendance is locked. Ask an administrator to reopen today’s archive.',
+                    '今日出勤已归档，签到和签退已锁定。如需修改，请联系管理员撤销归档。',
+                  )}
+        </p>
+      )}
       {pendingActions.size > 0 &&
         (role === 'teacher' ? teacherTab : adminView) === 'attendance' && (
           <p role="status">{t('Saving attendance…', '正在保存出勤…')}</p>
@@ -937,11 +977,12 @@ function DayAttendance({
           {teacherTab === 'pickup' && dropoffAndPickup}
           {teacherTab === 'attendance' && (
             <>
-              {attendanceArchiveEnabled && (
+              {attendanceArchiveEnabled && !locked && (
                 <AttendanceResetAction onReset={resetToday} />
               )}
               {clockOutAllAction}
               <TeacherAttendance
+                locked={locked}
                 evaluationAction={evaluationAction}
                 roster={roster}
                 records={withReports}
@@ -950,6 +991,7 @@ function DayAttendance({
                 onClockIn={(id) => void update(id, 'in')}
                 onClockOut={(id) => void update(id, 'out')}
                 onClockInAll={
+                  !locked &&
                   absenceWindow.onLeave &&
                   absenceWindow.programs &&
                   absenceWindow.enrolled
@@ -959,7 +1001,7 @@ function DayAttendance({
                 absenceWindow={absenceWindow}
                 programs={programs}
                 ready={ready}
-                onToggleReady={toggleReady}
+                onToggleReady={locked ? undefined : toggleReady}
                 dropoffs={dropoffs}
               />
               {/* Teachers save today too (owner, 2026-12-25); only an
@@ -970,10 +1012,9 @@ function DayAttendance({
                   day={day}
                   actorUid={actorUid}
                   students={students}
-                  revision={saveRevision}
+                  state={saveState}
                   expectedOn={(id) => isExpectedToday(absenceWindow, id)}
                   onLeave={(id) => absenceWindow?.onLeave?.has(id) === true}
-                  onChanged={() => setSaveRevision((value) => value + 1)}
                   canReset={false}
                   collapsible
                   onReviewClockOuts={() =>
@@ -1008,6 +1049,7 @@ function DayAttendance({
         <>
           {clockOutAllAction}
           <AttendancePanel
+            locked={locked}
             evaluationAction={evaluationAction}
             initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}
             showClockOutStaff
@@ -1041,13 +1083,13 @@ function DayAttendance({
             today={day}
             onClockIn={(id) => void update(id, 'in')}
             onClockOut={(id) => void update(id, 'out')}
-            onClockInAll={clockInAll}
+            onClockInAll={locked ? undefined : clockInAll}
             ready={ready}
-            onToggleReady={toggleReady}
+            onToggleReady={locked ? undefined : toggleReady}
             dropoffs={dropoffs}
             // TEST ONLY, remove before launch (owner, 2026-12-27).
             onClearTodayForTesting={
-              adminAttendanceResetEnabled ? clearToday : undefined
+              adminAttendanceResetEnabled && !locked ? clearToday : undefined
             }
           />
           {/* The program calendar follows the attendance list. */}

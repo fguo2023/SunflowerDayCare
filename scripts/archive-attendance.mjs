@@ -41,7 +41,17 @@ async function archiveSchoolDay(db, schoolRef, day, source) {
 
   await db.runTransaction(async (transaction) => {
     const previous = (await transaction.get(archiveRef)).data();
-    if (source === 'scheduled' && previous?.scheduledAt) return;
+    if (source === 'scheduled') {
+      if (previous?.scheduledAt) return;
+      // A summer retry must not relock a day reopened after the cutoff.
+      const reopened = previous?.undoneAt?.toDate();
+      if (
+        reopened &&
+        schoolDayAt(reopened) === day &&
+        isAfterArchiveTime(reopened)
+      )
+        return;
+    }
     const controlSnapshot = await transaction.get(controlRef);
     const recordsSnapshot = await transaction.get(recordsRef);
     const archiveRecords = archiveRef.collection('records');

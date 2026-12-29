@@ -473,21 +473,26 @@ export function archiveAndResetAttendance(
   day: string,
   actorUid: string,
 ) {
-  return archiveAndReset(school, day, actorUid, false);
+  return archiveAttendanceDay(school, day, actorUid, false);
 }
 
-// Saves today's attendance like the 20:50 save: archives the board, freezes a
-// copy for the report and returns every student to not checked in.
+// A save freezes the report without clearing the live board.
 export function saveTodayAttendance(
   school: DocumentReference,
   day: string,
   actorUid: string,
   earlySaveClosingTime?: string,
 ) {
-  return archiveAndReset(school, day, actorUid, true, earlySaveClosingTime);
+  return archiveAttendanceDay(
+    school,
+    day,
+    actorUid,
+    true,
+    earlySaveClosingTime,
+  );
 }
 
-async function archiveAndReset(
+async function archiveAttendanceDay(
   school: DocumentReference,
   day: string,
   actorUid: string,
@@ -499,10 +504,10 @@ async function archiveAndReset(
   await runAttendanceTransaction(control, async (transaction, controlRead) => {
     const [controlSnapshot, headerSnapshot, hoursSnapshot] = await Promise.all([
       controlRead,
-      save ? transaction.get(archive) : undefined,
+      transaction.get(archive),
       save ? transaction.get(doc(school, 'settings', 'opening')) : undefined,
     ]);
-    if (save && headerSnapshot?.data()?.scheduledAt) {
+    if (headerSnapshot.data()?.scheduledAt || headerSnapshot.data()?.frozen) {
       throw new Error('Today’s attendance is already saved.');
     }
     if (save) {
@@ -594,7 +599,7 @@ async function archiveAndReset(
           studentId: student.studentId,
           generation,
           archivedAt,
-          archiveSource: 'manual-reset',
+          archiveSource: save ? 'manual-save' : 'manual-reset',
           capturedRevision: revision,
         };
         transaction.set(student.archived, archivedRecord);
@@ -603,6 +608,7 @@ async function archiveAndReset(
             doc(frozenRecords, student.archived.id),
             archivedRecord,
           );
+          continue;
         }
         transaction.delete(student.attendance);
         transaction.delete(student.display);
@@ -646,7 +652,7 @@ async function archiveAndReset(
       {
         day,
         archivedAt,
-        archiveSource: 'manual-reset',
+        archiveSource: save ? 'manual-save' : 'manual-reset',
         generation,
         capturedRevision: revision,
         archivedBy: actorUid,
@@ -659,6 +665,14 @@ async function archiveAndReset(
       },
       { merge: true },
     );
+    if (save) {
+      transaction.set(
+        control,
+        { generation, revision: revision + 1 },
+        { merge: true },
+      );
+      return;
+    }
     transaction.set(control, {
       generation: generation + 1,
       revision: revision + 1,
@@ -669,16 +683,46 @@ async function archiveAndReset(
 }
 
 export type AttendanceSaveState =
-  { saved: false } | { saved: true; savedAt: number; manual: boolean };
+  | { saved: false; reopened?: true }
+  | { saved: true; savedAt: number; manual: boolean };
 
 export async function readAttendanceSaveState(
   school: DocumentReference,
   day: string,
 ): Promise<AttendanceSaveState> {
-  const header = (
-    await getDocFromServer(attendanceArchive(school, day))
-  ).data();
-  if (!(header?.scheduledAt instanceof Timestamp)) return { saved: false };
+  return attendanceSaveState(
+    await getDocFromServer(attendanceArchive(school, day)),
+  );
+}
+
+export function watchAttendanceSaveState(
+  school: DocumentReference,
+  day: string,
+  onState: (state: AttendanceSaveState | 'error' | undefined) => void,
+) {
+  return onSnapshot(
+    attendanceArchive(school, day),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.metadata.hasPendingWrites) return;
+      if (snapshot.metadata.fromCache) onState(undefined);
+      else if (
+        snapshot.data()?.frozen &&
+        !(snapshot.data()?.scheduledAt instanceof Timestamp)
+      )
+        onState('error');
+      else onState(attendanceSaveState(snapshot));
+    },
+    () => onState('error'),
+  );
+}
+
+function attendanceSaveState(snapshot: DocumentSnapshot): AttendanceSaveState {
+  const header = snapshot.data();
+  if (!(header?.scheduledAt instanceof Timestamp))
+    return header?.undoneAt instanceof Timestamp
+      ? { saved: false, reopened: true }
+      : { saved: false };
   return {
     saved: true,
     savedAt: header.scheduledAt.toMillis(),
@@ -686,9 +730,8 @@ export async function readAttendanceSaveState(
   };
 }
 
-// Undoes today's manual save: removes the frozen report copy and puts the
-// saved check-ins and clock-outs back on the board. A student checked in
-// again after the save keeps the new record; the saved one stays archived.
+// Reopen either archive. Only legacy manual saves moved live records off
+// the board, so only those need to reconstruct attendance and display data.
 export async function undoTodayAttendanceSave(
   school: DocumentReference,
   day: string,
@@ -702,14 +745,34 @@ export async function undoTodayAttendanceSave(
     ]);
     const header = headerSnapshot.data();
     const controlData = controlSnapshot.data() ?? {};
-    if (
-      header?.frozen !== true ||
-      typeof header.savedBy !== 'string' ||
-      !(header.scheduledAt instanceof Timestamp)
-    ) {
-      throw new Error('There is no manual save to undo.');
+    if (header?.frozen !== true || !(header.scheduledAt instanceof Timestamp)) {
+      throw new Error('There is no save to undo.');
     }
     const scheduledAt: Timestamp = header.scheduledAt;
+    const unlock = {
+      scheduledAt: deleteField(),
+      frozen: deleteField(),
+      savedBy: deleteField(),
+      earlySaveClosingTime: deleteField(),
+      undoneAt: serverTimestamp(),
+    };
+    const frozen = await getDocsFromServer(
+      collection(archive, 'scheduledRecords'),
+    );
+    if (header.archiveSource !== 'manual-reset') {
+      for (const record of frozen.docs) {
+        const data = record.data();
+        if (
+          data.archivedAt instanceof Timestamp &&
+          data.archivedAt.isEqual(scheduledAt)
+        ) {
+          transaction.delete(doc(archive, 'records', record.id));
+        }
+        transaction.delete(record.ref);
+      }
+      transaction.update(archive, unlock);
+      return;
+    }
     if (
       !Number.isInteger(header.generation) ||
       controlData?.generation !== header.generation + 1 ||
@@ -717,10 +780,7 @@ export async function undoTodayAttendanceSave(
     ) {
       throw new Error('Attendance was reset after the save.');
     }
-    const [archived, frozen] = await Promise.all([
-      getDocsFromServer(collection(archive, 'records')),
-      getDocsFromServer(collection(archive, 'scheduledRecords')),
-    ]);
+    const archived = await getDocsFromServer(collection(archive, 'records'));
     const restores = await Promise.all(
       archived.docs
         .filter(({ id }) => id.startsWith(`g${header.generation}_`))
@@ -763,13 +823,7 @@ export async function undoTodayAttendanceSave(
       transaction.delete(restore.ref);
     }
     for (const record of frozen.docs) transaction.delete(record.ref);
-    transaction.update(archive, {
-      scheduledAt: deleteField(),
-      frozen: deleteField(),
-      savedBy: deleteField(),
-      earlySaveClosingTime: deleteField(),
-      undoneAt: serverTimestamp(),
-    });
+    transaction.update(archive, unlock);
     transaction.update(control, {
       revision: controlData.revision + 1,
       resetAt: deleteField(),

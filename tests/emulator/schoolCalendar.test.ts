@@ -554,7 +554,7 @@ async function bypassSave(
     studentId: 'kid-a',
     generation: control!.generation,
     archivedAt: serverTimestamp(),
-    archiveSource: 'manual-reset',
+    archiveSource: 'manual-save',
     capturedRevision: control!.revision,
   };
   const recordId = `g${control!.generation}_kid-a`;
@@ -567,13 +567,10 @@ async function bypassSave(
     doc(admin, 'attendanceArchives', day, 'scheduledRecords', recordId),
     archived,
   );
-  batch.delete(doc(admin, 'attendanceDays', day, 'records', 'kid-a'));
-  batch.delete(doc(admin, 'displayAttendanceDays', day, 'records', 'kid-a'));
-  batch.delete(doc(admin, 'displayClockOutDays', day, 'records', 'kid-a'));
   batch.set(doc(admin, 'attendanceArchives', day), {
     day,
     archivedAt: serverTimestamp(),
-    archiveSource: 'manual-reset',
+    archiveSource: 'manual-save',
     generation: control!.generation,
     capturedRevision: control!.revision,
     archivedBy: 'ADMIN',
@@ -582,11 +579,8 @@ async function bypassSave(
     savedBy: 'ADMIN',
     ...(earlySaveClosingTime && { earlySaveClosingTime }),
   });
-  batch.set(doc(admin, 'attendanceDays', day), {
-    generation: control!.generation + 1,
+  batch.update(doc(admin, 'attendanceDays', day), {
     revision: control!.revision + 1,
-    resetAt: serverTimestamp(),
-    resetBy: 'ADMIN',
   });
   return batch.commit();
 }

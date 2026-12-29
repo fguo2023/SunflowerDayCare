@@ -213,6 +213,13 @@ service cloud.firestore {
       return /databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day);
     }
 
+    // Every clock change advances the control. Use the pre-write archive so
+    // an admin cannot unlock and change attendance in the same batch.
+    function attendanceOpen(schoolId, day) {
+      let path = attendanceArchiveHeaderPath(schoolId, day);
+      return !exists(path) || !get(path).data.keys().hasAny(['scheduledAt', 'frozen']);
+    }
+
     function attendanceControlAdvances(schoolId, day) {
       let path = attendanceControlPath(schoolId, day);
       return existsAfter(path) && (
@@ -264,10 +271,14 @@ service cloud.firestore {
 
     function validManualAttendanceArchive(schoolId, day, studentId) {
       let attendance = /databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId);
-      let source = get(attendance).data;
+      let source = request.resource.data.archiveSource == 'manual-save'
+        ? getAfter(attendance).data : get(attendance).data;
       let control = attendanceControlBefore(schoolId, day);
-      return attendanceResetControlAfter(schoolId, day)
-        && !existsAfter(attendance)
+      return ((request.resource.data.archiveSource == 'manual-save'
+            && attendanceSavedAfter(schoolId, day))
+          || (request.resource.data.archiveSource == 'manual-reset'
+            && attendanceResetControlAfter(schoolId, day)
+            && !existsAfter(attendance)))
         && request.resource.data.keys().hasOnly([
           'studentId', 'generation', 'firstClockInAt', 'clockInAt',
           'clockOutAt', 'clockInBy', 'clockInByName', 'clockOutBy', 'clockOutByName', 'archivedAt',
@@ -280,7 +291,6 @@ service cloud.firestore {
         && request.resource.data.clockOutAt == source.clockOutAt
         && sameClockOutStaff(request.resource.data, source)
         && request.resource.data.archivedAt == request.time
-        && request.resource.data.archiveSource == 'manual-reset'
         && request.resource.data.capturedRevision == control.revision;
     }
 
@@ -314,9 +324,7 @@ service cloud.firestore {
         && header.get('savedBy', null) == request.auth.uid;
     }
 
-    // An admin undoes today's manual save in this request. The header's own
-    // rule checks it was a manual save; the 20:50 save has no savedBy. Other
-    // rules read only the header after this request, which costs no lookup.
+    // Both automatic and manual archives can be reopened today by an admin.
     function attendanceSaveUndoneAfter(schoolId, day) {
       let header = getAfter(attendanceArchiveHeaderPath(schoolId, day)).data;
       return isSchoolToday(day) && schoolAdmin(schoolId)
@@ -584,7 +592,8 @@ service cloud.firestore {
     // console or the emulator. Never set it on a production school.
     function testWipeDay(schoolId, day) {
       return schoolAdmin(schoolId) && day is string && isSchoolToday(day)
-        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('testTools', false) == true;
+        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('testTools', false) == true
+        && attendanceOpen(schoolId, day);
     }
 
     match /schools/{schoolId}/{parent}/{day}/{child}/{recordId} {
@@ -1401,7 +1410,7 @@ service cloud.firestore {
         // The display reads today's reset time to show everyone as not checked in.
         allow get: if attendanceStaff() || (isSchoolToday(day) && schoolDisplay(schoolId));
         allow list: if false;
-        allow create: if attendanceStaff()
+        allow create: if attendanceStaff() && attendanceOpen(schoolId, day)
           && (
             (request.resource.data.keys().hasOnly(['generation', 'revision'])
               && request.resource.data.generation == 0
@@ -1415,7 +1424,7 @@ service cloud.firestore {
               && request.resource.data.resetBy == request.auth.uid
               && attendanceResetHasArchive(schoolId, day, 0, 0))
           );
-        allow update: if attendanceStaff()
+        allow update: if attendanceStaff() && attendanceOpen(schoolId, day)
           && (
             (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision'])
               && request.resource.data.generation == resource.data.generation
@@ -1427,14 +1436,16 @@ service cloud.firestore {
               && request.resource.data.resetAt == request.time
               && request.resource.data.resetBy == request.auth.uid
               && attendanceResetHasArchive(schoolId, day, resource.data.generation, resource.data.revision))
-            // Undoing a manual save shows absences again, so the reset time goes.
-            || (request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['revision', 'resetAt', 'resetBy'])
-              && !request.resource.data.keys().hasAny(['resetAt', 'resetBy'])
-              && request.resource.data.generation == resource.data.generation
-              && request.resource.data.revision == resource.data.revision + 1
-              && attendanceSaveUndoneAfter(schoolId, day))
           );
+        // Only older manual saves cleared the board and advanced its generation.
+        allow update: if isSchoolToday(day) && schoolAdmin(schoolId)
+          && get(attendanceArchiveHeaderPath(schoolId, day)).data.archiveSource == 'manual-reset'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['revision', 'resetAt', 'resetBy'])
+          && !request.resource.data.keys().hasAny(['resetAt', 'resetBy'])
+          && request.resource.data.generation == resource.data.generation
+          && request.resource.data.revision == resource.data.revision + 1
+          && attendanceSaveUndoneAfter(schoolId, day);
         allow delete: if false;
       }
 
@@ -1506,7 +1517,7 @@ service cloud.firestore {
         allow list: if false;
         allow create, update: if isSchoolToday(day)
           && schoolStaff(schoolId)
-          && attendanceResetControlAfter(schoolId, day)
+          && (resource == null || !resource.data.keys().hasAny(['scheduledAt', 'frozen']))
           && (resource == null
             ? request.resource.data.keys().hasOnly([
               'day', 'archivedAt', 'archiveSource', 'generation', 'capturedRevision', 'archivedBy',
@@ -1518,7 +1529,6 @@ service cloud.firestore {
             ]))
           && request.resource.data.day == day
           && request.resource.data.archivedAt == request.time
-          && request.resource.data.archiveSource == 'manual-reset'
           && request.resource.data.generation
             == (exists(attendanceControlPath(schoolId, day))
               ? get(attendanceControlPath(schoolId, day)).data.generation : 0)
@@ -1527,30 +1537,30 @@ service cloud.firestore {
               ? get(attendanceControlPath(schoolId, day)).data.revision : 0)
           && request.resource.data.archivedBy == request.auth.uid
           && (
-            (resource == null
-              ? !request.resource.data.keys().hasAny(attendanceSaveFields())
-              : !request.resource.data.diff(resource.data).affectedKeys().hasAny(attendanceSaveFields()))
-            // A manual save by an administrator or a teacher (owner,
-            // 2026-12-25) freezes today's report like the 20:50 save.
-            || (schoolStaff(schoolId)
+            (request.resource.data.archiveSource == 'manual-reset'
+              && attendanceResetControlAfter(schoolId, day)
+              && !request.resource.data.keys().hasAny(attendanceSaveFields()))
+            || (request.resource.data.archiveSource == 'manual-save'
+              && attendanceControlAdvances(schoolId, day)
               && validAttendanceSaveTime(schoolId)
-              && (resource == null || !resource.data.keys().hasAny(['scheduledAt']))
               && request.resource.data.scheduledAt == request.time
               && request.resource.data.frozen == true
               && request.resource.data.savedBy == request.auth.uid)
           );
-        // Undo a manual save, never the 20:50 save. No reset may have happened since.
+        // Only legacy manual saves need to restore the live board.
         allow update: if isSchoolToday(day) && schoolAdmin(schoolId)
-          && resource.data.get('savedBy', null) is string
+          && resource.data.scheduledAt is timestamp
           && resource.data.get('frozen', false) == true
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['scheduledAt', 'frozen', 'savedBy', 'earlySaveClosingTime', 'undoneAt'])
           && !request.resource.data.keys().hasAny(attendanceSaveFields())
           && request.resource.data.undoneAt == request.time
-          && get(attendanceControlPath(schoolId, day)).data.generation == resource.data.generation + 1
-          && get(attendanceControlPath(schoolId, day)).data.resetAt == resource.data.scheduledAt
-          && getAfter(attendanceControlPath(schoolId, day)).data.revision
-            == get(attendanceControlPath(schoolId, day)).data.revision + 1;
+          && (resource.data.archiveSource != 'manual-reset'
+            || (resource.data.get('savedBy', null) is string
+              && get(attendanceControlPath(schoolId, day)).data.generation == resource.data.generation + 1
+              && get(attendanceControlPath(schoolId, day)).data.resetAt == resource.data.scheduledAt
+              && getAfter(attendanceControlPath(schoolId, day)).data.revision
+                == get(attendanceControlPath(schoolId, day)).data.revision + 1));
         allow delete: if false;
 
         match /records/{archiveRecordId} {
@@ -1572,7 +1582,11 @@ service cloud.firestore {
             // A day can be saved only once every child on the board is clocked out.
             && (request.resource.data.clockOutAt is timestamp
               || !attendanceSavedAfter(schoolId, day));
-          // Undoing a manual save moves the saved record back to the board.
+          // Reopen the live generation, keeping all earlier reset generations.
+          allow delete: if attendanceSaveUndoneAfter(schoolId, day)
+            && resource.data.archivedAt == get(attendanceArchiveHeaderPath(schoolId, day)).data.scheduledAt
+            && resource.data.archiveSource in ['manual-save', 'scheduled'];
+          // Undoing a legacy manual save moves the saved record back to the board.
           allow delete: if isSchoolToday(day) && schoolAdmin(schoolId)
             && resource.data.studentId is string
             && archiveRecordId == 'g'

@@ -728,8 +728,8 @@ const adminReports: OperationDemoData[] = [
       },
       {
         caption: x(
-          'Saved: today is in the report, and the attendance pages start again from not checked in. Reset (same day only) undoes it.',
-          '已保存：今天进入报表，出勤页恢复为「未签到」。当天可点「重置」撤销。',
+          'The report is saved. Today’s times stay visible. Only an administrator can reopen attendance today.',
+          '报表已保存，出勤页保留今日记录。签到和签退已锁定，仅管理员可在当天撤销归档。',
         ),
         screen: [
           adminBar,
@@ -738,7 +738,9 @@ const adminReports: OperationDemoData[] = [
             'Today’s attendance is saved (5:40 PM).',
             '今日出勤状态已保存（5:40 PM）。',
           ),
-          buttons(button(undefined, 'Reset', '重置', 'secondary')),
+          buttons(
+            button(undefined, 'Reopen attendance', '撤销归档', 'secondary'),
+          ),
         ],
       },
     ],

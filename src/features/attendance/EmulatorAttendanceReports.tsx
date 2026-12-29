@@ -31,7 +31,7 @@ import type { SchoolHours } from '../admin/openingTime';
 import {
   BeforeClosingError,
   isAfterClosing,
-  readAttendanceSaveState,
+  watchAttendanceSaveState,
   saveTodayAttendance,
   StudentsNotClockedOutError,
   undoTodayAttendanceSave,
@@ -87,7 +87,8 @@ export async function loadAttendanceMonth(
       if (
         day === today &&
         !(header?.scheduledAt instanceof Timestamp) &&
-        header?.archiveSource !== 'scheduled'
+        (header?.archiveSource !== 'scheduled' ||
+          header?.undoneAt instanceof Timestamp)
       ) {
         return [day, entries] as const;
       }
@@ -216,6 +217,15 @@ export function EmulatorAttendanceReports({
   const minimumDay = earliestAttendanceDay(today);
   const { t } = useLocale();
   const [revision, setRevision] = useState(0);
+  const [saveState, setSaveState] = useState<AttendanceSaveState | 'error'>();
+  useEffect(
+    () =>
+      watchAttendanceSaveState(school, today, (next) => {
+        setSaveState(next);
+        setRevision((value) => value + 1);
+      }),
+    [school, today],
+  );
   // The PDF export follows the term; without one, every month can be chosen.
   const [term, setTerm] = useState<SchoolTermState>();
   useEffect(
@@ -305,17 +315,20 @@ export function EmulatorAttendanceReports({
 
   return (
     <>
-      {manualAttendanceResetEnabled && (
+      {(manualAttendanceResetEnabled ||
+        (saveState &&
+          saveState !== 'error' &&
+          (saveState.saved || saveState.reopened))) && (
         <AttendanceDaySave
+          key={today}
           onReviewClockOuts={onReviewClockOuts}
           school={school}
           day={today}
           actorUid={actorUid}
           students={students}
-          revision={revision}
+          state={saveState}
           expectedOn={expectedOn}
           onLeave={onLeave}
-          onChanged={() => setRevision((value) => value + 1)}
         />
       )}
       {leaves === 'failed' ? (
@@ -371,9 +384,6 @@ export function EmulatorAttendanceReports({
   );
 }
 
-// Saves today's attendance like the 20:50 save once every child is clocked
-// out or absent, then returns every student to not checked in. Reset restores
-// a manual save the same day only. Neither action confirms a pickup.
 /**
  * Today's save, for administrators on the report and teachers on the
  * attendance page (owner, 2026-12-25). Only an administrator can reset it.
@@ -384,10 +394,9 @@ export function AttendanceDaySave({
   day,
   actorUid,
   students,
-  revision,
+  state,
   expectedOn,
   onLeave,
-  onChanged,
   canReset = true,
   collapsible = false,
 }: {
@@ -395,11 +404,10 @@ export function AttendanceDaySave({
   day: string;
   actorUid: string;
   students: SchoolStudent[];
-  revision: number;
+  state: AttendanceSaveState | 'error' | undefined;
   /** Whether a student is expected today; false until the plan loads. */
   expectedOn: (studentId: string, day: string) => boolean;
   onLeave: (studentId: string, day: string) => boolean;
-  onChanged: () => void;
   onReviewClockOuts: () => void;
   /** False for teachers: the saved state shows, without Reset. */
   canReset?: boolean;
@@ -410,7 +418,6 @@ export function AttendanceDaySave({
   const bodyId = useId();
   const title = w('todayAttendance');
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<AttendanceSaveState | 'error'>();
   const [outcome, setOutcome] = useState<
     | 'saving'
     | 'saved'
@@ -511,23 +518,11 @@ export function AttendanceDaySave({
     </div>
   );
 
-  useEffect(() => {
-    let current = true;
-    readAttendanceSaveState(school, day).then(
-      (next) => current && setState(next),
-      () => current && setState('error'),
-    );
-    return () => {
-      current = false;
-    };
-  }, [school, day, revision]);
-
   function run(action: () => Promise<void>, done: 'saved' | 'undone') {
     setOutcome(done === 'saved' ? 'saving' : 'undoing');
     void action().then(
       () => {
         setOutcome(done);
-        onChanged();
       },
       (error: unknown) => {
         setOutcome(
@@ -537,7 +532,6 @@ export function AttendanceDaySave({
               ? 'beforeClosing'
               : 'failure',
         );
-        onChanged();
       },
     );
   }
@@ -560,19 +554,14 @@ export function AttendanceDaySave({
         'Save after all students have clocked out or are absent. Check in anyone who attended but was missed. If all children leave early, you can confirm an early save.',
         '所有学员签退或确认缺席后即可保存。来园但漏签到的学员，请先补签到。若已全部提前离园，可在关园前确认保存。',
       );
-    if (!state.manual)
-      return t(
-        'The 20:50 automatic save cannot be reset here.',
-        '20:50 自动保存不能在此重置。',
-      );
     return canReset
       ? t(
-          'Reset restores today’s saved check-ins and clock-outs to the attendance screens. Make corrections, then save again. You can only reset a manual save on the same day.',
-          '点击「重置」可将保存时的签到、签退记录恢复到出勤页面，修改后可再次保存。只能在当天重置手动保存的出勤。',
+          'Only an administrator can reopen today’s archive. Save again after corrections.',
+          '仅管理员可在当天撤销归档。修改完成后请重新保存。',
         )
       : t(
-          'If something needs correcting today, ask an administrator to reset the save.',
-          '如当天需要修改，请联系管理员重置保存。',
+          'Ask an administrator to reopen today’s archive before correcting attendance.',
+          '如需修改今日出勤，请联系管理员撤销归档。',
         );
   }
 
@@ -681,8 +670,8 @@ export function AttendanceDaySave({
                   : t('Save today’s attendance?', '保存今日出勤？')
               }
               instruction={`${checkInReminder}${t(
-                'Check that every child has left. Saving records today’s check-in and clock-out times in the report and returns the board and TV to “Not checked in”. Pickup requests and history are kept. You can reset this save today only.',
-                '请确认所有孩子都已离园。保存后，今日签到和签退时间将记入报表，出勤页和显示屏会恢复为“未签到”。接领请求和历史记录会保留，仅当天可以重置。',
+                'Confirm every child has left. The board keeps today’s times. Check-in and clock-out will be locked until an administrator reopens today’s archive or the next day begins.',
+                '请确认所有孩子都已离园。保存后保留今日签到、签退记录，并锁定签到和签退。管理员可在当天撤销归档，次日自动开启新一天。',
               )}`}
               confirmLabel={
                 earlyClosing ? t('Save now', '现在保存') : t('Save', '保存')
@@ -713,25 +702,25 @@ export function AttendanceDaySave({
               <SchoolTime at={state.savedAt} shortZone />
               {t(').', '）。')}
             </p>
-            {state.manual && canReset && (
+            {canReset && (
               <AttendanceConfirmationAction
                 className="secondary-button"
-                label={t('Reset', '重置')}
+                label={t('Reopen attendance', '撤销归档')}
                 question={t(
-                  'Reset today’s save and restore attendance?',
-                  '重置今日保存并恢复出勤状态？',
+                  'Reopen today’s attendance?',
+                  '撤销今日归档并解锁出勤？',
                 )}
                 instruction={t(
-                  'Today’s report goes back to unsaved, and the saved check-ins and clock-outs return to the attendance screens and TV. A child checked in again since the save keeps the new check-in.',
-                  '今日报表恢复为“未保存”，保存时的签到和签退记录回到出勤页面和显示屏。保存后又签到的学员保留新的签到记录。',
+                  'Everyone on staff can check students in and out again. Today’s existing times are kept. Save again after corrections to update the report.',
+                  '保留已有签到和签退记录，老师和管理员可继续签到、签退。今日报表恢复为未保存，修改完成后请重新保存。',
                 )}
-                confirmLabel={t('Reset', '重置')}
+                confirmLabel={t('Reopen attendance', '撤销归档')}
                 disabled={busy}
                 onConfirm={() =>
                   run(() => undoTodayAttendanceSave(school, day), 'undone')
                 }
               >
-                {t('Reset', '重置')}
+                {t('Reopen attendance', '撤销归档')}
               </AttendanceConfirmationAction>
             )}
           </>
@@ -743,22 +732,14 @@ export function AttendanceDaySave({
         )}
         {outcome === 'undoing' && (
           <p className="pickup-status" role="status">
-            {t('Resetting…', '正在重置…')}
+            {t('Reopening…', '正在撤销归档…')}
           </p>
         )}
-        {outcome === 'saved' && (
+        {outcome === 'undone' && state && state !== 'error' && !state.saved && (
           <p className="pickup-status" role="status">
             {t(
-              'Saved. All students now show as not checked in.',
-              '已保存，所有学员现在显示为“未签到”。',
-            )}
-          </p>
-        )}
-        {outcome === 'undone' && (
-          <p className="pickup-status" role="status">
-            {t(
-              'Reset done. Today’s attendance is restored on the attendance screens.',
-              '已重置，学员今日的出勤状态已恢复到出勤页面。',
+              'Reopened. Save again after corrections.',
+              '已撤销归档。修改后请重新保存。',
             )}
           </p>
         )}
@@ -773,8 +754,8 @@ export function AttendanceDaySave({
         {outcome === 'failure' && (
           <p className="pickup-status" role="alert">
             {t(
-              'This did not complete. A save can be reset only on the same day. Refresh and try again.',
-              '操作未完成。只能在当天重置保存，请刷新后重试。',
+              'Action failed. Only today’s archive can be reopened. Refresh and try again.',
+              '操作未完成。只能撤销当天的归档，请刷新后重试。',
             )}
           </p>
         )}
