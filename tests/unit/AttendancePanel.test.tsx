@@ -6,9 +6,13 @@ import { createFamilyChild } from '../../src/features/pickup/PickupDemo';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
 import {
   leavesForDay,
+  upcomingLeaves,
   type StudentLeave,
 } from '../../src/features/attendance/studentLeaves';
-import { TeacherLeaveToday } from '../../src/features/attendance/TeacherLeaveToday';
+import {
+  TeacherLeaveToday,
+  TeacherLeaveUpcoming,
+} from '../../src/features/attendance/TeacherLeaveToday';
 
 const leave = (
   studentId: string,
@@ -485,4 +489,45 @@ test('the administrator has ready, clock-out with confirmation and a note in the
   expect(group).toMatch(
     /pickup-ready[^]*?aria-haspopup="dialog"[^]*?note-here<\/button><\/div>/,
   );
+});
+
+test('teachers see leave starting in the next 7 days under today’s, earliest first', () => {
+  const day = '2026-12-31';
+  const records = [
+    leave('sample-a', day, '2027-01-02', 'running'),
+    leave('sample-b', '2027-01-07', '2027-01-09', 'last day in'),
+    leave('sample-c', '2027-01-08', '2027-01-08', 'too late'),
+    leave('sample-d', '2027-01-01', '2027-01-01', 'tomorrow'),
+    leave('sample-e', '2027-01-03', '2027-01-03', 'inactive'),
+  ];
+  const upcoming = upcomingLeaves(records, day);
+  expect(upcoming.map(({ studentId }) => studentId)).toEqual([
+    'sample-d',
+    'sample-e',
+    'sample-b',
+  ]);
+  const students = [
+    'sample-a',
+    'sample-b',
+    'sample-c',
+    'sample-d',
+    'sample-e',
+  ].map((id) => ({ id, name: id, active: id !== 'sample-e' }));
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <TeacherLeaveUpcoming day={day} students={students} leaves={upcoming} />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('未来 7 天请假');
+  expect(markup.match(/<li /g)).toHaveLength(2);
+  expect(markup.indexOf('sample-d')).toBeLessThan(markup.indexOf('sample-b'));
+  // Reasons stay folded; inactive students and later leave are left out.
+  expect(markup).not.toMatch(/sample-[ace]|tomorrow|last day in/);
+  expect(
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-CN">
+        <TeacherLeaveUpcoming day={day} students={students} leaves={[]} />
+      </LocaleProvider>,
+    ),
+  ).toContain('未来 7 天没有学员请假。');
 });

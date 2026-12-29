@@ -106,3 +106,107 @@ export function TeacherLeaveToday({
     </section>
   );
 }
+
+const dayFormats = {
+  en: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: 'UTC',
+  }),
+  'zh-CN': new Intl.DateTimeFormat('zh-CN', {
+    month: 'short',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: 'UTC',
+  }),
+};
+
+/**
+ * Leave recorded for the next seven days, under today's list, so teachers
+ * can plan ahead (owner, 2026-12-29). Read only, like today's list.
+ */
+export function TeacherLeaveUpcoming({
+  students,
+  leaves,
+  day,
+}: {
+  students: readonly { id: string; name: string; active: boolean }[];
+  leaves: readonly StudentLeave[] | 'failed' | undefined;
+  day: string;
+}) {
+  const { locale, t } = useLocale();
+  const listId = useId();
+  const [open, setOpen] = useState<string>();
+  const names = new Map(
+    students.filter(({ active }) => active).map(({ id, name }) => [id, name]),
+  );
+  const rows =
+    leaves && leaves !== 'failed'
+      ? leaves.flatMap((leave) => {
+          const name = names.get(leave.studentId);
+          return name ? [{ name, leave }] : [];
+        })
+      : [];
+  const format = (value: string) =>
+    dayFormats[locale].format(new Date(`${value}T00:00:00Z`));
+
+  return (
+    <section className="panel family-panel teacher-today-leave">
+      <div className="teacher-leave-heading">
+        <h2>{t('Leave in the next 7 days', '未来 7 天请假')}</h2>
+      </div>
+      {leaves === 'failed' ? (
+        <p role="alert">
+          {t('Could not load upcoming leave.', '无法读取未来请假记录。')}
+        </p>
+      ) : leaves === undefined ? (
+        <p role="status">{t('Loading…', '正在读取…')}</p>
+      ) : rows.length === 0 ? (
+        <p className="pickup-status">
+          {t(
+            'No leave is recorded for the next 7 days.',
+            '未来 7 天没有学员请假。',
+          )}
+        </p>
+      ) : (
+        <ul id={listId} role="list" className="teacher-leave-grid">
+          {rows.map(({ name, leave }) => {
+            const expanded = open === leave.id;
+            const detailsId = listId + '-' + leave.id;
+            const dates =
+              leave.startDate === leave.endDate
+                ? format(leave.startDate)
+                : `${format(leave.startDate)} – ${format(leave.endDate)}`;
+            return (
+              <li
+                key={leave.id}
+                className="teacher-leave-card"
+                data-expanded={expanded}
+              >
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={detailsId}
+                  onClick={() => setOpen(expanded ? undefined : leave.id)}
+                >
+                  {name} · {dates}
+                  {expanded && <span aria-hidden="true">−</span>}
+                </button>
+                <div id={detailsId} hidden={!expanded}>
+                  {expanded && (
+                    <LeaveDetails
+                      leave={leave}
+                      today={day}
+                      studentName={name}
+                    />
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

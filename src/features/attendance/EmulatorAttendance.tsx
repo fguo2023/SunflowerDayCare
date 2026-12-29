@@ -57,10 +57,11 @@ import { AttendancePanel } from './AttendancePanel';
 import { ExpectedDropoffs, expectedDropoffRows } from './ExpectedDropoffs';
 import { SendPickupSection, sendPickupAutoOpen } from './SendPickupSection';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
-import { TeacherLeaveToday } from './TeacherLeaveToday';
+import { TeacherLeaveToday, TeacherLeaveUpcoming } from './TeacherLeaveToday';
 import {
   leavesForDay,
   returnFromLeave,
+  upcomingLeaves,
   updateLeaveReason,
 } from './studentLeaves';
 import { AttendanceResetAction } from './AttendanceResetAction';
@@ -1039,11 +1040,22 @@ function DayAttendance({
           )}
           {teacherTab === 'evaluations' && evaluationPanel}
           {teacherTab === 'leave' && (
-            <TeacherLeaveToday
-              students={students}
-              leaves={todayLeaves}
-              day={day}
-            />
+            <>
+              <TeacherLeaveToday
+                students={students}
+                leaves={todayLeaves}
+                day={day}
+              />
+              <TeacherLeaveUpcoming
+                students={students}
+                leaves={
+                  Array.isArray(staffLeaves)
+                    ? upcomingLeaves(staffLeaves, day)
+                    : staffLeaves
+                }
+                day={day}
+              />
+            </>
           )}
         </>
       ) : adminView === 'evaluations' ? (

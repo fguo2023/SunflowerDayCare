@@ -110,7 +110,15 @@ function LeaveRequestFilter({
   const { t } = useLocale();
   const [choosing, setChoosing] = useState(false);
   const [search, setSearch] = useState('');
-  const months = [...new Set(requests.flatMap(requestMonths))].sort().reverse();
+  // The chosen month stays listed even when it has no leave yet.
+  const months = [
+    ...new Set([
+      ...requests.flatMap(requestMonths),
+      ...(value.month ? [value.month] : []),
+    ]),
+  ]
+    .sort()
+    .reverse();
   const requested = new Set(requests.map((request) => request.studentId));
   const pickable = students.filter(({ id }) => requested.has(id));
   const known = new Set(pickable.map(({ id }) => id));
@@ -262,6 +270,7 @@ function LeaveRequestSection<T extends LeaveRange>({
   title,
   requests,
   filterRequests = requests,
+  defaultMonth = '',
   onClose,
   students,
   studentName,
@@ -272,6 +281,8 @@ function LeaveRequestSection<T extends LeaveRange>({
   title: string;
   requests: readonly T[];
   filterRequests?: readonly LeaveRange[];
+  /** The month the filter starts on, and returns to on closing ('' for all). */
+  defaultMonth?: string;
   onClose?: () => void;
   students: readonly { id: string; name: string }[];
   studentName: (id: string) => string;
@@ -281,7 +292,8 @@ function LeaveRequestSection<T extends LeaveRange>({
   const { t } = useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState(noFilter);
+  const initialFilter: RequestFilter = { month: defaultMonth, studentId: '' };
+  const [filter, setFilter] = useState(initialFilter);
   const waiting = kind === 'waiting';
   const count = requests.length;
   const shown = isFiltered(filter)
@@ -302,7 +314,7 @@ function LeaveRequestSection<T extends LeaveRange>({
       onClick={() => {
         setOpen(!open);
         if (open) {
-          setFilter(noFilter);
+          setFilter(initialFilter);
           onClose?.();
         }
       }}
@@ -536,6 +548,8 @@ export function AdminLeaveRequests({
         {...filters}
         kind="answered"
         title={t('Leave records', '请假记录')}
+        // Starts on this month; Show all lists every month (owner, 2026-12-29).
+        defaultMonth={today.slice(0, 7)}
         onClose={() => setAnsweredStatus('all')}
         requests={records}
         filterRequests={[...records, ...expiredList]}

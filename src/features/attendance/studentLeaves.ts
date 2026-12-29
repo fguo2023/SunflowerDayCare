@@ -112,6 +112,29 @@ export function leavesForDay(leaves: readonly StudentLeave[], day: string) {
   return byStudent;
 }
 
+/**
+ * Leave that starts after `day` and no later than `days` days on, earliest
+ * first, for the teacher's look ahead. Leave already running shows as today's.
+ */
+export function upcomingLeaves(
+  leaves: readonly StudentLeave[],
+  day: string,
+  days = 7,
+) {
+  const [year, month, date] = day.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month - 1, date + days))
+    .toISOString()
+    .slice(0, 10);
+  return leaves
+    .filter(({ startDate }) => startDate > day && startDate <= last)
+    .sort(
+      (a, b) =>
+        a.startDate.localeCompare(b.startDate) ||
+        a.studentId.localeCompare(b.studentId) ||
+        a.id.localeCompare(b.id),
+    );
+}
+
 /** The ids of students on leave on the given day. */
 export function studentsOnLeave(leaves: readonly LeaveRange[], day: string) {
   return new Set(
