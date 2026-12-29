@@ -17,10 +17,10 @@ import { installKeyboardFocus } from './app/keyboardFocus';
 installKeyboardFocus();
 
 function MobileParentAccess({ href }: { href: string }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   return (
     <section className="panel family-panel">
-      <h1>{t('Parent sign-in', '家长登录')}</h1>
+      <h1>{w('parentSignIn')}</h1>
       <p>
         {t(
           'Open the family page on the same Wi-Fi to sign in.',

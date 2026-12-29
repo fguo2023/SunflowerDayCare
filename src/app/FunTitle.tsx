@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useLocale } from './locale';
 
 /** Playful section names (owner, 2026-12-28): the school is a sunflower and
  * the children its seeds. The emoji is decoration only, so screen readers
@@ -10,6 +11,9 @@ export function FunTitle({
   emoji: string;
   children: ReactNode;
 }) {
+  // Plain wording and v3 have no emoji (owner, 2026-12-28).
+  const { emoji: showEmoji } = useLocale();
+  if (!showEmoji) return <>{children}</>;
   return (
     <>
       <span className="fun-emoji" aria-hidden="true">

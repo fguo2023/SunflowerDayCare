@@ -334,7 +334,7 @@ test('parent countdown shows seconds and stops when the estimate is reached', ()
     );
   try {
     const initial = render();
-    expect(initial).toContain('class="visually-hidden">接领倒计时</h3>');
+    expect(initial).toContain('class="visually-hidden">星光倒计时</h3>');
     expect(initial).toContain('role="timer" aria-label="接领剩余时间">01:30');
     expect(initial.indexOf('您还有几分钟到园？')).toBeLessThan(
       initial.indexOf('role="timer"'),
@@ -718,7 +718,7 @@ test.each([
   ['/login', 'Sign in', '登录'],
   ['/parent', 'Drop-off and pickup', '葵籽送接'],
   ['/teacher', 'Teacher', '教师端'],
-  ['/display', 'Attendance', '出勤'],
+  ['/display', 'Attendance', '葵籽打卡'],
   ['/messages', 'Messaging is unavailable', '消息功能暂未开放'],
   ['/profile', 'Profile', '个人资料'],
   ['/admin', 'Admin', '管理端'],
@@ -833,8 +833,8 @@ test('the shared preview host does not open the management routes directly', () 
 });
 
 test('exposes daily history only on the local admin route', () => {
-  expect(renderRoute('/admin', 'zh-CN')).toContain('每日签到记录');
-  expect(renderRoute('/admin', 'zh-CN')).toContain('月度出勤总结');
+  expect(renderRoute('/admin', 'zh-CN')).toContain('每日打卡');
+  expect(renderRoute('/admin', 'zh-CN')).toContain('月度小结');
   expect(renderRoute('/admin', 'zh-CN')).toContain('导出 PDF');
   expect(renderRoute('/admin')).toContain('Attendance by student');
   expect(renderRoute('/admin', 'en', false)).not.toContain(
@@ -2172,9 +2172,11 @@ test('a slow pickup update only blocks submissions for the child being saved', (
     .split('<section class="panel parent-panel"')
     .slice(1);
   expect(savingCard).toContain('仍在等园所确认');
-  expect(savingCard).toMatch(/<button[^>]*disabled=""[^>]*>我到了<\/button>/);
+  expect(savingCard).toMatch(
+    /<button[^>]*disabled=""[^>]*>葵籽到园啦<\/button>/,
+  );
   expect(otherCard).toMatch(
-    /<button class="primary-button" type="button">我到了<\/button>/,
+    /<button class="primary-button" type="button">葵籽到园啦<\/button>/,
   );
   for (const card of [savingCard, otherCard]) {
     expect(card).toContain('<fieldset class="pickup-presets"');
@@ -2211,7 +2213,7 @@ test('shows an existing pickup without disabling the other caregiver’s buttons
   expect(parent).toContain('另一位家长已登记到达。');
   expect(parent).toContain('已有接领安排，原登记继续有效。');
   expect(parent).toMatch(
-    /<button class="primary-button" type="button">我到了<\/button>/,
+    /<button class="primary-button" type="button">葵籽到园啦<\/button>/,
   );
   expect(parent).toContain('<fieldset class="pickup-presets"');
   expect(parent).not.toContain('取消到达登记');
@@ -2327,7 +2329,7 @@ test('replaces an arrival with a countdown while preserving other students and c
       />
     </LocaleProvider>,
   );
-  expect(parent).toMatch(/>我到了<\/button>/);
+  expect(parent).toMatch(/>葵籽到园啦<\/button>/);
   expect(parent).not.toContain('取消到达登记');
   const completed: DemoPickupState = {
     ...state,

@@ -89,7 +89,7 @@ export function AttendanceHistory({
   /** The term; the PDF export offers only its months (owner, 2026-12-24). */
   term?: { startDate: string; endDate: string };
 }) {
-  const { locale, t, clockFormat } = useLocale();
+  const { locale, t, clockFormat, w } = useLocale();
   // Within a term the report covers only its days, from the opening day to
   // the end day or today (owner, 2026-12-25).
   const minimumDay =
@@ -453,7 +453,7 @@ export function AttendanceHistory({
           aria-labelledby="attendance-history-heading"
         >
           <h2 id="attendance-history-heading" ref={historyHeading}>
-            {t('Attendance history', '每日签到记录')}
+            {w('dailyRecords')}
           </h2>
           {archiveUnavailable && (
             <p className="pickup-status" role="status">

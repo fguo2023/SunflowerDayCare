@@ -22,7 +22,7 @@ export function PickupMessageField({
     adminOnly?: boolean,
   ) => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const inputId = useId();
   const hintId = useId();
   const [draft, setDraft] = useState<string>();
@@ -67,7 +67,7 @@ export function PickupMessageField({
   if (folded)
     return (
       <div className="pickup-message-field" data-folded="true">
-        <h3>{t('Pickup message', '接领留言')}</h3>
+        <h3>{w('pickupMessage')}</h3>
         {saved.message && (
           <p className="dropoff-message">
             <span className="dropoff-message-label">

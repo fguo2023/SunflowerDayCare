@@ -8543,6 +8543,38 @@ html {
   }
 }
 
+/* The wording switch is a third icon (owner, 2026-12-28). */
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  .header-tools:has(.wording-toggle) {
+  grid-template-columns:
+    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
+    auto auto;
+}
+
+:is(.parent-shell, .teacher-shell, .admin-shell)
+  .header-tools:has(.wording-toggle):has(.notify-bell) {
+  grid-template-columns:
+    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
+    auto auto auto;
+}
+
+@media (max-width: 41.99rem) {
+  :is(.parent-shell, .teacher-shell, .admin-shell)
+    .header-tools:has(.wording-toggle) {
+    grid-template-columns: auto auto auto max-content max-content;
+  }
+
+  :is(.parent-shell, .teacher-shell, .admin-shell)
+    .header-tools:has(.wording-toggle):has(.notify-bell) {
+    grid-template-columns: auto auto auto repeat(3, max-content);
+  }
+}
+
+.wording-toggle > span {
+  font-size: 1.3em;
+  line-height: 1;
+}
+
 .notify-bell {
   display: grid;
 }

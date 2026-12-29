@@ -55,12 +55,12 @@ export function expectedDropoffRows({
  * to check-in. Staff still check each child in on the list.
  */
 export function ExpectedDropoffs(input: DropoffRowsInput) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   if (!input.dropoffs) return <p role="status">{t('Loading…', '正在读取…')}</p>;
   const rows = expectedDropoffRows(input);
   return (
     <section className="panel expected-dropoffs" aria-live="polite">
-      <h3>{t('Expected this morning', '今天预计到园')}</h3>
+      <h3>{w('expectedDropoffs')}</h3>
       {rows.length === 0 ? (
         <p className="board-empty">
           {t(
@@ -74,9 +74,7 @@ export function ExpectedDropoffs(input: DropoffRowsInput) {
             <li key={id}>
               <strong>{name}</strong>
               {!listed && (
-                <span className="expected-dropoff-tag">
-                  {t('Not on today’s list', '今日名单外')}
-                </span>
+                <span className="expected-dropoff-tag">{w('offList')}</span>
               )}
               <DropoffEstimateNote estimate={estimate} />
             </li>

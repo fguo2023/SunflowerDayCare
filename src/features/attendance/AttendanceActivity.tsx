@@ -105,7 +105,7 @@ export function AttendanceActivity({
   managementEvents?: AttendanceActivityEvent[];
   viewerUid?: string;
 }) {
-  const { t, localize } = useLocale();
+  const { t, localize, w } = useLocale();
   const headingId = useId();
   const minimumDay = earliestAttendanceDay(today);
   const [selectedDay, setSelectedDay] = useState('');
@@ -173,7 +173,7 @@ export function AttendanceActivity({
 
   return (
     <section className="panel attendance-history" aria-labelledby={headingId}>
-      <h2 id={headingId}>{t('Activity log', '操作记录')}</h2>
+      <h2 id={headingId}>{w('activityLog')}</h2>
       <div className="attendance-activity-controls">
         <label className="family-field">
           {t('School date (Los Angeles)', '园所日期（洛杉矶）')}
@@ -211,7 +211,7 @@ export function AttendanceActivity({
             <option value="student">{t('Student roster', '学生管理')}</option>
             <option value="teacher">{t('Teacher roster', '教师管理')}</option>
             <option value="parent">{t('Guardian links', '家长关联')}</option>
-            <option value="settings">{t('School settings', '园所设置')}</option>
+            <option value="settings">{w('schoolSettings')}</option>
             <option value="other">
               {t('Reset, archive and corrections', '重置、归档和补记')}
             </option>

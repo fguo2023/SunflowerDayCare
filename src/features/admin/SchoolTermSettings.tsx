@@ -72,7 +72,7 @@ export function SchoolTermReminder({
   status: SchoolTermStatus;
   onOpen: (view: TermShortcut) => void;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const { day } = useTermWords();
   if (status.kind !== 'ending' && status.kind !== 'resetting') return null;
   return (
@@ -128,14 +128,14 @@ export function SchoolTermReminder({
               type="button"
               onClick={() => onOpen('pending')}
             >
-              {t('Pending parents', '待关联家长')}
+              {w('pendingParents')}
             </button>
             <button
               className="secondary-button"
               type="button"
               onClick={() => onOpen('linked')}
             >
-              {t('Linked parents', '已关联家长')}
+              {w('linkedParents')}
             </button>
           </>
         )}

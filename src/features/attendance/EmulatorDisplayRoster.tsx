@@ -204,7 +204,7 @@ function DayDisplayRoster({
   ) => void;
   stopSpeech: () => void;
 }) {
-  const { t, displayTheme } = useLocale();
+  const { t, displayTheme, w } = useLocale();
   const online = useBrowserOnline();
   // Each feed keeps its last server-confirmed value while offline.
   const [students, setStudents] = useState<{ id: string; label: string }[]>();
@@ -450,7 +450,7 @@ function DayDisplayRoster({
         data-theme={displayTheme}
         aria-labelledby="tv-roster-heading"
       >
-        <h1 id="tv-roster-heading">{t('Attendance', '出勤')}</h1>
+        <h1 id="tv-roster-heading">{w('tvAttendance')}</h1>
         {signOutButton}
         {failedFeeds.has('roster') ? (
           <div className="family-panel">

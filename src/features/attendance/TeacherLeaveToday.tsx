@@ -13,7 +13,7 @@ export function TeacherLeaveToday({
   leaves: ReadonlyMap<string, StudentLeave> | 'failed' | undefined;
   day: string;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const listId = useId();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -38,7 +38,7 @@ export function TeacherLeaveToday({
     <section className="panel family-panel teacher-today-leave">
       <div className="teacher-leave-heading">
         <h2>
-          <FunTitle emoji="🍃">{t('On leave today', '今日葵籽请假')}</FunTitle>
+          <FunTitle emoji="🍃">{w('leaveToday')}</FunTitle>
         </h2>
         {rows.length > 0 && (
           <button

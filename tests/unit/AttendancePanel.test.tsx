@@ -61,10 +61,10 @@ test('students on leave have their own filter and show dates, reason and recorde
     '<button type="button" data-status="onLeave" aria-pressed="false">请假 <strong>2</strong></button>',
   );
   expect(markup).toContain(
-    '<button type="button" data-status="awaiting" aria-pressed="false">等待签到 <strong>1</strong></button>',
+    '<button type="button" data-status="awaiting" aria-pressed="false">等入园 <strong>1</strong></button>',
   );
   expect(markup).toContain(
-    '<button type="button" data-status="checkedIn" aria-pressed="false" disabled="">已签到 <strong>0</strong></button>',
+    '<button type="button" data-status="checkedIn" aria-pressed="false" disabled="">已入园 <strong>0</strong></button>',
   );
   expect(markup).toContain('请假 12月23日 – 12月26日');
   expect(markup).toContain('原因：家庭旅行');
@@ -388,7 +388,7 @@ test('the leave filter is hidden when no student on the list is on leave', () =>
       />
     </LocaleProvider>,
   );
-  expect(markup).toContain('等待签到');
+  expect(markup).toContain('等入园');
   expect(markup).not.toContain('data-status="onLeave"');
 });
 

@@ -240,7 +240,7 @@ export default function EmulatorAccountAccess({
     signOutButton: ReactNode,
   ) => ReactNode;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [account, setAccount] = useState<{
     uid: string;
     email: string;
@@ -352,7 +352,7 @@ export default function EmulatorAccountAccess({
         : role === 'teacher'
           ? t('Teacher access', '教师入口')
           : account
-            ? t('School administration', '园所管理')
+            ? w('adminTitle')
             : t('Admin access', '管理员入口');
   const parentRegistration = role === 'parent' && registering;
   const registrationMessages = {
@@ -504,7 +504,7 @@ export default function EmulatorAccountAccess({
           <h2>
             {registering
               ? role === 'teacher'
-                ? t('Apply for teacher access', '申请教师账号')
+                ? w('applyTeacher')
                 : t('Create a parent account', '创建家长账号')
               : t('Sign in', '登录')}
           </h2>
@@ -818,7 +818,7 @@ export default function EmulatorAccountAccess({
                   {registering
                     ? t('Back to sign-in', '返回登录')
                     : role === 'teacher'
-                      ? t('Apply for access', '申请教师账号')
+                      ? w('applyTeacher')
                       : t('Register', '注册家长账号')}
                 </button>
               )}

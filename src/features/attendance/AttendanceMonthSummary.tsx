@@ -85,7 +85,7 @@ export function AttendanceMonthSummary({
   programs?: EnrollmentMap;
   monthStatuses?: Map<string, StudentMonthStatus>;
 }) {
-  const { locale, t } = useLocale();
+  const { locale, t, w } = useLocale();
   const layoutRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selectedStudentId) {
@@ -154,9 +154,7 @@ export function AttendanceMonthSummary({
       aria-labelledby="attendance-summary-heading"
     >
       <header className="attendance-summary-header">
-        <h2 id="attendance-summary-heading">
-          {t('Monthly attendance', '月度出勤总结')}
-        </h2>
+        <h2 id="attendance-summary-heading">{w('monthlySummary')}</h2>
         <AttendancePdfExport
           report={report}
           months={exportMonths}
@@ -302,7 +300,7 @@ export function AttendanceMonthSummary({
             <h3 id="attendance-chart-heading">
               {selectedStudentId
                 ? t('Individual monthly attendance', '个人月度出勤')
-                : t('Attendance by student', '学生出勤柱状图')}
+                : w('studentChart')}
             </h3>
             {!selectedStudentId && (
               <span className="attendance-student-total">

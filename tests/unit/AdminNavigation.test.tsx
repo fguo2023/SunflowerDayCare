@@ -54,7 +54,7 @@ test('view buttons show how many items wait, and nothing when none do', () => {
 
 test('the to-do line shows only the total, and nothing when nothing waits', () => {
   expect(render(<AdminTodoCard total={12} />)).toBe(
-    '<p class="panel admin-todo" role="status">待处理<span class="admin-todo-total">12</span></p>',
+    '<p class="panel admin-todo" role="status">待办事项<span class="admin-todo-total">12</span></p>',
   );
   expect(render(<AdminTodoCard total={0} />)).toBe('');
 });

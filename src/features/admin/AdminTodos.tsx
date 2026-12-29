@@ -66,11 +66,11 @@ export function usePendingTitle(total: number | undefined) {
  * needs a paid push service.
  */
 export function AdminTodoCard({ total }: { total: number }) {
-  const { t } = useLocale();
+  const { w } = useLocale();
   if (total <= 0) return null;
   return (
     <p className="panel admin-todo" role="status">
-      {t('Waiting for you', '待处理')}
+      {w('todo')}
       <span className="admin-todo-total">{total}</span>
     </p>
   );

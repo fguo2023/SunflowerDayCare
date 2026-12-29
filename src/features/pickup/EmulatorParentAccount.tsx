@@ -99,7 +99,7 @@ function ParentHome({
   displayName: string | null;
   signOutButton: ReactNode;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [membership, setMembership] = useState<'parent' | 'other' | 'none'>();
   const [application, setApplication] = useState<
     'pending' | 'linked' | 'none'
@@ -205,9 +205,7 @@ function ParentHome({
     return (
       <ParentAccessFallback signOutButton={signOutButton}>
         <section className="panel family-panel">
-          <h2>
-            {t('Waiting for the school to link children', '等待园方关联孩子')}
-          </h2>
+          <h2>{w('waitingLink')}</h2>
           <p role="status">
             {t(
               'The school has received your application. Show the administrator this application number when they confirm your account.',
@@ -259,13 +257,13 @@ function ParentApplication({
   email: string;
   registrationName: string;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [status, setStatus] = useState<'sending' | 'failed'>();
   const [relationship, setRelationship] = useState<RelationshipChoice>();
 
   return (
     <section className="panel family-panel">
-      <h2>{t('Request a child link', '申请关联孩子')}</h2>
+      <h2>{w('requestLink')}</h2>
       <p>
         {t(
           'The school administrator will receive your name and login email in the admin dashboard.',

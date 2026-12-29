@@ -330,7 +330,7 @@ function ParentPickupCard({
   ) => Promise<void>;
   onCancelDropoff?: () => Promise<void>;
 }) {
-  const { t, localize } = useLocale();
+  const { t, localize, w } = useLocale();
   const childHeadingId = useId();
   // An arrival already sent can still be cancelled on a leave day.
   const pausedForLeave = Boolean(onLeave) && status !== 'arrived';
@@ -371,7 +371,7 @@ function ParentPickupCard({
                 onClick={onArrive}
                 disabled={busy}
               >
-                {t('I’m here', '我到了')}
+                {w('imHere')}
               </button>
             )}
           </div>
@@ -518,7 +518,7 @@ export function ParentView({
   /** Shown in the profile panel; call onSaved once the password changed. */
   passwordChange?: (onSaved: () => void) => ReactNode;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const Heading = testParentName ? 'h2' : 'h1';
   const pickupHeadingId = useId();
   const profilePanelId = useId();
@@ -557,18 +557,11 @@ export function ParentView({
           {testParentName ?? (
             // Drop-off and pickup both live here (owner, 2026-12-28): the
             // children are the sunflower's seeds.
-            <FunTitle emoji="🌻">
-              {t('Drop-off and pickup', '葵籽送接')}
-            </FunTitle>
+            <FunTitle emoji="🌻">{w('parentTitle')}</FunTitle>
           )}
         </Heading>
         {familyChildren.length > 0 && pickupChildren.length > 0 && (
-          <p>
-            {t(
-              'Morning drop-off, evening pickup. Set a countdown, then tap I’m here at the school.',
-              '清晨追光入园，傍晚星光接园。设个倒计时，到园后点「我到了」。',
-            )}
-          </p>
+          <p>{w('parentIntro')}</p>
         )}
         <div className="board-links">
           {profile && (
@@ -583,7 +576,7 @@ export function ParentView({
                 setProfileNotice(undefined);
               }}
             >
-              {t('Profile', '个人资料')}
+              {w('profile')}
             </button>
           )}
           {accountActions}
@@ -622,7 +615,7 @@ export function ParentView({
           className="panel family-panel"
           aria-labelledby={profileHeadingId}
         >
-          <h2 id={profileHeadingId}>{t('Profile', '个人资料')}</h2>
+          <h2 id={profileHeadingId}>{w('profile')}</h2>
           <ParentProfileForm
             profile={profile}
             serverBacked={profileServerBacked}
@@ -895,15 +888,11 @@ function ExpectedPickupList({
   makeUpCheckIn?: MakeUpCheckIn;
   pickupClockOut?: PickupClockOut;
 }) {
-  const { t, localize } = useLocale();
+  const { t, localize, w } = useLocale();
   const now = usePickupClock();
 
   return (
-    <ol
-      className="teacher-grid"
-      role="list"
-      aria-label={t('Expected pickups', '预计接领')}
-    >
+    <ol className="teacher-grid" role="list" aria-label={w('pickupExpected')}>
       {upcoming.map(({ child, expectedAt, relationship }) => {
         const remaining = pickupSecondsRemaining(expectedAt, now);
         return (
@@ -1002,7 +991,7 @@ export function PickupBoard({
   /** Under the 星光接园 heading of 葵籽送接 (owner, 2026-12-28). */
   subheading?: boolean;
 }) {
-  const { t, localize } = useLocale();
+  const { t, localize, w } = useLocale();
   const Heading = subheading ? 'h3' : 'h2';
   const isPending = ({ child }: { child: DemoChild }) => {
     const record = pickupClockOut?.records[child.id];
@@ -1017,9 +1006,7 @@ export function PickupBoard({
   const pendingReports = reportedPickups.filter(isPending);
   return (
     <section className="pickup-board" aria-labelledby="pickup-board-heading">
-      <Heading id="pickup-board-heading">
-        {t('Pickup queue', '接领队列')}
-      </Heading>
+      <Heading id="pickup-board-heading">{w('pickupQueue')}</Heading>
       {pendingReports.length > 0 && (
         <section
           className="board-section"
@@ -1064,7 +1051,7 @@ export function PickupBoard({
         collapsible={collapsible}
         title={
           <>
-            {t('Arrived', '接领人已到园')}{' '}
+            {w('pickupArrived')}{' '}
             <span className="queue-count">{pendingArrivals.length}</span>
           </>
         }
@@ -1112,7 +1099,7 @@ export function PickupBoard({
       <PickupBoardSection
         headingId="expected-pickups-heading"
         collapsible={collapsible}
-        title={t('Expected pickups', '预计接领')}
+        title={w('pickupExpected')}
       >
         {pendingUpcoming.length > 0 ? (
           <ExpectedPickupList

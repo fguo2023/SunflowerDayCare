@@ -105,8 +105,9 @@ function authorLabel(
 }
 
 /**
- * Everyone reads a note as “秀秀园丁 → 小葵籽来来的悄悄话” (owner,
- * 2026-12-28). English keeps “child · author”.
+ * A note's title follows the wording pack (owner, 2026-12-28): v1 and v2
+ * “秀秀园丁 → 小葵籽来来的悄悄话”, v3 “秀秀园丁 → 来来”, plain wording and
+ * English “child · author”.
  */
 export function NoteTitle({
   evaluation,
@@ -119,8 +120,8 @@ export function NoteTitle({
   fun: boolean;
   own?: boolean;
 }) {
-  const { locale, t } = useLocale();
-  if (!fun || locale === 'en')
+  const { t, fun: sunflower, wording } = useLocale();
+  if (!fun || !sunflower)
     return (
       <>
         <strong>{child}</strong> ·{' '}
@@ -134,9 +135,16 @@ export function NoteTitle({
       : name
         ? `${name}园丁`
         : '园丁';
+  const author = <strong>{own ? `${gardener}（我）` : gardener}</strong>;
+  if (wording === 'v3')
+    return (
+      <>
+        {author} → <strong>{child}</strong>
+      </>
+    );
   return (
     <>
-      <strong>{own ? `${gardener}（我）` : gardener}</strong> → 小葵籽
+      {author} → 小葵籽
       <strong>{child}</strong>的悄悄话
     </>
   );
@@ -400,12 +408,12 @@ export function TeacherAnnouncements({
   today: string;
   marks: BoardReadMarks;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const headingId = useId();
   return (
     <section className="panel board-panel" aria-labelledby={headingId}>
       <h2 id={headingId}>
-        <FunTitle emoji="📢">{t('Announcements', '向阳播报')}</FunTitle>
+        <FunTitle emoji="📢">{w('announcements')}</FunTitle>
       </h2>
       {failed ? (
         <p role="alert">
@@ -461,7 +469,7 @@ export function AnnouncementManager({
   announcements: readonly Announcement[] | undefined;
   failed: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const headingId = useId();
   const fieldId = useId();
   const [composing, setComposing] = useState(false);
@@ -495,7 +503,7 @@ export function AnnouncementManager({
       aria-labelledby={headingId}
     >
       <header className="announcement-heading">
-        <h2 id={headingId}>{t('Announcements', '葵园公告')}</h2>
+        <h2 id={headingId}>{w('announcements')}</h2>
         {!composing && (
           <button
             className="primary-button"
@@ -508,7 +516,7 @@ export function AnnouncementManager({
               setComposing(true);
             }}
           >
-            {t('Add announcement', '添加葵园公告')}
+            {w('addAnnouncement')}
           </button>
         )}
       </header>
@@ -746,7 +754,6 @@ export function EvaluationForm({
   school,
   actorUid,
   today,
-  isAdmin,
   student,
   original,
   onClose,
@@ -757,7 +764,7 @@ export function EvaluationForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [text, setText] = useState(original?.text ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'taken' | 'failed'>();
@@ -787,10 +794,7 @@ export function EvaluationForm({
       }}
     >
       <label className="board-label">
-        {t(
-          `Teacher note for ${student.name}`,
-          `给小葵籽${student.name}的悄悄话`,
-        )}
+        {w('noteFor', student.name)}
         <TextCount value={text} limit={maxEvaluationLength} />
         <textarea
           rows={3}
@@ -807,9 +811,7 @@ export function EvaluationForm({
           {error === 'taken' ? (
             t(
               'This child already has two notes today.',
-              isAdmin
-                ? '这个孩子今天已有 2 条园丁悄悄话，不能再写。'
-                : '这个孩子今天已有 2 条园丁传信，不能再写。',
+              `这个孩子今天已有 2 条${w('notes')}，不能再写。`,
             )
           ) : (
             <SaveFailed />
@@ -851,12 +853,13 @@ export function RosterEvaluation({
   student: { id: string; name: string };
   notes: readonly Evaluation[];
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [open, setOpen] = useState(false);
   const full = notes.length >= maxNotesPerDay;
   // Teachers write 园丁传信, the administrator 园丁悄悄话 (owner, 2026-12-28).
-  const word = access.isAdmin ? '悄悄话' : '传信';
-  const longWord = access.isAdmin ? '园丁悄悄话' : '园丁传信';
+  // The words follow the wording pack (owner, 2026-12-28).
+  const word = w('noteWord');
+  const longWord = w('notes');
   const form =
     open && !full ? (
       <EvaluationForm
@@ -1032,7 +1035,7 @@ export function EvaluationPanel({
   evaluations: ReadonlyMap<string, Evaluation> | undefined;
   failed: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const headingId = useId();
   const searchId = useId();
   const resultsId = useId();
@@ -1072,7 +1075,9 @@ export function EvaluationPanel({
   const names = new Map(roster.map(({ id, name }) => [id, name]));
   const nameOf = (id: string) => names.get(id) ?? t('Student', '学员');
   // Teachers see 园丁传信, the administrator 园丁悄悄话 (owner, 2026-12-28).
-  const notesName = isAdmin ? '园丁悄悄话' : '园丁传信';
+  // The names follow the wording pack (owner, 2026-12-28).
+  const notesName = w('notes');
+  const noteWord = w('noteWord');
   const candidates = adding ? roster.filter(({ id }) => writable.has(id)) : [];
   const matches = search.trim()
     ? candidates.filter(({ name }) => matchesName(name, search))
@@ -1139,17 +1144,15 @@ export function EvaluationPanel({
       <h2 id={headingId}>
         {isAdmin ? (
           adding ? (
-            t('New teacher note', '新建园丁悄悄话')
+            w('newNote')
           ) : (
-            t('Teacher notes', '园丁悄悄话')
+            w('notes')
           )
         ) : (
           // Teachers see the playful name (owner, 2026-12-28).
           // Writing one sends a bee with the letter (owner, 2026-12-28).
           <FunTitle emoji={adding ? '🐝' : '💌'}>
-            {adding
-              ? t('New teacher note', '派蜜蜂送信')
-              : t('Teacher notes', '园丁传信')}
+            {adding ? w('newNote') : w('notes')}
           </FunTitle>
         )}
       </h2>
@@ -1181,7 +1184,7 @@ export function EvaluationPanel({
                   setFilter(defaultFilter);
                 }}
               >
-                {t('Add a note', isAdmin ? '添加园丁悄悄话' : '写传信')}
+                {w('addNote')}
               </button>
               <button
                 type="button"
@@ -1201,7 +1204,7 @@ export function EvaluationPanel({
               >
                 {viewing && !isAdmin
                   ? t('Hide notes', '收起留言')
-                  : t('View notes', isAdmin ? '查看悄悄话' : '查看传信')}
+                  : t('View notes', `查看${noteWord}`)}
               </button>
             </div>
           )}
@@ -1216,14 +1219,11 @@ export function EvaluationPanel({
                     {t('Search by student name', '搜索学生姓名')}
                   </label>
                   <FamilyHelp
-                    label={t(
-                      'Who can receive a note',
-                      isAdmin ? '悄悄话规则' : '传信规则',
-                    )}
+                    label={t('Who can receive a note', `${noteWord}规则`)}
                   >
                     {t(
                       'Choose a student who checked in today, including one already picked up. Up to 2 notes per day, 200 characters each. Notes are kept for 7 days.',
-                      `可给今天已签到或已签退的学生写${isAdmin ? '悄悄话' : '传信'}。每人每天最多 2 条，每条最多 200 字，保留 7 天。`,
+                      `可给今天已签到或已签退的学生写${noteWord}。每人每天最多 2 条，每条最多 200 字，保留 7 天。`,
                     )}
                   </FamilyHelp>
                   <button
@@ -1332,7 +1332,7 @@ export function EvaluationPanel({
               />
               {source && !(past && historyFailed) && (
                 <BoardResults
-                  noun={isAdmin ? '悄悄话' : '传信'}
+                  noun={noteWord}
                   count={written.length}
                   day={filter.day}
                   onDay={(day) => changeFilter({ ...filter, day })}
@@ -1504,7 +1504,7 @@ export function ParentBoard({
   today: string;
   familyChildren: readonly { id: string; name: string }[];
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const baseId = useId();
   // The whole strip can fold without resetting the active panel or its draft.
   const [active, setActive] = useState<number | null>(null);
@@ -1571,14 +1571,14 @@ export function ParentBoard({
   const tabs = [
     {
       // Playful names for families (owner, 2026-12-28).
-      label: t('Announcements', '向阳播报'),
+      label: w('announcements'),
       count: announcementMarks.unreadCount,
     },
     {
-      label: t('Teacher notes', '园丁传信'),
+      label: w('notes'),
       count: evaluationMarks.unreadCount,
     },
-    { label: t('Ask for leave', '葵籽请假'), count: pending },
+    { label: w('leave'), count: pending },
   ];
   const total = tabs.reduce((sum, tab) => sum + tab.count, 0);
   function panel(index: number) {
@@ -1600,8 +1600,8 @@ export function ParentBoard({
           aria-controls={baseId + '-sections'}
           aria-label={
             expanded
-              ? t('Collapse sunflower news', '收起葵园动态')
-              : t('Expand sunflower news', '展开葵园动态') +
+              ? w('parentBoardCollapse')
+              : w('parentBoardExpand') +
                 (total
                   ? t(
                       `, ${total} unread or pending`,
@@ -1613,7 +1613,7 @@ export function ParentBoard({
         >
           {!expanded && (
             <>
-              <span>{t('Sunflower news', '葵园动态')}</span>
+              <span>{w('parentBoard')}</span>
               {total > 0 && <span className="board-unread">{total}</span>}
             </>
           )}
@@ -1625,7 +1625,7 @@ export function ParentBoard({
           <div
             className="parent-board-tabs"
             role="group"
-            aria-label={t('Sunflower news', '葵园动态')}
+            aria-label={w('parentBoard')}
           >
             {tabs.map(({ label, count }, index) => {
               const description =
@@ -1695,10 +1695,12 @@ export function ParentBoard({
         )}
       </div>
       <div {...panel(1)}>
-        <FamilyHelp label={t('How long notes are kept', '传信保留多久')}>
+        <FamilyHelp
+          label={t('How long notes are kept', `${w('noteWord')}保留多久`)}
+        >
           {t(
             'Notes are kept for 7 days, including today.',
-            '园丁传信保留 7 天，含今天。',
+            `${w('notes')}保留 7 天，含今天。`,
           )}
         </FamilyHelp>
         <NoteFilters
@@ -1711,7 +1713,7 @@ export function ParentBoard({
         />
         {evaluations && !evaluationsFailed && (
           <BoardResults
-            noun="传信"
+            noun={w('noteWord')}
             count={visible.length}
             day={filter.day}
             unread={earlierUnread}
@@ -1725,7 +1727,7 @@ export function ParentBoard({
           <p role="alert">
             {t(
               'Teacher notes are unavailable. Refresh to try again.',
-              '无法读取园丁传信，请刷新重试。',
+              `无法读取${w('notes')}，请刷新重试。`,
             )}
           </p>
         ) : !evaluations ? (
@@ -1733,8 +1735,11 @@ export function ParentBoard({
         ) : visible.length === 0 ? (
           <p className="board-empty">
             {filter.day === 'today'
-              ? t('No teacher notes today.', '今天暂无园丁传信。')
-              : t('No notes for this selection.', '所选范围内没有园丁传信。')}
+              ? t('No teacher notes today.', `今天暂无${w('notes')}。`)
+              : t(
+                  'No notes for this selection.',
+                  `所选范围内没有${w('notes')}。`,
+                )}
           </p>
         ) : (
           <ul className="board-list">

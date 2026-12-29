@@ -1,6 +1,7 @@
 import { DeviceClock } from '../../app/DeviceClock';
 import { useState, type ReactNode } from 'react';
 import { FontSizeToggle, useFontSize } from '../../app/fontSize';
+import { WordingToggle } from '../../app/WordingToggle';
 import { DisplaySettings, useDisplayFit } from './DisplaySettings';
 import {
   ClockFormatToggle,
@@ -84,7 +85,7 @@ export function AttendanceDisplay({
   /** School hours and reset time that decide absent versus not checked in. */
   absenceWindow?: AbsenceWindow;
 }) {
-  const { t, localize, displayClockSeconds, displayTheme } = useLocale();
+  const { t, localize, displayClockSeconds, displayTheme, w } = useLocale();
   const Heading = embedded ? 'h2' : 'h1';
   const [size, changeSize] = useFontSize('sunflower-connect-display-font-size');
   const [fit, changeFit] = useDisplayFit();
@@ -196,7 +197,7 @@ export function AttendanceDisplay({
     >
       <header className="tv-attendance-heading">
         <Heading id="tv-attendance-heading">
-          {embedded ? t('TV attendance', '电视出勤') : t('Attendance', '出勤')}
+          {embedded ? t('TV attendance', '电视出勤') : w('tvAttendance')}
         </Heading>
         <DeviceClock showSeconds={displayClockSeconds} />
         <ul
@@ -291,6 +292,7 @@ export function AttendanceDisplay({
               </button>
             )}
             <FontSizeToggle fontSize={size} onChange={changeSize} />
+            <WordingToggle />
             <button
               className="secondary-button language-toggle tv-screen-toggle"
               type="button"
@@ -442,7 +444,7 @@ export function AttendanceDisplay({
                               `${relationshipByChild.get(id)} arrived`,
                               `${relationshipByChild.get(id)}已到园`,
                             )
-                          : t('Pickup arrived', '接领人已到园')}
+                          : w('tvArrived')}
                       </strong>
                     </div>
                   ) : (
@@ -470,7 +472,7 @@ export function AttendanceDisplay({
                           role="timer"
                           aria-label={t(
                             `Time remaining for ${displayName}`,
-                            `${displayName} 的接领倒计时`,
+                            `${displayName} 的${w('tvCountdown')}`,
                           )}
                         >
                           {formatPickupCountdown(remaining)}

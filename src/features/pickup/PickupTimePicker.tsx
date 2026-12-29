@@ -127,7 +127,7 @@ export function PickupTimePicker({
   busy?: boolean;
   maxMinutes?: number;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [selection, setSelection] = useState<number | 'custom' | null>(null);
   const countdownHeadingId = useId();
   const questionId = useId();
@@ -171,7 +171,7 @@ export function PickupTimePicker({
       }}
     >
       <h3 id={countdownHeadingId} className="visually-hidden">
-        {t('Pickup countdown', '接领倒计时')}
+        {w('pickupCountdown')}
       </h3>
       <div className="pickup-time-question">
         <p id={questionId}>

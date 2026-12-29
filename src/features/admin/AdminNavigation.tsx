@@ -15,10 +15,10 @@ export function AdminTools({
   /** Role links belong to a school: hidden until one is chosen. */
   schoolOpen?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const tools = [
-    { id: 'access', label: t('Print role links', '打印各端入口') },
-    { id: 'manual', label: t('Guide', '使用手册') },
+    { id: 'access', label: w('printLinks') },
+    { id: 'manual', label: w('guide') },
   ] as const;
   return (
     <nav

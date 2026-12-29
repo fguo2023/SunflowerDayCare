@@ -18,7 +18,7 @@ export function PickupReadyAction({
   /** Resolves once the server has the change. */
   onToggle: (childId: string, ready: boolean) => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   const ready = readyAt !== undefined;
   async function toggle() {
@@ -55,7 +55,7 @@ export function PickupReadyAction({
           ? t('Saving…', '正在保存…')
           : ready
             ? t('Undo ready', '取消就绪')
-            : t('Mark ready', '标记已就绪')}
+            : w('markReady')}
       </button>
       {state === 'failed' && (
         <p role="alert">

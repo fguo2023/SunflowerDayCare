@@ -170,7 +170,7 @@ function AdminHome({
   email: string;
   signOutButton: ReactNode;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [access, setAccess] = useState<'admin' | 'none' | 'failed'>();
   const [schoolName, setSchoolName] = useState<string | null>();
   const [tool, setTool] = useState<AdminTool>();
@@ -212,7 +212,7 @@ function AdminHome({
     <>
       <section className="pickup-hero admin-access-hero admin-signed-in-hero">
         <div className="account-access-heading">
-          <h1>{t('School administration', '园所管理')}</h1>
+          <h1>{w('adminTitle')}</h1>
           <AdminTools
             active={tool}
             onChange={(next) => setTool(tool === next ? undefined : next)}
@@ -292,7 +292,7 @@ function Approvals({
   schoolName: string | null | undefined;
   tool?: AdminTool;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const today = useSchoolDay();
   const [unreadDropoffs, setUnreadDropoffs] = useState(0);
   const [unreadPickupMessages, setUnreadPickupMessages] = useState(0);
@@ -439,43 +439,49 @@ function Approvals({
           onChange={changeView}
           items={[
             // School settings comes first; the page still opens on Attendance.
-            { id: 'settings', label: t('School settings', '园所设置') },
+            { id: 'settings', label: w('schoolSettings') },
             {
               id: 'attendance',
-              label: t('Attendance', '出勤'),
+              label: w('attendance'),
             },
             {
               id: 'leaveRequests',
-              label: t('Leave requests', '请假消息'),
+              label: w('leaveRequests'),
               badge: pendingLeaves,
             },
             {
               id: 'pickup',
               // Drop-off and pickup together, as for teachers (owner,
               // 2026-12-28).
-              label: t('Drop-off and pickup', '葵籽送接'),
+              label: w('sendPickupTab'),
               detail: (
                 <DropoffReminder
                   count={unreadDropoffs + unreadPickupMessages}
                 />
               ),
             },
-            { id: 'announcements', label: t('Announcements', '葵园公告') },
-            { id: 'evaluations', label: t('Teacher notes', '园丁悄悄话') },
+            {
+              id: 'announcements',
+              label: w('announcements'),
+            },
+            {
+              id: 'evaluations',
+              label: w('notes'),
+            },
             {
               id: 'teachers',
-              label: t('Teachers', '教师名单'),
+              label: w('teachers'),
               badge: teacherWaiting,
             },
-            { id: 'students', label: t('Students', '学生名册') },
+            { id: 'students', label: w('students') },
             {
               id: 'pending',
-              label: t('Pending parents', '待关联家长'),
+              label: w('pendingParents'),
               badge: pending.length,
             },
-            { id: 'linked', label: t('Linked parents', '已关联家长') },
-            { id: 'reports', label: t('Reports', '出勤报表') },
-            { id: 'activity', label: t('Activity log', '操作记录') },
+            { id: 'linked', label: w('linkedParents') },
+            { id: 'reports', label: w('reports') },
+            { id: 'activity', label: w('activityLog') },
           ]}
         />
       )}
@@ -984,7 +990,7 @@ function StudentRoster({
   students: Student[];
   reviewerUid: string;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const headingId = useId();
   const formId = useId();
   const [editor, setEditor] = useState<{ student: Student } | 'add' | null>(
@@ -1268,7 +1274,7 @@ function StudentRoster({
 
   return (
     <section className="panel family-panel" aria-labelledby={headingId}>
-      <h2 id={headingId}>{t('Student roster', '学生名册')}</h2>
+      <h2 id={headingId}>{w('students')}</h2>
       {/* Actions on students: add, rename, leave, program, status. */}
       <section
         className="student-roster-section"

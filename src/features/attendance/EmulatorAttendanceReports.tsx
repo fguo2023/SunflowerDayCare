@@ -406,9 +406,9 @@ export function AttendanceDaySave({
   /** Teachers open the panel with one button (owner, 2026-12-25). */
   collapsible?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const bodyId = useId();
-  const title = t('Today’s attendance', '今日出勤');
+  const title = w('todayAttendance');
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<AttendanceSaveState | 'error'>();
   const [outcome, setOutcome] = useState<

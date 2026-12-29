@@ -41,7 +41,7 @@ export function DropoffTimePanel({
   /** Opens a sent estimate on first render, as after tapping Change. */
   initiallyOpen?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const headingId = useId();
   const inputId = useId();
   const hintId = useId();
@@ -134,7 +134,7 @@ export function DropoffTimePanel({
         aria-labelledby={headingId}
       >
         <h3 id={headingId}>
-          <FunTitle emoji="☀️">{t('Drop-off', '追光入园')}</FunTitle>
+          <FunTitle emoji="☀️">{w('dropoff')}</FunTitle>
         </h3>
         {/* With only a message sent, the time can still be chosen here,
             above the message (owner, 2026-12-28). */}
@@ -158,11 +158,11 @@ export function DropoffTimePanel({
             {sentAdminOnly
               ? t(
                   'Attendance message sent. Only administrators can read it.',
-                  '出勤留言已发送，仅本园管理员可见。',
+                  `${w('dropoffMessage')}已发送，仅本园管理员可见。`,
                 )
               : t(
                   'Attendance message sent. Only teachers and administrators can read it.',
-                  '出勤留言已发送，仅本园老师和管理员可见。',
+                  `${w('dropoffMessage')}已发送，仅本园老师和管理员可见。`,
                 )}
           </p>
         )}
@@ -260,7 +260,7 @@ export function DropoffTimePanel({
           <label htmlFor={inputId}>
             {t(
               'Attendance message (optional, no time needed)',
-              '出勤留言（选填，可不选时间）',
+              `${w('dropoffMessage')}（选填，可不选时间）`,
             )}
           </label>
           <span aria-live="polite">
@@ -289,9 +289,7 @@ export function DropoffTimePanel({
             className="secondary-button"
             disabled={busy || !valid || !trimmed}
           >
-            {saved
-              ? t('Update message', '更新留言')
-              : t('Send message', '发送留言')}
+            {saved ? t('Update message', '更新留言') : w('sendDropoffMessage')}
           </button>
           <AdminOnlyChoice
             checked={adminOnly}

@@ -36,7 +36,7 @@ export function TeacherRoster({
   school: DocumentReference;
   reviewerUid: string;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const formId = useId();
   const [teachers, setTeachers] = useState<Teacher[]>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -334,7 +334,7 @@ export function TeacherRoster({
       aria-labelledby="teacher-roster-heading"
     >
       <div className="parent-child-heading">
-        <h2 id="teacher-roster-heading">{t('Teacher roster', '教师名单')}</h2>
+        <h2 id="teacher-roster-heading">{w('teachers')}</h2>
         <button
           className="primary-button"
           type="button"
@@ -925,7 +925,7 @@ function TeacherApplications({
   school: DocumentReference;
   reviewerUid: string;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [applications, setApplications] =
     useState<{ uid: string; displayName: string; username: string }[]>();
   const [failed, setFailed] = useState(false);
@@ -974,7 +974,7 @@ function TeacherApplications({
   return (
     <details
       className="teacher-fold teacher-applications"
-      aria-label={t('Teacher applications', '教师申请')}
+      aria-label={w('teacherApplication')}
     >
       <summary>
         {t('Pending teacher applications', '待审核教师申请')}

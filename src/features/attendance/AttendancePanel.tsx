@@ -24,11 +24,13 @@ const rosterPriority: Record<RosterStatus, number> = {
   onLeave: 2,
   clockedOut: 3,
 };
+// The filter names follow the wording pack (#29, owner, 2026-12-28); the
+// Check in and Clock out buttons never change.
 const statusFilters = [
-  ['awaiting', 'Awaiting clock-in', '等待签到'],
-  ['checkedIn', 'Checked in', '已签到'],
-  ['clockedOut', 'Clocked out', '已签退'],
-  ['onLeave', 'On leave', '请假'],
+  ['awaiting', 'filterWaiting'],
+  ['checkedIn', 'filterCheckedIn'],
+  ['clockedOut', 'filterClockedOut'],
+  ['onLeave', 'filterLeave'],
 ] as const;
 
 export function AttendancePanel({
@@ -83,7 +85,7 @@ export function AttendancePanel({
   /** TEST ONLY, remove before launch: clears today with no archive. */
   onClearTodayForTesting?: () => Promise<unknown>;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [filter, setFilter] = useState<'all' | RosterStatus>(initialFilter);
   function statusOf(child: AttendanceChild): RosterStatus {
     const entry = records[child.id];
@@ -126,7 +128,7 @@ export function AttendancePanel({
             filter shows only when a roster still has one. */}
         {statusFilters
           .filter(([status]) => status !== 'onLeave' || countFor(status) > 0)
-          .map(([status, en, zh]) => (
+          .map(([status, word]) => (
             <button
               key={status}
               type="button"
@@ -135,7 +137,7 @@ export function AttendancePanel({
               disabled={countFor(status) === 0}
               onClick={() => setFilter(status)}
             >
-              {t(en, zh)} <strong>{countFor(status)}</strong>
+              {w(word)} <strong>{countFor(status)}</strong>
             </button>
           ))}
       </div>
@@ -183,7 +185,7 @@ export function AttendancePanel({
                   </p>
                 ) : leave ? null : (
                   // The leave details below already read "On leave".
-                  <p>{t('Awaiting clock-in', '等待签到')}</p>
+                  <p>{w('filterWaiting')}</p>
                 )}
                 {entry === undefined && !leave && dropoffs?.get(child.id) && (
                   <DropoffEstimateNote estimate={dropoffs.get(child.id)!} />

@@ -29,13 +29,13 @@ test('on a leave day the parent cannot start pickup and is told to ask an admini
     `${familyChild.name}今天已请假。如需接送孩子，请联系管理员取消请假，或登记孩子提前返园。`,
   );
   expect(paused).toContain('今天暂停接送登记。');
-  expect(paused).not.toContain('>我到了</button>');
+  expect(paused).not.toContain('>葵籽到园啦</button>');
   expect(paused).not.toContain('pickup-time-panel');
 
   // Once staff end or cancel the leave, pickup is back.
   const back = render({ status: undefined, onLeave: false, inSchool: true });
   expect(back).not.toContain('今天已请假');
-  expect(back).toContain('>我到了</button>');
+  expect(back).toContain('>葵籽到园啦</button>');
   expect(back).toContain('pickup-time-panel');
 });
 

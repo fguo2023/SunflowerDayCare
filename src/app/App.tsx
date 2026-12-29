@@ -58,6 +58,7 @@ import type {
 } from '../features/pickup/PickupDemo';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
 import { FontSizeToggle, useFontSize } from './fontSize';
+import { WordingToggle } from './WordingToggle';
 import {
   NotificationBell,
   NotificationSlotProvider,
@@ -113,7 +114,7 @@ function DemoApp({
   previewOrigin,
   onResetTest,
 }: AppProps & { onResetTest?: () => void }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   useRoleManifest();
   const isDisplay = useMatch('/display') !== null;
   const isAdmin = useMatch('/admin') !== null;
@@ -628,7 +629,7 @@ function DemoApp({
               onClick={() => setTeacherTab('pickup')}
             >
               <TeacherTabIcon tab="pickup" />
-              {t('Drop-off and pickup', '葵籽送接')}
+              {w('sendPickupTab')}
             </button>
             <button
               className="secondary-button"
@@ -638,7 +639,7 @@ function DemoApp({
               onClick={() => setTeacherTab('attendance')}
             >
               <TeacherTabIcon tab="attendance" />
-              {t('Attendance', '葵籽打卡')}
+              {w('attendance')}
             </button>
           </nav>
           {outsideSchoolHours && (
@@ -753,6 +754,7 @@ function DemoApp({
                     onChange={selectFontSize}
                   />
                 )}
+                <WordingToggle />
                 {/* Shown once a signed-in page offers it (owner, 2026-12-28). */}
                 <NotificationBell />
                 <AppThemeToggle theme={appTheme} onChange={selectAppTheme} />
@@ -876,15 +878,15 @@ function DemoApp({
                             items={[
                               {
                                 id: 'settings',
-                                label: t('School settings', '园所设置'),
+                                label: w('schoolSettings'),
                               },
                               {
                                 id: 'attendance',
-                                label: t('Attendance', '出勤'),
+                                label: w('attendance'),
                               },
                               {
                                 id: 'pickup',
-                                label: t('Drop-off and pickup', '葵籽送接'),
+                                label: w('sendPickupTab'),
                               },
                               {
                                 id: 'directory',
@@ -892,11 +894,11 @@ function DemoApp({
                               },
                               {
                                 id: 'reports',
-                                label: t('Reports', '出勤报表'),
+                                label: w('reports'),
                               },
                               {
                                 id: 'activity',
-                                label: t('Activity log', '操作记录'),
+                                label: w('activityLog'),
                               },
                             ]}
                           />

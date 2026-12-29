@@ -407,7 +407,7 @@ export function AdminLeaveRequests({
   studentName: (studentId: string) => string;
   parentName: (uid: string) => string;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const id = useId();
   const enrollments = useStudentEnrollments(school);
   const programs = enrollments instanceof Map ? enrollments : undefined;
@@ -471,7 +471,7 @@ export function AdminLeaveRequests({
       className="panel admin-leave-requests"
       aria-labelledby={`${id}-heading`}
     >
-      <h2 id={`${id}-heading`}>{t('Leave requests', '请假消息')}</h2>
+      <h2 id={`${id}-heading`}>{w('leaveRequests')}</h2>
       <p className="pickup-status">
         {t(
           'Check each request with the family. Approving records the leave; the parent sees the answer and any reply.',

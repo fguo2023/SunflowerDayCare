@@ -142,7 +142,7 @@ function DayAttendance({
   reviewClockOuts,
   day,
 }: AttendanceProps & { day: string }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const attendanceRef = useRef<HTMLDivElement>(null);
   const [records, setRecords] = useState<DemoAttendance>();
   const [pickups, setPickups] = useState<ActivePickup[]>();
@@ -611,7 +611,7 @@ function DayAttendance({
     >
       <summary>
         <h2>
-          {t('Weekend / holiday attendance list', '周末班 / 假期班出勤名单')}
+          {w('programRoster')}
           {programDay !== undefined && (
             <span>
               {t(`Today: ${expectedCount}`, `今日 ${expectedCount} 人`)}
@@ -809,7 +809,7 @@ function DayAttendance({
         id="dropoff-part"
         className="dropoff-part"
         emoji="☀️"
-        title={t('Drop-off', '追光入园')}
+        title={w('dropoff')}
         summary={
           pendingDropoffs > 0
             ? t(`${pendingDropoffs} expected`, `${pendingDropoffs} 人预计到园`)
@@ -827,7 +827,7 @@ function DayAttendance({
       <SendPickupSection
         id="pickup-part"
         emoji="🌙"
-        title={t('Pickup', '星光接园')}
+        title={w('pickup')}
         summary={
           pickupSummary.length > 0
             ? pickupSummary.join(' · ')
@@ -893,7 +893,7 @@ function DayAttendance({
               {/* Playful names and line icons for teachers (owner,
                   2026-12-28). */}
               <TeacherTabIcon tab="pickup" />
-              {t('Drop-off and pickup', '葵籽送接')}
+              {w('sendPickupTab')}
               <DropoffReminder count={unreadCount + unreadPickupCount} />
             </button>
             <button
@@ -903,7 +903,7 @@ function DayAttendance({
               onClick={() => setTeacherTab('attendance')}
             >
               <TeacherTabIcon tab="attendance" />
-              {t('Attendance', '葵籽打卡')}
+              {w('attendance')}
             </button>
             <button
               className="secondary-button"
@@ -912,7 +912,7 @@ function DayAttendance({
               onClick={() => setTeacherTab('leave')}
             >
               <TeacherTabIcon tab="leave" />
-              {t('Leave', '葵籽请假')}
+              {w('leave')}
             </button>
             <button
               className="secondary-button"
@@ -921,7 +921,7 @@ function DayAttendance({
               onClick={() => setTeacherTab('announcements')}
             >
               <TeacherTabIcon tab="announcements" />
-              {t('Announcements', '向阳播报')}
+              {w('announcementsTab')}
               <BoardUnread count={announcementMarks.unreadCount} />
             </button>
             <button
@@ -931,7 +931,7 @@ function DayAttendance({
               onClick={() => setTeacherTab('evaluations')}
             >
               <TeacherTabIcon tab="evaluations" />
-              {t('Teacher notes', '园丁传信')}
+              {w('notes')}
             </button>
           </nav>
           {teacherTab === 'pickup' && dropoffAndPickup}

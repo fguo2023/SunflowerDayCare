@@ -104,5 +104,5 @@ test('the family headings start folded and keep the note filters and leave form 
   expect(panels[1]).toContain('所有孩子');
   expect(panels[1]).not.toContain('全部学生');
   expect(panels[2]).toContain('发送申请');
-  expect(panels[2]).toContain('我的请假申请');
+  expect(panels[2]).toContain('我的请假条');
 });

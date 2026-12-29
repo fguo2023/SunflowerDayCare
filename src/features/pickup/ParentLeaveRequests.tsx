@@ -313,7 +313,7 @@ export function ParentLeaveRequests({
   familyChildren: readonly Pick<FamilyChild, 'id' | 'name'>[];
   requests: ReturnType<typeof useParentLeaveRequests>;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const requestWindow = leaveRequestWindow(today);
   const { earliest, latest } = requestWindow;
   // Withdrawn requests are deleted; they stay listed until the page reloads.
@@ -384,7 +384,7 @@ export function ParentLeaveRequests({
             setStatus(undefined);
           }}
         >
-          {t('Start a request', '填写请假申请')}
+          {w('askLeave')}
         </button>
       )}
       {status === 'sent' && (
@@ -516,7 +516,7 @@ export function ParentLeaveRequests({
           </form>
         )}
 
-        <h3>{t('My requests', '我的请假申请')}</h3>
+        <h3>{w('myLeave')}</h3>
         {requests === undefined ? (
           <p role="status">{t('Loading…', '正在读取…')}</p>
         ) : requests === 'failed' ? (

@@ -65,7 +65,7 @@ test('staff see off-list drop-offs without adding anyone to check-in actions', (
       }
     />,
   );
-  expect(markup).toContain('今日名单外');
+  expect(markup).toContain('临时报到');
   expect(markup).toContain('Sample extra');
   expect(markup).toContain(dropoff.message);
   // Same time: roster order. The listed child is untagged; leave and
@@ -74,7 +74,7 @@ test('staff see off-list drop-offs without adding anyone to check-in actions', (
     'Sample listed',
     'Sample extra',
   ]);
-  expect(markup.match(/今日名单外/g)).toHaveLength(1);
+  expect(markup.match(/临时报到/g)).toHaveLength(1);
   expect(markup).not.toContain('<button');
 });
 
@@ -99,7 +99,7 @@ test('葵籽送接 lists expected drop-offs not yet checked in, soonest first', 
       }
     />,
   );
-  expect(markup).toContain('今天预计到园');
+  expect(markup).toContain('今日待入园');
   expect(markup.match(/Sample \w+/g)).toEqual(['Sample early', 'Sample late']);
   expect(markup).not.toContain('<button');
   const none = zh(
@@ -326,7 +326,7 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   expect(morning).not.toContain('已准备好');
   expect(morning).not.toContain('撤回预计时间');
   // A message can be sent before, or without, a time.
-  expect(morning).toContain('发送留言');
+  expect(morning).toContain('发叮嘱');
   expect(morning).toContain('0/20');
 
   const sent = parent({
@@ -338,7 +338,7 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   // A sent estimate folds to a summary with Change and Withdraw.
   expect(sent).toContain('data-folded="true"');
   expect(sent).toContain('已发送：预计 ');
-  expect(sent).toContain('出勤留言已发送');
+  expect(sent).toContain('入园叮嘱已发送');
   expect(sent).not.toContain(dropoff.message);
   expect(sent).toContain('>修改</button>');
   // The sender's receipt carries their own copy (owner, 2026-12-28).
@@ -378,7 +378,7 @@ test('after a message alone, the minute buttons stay to add a time', () => {
     />,
   );
   expect(messageOnly).toContain('data-folded="true"');
-  expect(messageOnly).toContain('出勤留言已发送');
+  expect(messageOnly).toContain('入园叮嘱已发送');
   // The playful section name (owner, 2026-12-28).
   expect(messageOnly).toContain(
     '<span class="fun-emoji" aria-hidden="true">☀️</span>追光入园',
@@ -432,7 +432,7 @@ test('Change opens the drop-off panel with the message form', () => {
     />,
   );
   expect(optional).toContain('0/20');
-  expect(optional).toContain('发送留言');
+  expect(optional).toContain('发叮嘱');
 });
 
 function SampleInbox() {
@@ -475,7 +475,7 @@ test('the attendance reminder names the unread count and disappears at zero', ()
 
 test('staff see unread drop-off messages with names', () => {
   const markup = zh(<SampleInbox />);
-  expect(markup).toContain('待读出勤留言 <strong>1</strong>');
+  expect(markup).toContain('待读叮嘱 <strong>1</strong>');
   expect(markup).toContain('Sample Coming');
   expect(markup).toContain('可能会迟到5分钟');
   expect(markup).toContain('Sample Coming的留言标为已读');

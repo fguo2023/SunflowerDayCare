@@ -189,8 +189,8 @@ test('the administrator opens the composer on demand and can change and delete',
       ]}
     />,
   );
-  expect(html).toContain('<h2 id="_R_0_">葵园公告</h2>');
-  expect(html).toContain('添加葵园公告');
+  expect(html).toContain('<h2 id="_R_0_">向阳播报</h2>');
+  expect(html).toContain('添加向阳播报');
   expect(html).not.toContain('最近 14 天</h3>');
   expect(html).not.toContain('<textarea');
   expect(html).toContain('修改');
@@ -309,7 +309,7 @@ test('a child has at most two notes a day, listed oldest first', () => {
   );
   expect(adminFull).toMatch(/<button[^>]*roster-note-button[^>]*disabled/);
   expect(adminFull).toContain(
-    '写悄悄话</span><span class="roster-note-count">悄悄话已满</span></button>',
+    '写传信</span><span class="roster-note-count">传信已满</span></button>',
   );
   expect(adminFull).not.toContain('evaluation-count');
   const none = zh(
@@ -375,9 +375,9 @@ test('notes are text only, and administrators can edit teacher notes', () => {
     />,
   );
   // Folded like the teacher's: the list and filters open under View notes.
-  expect(panel).toContain('<h2 id="_R_0_">园丁悄悄话</h2>');
-  expect(panel).toContain('添加园丁悄悄话');
-  expect(panel).toContain('查看悄悄话');
+  expect(panel).toContain('<h2 id="_R_0_">园丁传信</h2>');
+  expect(panel).toContain('写传信');
+  expect(panel).toContain('查看传信');
   expect(panel).toContain('aria-expanded="false"');
   for (const hidden of ['<select', '午睡很好', '修改', '删除'])
     expect(panel).not.toContain(hidden);

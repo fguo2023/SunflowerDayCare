@@ -183,7 +183,7 @@ function TeacherApplicationStatus({
   uid: string;
   email: string;
 }) {
-  const { t } = useLocale();
+  const { t, w } = useLocale();
   const [application, setApplication] = useState<
     'missing' | 'pending' | 'approved' | 'failed'
   >();
@@ -216,7 +216,7 @@ function TeacherApplicationStatus({
   );
   return (
     <section className="panel family-panel">
-      <h2>{t('Teacher application', '教师申请')}</h2>
+      <h2>{w('teacherApplication')}</h2>
       <p>
         {t('Application number', '申请编号')}: <code>{uid}</code>
       </p>

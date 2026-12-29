@@ -51,7 +51,7 @@ export function DropoffMessageInbox({
     reply: string,
   ) => Promise<void>;
 }) {
-  const { t, localize } = useLocale();
+  const { t, localize, w } = useLocale();
   const [confirming, setConfirming] = useState<string>();
   const [deleting, setDeleting] = useState<string>();
   const [failed, setFailed] = useState(false);
@@ -65,9 +65,7 @@ export function DropoffMessageInbox({
   const [expanded, setExpanded] = useState(false);
   if (unread.length === 0) return null;
   const title =
-    kind === 'pickup'
-      ? t('Unread pickup messages', '待读接领留言')
-      : t('Unread attendance messages', '待读出勤留言');
+    kind === 'pickup' ? w('unreadPickupMessages') : w('unreadDropoffMessages');
 
   async function remove(id: string) {
     if (!onDelete || deleting) return;

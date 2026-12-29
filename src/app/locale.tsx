@@ -6,15 +6,24 @@ import {
   type ReactNode,
 } from 'react';
 import type { ClockFormat } from './clockFormat';
+import {
+  defaultWording,
+  wordings,
+  wordText,
+  type WordKey,
+  type Wording,
+} from './wording';
 
 export type Locale = 'en' | 'zh-CN';
 export type LocalizedText = readonly [english: string, chinese: string];
 type DisplayTheme = 'light' | 'dark';
+export type { Wording } from './wording';
 
 const storageKey = 'sunflower-connect-language';
 const clockStorageKey = 'sunflower-connect-clock-format';
 const displaySecondsStorageKey = 'sunflower-connect-display-clock-seconds';
 const displayThemeStorageKey = 'sunflower-connect-display-theme';
+const wordingStorageKey = 'sunflower-connect-wording';
 const LocaleContext = createContext<{
   locale: Locale;
   selectLocale: (locale: Locale) => void;
@@ -24,7 +33,23 @@ const LocaleContext = createContext<{
   selectDisplayClockSeconds: (show: boolean) => void;
   displayTheme: DisplayTheme;
   selectDisplayTheme: (theme: DisplayTheme) => void;
+  wording: Wording;
+  selectWording: (wording: Wording) => void;
 } | null>(null);
+
+/** The wording pack chosen beside Text size (owner, 2026-12-28). */
+function savedWording(): Wording {
+  try {
+    const saved =
+      typeof window !== 'undefined'
+        ? window.localStorage.getItem(wordingStorageKey)
+        : null;
+    if (wordings.includes(saved as Wording)) return saved as Wording;
+  } catch {
+    // The switch still works when browser storage is unavailable.
+  }
+  return defaultWording;
+}
 
 function savedClockFormat(): ClockFormat {
   try {
@@ -80,9 +105,11 @@ function savedDisplayTheme(): DisplayTheme {
 export function LocaleProvider({
   children,
   initialLocale,
+  initialWording,
 }: {
   children: ReactNode;
   initialLocale?: Locale;
+  initialWording?: Wording;
 }) {
   const [locale, setLocale] = useState(() => initialLocale ?? savedLocale());
   const [clockFormat, setClockFormat] = useState(savedClockFormat);
@@ -90,6 +117,9 @@ export function LocaleProvider({
     savedDisplayClockSeconds,
   );
   const [displayTheme, setDisplayTheme] = useState(savedDisplayTheme);
+  const [wording, setWording] = useState(
+    () => initialWording ?? savedWording(),
+  );
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -131,6 +161,15 @@ export function LocaleProvider({
     }
   }
 
+  function selectWording(next: Wording) {
+    setWording(next);
+    try {
+      window.localStorage.setItem(wordingStorageKey, next);
+    } catch {
+      // The selection remains active for this session.
+    }
+  }
+
   return (
     <LocaleContext.Provider
       value={{
@@ -142,6 +181,8 @@ export function LocaleProvider({
         selectDisplayClockSeconds,
         displayTheme,
         selectDisplayTheme,
+        wording,
+        selectWording,
       }}
     >
       {children}
@@ -161,6 +202,8 @@ export function useLocale() {
     selectDisplayClockSeconds,
     displayTheme,
     selectDisplayTheme,
+    wording,
+    selectWording,
   } = context;
   return {
     locale,
@@ -171,6 +214,14 @@ export function useLocale() {
     selectDisplayClockSeconds,
     displayTheme,
     selectDisplayTheme,
+    wording,
+    selectWording,
+    /** Chinese with a sunflower wording pack on (owner, 2026-12-28). */
+    fun: locale !== 'en' && wording !== 'plain',
+    /** Section emoji show with v1 and v2; v3 and plain have none. */
+    emoji: locale !== 'en' && (wording === 'v1' || wording === 'v2'),
+    /** A name from the wording table (src/app/wording.ts). */
+    w: (key: WordKey, value?: string) => wordText(key, locale, wording, value),
     t: (english: string, chinese: string) =>
       locale === 'en' ? english : chinese,
     localize: (text: LocalizedText) => text[locale === 'en' ? 0 : 1],

@@ -57,7 +57,7 @@ export function TeacherAttendance({
   onClockOut: (childId: string) => void;
   absenceWindow?: AbsenceWindow;
 }) {
-  const { t, localize: localizeText } = useLocale();
+  const { t, localize: localizeText, w } = useLocale();
   const [filter, setFilter] = useState<AttendanceStatus | 'all'>('all');
   const now = usePickupClock();
   const notArrivedLabel = isAbsenceTime(absenceWindow, now)
@@ -101,10 +101,7 @@ export function TeacherAttendance({
   );
 
   return (
-    <section
-      className="panel attendance-panel"
-      aria-label={t('Attendance', '葵籽打卡')}
-    >
+    <section className="panel attendance-panel" aria-label={w('attendance')}>
       <div
         className="attendance-filters"
         role="group"
