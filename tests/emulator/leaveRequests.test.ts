@@ -28,6 +28,7 @@ import {
   loadRequestsPastRetention,
   updateLeaveRequestReason,
   watchLeaveRequests,
+  watchPendingLeaveRequests,
   submitLeaveRequest,
   withdrawLeaveRequest,
 } from '../../src/features/attendance/leaveRequests';
@@ -147,7 +148,7 @@ test('archived attendance freezes pending requests for today, but a future reque
   );
 });
 
-test('a parent asks for leave for a linked child; only they and administrators read it', async () => {
+test('a parent asks for leave for a linked child; only they, administrators and teachers (pending only) read it', async () => {
   const parent = schoolFor('PARENT');
   const requestId = await assertSucceeds(
     submitLeaveRequest(parent, 'PARENT', request),
@@ -164,7 +165,7 @@ test('a parent asks for leave for a linked child; only they and administrators r
   const admin = schoolFor('ADMIN');
   await assertSucceeds(getDocs(collection(admin, 'leaveRequests')));
   await assertSucceeds(getDoc(doc(admin, 'leaveRequests', requestId)));
-  for (const uid of ['OTHER-PARENT', 'TEACHER', 'DISPLAY', 'OUTSIDER']) {
+  for (const uid of ['OTHER-PARENT', 'DISPLAY', 'OUTSIDER']) {
     await assertFails(getDoc(doc(schoolFor(uid), 'leaveRequests', requestId)));
     await assertFails(getDocs(collection(schoolFor(uid), 'leaveRequests')));
   }
@@ -724,4 +725,43 @@ test('an administrator changes an approved leave’s dates with its display copy
       relatedId: 'kid-a',
     }),
   );
+});
+
+test('teachers read only pending requests, through the pending query, and cannot decide them', async () => {
+  const parent = schoolFor('PARENT');
+  const teacher = schoolFor('TEACHER');
+  const pendingId = await submitLeaveRequest(parent, 'PARENT', request);
+  const answeredId = await submitLeaveRequest(parent, 'PARENT', {
+    ...request,
+    reason: 'Answered',
+  });
+  await decideLeaveRequest(
+    schoolFor('ADMIN'),
+    'ADMIN',
+    answeredId,
+    'declined',
+    '',
+  );
+  await assertSucceeds(getDoc(doc(teacher, 'leaveRequests', pendingId)));
+  await assertFails(getDoc(doc(teacher, 'leaveRequests', answeredId)));
+  // A query that could return answered requests is refused.
+  await assertFails(getDocs(collection(teacher, 'leaveRequests')));
+  const pending = await new Promise<string[]>((resolve, reject) => {
+    const stop = watchPendingLeaveRequests(
+      teacher,
+      (list) => {
+        stop();
+        resolve(list.map(({ id }) => id));
+      },
+      () => reject(new Error('refused')),
+    );
+  });
+  expect(pending).toEqual([pendingId]);
+  await assertFails(
+    decideLeaveRequest(teacher, 'TEACHER', pendingId, 'declined', ''),
+  );
+  await assertFails(
+    updateDoc(doc(teacher, 'leaveRequests', pendingId), { reason: 'Changed' }),
+  );
+  await assertFails(deleteDoc(doc(teacher, 'leaveRequests', pendingId)));
 });

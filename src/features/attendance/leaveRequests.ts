@@ -110,6 +110,22 @@ function watchRequests(
   );
 }
 
+/** Requests awaiting a decision: all a teacher may read. */
+export function watchPendingLeaveRequests(
+  school: DocumentReference,
+  onRequests: (requests: LeaveRequest[]) => void,
+  onError: () => void,
+) {
+  return watchRequests(
+    query(
+      collection(school, 'leaveRequests'),
+      where('status', '==', 'pending'),
+    ),
+    onRequests,
+    onError,
+  );
+}
+
 /** A parent's own requests. */
 export function watchOwnLeaveRequests(
   school: DocumentReference,

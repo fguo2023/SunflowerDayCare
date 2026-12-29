@@ -57,7 +57,12 @@ import { AttendancePanel } from './AttendancePanel';
 import { ExpectedDropoffs, expectedDropoffRows } from './ExpectedDropoffs';
 import { SendPickupSection, sendPickupAutoOpen } from './SendPickupSection';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
-import { TeacherLeaveToday, TeacherLeaveUpcoming } from './TeacherLeaveToday';
+import {
+  pendingWithinDays,
+  TeacherLeaveToday,
+  TeacherLeaveUpcoming,
+} from './TeacherLeaveToday';
+import { watchPendingLeaveRequests, type LeaveRequest } from './leaveRequests';
 import {
   leavesForDay,
   returnFromLeave,
@@ -244,6 +249,18 @@ function DayAttendance({
   const [teacherTab, setTeacherTab] = useState<
     'pickup' | 'attendance' | 'leave' | 'announcements' | 'evaluations'
   >('pickup');
+  // Teachers see parents' requests still awaiting approval, read only.
+  const [pendingRequests, setPendingRequests] = useState<
+    LeaveRequest[] | 'failed'
+  >();
+  const watchPending = role === 'teacher' && teacherTab === 'leave';
+  useEffect(() => {
+    if (!watchPending) return;
+    setPendingRequests(undefined);
+    return watchPendingLeaveRequests(school, setPendingRequests, () =>
+      setPendingRequests('failed'),
+    );
+  }, [school, watchPending]);
   // A tap on 追光入园 or 星光接园 holds until what is waiting changes; then
   // each half opens or folds by itself again (owner, 2026-12-28).
   const [dropoffChoice, setDropoffChoice] = useState<{
@@ -1052,6 +1069,11 @@ function DayAttendance({
                   Array.isArray(staffLeaves)
                     ? upcomingLeaves(staffLeaves, day)
                     : staffLeaves
+                }
+                pending={
+                  Array.isArray(pendingRequests)
+                    ? pendingWithinDays(pendingRequests, day)
+                    : pendingRequests
                 }
                 day={day}
               />

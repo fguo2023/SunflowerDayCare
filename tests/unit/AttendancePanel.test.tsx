@@ -10,6 +10,7 @@ import {
   type StudentLeave,
 } from '../../src/features/attendance/studentLeaves';
 import {
+  pendingWithinDays,
   TeacherLeaveToday,
   TeacherLeaveUpcoming,
 } from '../../src/features/attendance/TeacherLeaveToday';
@@ -530,4 +531,50 @@ test('teachers see leave starting in the next 7 days under today’s, earliest f
       </LocaleProvider>,
     ),
   ).toContain('未来 7 天没有学员请假。');
+});
+
+test('teachers also see pending requests in the 7-day window, marked and read only', () => {
+  const day = '2026-12-31';
+  const request = (
+    id: string,
+    studentId: string,
+    startDate: string,
+    endDate: string,
+    status: 'pending' | 'approved' = 'pending',
+  ) => ({
+    id,
+    studentId,
+    startDate,
+    endDate,
+    reason: 'synthetic',
+    parentUid: 'parent',
+    status,
+  });
+  const requests = [
+    request('r1', 'sample-a', '2026-12-30', day),
+    request('r2', 'sample-b', '2027-01-07', '2027-01-08'),
+    request('r3', 'sample-c', '2027-01-08', '2027-01-08'),
+    request('r4', 'sample-d', '2026-12-29', '2026-12-30'),
+    request('r5', 'sample-a', '2027-01-02', '2027-01-02', 'approved'),
+  ];
+  const shown = pendingWithinDays(requests, day);
+  expect(shown.map(({ id }) => id)).toEqual(['r1', 'r2']);
+  const students = ['sample-a', 'sample-b'].map((id) => ({
+    id,
+    name: id,
+    active: true,
+  }));
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <TeacherLeaveUpcoming
+        day={day}
+        students={students}
+        leaves={[leave('sample-b', '2027-01-03', '2027-01-03', 'recorded')]}
+        pending={shown}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup.match(/<li /g)).toHaveLength(3);
+  expect(markup.match(/待审批/g)).toHaveLength(2);
+  expect(markup).not.toMatch(/synthetic|recorded|同意|拒绝|<form|<textarea/);
 });

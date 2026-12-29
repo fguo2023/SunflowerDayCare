@@ -2311,6 +2311,10 @@ service cloud.firestore {
         allow list: if activeSchool(schoolId)
           && (schoolAdmin(schoolId)
             || (request.auth != null && resource.data.parentUid == request.auth.uid));
+        // Teachers see requests still awaiting a decision, read only, to plan
+        // ahead (owner, 2026-12-29). Queries must ask for status == 'pending'.
+        allow get, list: if activeSchool(schoolId) && schoolTeacher(schoolId)
+          && resource.data.status == 'pending';
         allow create: if activeSchool(schoolId) && leaveOpen(schoolId, request.resource.data)
           && requestId.matches('^[A-Za-z0-9]{1,40}$')
           && canPlanPickup(schoolId, request.resource.data.studentId)

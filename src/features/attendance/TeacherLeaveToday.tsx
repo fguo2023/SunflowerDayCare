@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { LeaveDetails } from './LeaveDetails';
+import type { LeaveRequest } from './leaveRequests';
 import type { StudentLeave } from './studentLeaves';
 import { FunTitle } from '../../app/FunTitle';
 
@@ -122,17 +123,39 @@ const dayFormats = {
   }),
 };
 
+/** Pending requests with a day from `day` to `days` days on. */
+export function pendingWithinDays(
+  requests: readonly LeaveRequest[],
+  day: string,
+  days = 7,
+) {
+  const [year, month, date] = day.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month - 1, date + days))
+    .toISOString()
+    .slice(0, 10);
+  return requests.filter(
+    (request) =>
+      request.status === 'pending' &&
+      request.endDate >= day &&
+      request.startDate <= last,
+  );
+}
+
 /**
  * Leave recorded for the next seven days, under today's list, so teachers
- * can plan ahead (owner, 2026-12-29). Read only, like today's list.
+ * can plan ahead (owner, 2026-12-29), with the parents' requests still
+ * awaiting the administrator. Read only, like today's list.
  */
 export function TeacherLeaveUpcoming({
   students,
   leaves,
+  pending,
   day,
 }: {
   students: readonly { id: string; name: string; active: boolean }[];
   leaves: readonly StudentLeave[] | 'failed' | undefined;
+  /** Pending requests in the same window; teachers cannot decide them. */
+  pending?: readonly LeaveRequest[] | 'failed';
   day: string;
 }) {
   const { locale, t } = useLocale();
@@ -141,13 +164,32 @@ export function TeacherLeaveUpcoming({
   const names = new Map(
     students.filter(({ active }) => active).map(({ id, name }) => [id, name]),
   );
-  const rows =
-    leaves && leaves !== 'failed'
-      ? leaves.flatMap((leave) => {
-          const name = names.get(leave.studentId);
-          return name ? [{ name, leave }] : [];
-        })
-      : [];
+  const rows = [
+    ...(leaves && leaves !== 'failed'
+      ? leaves.map((leave) => ({ leave, pending: false as const }))
+      : []),
+    ...(pending && pending !== 'failed'
+      ? pending.map((request) => ({ leave: request, pending: true as const }))
+      : []),
+  ]
+    .flatMap((row) => {
+      const name = names.get(row.leave.studentId);
+      return name
+        ? [
+            {
+              ...row,
+              name,
+              key: (row.pending ? 'request-' : 'leave-') + row.leave.id,
+            },
+          ]
+        : [];
+    })
+    .sort(
+      (a, b) =>
+        a.leave.startDate.localeCompare(b.leave.startDate) ||
+        a.name.localeCompare(b.name) ||
+        a.key.localeCompare(b.key),
+    );
   const format = (value: string) =>
     dayFormats[locale].format(new Date(`${value}T00:00:00Z`));
 
@@ -156,6 +198,14 @@ export function TeacherLeaveUpcoming({
       <div className="teacher-leave-heading">
         <h2>{t('Leave in the next 7 days', '未来 7 天请假')}</h2>
       </div>
+      {pending === 'failed' && leaves !== 'failed' && (
+        <p role="alert">
+          {t(
+            'Could not load leave requests awaiting approval.',
+            '无法读取待审批的请假申请。',
+          )}
+        </p>
+      )}
       {leaves === 'failed' ? (
         <p role="alert">
           {t('Could not load upcoming leave.', '无法读取未来请假记录。')}
@@ -171,16 +221,17 @@ export function TeacherLeaveUpcoming({
         </p>
       ) : (
         <ul id={listId} role="list" className="teacher-leave-grid">
-          {rows.map(({ name, leave }) => {
-            const expanded = open === leave.id;
-            const detailsId = listId + '-' + leave.id;
+          {rows.map((row) => {
+            const { name, leave, key } = row;
+            const expanded = open === key;
+            const detailsId = listId + '-' + key;
             const dates =
               leave.startDate === leave.endDate
                 ? format(leave.startDate)
                 : `${format(leave.startDate)} – ${format(leave.endDate)}`;
             return (
               <li
-                key={leave.id}
+                key={key}
                 className="teacher-leave-card"
                 data-expanded={expanded}
               >
@@ -188,19 +239,34 @@ export function TeacherLeaveUpcoming({
                   type="button"
                   aria-expanded={expanded}
                   aria-controls={detailsId}
-                  onClick={() => setOpen(expanded ? undefined : leave.id)}
+                  onClick={() => setOpen(expanded ? undefined : key)}
                 >
                   {name} · {dates}
+                  {row.pending && ` · ${t('Awaiting approval', '待审批')}`}
                   {expanded && <span aria-hidden="true">−</span>}
                 </button>
                 <div id={detailsId} hidden={!expanded}>
-                  {expanded && (
-                    <LeaveDetails
-                      leave={leave}
-                      today={day}
-                      studentName={name}
-                    />
-                  )}
+                  {expanded &&
+                    (row.pending ? (
+                      <div className="attendance-leave">
+                        <p>
+                          {leave.reason.trim() ||
+                            t('No reason given', '未填写原因')}
+                        </p>
+                        <p className="pickup-status">
+                          {t(
+                            'A parent’s request, waiting for the administrator.',
+                            '家长申请，等待管理员审批。',
+                          )}
+                        </p>
+                      </div>
+                    ) : (
+                      <LeaveDetails
+                        leave={row.leave}
+                        today={day}
+                        studentName={name}
+                      />
+                    ))}
                 </div>
               </li>
             );
