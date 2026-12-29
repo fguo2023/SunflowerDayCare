@@ -1199,9 +1199,9 @@ export function EvaluationPanel({
                   setHistoryFailed(false);
                 }}
               >
-                {/* One label; the open state shows in the theme's yellow,
-                    like the other tabs (owner, 2026-12-28). */}
-                {t('View notes', isAdmin ? '查看悄悄话' : '查看传信')}
+                {viewing && !isAdmin
+                  ? t('Hide notes', '收起留言')
+                  : t('View notes', isAdmin ? '查看悄悄话' : '查看传信')}
               </button>
             </div>
           )}

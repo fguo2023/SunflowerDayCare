@@ -3101,6 +3101,156 @@ button.history-day-chip:disabled {
   margin: 0.2rem 0 0;
 }
 
+.send-pickup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.send-pickup-body[hidden] {
+  display: none;
+}
+
+/* The heading folds its half (owner, 2026-12-28); folded, it is one row
+   with what is waiting. */
+.send-pickup-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.send-pickup-toggle:hover {
+  background: var(--segment-hover);
+}
+
+.send-pickup-toggle .send-pickup-summary {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: normal;
+}
+
+.send-pickup-toggle .dropoff-unread {
+  margin: 0;
+}
+
+.send-pickup-toggle svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-inline-start: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.send-pickup-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* 追光入园 (owner, 2026-12-28): one text size throughout, tight panels and
+   one compact line per expected child. */
+.dropoff-part > .send-pickup-body > .panel {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.dropoff-part
+  :is(
+    .dropoff-inbox h2,
+    .expected-dropoffs h3,
+    .dropoff-inbox-meta,
+    .dropoff-inbox-meta strong,
+    .dropoff-estimate,
+    .dropoff-message,
+    .dropoff-message-label,
+    .expected-dropoff-list strong,
+    .board-empty,
+    .dropoff-inbox-actions button,
+    .dropoff-inbox-head button,
+    .dropoff-inbox-more
+  ) {
+  font-size: var(--text-body);
+}
+
+.dropoff-part :is(.dropoff-inbox h2, .expected-dropoffs h3) {
+  margin: 0;
+  line-height: 1.3;
+}
+
+.dropoff-part .dropoff-inbox-head {
+  margin-block-end: 0;
+}
+
+.dropoff-part .dropoff-inbox-list li {
+  gap: 0.3rem;
+  padding: 0.45rem 0.55rem;
+}
+
+.dropoff-part .dropoff-message {
+  margin-block-start: 0.2rem;
+  padding: 0.3rem 0.55rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+}
+
+.dropoff-part .board-empty {
+  margin: 0;
+  padding: 0.35rem 0;
+  color: var(--muted);
+}
+
+.expected-dropoff-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expected-dropoff-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.expected-dropoff-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.expected-dropoff-list .dropoff-estimate {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.expected-dropoff-tag {
+  padding: 0 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
 /* Line icon above each teacher view's name (owner, 2026-12-28). */
 .teacher-views button:has(.teacher-tab-icon) {
   display: flex;
@@ -8240,6 +8390,15 @@ html {
   align-content: center;
 }
 
+/* On the narrowest phones the badge stays one line (owner, 2026-12-28). */
+@media (max-width: 22.5rem) {
+  .teacher-views .dropoff-unread {
+    padding-inline: 0.3rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+}
+
 /* Staff inbox (owner, 2026-12-28): one compact card per message, the
    buttons in a row under it, Mark all read beside the heading, and on wide
    screens cards side by side instead of one very wide row. */
@@ -8317,14 +8476,14 @@ html {
   font-size: 1rem;
 }
 
-/* The card's buttons are one size, in one row at the right: Read, Reply,
-   Delete, or while replying Send, Cancel, Read, Delete (owner, 2026-12-28).
-   On a narrow card they share the width equally. */
+/* The card's buttons are one size and share its whole row equally: Read,
+   Reply, Delete, or while replying Send, Cancel, Read, Delete
+   (owner, 2026-12-28). */
 .dropoff-inbox-actions {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 5.5rem);
-  justify-content: end;
+  /* Equal buttons across the card's whole second row (owner, 2026-12-28). */
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0.4rem;
 }
 
@@ -9886,6 +10045,20 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.note-select-trigger[data-filtered='false'] span {
+  white-space: normal;
+  text-wrap: balance;
+}
+@container (max-width:24rem) {
+  .note-toolbar[data-fields='2']:lang(en) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 33rem) {
+  .board-filters.announcement-filters label:lang(en) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .note-select-trigger::after {
   content: '';

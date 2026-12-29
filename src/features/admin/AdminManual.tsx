@@ -161,7 +161,7 @@ const adminSections: readonly Section[] = [
     points: [
       [
         'Drop-off and pickup has two parts. Drop-off, at the top, lists unread drop-off messages and Expected this morning: children not yet checked in whose parent sent a drop-off time, soonest first. Pickup, below, holds unread pickup messages and the pickup queue. A drop-off time is not a check-in: check each child in on Attendance.',
-        '「葵籽送接」页分两段。上方「☀️ 追光入园」列出待读出勤留言和「今天预计到园」：尚未签到、家长发了到园时间的孩子，按时间先后排列。下方「🌙 星光接园」是待读接领留言和接领队列。家长发的到园时间不等于签到，仍须在「出勤」为孩子签到。',
+        '「葵籽送接」页分两段。上方「☀️ 追光入园」列出待读出勤留言和「今天预计到园」：尚未签到、家长发了到园时间的孩子，按时间先后每人一行；不在今日名单上的孩子标「今日名单外」，不会因此加入签到名单。还在待读区的留言不会在下面重复显示。每条待读留言下的「已读」「回复」「删除」等宽，占满一行。两段的标题都可点击收起或展开，收起时标题旁显示概况，例如「3 人预计到园」「2 人预计接领」和待读数。还有孩子没签到时，「追光入园」自动展开、「星光接园」收起；全部签到后反过来，把位置留给接园。接领人已到园或有待读接领留言时，「星光接园」总会自动展开。手动点过后，情况变化时会重新自动安排。下方「🌙 星光接园」是待读接领留言和接领队列。家长发的到园时间不等于签到，仍须在「出勤」为孩子签到。',
       ],
       [
         'Each expected pickup card shows, on the name’s line in small text, how the account that submitted the time is related to that student, for example “Ming · Expected pickup · Father”, with the countdown and Confirm pickup beside each other below. Older links without a relationship show “Parent”. On phones each card takes a full row.',
@@ -191,7 +191,7 @@ const adminSections: readonly Section[] = [
       ],
       [
         'Open Teacher notes and choose Add a note or View notes. Search by the student’s preferred or registered English name when adding or viewing a note. Only students checked in today (or since clocked out) can receive notes, up to two per day and 200 characters each. When adding, Cancel sits at the top, beside the search box. To review, choose a date and tap View students or View teachers to open a search over every student or teacher. Enter part of a name to filter notes immediately. Choose a name to select one person. Reset filters returns to today. The attendance list places Mark ready, Confirm pickup and clock out and Note in one row. A full Note button shows Limit reached. Administrators can change or delete any note from the last 7 days, including today.',
-        '在「园丁悄悄话」（老师留言）点「添加园丁悄悄话」，输入常用名或登记英文名，选择学生，在「给小葵籽某某的悄悄话」中填写并保存。只有今天已签到或已签退的学生可以写，每人每天最多 2 条，每条最多 200 字。添加时「取消」在最上方搜索框旁。点「查看悄悄话」默认显示今天，每条标题写成「秀秀园丁 → 小葵籽来来的悄悄话」。选择日期，点「查看学生」或「查看老师」才会展开搜索框，可搜索所有学生或老师。输入部分姓名时，名单和留言会一起筛选。点选姓名可锁定一人，点「重置筛选」可回到今天的全部留言。管理员可修改或删除含今天在内最近 7 天的任何留言。出勤名单的「标记已就绪」「确认接领并签退」「写悄悄话」并排显示。写满两条后，该按钮只显示「悄悄话已满」。',
+        '在「园丁悄悄话」（老师留言）点「添加园丁悄悄话」，输入常用名或登记英文名，选择学生，在「给小葵籽某某的悄悄话」中填写并保存。只有今天已签到或已签退的学生可以写，每人每天最多 2 条，每条最多 200 字。添加时「取消」在最上方搜索框旁。点「查看悄悄话」默认显示今天，每条标题写成「秀秀园丁 → 小葵籽来来的悄悄话」。选择日期，点「查看学生」或「查看老师」才会展开搜索框，可搜索所有学生或老师。输入部分姓名时，名单和留言会一起筛选。点选姓名可锁定一人，点「重置筛选」可回到今天的全部留言。点「往日悄悄话」可查看之前的留言。管理员可修改或删除含今天在内最近 7 天的任何留言。出勤名单的「标记已就绪」「确认接领并签退」「写悄悄话」并排显示。写满两条后，该按钮只显示「悄悄话已满」。',
       ],
       [
         'Parents see who wrote a note: “Administrator” or the teacher’s name. Only that child’s linked parents can read it.',
@@ -727,12 +727,12 @@ const teacherSections: readonly Section[] = [
     title: ['Announcements and teacher notes', '向阳播报与园丁传信'],
     points: [
       [
-        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 7 days including today. A red count shows unread items. Tap one to read it; it then counts as read. Teachers can read them but not post, change or delete.',
-        '「向阳播报」默认只显示今天发布的公告。在「公告日期」选择「全部往日公告」或具体日期，可查看最近 7 天的公告，含今天。每条公告默认折叠，红点显示未读条数。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
+        'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 7 days including today. Past announcements shows the earlier unread count. Back to today returns to today’s posts. Tap an announcement to open it; it then counts as read. Teachers can read them but not post, change or delete.',
+        '「向阳播报」默认只显示今天发布的公告。在「公告日期」选择「全部往日公告」或具体日期，可查看最近 7 天的公告，含今天。每条公告默认折叠，点「往日公告」可看之前的公告，旁边的红点显示往日未读数。点「回到今天」可返回。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
       ],
       [
-        'Open Teacher notes to choose Add a note or View notes. To write a note, tap Add a note, search for and choose a student checked in today (or since clocked out), enter up to 200 characters and save; Cancel is at the top, beside the search box. Each student can have two notes a day. View notes starts with today: choose a date, or tap View students to search every student and select one. On the attendance list, a checked-in child has Mark ready and Note side by side under the name; Note shows today’s count, and Limit reached once two are written.',
-        '「园丁传信」（老师留言）默认只显示「写传信」和「查看传信」。点「写传信」，页面标题变为「🐝 派蜜蜂送信」；搜索并选择今天已签到或已签退的学生，在「给小葵籽某某的悄悄话」中填写最多 200 字后保存；「取消」在最上方搜索框旁。每位学生每天最多两条。点「查看传信」默认显示今天，可选日期，或点「查看学生」展开搜索框，搜索所有学生并选一人；再点一次「查看传信」即可收起。出勤名单里已签到的孩子，姓名下方并排显示「标记已就绪」和「写传信」，按键内显示今天已写条数，写满两条显示「传信已满」。',
+        'Open Teacher notes to choose Add a note or View notes. To write a note, tap Add a note, search for and choose a student checked in today (or since clocked out), enter up to 200 characters and save; Cancel is at the top, beside the search box. Each student can have two notes a day. View notes changes to Hide notes when the list opens. Start with today, choose a date, or tap View students to search by name and choose a student. Past notes opens earlier entries. On the attendance list, a checked-in child has Mark ready and Note side by side under the name; Note shows today’s count, and Limit reached once two are written.',
+        '「园丁传信」（老师留言）默认只显示「写传信」和「查看传信」。点「写传信」，页面标题变为「🐝 派蜜蜂送信」；搜索并选择今天已签到或已签退的学生，在「给小葵籽某某的悄悄话」中填写最多 200 字后保存；「取消」在最上方搜索框旁。每位学生每天最多两条。点「查看传信」默认显示今天，可选日期，或点「查看学生」展开搜索框，输入姓名并选一人。点「往日传信」可直接查看较早的留言。展开后按钮变为「收起留言」，点它即可收起。出勤名单里已签到的孩子，姓名下方并排显示「标记已就绪」和「写传信」，按键内显示今天已写条数，写满两条显示「传信已满」。',
       ],
       [
         'Today’s notes are listed folded, with who wrote them. You can change or delete your own the same day. Only that child’s linked parents can read it, with your name, for 7 days.',
@@ -925,8 +925,8 @@ const parentSections: readonly Section[] = [
         '家长首页横排显示「向阳播报」（园所公告）「园丁传信」（老师留言）「葵籽请假」（申请请假），默认全部收起，点哪个打开哪个，再点一次收起。点右侧箭头可收起或展开整个「葵园动态」区。点筛选器或请假表单旁的「ⓘ」可查看说明。公告和留言默认显示今天，可按日期查看含今天在内的最近 7 天内容。「园丁传信」可选择「所有孩子」或某个已关联的孩子。每条传信的标题写明谁写给哪个孩子，例如「秀秀园丁 → 小葵籽来来的悄悄话」；管理员写的显示「管理员 → …」。孩子不一定每天都有传信。',
       ],
       [
-        'A red count beside each title shows how many are unread. Each item is folded: tap it to read it all, and it counts as read. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',
-        '标题旁的红点显示未读条数。每一条默认折叠，点开即可看全文，并算作已读。不会发送通知。已读记录只保存在当前浏览器，换手机会重新显示为未读。',
+        'A red count beside each title shows how many are unread. Tap Past announcements or Past notes to open earlier items. Each item is folded: tap it to read it all, and it counts as read. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',
+        '标题旁的红点显示未读条数。点「往日公告」或「往日传信」可看之前的内容。每一条默认折叠，点开即可看全文，并算作已读。不会发送通知。已读记录只保存在当前浏览器，换手机会重新显示为未读。',
       ],
     ],
   },

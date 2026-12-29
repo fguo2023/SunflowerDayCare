@@ -4,8 +4,11 @@ import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
 import { AttendancePanel } from '../../src/features/attendance/AttendancePanel';
 import { TeacherAttendance } from '../../src/features/attendance/TeacherAttendance';
-import { UnscheduledDropoffs } from '../../src/features/attendance/UnscheduledDropoffs';
 import { ExpectedDropoffs } from '../../src/features/attendance/ExpectedDropoffs';
+import {
+  SendPickupSection,
+  sendPickupAutoOpen,
+} from '../../src/features/attendance/SendPickupSection';
 import { AttendanceDisplay } from '../../src/features/attendance/AttendanceDisplay';
 import {
   DropoffMessageInbox,
@@ -51,7 +54,7 @@ test('staff see off-list drop-offs without adding anyone to check-in actions', (
     (id) => ({ id, name: 'Sample ' + id }),
   );
   const markup = zh(
-    <UnscheduledDropoffs
+    <ExpectedDropoffs
       roster={roster}
       records={{ checked: { clockInAt: at } }}
       absenceWindow={weekend}
@@ -62,10 +65,16 @@ test('staff see off-list drop-offs without adding anyone to check-in actions', (
       }
     />,
   );
-  expect(markup).toContain('未列入今日名单');
+  expect(markup).toContain('今日名单外');
   expect(markup).toContain('Sample extra');
   expect(markup).toContain(dropoff.message);
-  expect(markup.match(/Sample /g)).toHaveLength(1);
+  // Same time: roster order. The listed child is untagged; leave and
+  // checked-in do not show.
+  expect(markup.match(/Sample \w+/g)).toEqual([
+    'Sample listed',
+    'Sample extra',
+  ]);
+  expect(markup.match(/今日名单外/g)).toHaveLength(1);
   expect(markup).not.toContain('<button');
 });
 
@@ -102,6 +111,54 @@ test('葵籽送接 lists expected drop-offs not yet checked in, soonest first', 
     />,
   );
   expect(none).toContain('暂无未签到孩子的到园时间');
+});
+
+test('葵籽送接 opens 追光入园 until everyone is checked in, never hiding a pickup', () => {
+  const quiet = {
+    pendingDropoffs: 0,
+    unreadDropoffs: 0,
+    arrivedPickups: 0,
+    unreadPickups: 0,
+  };
+  // Morning: children on the way.
+  expect(sendPickupAutoOpen({ ...quiet, pendingDropoffs: 3 })).toMatchObject({
+    dropoff: true,
+    pickup: false,
+  });
+  expect(sendPickupAutoOpen({ ...quiet, unreadDropoffs: 1 }).dropoff).toBe(
+    true,
+  );
+  // Everyone checked in: room for pickup.
+  expect(sendPickupAutoOpen(quiet)).toMatchObject({
+    dropoff: false,
+    pickup: true,
+  });
+  // An arrival or a pickup message opens pickup even in the morning.
+  for (const busy of [{ arrivedPickups: 1 }, { unreadPickups: 1 }])
+    expect(
+      sendPickupAutoOpen({ ...quiet, pendingDropoffs: 2, ...busy }),
+    ).toMatchObject({ dropoff: true, pickup: true });
+  // A tap holds only while the situation stays the same.
+  expect(sendPickupAutoOpen(quiet).key).not.toBe(
+    sendPickupAutoOpen({ ...quiet, pendingDropoffs: 1 }).key,
+  );
+  const folded = zh(
+    <SendPickupSection
+      id="part"
+      emoji="☀️"
+      title="追光入园"
+      summary="3 人预计到园"
+      unread={1}
+      open={false}
+      onToggle={() => {}}
+    >
+      <p>inside</p>
+    </SendPickupSection>,
+  );
+  expect(folded).toContain('aria-expanded="false"');
+  expect(folded).toContain('3 人预计到园');
+  expect(folded).toContain('1 条留言待读');
+  expect(folded).toMatch(/<div id="part-body"[^>]*hidden/);
 });
 
 test('the board shows drop-offs even when nobody is scheduled, without counting an absence', () => {

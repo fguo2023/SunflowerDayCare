@@ -54,9 +54,8 @@ import {
   type DemoPickupPlan,
 } from '../pickup/PickupDemo';
 import { AttendancePanel } from './AttendancePanel';
-import { UnscheduledDropoffs } from './UnscheduledDropoffs';
-import { ExpectedDropoffs } from './ExpectedDropoffs';
-import { FunTitle } from '../../app/FunTitle';
+import { ExpectedDropoffs, expectedDropoffRows } from './ExpectedDropoffs';
+import { SendPickupSection, sendPickupAutoOpen } from './SendPickupSection';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
 import { TeacherLeaveToday } from './TeacherLeaveToday';
 import {
@@ -242,6 +241,16 @@ function DayAttendance({
   const [teacherTab, setTeacherTab] = useState<
     'pickup' | 'attendance' | 'leave' | 'announcements' | 'evaluations'
   >('pickup');
+  // A tap on 追光入园 or 星光接园 holds until what is waiting changes; then
+  // each half opens or folds by itself again (owner, 2026-12-28).
+  const [dropoffChoice, setDropoffChoice] = useState<{
+    when: string;
+    open: boolean;
+  }>();
+  const [pickupChoice, setPickupChoice] = useState<{
+    when: string;
+    open: boolean;
+  }>();
   // The board (owner, 2026-12-28): teachers read announcements; teachers
   // and administrators write today's reports.
   const [announcements, setAnnouncements] = useState<Announcement[]>();
@@ -628,20 +637,13 @@ function DayAttendance({
       )}
     </p>
   ) : (
-    <>
-      <ExpectedDropoffs
-        roster={roster}
-        records={withReports}
-        absenceWindow={absenceWindow}
-        dropoffs={dropoffs}
-      />
-      <UnscheduledDropoffs
-        roster={roster}
-        records={withReports}
-        absenceWindow={absenceWindow}
-        dropoffs={dropoffs}
-      />
-    </>
+    <ExpectedDropoffs
+      roster={roster}
+      records={withReports}
+      absenceWindow={absenceWindow}
+      dropoffs={dropoffs}
+      unreadMessages={new Set(inbox.unread.map(([id]) => id))}
+    />
   );
   const clockOutAllAction = (
     <ClockOutAllAction students={remaining} onConfirm={clockOutAll} />
@@ -777,22 +779,67 @@ function DayAttendance({
   // 葵籽送接 (owner, 2026-12-28): the morning drop-off above, the evening
   // pickup below, for teachers and administrators alike. Check-in and
   // clock-out stay on the attendance list.
+  const pendingDropoffs = expectedDropoffRows({
+    roster,
+    records: withReports,
+    absenceWindow,
+    dropoffs,
+  }).length;
+  const arrivedPickups = arrivals.length + reportedPickups.length;
+  const autoOpen = sendPickupAutoOpen({
+    pendingDropoffs,
+    unreadDropoffs: unreadCount,
+    arrivedPickups,
+    unreadPickups: unreadPickupCount,
+  });
+  const foldWhen = autoOpen.key;
+  const dropoffOpen =
+    dropoffChoice?.when === foldWhen ? dropoffChoice.open : autoOpen.dropoff;
+  const pickupOpen =
+    pickupChoice?.when === foldWhen ? pickupChoice.open : autoOpen.pickup;
+  const pickupSummary = [
+    arrivedPickups > 0 &&
+      t(`${arrivedPickups} arrived`, `${arrivedPickups} 人已到园`),
+    upcoming.length > 0 &&
+      t(`${upcoming.length} expected`, `${upcoming.length} 人预计接领`),
+  ].filter(Boolean);
   const dropoffAndPickup = (
     <>
-      <section className="send-pickup-part" aria-labelledby="dropoff-part">
-        <h2 id="dropoff-part">
-          <FunTitle emoji="☀️">{t('Drop-off', '追光入园')}</FunTitle>
-        </h2>
+      <SendPickupSection
+        id="dropoff-part"
+        className="dropoff-part"
+        emoji="☀️"
+        title={t('Drop-off', '追光入园')}
+        summary={
+          pendingDropoffs > 0
+            ? t(`${pendingDropoffs} expected`, `${pendingDropoffs} 人预计到园`)
+            : t('No one on the way', '暂无待到园')
+        }
+        unread={unreadCount}
+        open={dropoffOpen}
+        onToggle={() =>
+          setDropoffChoice({ when: foldWhen, open: !dropoffOpen })
+        }
+      >
         {dropoffInbox}
         {dropoffNotices}
-      </section>
-      <section className="send-pickup-part" aria-labelledby="pickup-part">
-        <h2 id="pickup-part">
-          <FunTitle emoji="🌙">{t('Pickup', '星光接园')}</FunTitle>
-        </h2>
+      </SendPickupSection>
+      <SendPickupSection
+        id="pickup-part"
+        emoji="🌙"
+        title={t('Pickup', '星光接园')}
+        summary={
+          pickupSummary.length > 0
+            ? pickupSummary.join(' · ')
+            : t('No pickups yet', '暂无接领')
+        }
+        unread={unreadPickupCount}
+        open={pickupOpen}
+        onToggle={() => setPickupChoice({ when: foldWhen, open: !pickupOpen })}
+      >
         {pickupMessageInbox}
         {pickupBoard}
-      </section>
+      </SendPickupSection>
     </>
   );
 
