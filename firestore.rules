@@ -237,6 +237,21 @@ service cloud.firestore {
       return data.startDate > today || data.endDate < today || attendanceOpen(schoolId, today);
     }
 
+    // Who is expected today comes from the live roster, programs and
+    // calendar, so a saved day keeps them until it is undone (owner, 2026-12-29).
+    function todayAttendanceOpen(schoolId) {
+      return attendanceOpen(schoolId, schoolDate(schoolLocalTimeAt(request.time)));
+    }
+
+    // The calendar entries that decide today's expected students. Any
+    // program change is held, since the app reads programs by date range.
+    function todayScheduleKept(before, after) {
+      let today = schoolDate(schoolLocalTimeAt(request.time));
+      return before.get('closures', {}).get(today, null) == after.get('closures', {}).get(today, null)
+        && before.get('holidayDays', {}).get(today, null) == after.get('holidayDays', {}).get(today, null)
+        && before.get('holidayPrograms', {}) == after.get('holidayPrograms', {});
+    }
+
     function attendanceControlAdvances(schoolId, day) {
       let path = attendanceControlPath(schoolId, day);
       let before = get(path);
@@ -1045,6 +1060,13 @@ service cloud.firestore {
           && request.resource.data.openingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && request.resource.data.closingTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && request.resource.data.openingTime < request.resource.data.closingTime
+          // Cheapest first: hours or preset holidays alone never change
+          // today's expected students, and an open day needs no comparison.
+          && ((request.method == 'update'
+              && !request.resource.data.diff(resource.data).affectedKeys()
+                .hasAny(['closures', 'holidayDays', 'holidayPrograms']))
+            || todayAttendanceOpen(schoolId)
+            || todayScheduleKept(request.method == 'update' ? resource.data : {}, request.resource.data))
           && ((request.method == 'update' && request.resource.data == resource.data)
             || recordsManagementActivity(schoolId, ['school-hours-saved', 'school-calendar-saved'], 'opening')
             // Saving the term moves the weekend program onto it.
@@ -1333,6 +1355,7 @@ service cloud.firestore {
         allow create: if schoolAdmin(schoolId)
           && request.resource.data.keys().hasOnly(['displayName', 'preferredName', 'active'])
           && recordsManagementActivity(schoolId, ['student-enrolled'], studentId)
+          && todayAttendanceOpen(schoolId)
           && validName(request.resource.data.displayName)
           && validPreferredName(request.resource.data)
           && request.resource.data.active == true
@@ -1352,6 +1375,7 @@ service cloud.firestore {
             // kept for a later restore. A graduated student cannot be restored.
             || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
               && request.resource.data.active is bool
+              && (request.resource.data.active == resource.data.active || todayAttendanceOpen(schoolId))
               && (request.resource.data.active == false
                 || !exists(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId))
                 || !('graduatedAt' in get(/databases/$(database)/documents/schools/$(schoolId)/studentRosterMetadata/$(studentId)).data)))
@@ -2388,9 +2412,11 @@ service cloud.firestore {
           && request.resource.data.weekend is bool
           // One program only: regular or weekend, never both or neither.
           && request.resource.data.regular != request.resource.data.weekend
+          && (resource != null && request.resource.data == resource.data || todayAttendanceOpen(schoolId))
           && getAfter(/databases/$(database)/documents/schools/$(schoolId)/students/$(studentId)).data.active == true
           && recordsManagementActivity(schoolId, ['student-enrolled', 'student-program-changed'], studentId);
         allow delete: if schoolAdmin(schoolId)
+          && todayAttendanceOpen(schoolId)
           && recordsManagementActivity(schoolId, ['student-program-changed'], studentId);
       }
 

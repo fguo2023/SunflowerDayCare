@@ -20,6 +20,7 @@ import {
 } from '../attendance/leaveRequests';
 import { EmulatorAttendanceReports } from '../attendance/EmulatorAttendanceReports';
 import { watchAttendanceActivity } from '../attendance/firebaseAttendanceActivity';
+import { useAttendanceLock } from '../attendance/useAttendanceLock';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
   useStudentRoster,
@@ -718,6 +719,7 @@ function OpeningTimePanel({
 }) {
   const { t } = useLocale();
   const today = useSchoolDay();
+  const dayLock = useAttendanceLock(school, today);
   const [time, setTime] = useState<SchoolHours>();
   const [failed, setFailed] = useState(false);
   const enrollments = useStudentEnrollments(school);
@@ -761,16 +763,36 @@ function OpeningTimePanel({
   const calendar = time.calendar ?? emptyCalendar;
   // Closure days and the weekend program follow the term; both wait for it.
   const span = termSpan(term);
+  // A saved day keeps today's closure and every program until it is undone;
+  // the server refuses these too (owner, 2026-12-29).
+  const keepsToday = (next: SchoolCalendar) =>
+    dayLock !== 'locked' ||
+    (next.closures[today] === calendar.closures[today] &&
+      JSON.stringify(next.holidayPrograms) ===
+        JSON.stringify(calendar.holidayPrograms));
+  const saveCalendar = async (
+    next: SchoolCalendar,
+    section: 'closures' | 'programs',
+  ) => {
+    if (!keepsToday(next)) throw new Error('Today’s attendance is saved.');
+    await saveSchoolCalendar(school, reviewerUid, next, section);
+  };
   return (
     <>
+      {dayLock === 'locked' && (
+        <p className="pickup-status" role="status">
+          {t(
+            'Today’s attendance is saved. Today’s closure day, the class programs and the term can change tomorrow; other closure days save as usual. To change them today, undo the save in Attendance reports first.',
+            '今日出勤已保存：今天的闭园设置、班型安排和周期要等明天再改，其他日期的闭园日照常保存。如需今天修改，请先在「出勤报表」撤销归档。',
+          )}
+        </p>
+      )}
       <ProgramSettings
         calendar={calendar}
         regularHours={time}
         today={today}
         term={span}
-        onSave={(next: SchoolCalendar) =>
-          saveSchoolCalendar(school, reviewerUid, next, 'programs')
-        }
+        onSave={(next: SchoolCalendar) => saveCalendar(next, 'programs')}
         onSaveRegular={(value) => saveOpeningTime(school, reviewerUid, value)}
         studentCounts={studentCounts}
       />
@@ -785,9 +807,7 @@ function OpeningTimePanel({
             term.startDay,
             term.resetCompletedBefore,
           )}
-          onSave={(next: SchoolCalendar) =>
-            saveSchoolCalendar(school, reviewerUid, next, 'closures')
-          }
+          onSave={(next: SchoolCalendar) => saveCalendar(next, 'closures')}
         />
       ) : (
         <section
@@ -1017,6 +1037,9 @@ function StudentRoster({
   const [savingLeave, setSavingLeave] = useState(false);
   const [leaveSaved, setLeaveSaved] = useState(false);
   const today = useSchoolDay();
+  // A saved day keeps today's expected students: no new, paused, restored
+  // or graduated student and no program change until it is undone.
+  const rosterLocked = useAttendanceLock(school, today) === 'locked';
   const leaves = useStudentLeaves(school);
   const programs = useStudentEnrollments(school);
   const [classFilter, setClassFilter] = useState<ClassFilter>('regular');
@@ -1290,7 +1313,7 @@ function StudentRoster({
             type="button"
             aria-expanded={editor === 'add'}
             aria-controls={editor === 'add' ? formId : undefined}
-            disabled={saving}
+            disabled={saving || (rosterLocked && editor !== 'add')}
             onClick={() => openEditor(editor === 'add' ? null : 'add')}
           >
             {editor === 'add'
@@ -1298,6 +1321,14 @@ function StudentRoster({
               : t('Add student', '新增学生')}
           </button>
         </div>
+        {rosterLocked && (
+          <p className="pickup-status" role="status">
+            {t(
+              'Today’s attendance is saved. Adding, deactivating, graduating or restoring a student and changing a program wait until tomorrow. To do it today, undo the save in Attendance reports first.',
+              '今日出勤已保存：新增、停用、毕业、恢复学生和更改班型要等明天。如需今天操作，请先在「出勤报表」撤销归档。',
+            )}
+          </p>
+        )}
         {students.length > 0 && (
           <div
             className="student-roster-toolbar"
@@ -1319,7 +1350,13 @@ function StudentRoster({
                 <option value="">{t('Choose an action', '选择操作')}</option>
                 {(Object.keys(actionLabels) as Exclude<RosterAction, ''>[]).map(
                   (key) => (
-                    <option key={key} value={key}>
+                    <option
+                      key={key}
+                      value={key}
+                      disabled={
+                        rosterLocked && key !== 'rename' && key !== 'leave'
+                      }
+                    >
                       {actionLabels[key]}
                     </option>
                   ),

@@ -18,7 +18,12 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
-import { createStudent } from '../../src/features/admin/studentRoster';
+import { parseSchoolCalendar } from '../../src/features/admin/schoolCalendar';
+import { saveSchoolCalendar } from '../../src/features/admin/schoolOpeningTime';
+import {
+  createStudent,
+  setStudentActive,
+} from '../../src/features/admin/studentRoster';
 import {
   addDayListEntries,
   addProgramEnrollments,
@@ -594,4 +599,58 @@ test('an admin edits a saved list for today or a closure day, including former s
       ).exists(),
     ).toBe(true);
   }
+});
+
+test('a saved day holds who is expected today: roster, programs and today’s calendar', async () => {
+  const admin = schoolFor('ADMIN');
+  const archive = async (fields: Record<string, unknown>) =>
+    environment!.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), 'schools', schoolId, 'attendanceArchives', today),
+        fields,
+      );
+    });
+  await archive({
+    frozen: true,
+    scheduledAt: serverTimestamp(),
+  });
+  const weekendOnly = { regular: false, weekend: true };
+  const current = parseSchoolCalendar(
+    (await getDoc(doc(admin, 'settings', 'opening'))).data(),
+  );
+  await assertFails(createStudent(admin, 'ADMIN', 'Sample New'));
+  await assertFails(setStudentActive(admin, 'ADMIN', 'kid-1', false));
+  await assertFails(setStudentEnrollment(admin, 'ADMIN', 'kid-1', weekendOnly));
+  // Today's closure and any program change wait; another day's closure does not.
+  await assertFails(
+    saveSchoolCalendar(
+      admin,
+      'ADMIN',
+      { ...current, closures: { [today]: 'Closed' } },
+      'closures',
+    ),
+  );
+  await assertFails(
+    saveSchoolCalendar(
+      admin,
+      'ADMIN',
+      { ...current, holidayPrograms: {} },
+      'programs',
+    ),
+  );
+  await assertSucceeds(
+    saveSchoolCalendar(
+      admin,
+      'ADMIN',
+      { ...current, closures: { [regularDay]: 'Closed' } },
+      'closures',
+    ),
+  );
+  // Undoing the save (the header loses its save fields) opens them again.
+  await archive({ undoneAt: serverTimestamp() });
+  await assertSucceeds(createStudent(admin, 'ADMIN', 'Sample New'));
+  await assertSucceeds(setStudentActive(admin, 'ADMIN', 'kid-1', false));
+  await assertSucceeds(
+    setStudentEnrollment(admin, 'ADMIN', 'kid-2', weekendOnly),
+  );
 });
