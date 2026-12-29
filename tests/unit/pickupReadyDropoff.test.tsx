@@ -286,6 +286,10 @@ test('after a message alone, the minute buttons stay to add a time', () => {
   );
   expect(messageOnly).toContain('data-folded="true"');
   expect(messageOnly).toContain('出勤留言已发送');
+  // The playful section name (owner, 2026-12-28).
+  expect(messageOnly).toContain(
+    '<span class="fun-emoji" aria-hidden="true">☀️</span>追光入园',
+  );
   expect(messageOnly).toContain('还有几分钟送Sample到园？');
   expect(messageOnly).toContain('pickup-minute-options');
   expect(messageOnly).toContain('>15 分钟</button>');

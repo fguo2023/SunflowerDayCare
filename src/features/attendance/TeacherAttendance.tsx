@@ -103,7 +103,7 @@ export function TeacherAttendance({
   return (
     <section
       className="panel attendance-panel"
-      aria-label={t('Attendance', '出勤')}
+      aria-label={t('Attendance', '葵籽打卡')}
     >
       <div
         className="attendance-filters"
@@ -161,6 +161,15 @@ export function TeacherAttendance({
               records[child.id] === undefined
                 ? dropoffs?.get(child.id)
                 : undefined;
+            const showReady =
+              checkedIn &&
+              onToggleReady !== undefined &&
+              rosterIds.has(child.id);
+            // Only a child who came today gets a note (owner, 2026-12-28).
+            const note =
+              records[child.id]?.clockInAt !== undefined
+                ? evaluationAction?.(child)
+                : null;
             return (
               <li
                 className="teacher-student"
@@ -218,13 +227,19 @@ export function TeacherAttendance({
                     <DropoffEstimateNote estimate={dropoff} />
                   </div>
                 )}
-                {checkedIn && onToggleReady && rosterIds.has(child.id) && (
-                  <div className="teacher-student-extra">
-                    <PickupReadyAction
-                      child={child}
-                      readyAt={ready?.get(child.id)}
-                      onToggle={onToggleReady}
-                    />
+                {/* As on the administrator's list (owner, 2026-12-28): the
+                    ready and note buttons side by side, equal in size, under
+                    the name; the ready notice above, the note editor below. */}
+                {(showReady || (note !== null && note !== undefined)) && (
+                  <div className="teacher-student-tools">
+                    {showReady && (
+                      <PickupReadyAction
+                        child={child}
+                        readyAt={ready?.get(child.id)}
+                        onToggle={onToggleReady}
+                      />
+                    )}
+                    {note}
                   </div>
                 )}
                 {programs && (
@@ -232,10 +247,6 @@ export function TeacherAttendance({
                     <ProgramBadge programs={programs} studentId={child.id} />
                   </div>
                 )}
-                {/* Last, after the attendance actions (owner, 2026-12-28):
-                    only a child who came today. */}
-                {records[child.id]?.clockInAt !== undefined &&
-                  evaluationAction?.(child)}
               </li>
             );
           })}

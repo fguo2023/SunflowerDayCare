@@ -34,8 +34,10 @@ export type NameSelection = {
   authorSearch?: string;
 };
 
-/** The two selectors share one search area so the active filter is clear on small screens. */
-export function AdminNoteFilters({
+/** The two selectors share one search area so the active filter is clear on
+ * small screens. Teachers get the student selector only (owner, 2026-12-28):
+ * View students opens a search over every student. */
+export function StaffNoteFilters({
   date,
   students,
   teachers,
@@ -44,7 +46,7 @@ export function AdminNoteFilters({
 }: {
   date: ReactNode;
   students: readonly Person[];
-  teachers: readonly Person[];
+  teachers?: readonly Person[];
   selection: NameSelection;
   onChange: (next: NameSelection) => void;
 }) {
@@ -57,7 +59,8 @@ export function AdminNoteFilters({
   const student = {
     label: t('Student', '学生'),
     all: t('All students', '全部学生'),
-    search: t('Search by student name', '搜索学生姓名'),
+    idle: t('View students', '查看学生'),
+    search: t('Search all students', '搜索所有学生'),
     items: students,
     id: selection.studentId,
     query: selection.search ?? '',
@@ -67,8 +70,9 @@ export function AdminNoteFilters({
   const teacher = {
     label: t('Teacher', '老师'),
     all: t('All teachers', '全部老师'),
+    idle: t('View teachers', '查看老师'),
     search: t('Search by teacher name', '搜索老师姓名'),
-    items: teachers,
+    items: teachers ?? [],
     id: selection.authorUid ?? '',
     query: selection.authorSearch ?? '',
     change: (id: string, query: string) =>
@@ -107,7 +111,7 @@ export function AdminNoteFilters({
     const value =
       selected?.name ||
       entry.query.trim() ||
-      (entry.id ? entry.label : entry.all);
+      (entry.id ? entry.label : entry.idle);
     return (
       <div className="note-select">
         <span>{entry.label}</span>
@@ -131,6 +135,7 @@ export function AdminNoteFilters({
   return (
     <div
       className="board-filters note-toolbar"
+      data-fields={teachers ? 3 : 2}
       onChange={(event) => {
         if (event.target instanceof HTMLSelectElement) setActive(undefined);
       }}
@@ -154,7 +159,7 @@ export function AdminNoteFilters({
     >
       {date}
       {selector('student', student)}
-      {selector('teacher', teacher)}
+      {teachers && selector('teacher', teacher)}
       {active && (
         <div
           className="note-options"

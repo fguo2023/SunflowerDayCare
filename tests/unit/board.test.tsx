@@ -19,6 +19,7 @@ import {
   filterEvaluations,
   NoteFilters,
   noteAuthors,
+  NoteTitle,
   RosterEvaluation,
 } from '../../src/features/board/BoardViews';
 import {
@@ -157,6 +158,11 @@ test('teachers and administrators see the empty today view even when yesterday i
   expect(teacher).not.toContain('value="2026-12-21"');
   expect(admin).toContain('value="2026-12-15"');
   expect(teacher).toContain('全部往日公告（1 条未读）');
+  expect(teacher).toMatch(
+    /往日公告[^<]*<span class="board-unread"[^>]*>1 条未读<\/span>/,
+  );
+  expect(admin).not.toContain('条未读');
+  expect(teacher).toContain('共 0 条公告');
   expect(admin).not.toContain('确认删除');
 });
 
@@ -183,7 +189,8 @@ test('the administrator opens the composer on demand and can change and delete',
       ]}
     />,
   );
-  expect(html).toContain('添加园所公告');
+  expect(html).toContain('<h2 id="_R_0_">葵园公告</h2>');
+  expect(html).toContain('添加葵园公告');
   expect(html).not.toContain('最近 14 天</h3>');
   expect(html).not.toContain('<textarea');
   expect(html).toContain('修改');
@@ -232,9 +239,12 @@ test('the teacher starts with only the two note actions and no student names or 
       }
     />,
   );
-  expect(html).toContain('老师留言');
-  expect(html).toContain('添加留言');
-  expect(html).toContain('查看留言');
+  // Teachers see the playful name, with a decorative emoji.
+  expect(html).toContain(
+    '<span class="fun-emoji" aria-hidden="true">💌</span>园丁传信',
+  );
+  expect(html).toContain('写传信');
+  expect(html).toContain('查看传信');
   expect(html).toContain('aria-expanded="false"');
   expect(html.match(/<button/g)).toHaveLength(2);
   for (const hidden of [
@@ -278,17 +288,17 @@ test('a child has at most two notes a day, listed oldest first', () => {
   const one = zh(
     <RosterEvaluation {...access} student={student} notes={[first]} />,
   );
-  // One compact button with today's count.
-  expect(one).toContain('写留言');
+  // One compact button with today's count; teachers call it 传信.
+  expect(one).toContain('写传信');
   expect(one).toContain('roster-note-count">1/2');
   expect(one).toContain(
-    'aria-label="给小满写老师留言，今天已写 1 条，最多 2 条"',
+    'aria-label="给小满写园丁传信，今天已写 1 条，最多 2 条"',
   );
   const full = zh(
     <RosterEvaluation {...access} student={student} notes={[first, second]} />,
   );
-  expect(full).toContain('留言 2/2 已满');
-  expect(full).not.toContain('<button');
+  expect(full).toMatch(/<button[^>]*roster-note-button[^>]*disabled/);
+  expect(full).toContain('传信已满</span></button>');
   const adminFull = zh(
     <RosterEvaluation
       {...access}
@@ -306,7 +316,32 @@ test('a child has at most two notes a day, listed oldest first', () => {
     <RosterEvaluation {...access} student={student} notes={[]} />,
   );
   expect(none).not.toContain('roster-note-count');
-  expect(none).toContain('写留言');
+  expect(none).toContain('写传信');
+});
+
+test('teachers and families read a note as gardener to seed', () => {
+  const teacher = note('kid1', 'TEACHER', 'T', '秀秀');
+  const admin = note('kid1', 'ADMIN', 'A', 'Sample');
+  expect(zh(<NoteTitle evaluation={teacher} child="小满" fun />)).toBe(
+    '<strong>秀秀园丁</strong> → 小葵籽<strong>小满</strong>的悄悄话',
+  );
+  expect(zh(<NoteTitle evaluation={teacher} child="小满" fun own />)).toContain(
+    '<strong>秀秀园丁（我）</strong>',
+  );
+  expect(zh(<NoteTitle evaluation={admin} child="小满" fun />)).toContain(
+    '<strong>管理员</strong> → 小葵籽',
+  );
+  // English, and the fun={false} fallback, keep “child · author”.
+  expect(zh(<NoteTitle evaluation={teacher} child="小满" fun={false} />)).toBe(
+    '<strong>小满</strong> · 秀秀老师',
+  );
+  expect(
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="en">
+        <NoteTitle evaluation={teacher} child="Mia" fun />
+      </LocaleProvider>,
+    ),
+  ).toBe('<strong>Mia</strong> · Teacher 秀秀');
 });
 
 test('notes are text only, and administrators can edit teacher notes', () => {
@@ -328,6 +363,7 @@ test('notes are text only, and administrators can edit teacher notes', () => {
     />,
   );
   expect(form).not.toContain('星');
+  expect(form).toContain('给小葵籽小满的悄悄话');
   expect(form).toContain('<textarea');
   const panel = zh(
     <EvaluationPanel
@@ -339,7 +375,8 @@ test('notes are text only, and administrators can edit teacher notes', () => {
     />,
   );
   // Folded like the teacher's: the list and filters open under View notes.
-  expect(panel).toContain('添加老师留言');
+  expect(panel).toContain('<h2 id="_R_0_">园丁悄悄话</h2>');
+  expect(panel).toContain('添加园丁悄悄话');
   expect(panel).toContain('查看留言');
   expect(panel).toContain('aria-expanded="false"');
   for (const hidden of ['<select', '午睡很好', '修改', '删除'])
@@ -386,7 +423,7 @@ test('administrators filter notes by teacher as well as by student and date', ()
       onChange={() => {}}
     />,
   );
-  for (const label of ['全部历史日期', '全部学生', '王芳老师'])
+  for (const label of ['全部历史日期', '查看学生', '王芳老师'])
     expect(html).toContain(label);
   expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
   for (const hidden of [
@@ -406,20 +443,31 @@ test('administrators filter notes by teacher as well as by student and date', ()
       onChange={() => {}}
     />,
   );
-  expect(folded).toContain('全部老师');
-  expect(folded).toContain('全部学生');
+  expect(folded).toContain('查看老师');
+  expect(folded).toContain('查看学生');
   expect(folded).not.toContain('type="search"');
-  // Teachers and parents get no teacher filter.
-  expect(
-    zh(
-      <NoteFilters
-        today={byTeacher.day}
-        students={[]}
-        filter={{ day: 'today', studentId: '' }}
-        onChange={() => {}}
-      />,
-    ),
-  ).not.toContain('全部老师');
+  const forStaff = zh(
+    <NoteFilters
+      today={byTeacher.day}
+      students={[]}
+      filter={{ day: 'today', studentId: '' }}
+      onChange={() => {}}
+    />,
+  );
+  expect(forStaff).toContain('查看学生');
+  expect(forStaff).not.toContain('查看老师');
+  expect(forStaff).not.toContain('type="search"');
+  const family = zh(
+    <NoteFilters
+      forFamily
+      today={byTeacher.day}
+      students={[]}
+      filter={{ day: 'today', studentId: '' }}
+      onChange={() => {}}
+    />,
+  );
+  expect(family).toContain('所有孩子');
+  expect(family).not.toContain('查看老师');
 });
 
 test('today is the default and past days can be filtered by day and child together', () => {

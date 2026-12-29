@@ -88,6 +88,7 @@ import {
   type Evaluation,
 } from '../board/boardData';
 import { announcementKey, useBoardReadMarks } from '../board/useBoardReadMarks';
+import { TeacherTabIcon } from './TeacherTabIcon';
 
 type AttendanceProps = {
   school: DocumentReference;
@@ -810,7 +811,10 @@ function DayAttendance({
               aria-pressed={teacherTab === 'pickup'}
               onClick={() => setTeacherTab('pickup')}
             >
-              {t('Pickup', '接领')}
+              {/* Playful names and line icons for teachers (owner,
+                  2026-12-28). */}
+              <TeacherTabIcon tab="pickup" />
+              {t('Pickup', '星光接园')}
               <DropoffReminder count={unreadPickupCount} />
             </button>
             <button
@@ -819,7 +823,8 @@ function DayAttendance({
               aria-pressed={teacherTab === 'attendance'}
               onClick={() => setTeacherTab('attendance')}
             >
-              {t('Attendance', '出勤')}
+              <TeacherTabIcon tab="attendance" />
+              {t('Attendance', '葵籽打卡')}
               <DropoffReminder count={unreadCount} />
             </button>
             <button
@@ -828,7 +833,8 @@ function DayAttendance({
               aria-pressed={teacherTab === 'leave'}
               onClick={() => setTeacherTab('leave')}
             >
-              {t('Leave', '请假')}
+              <TeacherTabIcon tab="leave" />
+              {t('Leave', '葵籽请假')}
             </button>
             <button
               className="secondary-button"
@@ -836,7 +842,8 @@ function DayAttendance({
               aria-pressed={teacherTab === 'announcements'}
               onClick={() => setTeacherTab('announcements')}
             >
-              {t('Announcements', '公告')}
+              <TeacherTabIcon tab="announcements" />
+              {t('Announcements', '向阳播报')}
               <BoardUnread count={announcementMarks.unreadCount} />
             </button>
             <button
@@ -845,7 +852,8 @@ function DayAttendance({
               aria-pressed={teacherTab === 'evaluations'}
               onClick={() => setTeacherTab('evaluations')}
             >
-              {t('Teacher notes', '老师留言')}
+              <TeacherTabIcon tab="evaluations" />
+              {t('Teacher notes', '园丁传信')}
             </button>
           </nav>
           {teacherTab === 'pickup' && (

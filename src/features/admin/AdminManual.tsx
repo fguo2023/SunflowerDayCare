@@ -179,15 +179,15 @@ const adminSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and teacher notes', '园所公告与老师留言'],
+    title: ['Announcements and teacher notes', '葵园公告与老师留言'],
     points: [
       [
         'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 14 days. To post, tap Add announcement, write up to 600 characters and tap Post. Teachers and linked parents can read it for 7 days, including the posting day. No notification is sent, and parents and teachers see a red count of unread items. Each announcement is folded: tap it to read it all, change it, or delete it (Delete, then Confirm delete). Only administrators post, change or delete announcements.',
-        '「园所公告」默认只显示今天发布的公告。要查看最近 14 天的往日公告，在「公告日期」中选择「全部往日公告」或具体日期。发布时点「添加园所公告」，写最多 600 字，点「发布」。老师和已关联家长可查看 7 天，含发布当天。不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
+        '「葵园公告」（园所公告）默认只显示今天发布的公告。要查看最近 14 天的往日公告，在「公告日期」中选择「全部往日公告」或具体日期。发布时点「添加葵园公告」，写最多 600 字，点「发布」。老师和已关联家长可查看 7 天，含发布当天。不发送通知，家长端和老师端用红点显示未读条数。每条公告默认折叠，点开可看全文、「修改」或「删除」（再点「确认删除」）。只有管理员能发布、修改和删除公告。',
       ],
       [
-        'Open Teacher notes and choose Add a note or View notes. Search by the student’s preferred or registered English name when adding or viewing a note. Only students checked in today (or since clocked out) can receive notes, up to two per day and 200 characters each. To review, choose a date and open All students or All teachers. Enter part of a name to filter notes immediately. Choose a name to select one person. Reset filters returns to today. The attendance list places Mark ready, Confirm pickup and clock out and Note in one row. A full Note button shows Limit reached. Administrators can change or delete any note from the last 7 days, including today.',
-        '在「老师留言」点「添加老师留言」，输入常用名或登记英文名，选择学生后填写并保存。只有今天已签到或已签退的学生可以写，每人每天最多 2 条，每条最多 200 字。出勤名单旁也有「写老师留言」。点「查看留言」默认显示今天。选择日期，点「全部学生」或「全部老师」才会展开相应的姓名搜索。输入部分姓名时，名单和留言会一起筛选。点选姓名可锁定一人，点「重置筛选」可回到今天的全部留言。管理员可修改或删除含今天在内最近 7 天的任何留言。出勤名单的「标记已就绪」「确认接领并签退」「写留言」并排显示。写满两条后，「写留言」按钮内显示「留言已满」。',
+        'Open Teacher notes and choose Add a note or View notes. Search by the student’s preferred or registered English name when adding or viewing a note. Only students checked in today (or since clocked out) can receive notes, up to two per day and 200 characters each. When adding, Cancel sits at the top, beside the search box. To review, choose a date and tap View students or View teachers to open a search over every student or teacher. Enter part of a name to filter notes immediately. Choose a name to select one person. Reset filters returns to today. The attendance list places Mark ready, Confirm pickup and clock out and Note in one row. A full Note button shows Limit reached. Administrators can change or delete any note from the last 7 days, including today.',
+        '在「老师留言」点「添加老师留言」，输入常用名或登记英文名，选择学生后填写并保存。只有今天已签到或已签退的学生可以写，每人每天最多 2 条，每条最多 200 字。添加时「取消」在最上方搜索框旁。点「查看留言」默认显示今天。选择日期，点「查看学生」或「查看老师」才会展开搜索框，可搜索所有学生或老师。输入部分姓名时，名单和留言会一起筛选。点选姓名可锁定一人，点「重置筛选」可回到今天的全部留言。管理员可修改或删除含今天在内最近 7 天的任何留言。出勤名单的「标记已就绪」「确认接领并签退」「写留言」并排显示。写满两条后，「写留言」按钮内显示「留言已满」。',
       ],
       [
         'Parents see who wrote a note: “Administrator” or the teacher’s name. Only that child’s linked parents can read it.',
@@ -647,8 +647,8 @@ const teacherSections: readonly Section[] = [
     title: ['Attendance', '出勤'],
     points: [
       [
-        'The teacher page has Pickup, Attendance and Leave. Students not yet checked in show Waiting to clock in.',
-        '教师端有「接领」「出勤」「请假」三个标签。尚未签到的学员显示「待签到」。',
+        'The teacher page has five tabs: Pickup, Attendance, Leave, Announcements and Teacher notes. Students not yet checked in show Waiting to clock in.',
+        '教师端有「星光接园」（接领）「出勤」「葵籽请假」（请假）「向阳播报」（公告）「园丁传信」（老师留言）五个标签。尚未签到的学员显示「待签到」。',
       ],
       [
         'In Attendance, select All, then Clock in remaining students. Check that every child listed is here before confirming. Each check-in asks you to confirm the child’s name.',
@@ -660,7 +660,7 @@ const teacherSections: readonly Section[] = [
       ],
       [
         'Students on leave today are listed only under Leave. Tap a name to see the dates and reason. Administrators approve and change leave.',
-        '今日请假的学员只列在「请假」页，点姓名可查看日期和原因。请假审批和更改由管理员处理。',
+        '今日请假的学员只列在「葵籽请假」页，点姓名可查看日期和原因。请假审批和更改由管理员处理。',
       ],
       [
         'Attendance messages: the Attendance button shows how many are unread, for example 2 unread messages. At the top of Attendance, Unread attendance messages lists each one in a yellow box with the name, relationship and time. Tap Read to close one, or Mark all read. Tap Delete, then Confirm delete, to remove it for everyone. Tap Reply to answer once, in up to 20 characters; the message is then marked read. Attendance messages also show on the student’s card until check-in.',
@@ -694,15 +694,15 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'pickup',
-    title: ['Pickup and clock-out', '接领与签退'],
+    title: ['Pickup and clock-out', '星光接园：接领与签退'],
     points: [
       [
         'Pickup shows each parent’s estimated arrival time and who has arrived, with their relationship to the child.',
-        '「接领」页显示家长预计到园时间和已到园通知，并显示与孩子的关系。',
+        '「星光接园」页显示家长预计到园时间和已到园通知，并显示与孩子的关系。',
       ],
       [
         'Pickup messages from parents, such as who is coming, appear above the queue as Unread pickup messages, and the Pickup button shows how many are unread. Tap Read to close one, and the parent sees Read by the school, no reply yet; Reply to answer once in up to 20 characters; or Delete, then Confirm delete, to remove it for everyone.',
-        '家长的接领留言（例如由谁来接）在队列上方显示为「待读接领留言」，「接领」按钮下显示待读数。点「已读」即收起，家长会看到「园方已读，暂未回复」；点「回复」可回复一次，最多 20 字；点「删除」再点「确认删除」，会为所有人删除这条留言。',
+        '家长的接领留言（例如由谁来接）在队列上方显示为「待读接领留言」，「星光接园」按钮下显示待读数。点「已读」即收起，家长会看到「园方已读，暂未回复」；点「回复」可回复一次，最多 20 字；点「删除」再点「确认删除」，会为所有人删除这条留言。',
       ],
       [
         'Verify the pickup person in person. After handing over the child, select Confirm pickup and clock out.',
@@ -720,19 +720,19 @@ const teacherSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and teacher notes', '公告与老师留言'],
+    title: ['Announcements and teacher notes', '向阳播报与园丁传信'],
     points: [
       [
         'The Announcements page shows only today’s posts by default. Under Announcement date, choose All past announcements or a specific date within the last 7 days including today. A red count shows unread items. Tap one to read it; it then counts as read. Teachers can read them but not post, change or delete.',
-        '「公告」默认只显示今天发布的公告。在「公告日期」选择「全部往日公告」或具体日期，可查看最近 7 天的公告，含今天。每条公告默认折叠，红点显示未读条数。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
+        '「向阳播报」默认只显示今天发布的公告。在「公告日期」选择「全部往日公告」或具体日期，可查看最近 7 天的公告，含今天。每条公告默认折叠，红点显示未读条数。点开一条即可阅读，并算作已读。老师只能阅读，不能发布、修改或删除。',
       ],
       [
-        'Open Teacher notes to choose Add a note or View notes. Use either to search by student name. View notes starts with today. Choose a date and enter part of a name to filter the list, then select one student if needed. To write a note, choose a student, enter up to 200 characters and save. Only students checked in today (or since clocked out) can get notes, up to two a day. On the attendance list, these students have a Note button at the end of the row showing today’s count.',
-        '「老师留言」默认只显示「添加留言」和「查看留言」。点「添加留言」，按姓名搜索在读学生，选中后填写并保存。每位学生每天最多两条，每条最多 200 字。只有今天已签到或已签退的学生可以写；出勤名单里这些学生行末有「写留言」按键，并显示今天已写条数。点「查看留言」默认显示今天，选择日期并输入部分姓名即可筛选，也可从匹配的学生中选一人。再点「查看留言」即可收起。',
+        'Open Teacher notes to choose Add a note or View notes. To write a note, tap Add a note, search for and choose a student checked in today (or since clocked out), enter up to 200 characters and save; Cancel is at the top, beside the search box. Each student can have two notes a day. View notes starts with today: choose a date, or tap View students to search every student and select one. On the attendance list, a checked-in child has Mark ready and Note side by side under the name; Note shows today’s count, and Limit reached once two are written.',
+        '「园丁传信」（老师留言）默认只显示「写传信」和「查看传信」。点「写传信」，搜索并选择今天已签到或已签退的学生，填写最多 200 字后保存；「取消」在最上方搜索框旁。每位学生每天最多两条。点「查看传信」默认显示今天，可选日期，或点「查看学生」展开搜索框，搜索所有学生并选一人；再点一次「查看传信」即可收起。出勤名单里已签到的孩子，姓名下方并排显示「标记已就绪」和「写传信」，按键内显示今天已写条数，写满两条显示「传信已满」。',
       ],
       [
         'Today’s notes are listed folded, with who wrote them. You can change or delete your own the same day. Only that child’s linked parents can read it, with your name, for 7 days.',
-        '今天写过的老师留言折叠列出，并显示是谁写的。自己写的当天可「修改」或「删除」。只有该孩子的关联家长能看到，并显示您的名字，保留 7 天。',
+        '今天写过的园丁传信折叠列出，标题写成「秀秀园丁 → 小葵籽来来的悄悄话」，即谁写给哪个孩子。自己写的当天可「修改」或「删除」。只有该孩子的关联家长能看到，并显示您的名字，保留 7 天。',
       ],
     ],
   },
@@ -853,7 +853,7 @@ const parentSections: readonly Section[] = [
   },
   {
     id: 'pickup',
-    title: ['Pickup', '接孩子'],
+    title: ['Drop-off and pickup', '葵籽送接：送园与接园'],
     steps: [
       [
         'After signing in, your page lists the children the school linked to your account.',
@@ -861,7 +861,7 @@ const parentSections: readonly Section[] = [
       ],
       [
         'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive and tap Send in the box that opens, or write an attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent, with Change and Delete message.',
-        '早上孩子签到前：在「送园」区选择还有几分钟到园，并在弹出的确认框点「确认发送」，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
+        '早上孩子签到前：在「追光入园」（送园）区选择还有几分钟到园，并在弹出的确认框点「确认发送」，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
       ],
       [
         'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. With the bell turned on, you also get a notification while the app is open or in the background.',
@@ -888,11 +888,11 @@ const parentSections: readonly Section[] = [
   },
   {
     id: 'leave',
-    title: ['Leave requests', '请假申请'],
+    title: ['Leave requests', '葵籽请假：请假申请'],
     points: [
       [
         'Select Ask for leave, choose the child and dates, add a reason if you like, and select Send request. It is sent only when the school confirms receipt; nothing is queued offline.',
-        '点「申请请假」，选择孩子和日期，可填写原因，再点「发送申请」。收到园方确认才算送达，不会离线排队。',
+        '点「葵籽请假」，选择孩子和日期，可填写原因，再点「发送申请」。收到园方确认才算送达，不会离线排队。',
       ],
       [
         'While a request is waiting you can edit its reason or withdraw it. After the school answers, it shows Approved or Not approved with any reply, and can no longer be changed.',
@@ -914,11 +914,11 @@ const parentSections: readonly Section[] = [
   },
   {
     id: 'board',
-    title: ['Announcements and teacher notes', '园所公告与老师留言'],
+    title: ['Announcements and teacher notes', '向阳播报与园丁传信'],
     points: [
       [
         'Announcements, Teacher notes and Ask for leave start folded. Tap one to open it and tap it again to fold it. The arrow at the end of the row folds or reopens all three shortcuts. Tap ⓘ beside the filters or leave form for details. Both announcements and notes show today by default. Use the date filter to see the last 7 days including today. Under Teacher notes, choose All children or one linked child.',
-        '家长首页横排显示「园所公告」「老师留言」「申请请假」，默认全部收起，点哪个打开哪个，再点一次收起。点右侧箭头可收起或展开整区。点筛选器或请假表单旁的「ⓘ」可查看说明。公告和留言默认显示今天，可按日期查看含今天在内的最近 7 天内容。「老师留言」可选择「所有孩子」或某个已关联的孩子。每条留言都注明作者，孩子不一定每天都有留言。',
+        '家长首页横排显示「向阳播报」（园所公告）「园丁传信」（老师留言）「葵籽请假」（申请请假），默认全部收起，点哪个打开哪个，再点一次收起。点右侧箭头可收起或展开整个「葵园动态」区。点筛选器或请假表单旁的「ⓘ」可查看说明。公告和留言默认显示今天，可按日期查看含今天在内的最近 7 天内容。「园丁传信」可选择「所有孩子」或某个已关联的孩子。每条传信的标题写明谁写给哪个孩子，例如「秀秀园丁 → 小葵籽来来的悄悄话」；管理员写的显示「管理员 → …」。孩子不一定每天都有传信。',
       ],
       [
         'A red count beside each title shows how many are unread. Each item is folded: tap it to read it all, and it counts as read. No notification is sent. Read marks are kept in this browser only, so another phone shows them as unread.',

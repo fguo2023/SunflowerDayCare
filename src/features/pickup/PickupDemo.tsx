@@ -29,6 +29,7 @@ import {
   pickupSecondsRemaining,
 } from './schoolPickupTime';
 import { usePickupClock } from './usePickupClock';
+import { FunTitle } from '../../app/FunTitle';
 
 export type DemoChild = ChildDetails & {
   id: string;
@@ -553,13 +554,19 @@ export function ParentView({
         aria-labelledby={pickupHeadingId}
       >
         <Heading id={pickupHeadingId}>
-          {testParentName ?? t('School pickup', '接孩子')}
+          {testParentName ?? (
+            // Drop-off and pickup both live here (owner, 2026-12-28): the
+            // children are the sunflower's seeds.
+            <FunTitle emoji="🌻">
+              {t('Drop-off and pickup', '葵籽送接')}
+            </FunTitle>
+          )}
         </Heading>
         {familyChildren.length > 0 && pickupChildren.length > 0 && (
           <p>
             {t(
-              'Start your pickup countdown. Tap I’m here when you reach the school.',
-              '设置接领倒计时。到园后，点击「我到了」。',
+              'Morning drop-off, evening pickup. Set a countdown, then tap I’m here at the school.',
+              '清晨追光入园，傍晚星光接园。设个倒计时，到园后点「我到了」。',
             )}
           </p>
         )}

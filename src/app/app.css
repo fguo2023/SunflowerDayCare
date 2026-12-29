@@ -3084,6 +3084,27 @@ button.history-day-chip:disabled {
   overflow-wrap: anywhere;
 }
 
+/* Line icon above each teacher view's name (owner, 2026-12-28). */
+.teacher-views button:has(.teacher-tab-icon) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  line-height: 1.2;
+}
+
+.teacher-tab-icon {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
 .admin-views {
   min-width: 0;
 }
@@ -8593,6 +8614,18 @@ html {
   align-self: center;
 }
 
+/* Phones, one action (owner, 2026-12-28): the status under the name and
+   the button beside both lines, so a waiting row takes less height. */
+@media (max-width: 41.99rem) {
+  .admin-shell .attendance-row:has(> button) > .attendance-status {
+    grid-column: 1;
+  }
+
+  .admin-shell .attendance-row > button {
+    grid-row: 1 / span 2;
+  }
+}
+
 /* A time and who checked in or out each stay whole. */
 .admin-shell .attendance-status time {
   white-space: nowrap;
@@ -9029,58 +9062,159 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   font-weight: var(--weight-bold);
 }
 
-.board-list {
+/* Shared reading layout for announcements and teacher notes on all three portals. */
+.announcement-heading {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.announcement-heading h2 {
+  font-size: var(--text-card-title);
+  margin: 0;
+}
+.board-manager .announcement-heading .primary-button {
+  min-height: 2.75rem;
+  padding-inline: 0.85rem;
+  width: auto;
+}
+.board-manager > .board-form,
+.note-browser {
+  display: grid;
+  min-width: 0;
   gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.board-manager > .board-form {
+  padding: 0.8rem;
+  background: var(--surface-soft);
+  border-radius: 0.9rem;
+}
+.board-panel .board-filters.announcement-filters {
+  grid-template-columns: minmax(0, 1fr);
+}
+.board-filters.announcement-filters label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.board-filters.announcement-filters label select {
+  min-height: 2.75rem;
+  max-width: 25rem;
+}
+.board-filters :is(select, input):focus-visible,
+.board-entry > summary:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.board-filters :is(select[data-history='true'], select[data-filtered='true']) {
+  border-color: var(--leaf);
+  color: var(--green);
+  background: var(--leaf-light);
+}
+.board-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
 .board-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
   min-width: 0;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid var(--border-warm);
-  border-radius: 0.75rem;
-  background: var(--surface);
-}
-
-.board-item > p {
   margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
 }
-
+.board-item:has(.board-new) {
+  border-inline-start: 3px solid var(--yellow-edge);
+}
+.board-item:has(details[open]) {
+  border-color: var(--leaf-border);
+  background: var(--leaf-light);
+}
 .board-meta {
   color: var(--muted);
   font-size: var(--text-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
-
+.board-meta time {
+  display: inline-block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .board-meta strong {
-  color: var(--ink);
+  font-size: var(--text-body);
+  color: var(--green);
 }
-
+.board-preview {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
 .board-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  line-height: 1.65;
 }
-
 .board-empty,
 .board-hint,
 .board-progress {
-  color: var(--muted);
+  margin: 0;
   font-size: var(--text-small);
+  color: var(--muted);
+  line-height: 1.5;
 }
-
+.board-empty {
+  border-radius: 0.85rem;
+  background: var(--surface-soft);
+  padding: 1.15rem 0.65rem;
+  text-align: center;
+}
 .board-form {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.6rem;
   margin: 0;
 }
+.board-panel .board-actions :is(.board-delete, .board-delete-confirm) {
+  color: var(--ink);
+  border-color: currentColor;
+}
+.board-panel .board-actions .board-delete-confirm {
+  background: #ad3324;
+  color: white;
+  border-color: #ad3324;
+}
+.note-browser > :is(h3, p) {
+  margin: 0;
+}
+.staff-notes .evaluation-picker-head .family-help {
+  align-self: center;
+  margin-inline-end: auto;
+}
 
+.staff-notes .evaluation-picker-head {
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+}
+.staff-notes .evaluation-picker-head .board-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff-notes .note-results .board-unread,
+.parent-board-body .note-results .board-unread,
+.board-panel .note-results .board-unread {
+  font-size: var(--text-caption);
+  padding: 0.13rem 0.4rem;
+}
 .board-label {
   display: flex;
   flex-wrap: wrap;
@@ -9134,9 +9268,11 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  justify-content: center;
+  gap: 0.35rem;
   min-width: 0;
-  padding-inline-end: 1.6rem;
+  min-height: 2.75rem;
+  padding: 0.75rem 2.35rem 0.75rem 0.8rem;
   cursor: pointer;
   list-style: none;
 }
@@ -9148,8 +9284,8 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 .board-entry > summary::after {
   content: '';
   position: absolute;
-  inset-inline-end: 0.3rem;
-  top: 0.35rem;
+  inset-inline-end: 0.95rem;
+  top: 1.05rem;
   width: 0.5rem;
   height: 0.5rem;
   border-right: 2px solid var(--muted);
@@ -9158,7 +9294,7 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 }
 
 .board-entry[open] > summary::after {
-  top: 0.6rem;
+  top: 1.3rem;
   transform: rotate(-135deg);
 }
 
@@ -9189,9 +9325,9 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  margin-block-start: 0.45rem;
-  padding-block-start: 0.45rem;
-  border-top: 1px dashed var(--border-warm);
+  margin-inline: 0.8rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--border);
 }
 
 .board-entry-body > p {
@@ -9389,27 +9525,6 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 .parent-board-body .board-filters select {
   min-height: 2.75rem;
 }
-.parent-board-body .board-empty {
-  padding: 1rem 0.5rem;
-  text-align: center;
-  background: var(--surface-soft);
-  border-radius: 0.75rem;
-  margin: 0;
-}
-.parent-board-body .board-item {
-  padding: 0.75rem;
-  border-color: var(--border);
-  border-inline-start: 3px solid var(--leaf);
-}
-.parent-board-body .board-item:has(.board-new) {
-  border-inline-start-color: var(--yellow-edge);
-}
-.parent-board-body .board-meta {
-  line-height: 1.45;
-}
-.parent-board-body .board-preview {
-  margin-top: 0.18rem;
-}
 .parent-leave-body h3 {
   padding-top: 0.7rem;
   border-top: 1px solid var(--border);
@@ -9487,9 +9602,110 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   min-width: 0;
 }
 
-/* Teacher rows: the note sits last, aligned with the ready button. */
-.teacher-student > .roster-evaluation {
-  padding: 0 0.75rem 0.5rem;
+/* Add a note: Cancel on the search label's line, before the names. */
+.evaluation-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.evaluation-picker-head .secondary-button {
+  flex: none;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.9rem;
+  font-size: var(--text-small);
+}
+
+/* Teacher rows, as on the administrator's list (owner, 2026-12-28): the
+   ready and note buttons in one row of equal halves under the name; the
+   ready notice above them, an error and the note editor below. */
+.teacher-student-tools {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 0.4rem;
+  min-width: 0;
+  padding-block-start: 0.3rem;
+}
+
+.teacher-student-tools > :is(.pickup-ready, .roster-evaluation) {
+  display: contents;
+}
+
+.teacher-student-tools .pickup-ready-note {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin-block-end: 0.3rem;
+}
+
+.teacher-student-tools .pickup-ready > button {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.teacher-student-tools .roster-note-button {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.teacher-student-tools .pickup-ready [role='alert'] {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin: 0.3rem 0 0;
+}
+
+.teacher-student-tools .roster-evaluation .board-form {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  padding-block-start: 0.5rem;
+}
+
+.teacher-shell
+  .teacher-student-tools
+  :is(.pickup-ready > button, .roster-evaluation > .roster-note-button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.3rem 0.4rem;
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Narrow screens: words stay whole; a full button reads only "Limit
+   reached", which the label already explains. */
+.teacher-student-tools .roster-note-button span {
+  white-space: nowrap;
+}
+
+.teacher-student-tools
+  .roster-note-button:disabled
+  > span:not(.roster-note-count) {
+  display: none;
+}
+
+.teacher-student-tools .roster-note-button:disabled .roster-note-count {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.teacher-student-tools .roster-note-button:disabled {
+  background: var(--neutral-surface);
+  border-color: var(--border);
+  color: var(--muted);
+  opacity: 1;
+  cursor: default;
 }
 
 .admin-shell .attendance-row > .roster-evaluation {
@@ -9569,17 +9785,17 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   background: var(--field);
 }
 
-/* Admin teacher notes: keep both actions and the current selection visible. */
-.admin-notes {
+/* Teacher and administrator notes: keep both actions and the current selection visible. */
+.staff-notes {
   container-type: inline-size;
   gap: 0.9rem;
 }
 
-.admin-notes > h2 {
+.staff-notes > h2 {
   font-size: var(--text-card-title);
 }
 
-.admin-notes .note-modes {
+.staff-notes .note-modes {
   grid-auto-columns: minmax(0, 1fr);
   gap: 0.5rem;
   padding: 0.28rem;
@@ -9588,7 +9804,7 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   background: var(--surface-soft);
 }
 
-.admin-notes .note-modes > button {
+.staff-notes .note-modes > button {
   padding-inline: 0.3rem;
   min-height: 2.9rem;
   border-radius: 0.75rem;
@@ -9596,16 +9812,19 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.admin-notes .note-modes .secondary-button[aria-expanded='true'] {
-  background: var(--green);
-  color: var(--surface);
-  border-color: var(--green);
+.staff-notes .note-modes .secondary-button[aria-expanded='true'] {
+  background: var(--yellow);
+  color: var(--on-yellow);
+  border-color: var(--yellow-edge);
 }
 
-.admin-notes .note-toolbar {
+.staff-notes .note-toolbar {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
   gap: 0.65rem;
+}
+.staff-notes .note-toolbar[data-fields='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .note-toolbar > label,
 .note-select {
@@ -9662,9 +9881,10 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 }
 .note-toolbar
   .note-select-trigger:is([aria-expanded='true'], [data-filtered='true']) {
-  color: var(--green);
-  border-color: var(--leaf);
-  background: var(--leaf-light);
+  /* The theme's sunflower yellow, not green (owner, 2026-12-28). */
+  color: var(--on-yellow);
+  border-color: var(--yellow-edge);
+  background: var(--pollen);
 }
 .note-options {
   grid-column: 1/-1;
@@ -9708,18 +9928,28 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 }
 .note-results {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   border-top: 1px solid var(--border);
   padding-top: 0.5rem;
 }
-.note-results h3 {
-  font-size: var(--text-body);
-  margin: 0;
+.note-results > span {
+  color: var(--muted);
+  font-weight: var(--weight-semibold);
+  margin-inline-end: auto;
+  font-size: var(--text-small);
 }
 .note-results button {
-  flex: none;
+  min-width: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
   padding: 0.5rem 0.2rem;
   background: transparent;
   border: 0;
@@ -9736,7 +9966,45 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   text-decoration: none;
   cursor: default;
 }
-.admin-notes
+.note-results button:hover:enabled {
+  color: var(--ink);
+}
+
+.note-results button:has(.board-unread) {
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.6rem;
+  text-decoration: none;
+  font-weight: var(--weight-bold);
+  background: var(--surface-soft);
+}
+.board-entry > summary .board-meta > span:first-child {
+  overflow-wrap: anywhere;
+}
+.board-entry[open] .board-meta {
+  color: var(--green);
+}
+.board-panel :is(.board-meta, .board-preview) {
+  max-width: 100%;
+}
+.note-browser .board-empty {
+  margin: 0;
+}
+.board-panel .board-item .board-actions {
+  grid-auto-columns: minmax(0, 8rem);
+}
+.board-panel .board-item .board-actions button {
+  padding-inline: 0.2rem;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+}
+.staff-notes .evaluation-picker-head .family-help-bubble {
+  inset-inline-end: auto;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: min(14rem, 76cqi);
+}
+
+.staff-notes
   :is(
     .note-matches button,
     .note-select-trigger,
@@ -9747,49 +10015,25 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   outline-offset: 1px;
 }
 
-.admin-notes .board-list {
-  gap: 0;
-  border-block: 1px solid var(--border);
-}
-.admin-notes .board-item {
-  border: 0;
-  border-radius: 0;
-  padding: 0.85rem 0.4rem;
-  background: transparent;
-}
-.admin-notes .board-item + .board-item {
-  border-top: 1px solid var(--border);
-}
-.admin-notes .board-item:has(details[open]) {
-  background: var(--surface-soft);
-}
-.admin-notes .board-entry > summary {
-  gap: 0.35rem;
-}
-.admin-notes .board-meta strong {
-  color: var(--green);
-  font-size: var(--text-body);
-}
-.admin-notes .board-preview {
-  color: var(--ink);
-}
-
-.admin-notes .board-form {
+.staff-notes .board-form {
   background: var(--surface-soft);
   border-radius: 0.8rem;
   padding: 0.75rem;
   gap: 0.8rem;
 }
-.admin-notes .board-form textarea {
+.staff-notes .board-form textarea {
   min-height: 7rem;
   margin-top: 0.4rem;
 }
-.admin-notes .evaluation-choices {
+.staff-notes .evaluation-choices {
   grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
   gap: 0.5rem;
   max-height: 24rem;
 }
-.admin-shell .admin-notes .evaluation-choices .secondary-button {
+:is(.teacher-shell, .admin-shell)
+  .staff-notes
+  .evaluation-choices
+  .secondary-button {
   flex-direction: row;
   justify-content: space-between;
   text-align: start;
@@ -9797,24 +10041,24 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   background: var(--field);
   border-color: var(--border);
 }
-.admin-notes .evaluation-taken {
+.staff-notes .evaluation-taken {
   flex: none;
   border-radius: 0.5rem;
   padding: 0.15rem 0.45rem;
   background: var(--surface-soft);
 }
-.admin-notes .evaluation-picker button:disabled {
+.staff-notes .evaluation-picker button:disabled {
   opacity: 0.65;
 }
 
 @container (max-width: 34rem) {
-  .admin-notes .note-toolbar {
+  .staff-notes .note-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .note-toolbar > label {
+  .note-toolbar[data-fields='3'] > label {
     grid-column: 1/-1;
   }
-  .admin-notes .note-modes {
+  .staff-notes .note-modes {
     gap: 0.25rem;
   }
 }
@@ -9823,4 +10067,10 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   font-weight: 700;
   color: var(--muted);
   white-space: nowrap;
+}
+
+/* Playful section names (owner, 2026-12-28): the emoji before the name. */
+.fun-emoji {
+  margin-inline-end: 0.3em;
+  font-weight: normal;
 }

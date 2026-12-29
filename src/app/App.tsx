@@ -72,6 +72,7 @@ import {
   SignInPreview,
 } from './ScreenPreviews';
 import { TestWorkspace } from './TestWorkspace';
+import { TeacherTabIcon } from '../features/attendance/TeacherTabIcon';
 
 const sharedDemoChildren = new Map(
   [familyChild, ...staffDemoChildren].map((child) => [child.id, child]),
@@ -626,7 +627,8 @@ function DemoApp({
               aria-pressed={teacherTab === 'pickup'}
               onClick={() => setTeacherTab('pickup')}
             >
-              {t('Pickup', '接领')}
+              <TeacherTabIcon tab="pickup" />
+              {t('Pickup', '星光接园')}
             </button>
             <button
               className="secondary-button"
@@ -635,7 +637,8 @@ function DemoApp({
               aria-pressed={teacherTab === 'attendance'}
               onClick={() => setTeacherTab('attendance')}
             >
-              {t('Attendance', '出勤')}
+              <TeacherTabIcon tab="attendance" />
+              {t('Attendance', '葵籽打卡')}
             </button>
           </nav>
           {outsideSchoolHours && (

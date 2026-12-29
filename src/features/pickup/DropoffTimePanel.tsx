@@ -8,6 +8,7 @@ import {
   validDropoffMessage,
   type ParentDropoff,
 } from './dropoffEstimates';
+import { FunTitle } from '../../app/FunTitle';
 
 const presets = [5, 10, 15, 20, 30, 45, 60];
 
@@ -132,7 +133,9 @@ export function DropoffTimePanel({
         data-folded="true"
         aria-labelledby={headingId}
       >
-        <h3 id={headingId}>{t('Drop-off', '送园')}</h3>
+        <h3 id={headingId}>
+          <FunTitle emoji="☀️">{t('Drop-off', '追光入园')}</FunTitle>
+        </h3>
         {/* With only a message sent, the time can still be chosen here,
             above the message (owner, 2026-12-28). */}
         {!timed && (

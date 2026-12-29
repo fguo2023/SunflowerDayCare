@@ -688,7 +688,7 @@ test.each([
   ['/preview', 'Screen previews', '页面预览'],
   ['/test', 'Test workspace', '联调测试工作台'],
   ['/login', 'Sign in', '登录'],
-  ['/parent', 'School pickup', '接孩子'],
+  ['/parent', 'Drop-off and pickup', '葵籽送接'],
   ['/teacher', 'Teacher', '教师端'],
   ['/display', 'Attendance', '出勤'],
   ['/messages', 'Messaging is unavailable', '消息功能暂未开放'],
@@ -698,9 +698,11 @@ test.each([
 ])('renders both language versions of %s', (path, english, chinese) => {
   const englishMarkup = renderRoute(path);
   const chineseMarkup = renderRoute(path, 'zh-CN');
-  expect(englishMarkup).toMatch(new RegExp(`<h1[^>]*>${english}</h1>`));
+  // A playful heading starts with a decorative emoji (owner, 2026-12-28).
+  const emoji = '(?:<span class="fun-emoji" aria-hidden="true">[^<]+</span>)?';
+  expect(englishMarkup).toMatch(new RegExp(`<h1[^>]*>${emoji}${english}</h1>`));
   expect(englishMarkup).toContain('lang="zh-CN" aria-label="切换至中文"');
-  expect(chineseMarkup).toMatch(new RegExp(`<h1[^>]*>${chinese}</h1>`));
+  expect(chineseMarkup).toMatch(new RegExp(`<h1[^>]*>${emoji}${chinese}</h1>`));
   expect(chineseMarkup).toContain('lang="en" aria-label="Switch to English"');
 });
 
@@ -1167,7 +1169,7 @@ test('puts the family illustration in the pickup heading and omits it from the w
   const headingStart = parent.indexOf('class="pickup-hero parent-pickup-hero"');
   const headingEnd = parent.indexOf('</section>', headingStart);
   const pickupHeading = parent.slice(headingStart, headingEnd);
-  expect(pickupHeading).toContain('School pickup');
+  expect(pickupHeading).toContain('Drop-off and pickup');
   expect(pickupHeading).toContain('class="parent-pickup-illustration"');
   expect(renderRoute('/test')).not.toContain('parent-pickup-illustration');
 });

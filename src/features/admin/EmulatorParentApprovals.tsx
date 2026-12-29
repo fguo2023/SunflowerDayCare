@@ -455,8 +455,8 @@ function Approvals({
               label: t('Pickup', '接领队列'),
               detail: <DropoffReminder count={unreadPickupMessages} />,
             },
-            { id: 'announcements', label: t('Announcements', '园所公告') },
-            { id: 'evaluations', label: t('Teacher notes', '老师留言') },
+            { id: 'announcements', label: t('Announcements', '葵园公告') },
+            { id: 'evaluations', label: t('Teacher notes', '园丁悄悄话') },
             {
               id: 'teachers',
               label: t('Teachers', '教师名单'),

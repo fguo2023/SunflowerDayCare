@@ -1580,15 +1580,15 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'The page opens on Pickup, Attendance and Leave.',
-            '登录后显示「接领」「出勤」「请假」三个标签。',
+            '登录后显示「星光接园」「出勤」「葵籽请假」等标签。',
           ),
           screen: [
             teacherBar,
             tabs(
               0,
-              button(undefined, 'Pickup', '接领', 'secondary'),
+              button(undefined, 'Pickup', '星光接园', 'secondary'),
               button(undefined, 'Attendance', '出勤', 'secondary'),
-              button(undefined, 'Leave', '请假', 'secondary'),
+              button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             row(
               ming,
@@ -1711,9 +1711,9 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
             teacherBar,
             tabs(
               1,
-              button(undefined, 'Pickup', '接领', 'secondary'),
+              button(undefined, 'Pickup', '星光接园', 'secondary'),
               button(undefined, 'Attendance', '出勤', 'secondary'),
-              button(undefined, 'Leave', '请假', 'secondary'),
+              button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             buttons(
               button(
@@ -1772,15 +1772,15 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'Open Leave. Tap a name to show the dates and reason.',
-            '打开「请假」，点姓名查看日期和原因。',
+            '打开「葵籽请假」，点姓名查看日期和原因。',
           ),
           screen: [
             teacherBar,
             tabs(
               2,
-              button(undefined, 'Pickup', '接领', 'secondary'),
+              button(undefined, 'Pickup', '星光接园', 'secondary'),
               button(undefined, 'Attendance', '出勤', 'secondary'),
-              button(undefined, 'Leave', '请假', 'secondary'),
+              button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             row(
               an,
@@ -1824,15 +1824,15 @@ const teacherDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'Pickup shows expected times and who has arrived. Verify the adult in person and hand over the child.',
-            '「接领」页显示预计到园时间和已到园通知。当面核验接领人并交接孩子。',
+            '「星光接园」页显示预计到园时间和已到园通知。当面核验接领人并交接孩子。',
           ),
           screen: [
             teacherBar,
             tabs(
               0,
-              button(undefined, 'Pickup', '接领', 'secondary'),
+              button(undefined, 'Pickup', '星光接园', 'secondary'),
               button(undefined, 'Attendance', '出勤', 'secondary'),
-              button(undefined, 'Leave', '请假', 'secondary'),
+              button(undefined, 'Leave', '葵籽请假', 'secondary'),
             ),
             row(
               ming,
@@ -2133,16 +2133,16 @@ const parentDemos: Record<string, OperationDemoData[]> = {
   leave: [
     {
       id: 'parent-ask-leave',
-      title: x('Ask for leave', '申请请假'),
+      title: x('Ask for leave', '葵籽请假'),
       steps: [
         {
-          caption: x('Tap Ask for leave.', '点「申请请假」。'),
+          caption: x('Tap Ask for leave.', '点「葵籽请假」。'),
           screen: [
             parentBar,
             buttons(
-              button(undefined, 'Announcements', '园所公告', 'secondary'),
-              button(undefined, 'Teacher notes', '老师留言', 'secondary'),
-              button('ask', 'Ask for leave', '申请请假', 'secondary'),
+              button(undefined, 'Announcements', '向阳播报', 'secondary'),
+              button(undefined, 'Teacher notes', '园丁传信', 'secondary'),
+              button('ask', 'Ask for leave', '葵籽请假', 'secondary'),
             ),
           ],
           tap: 'ask',
@@ -2212,7 +2212,7 @@ const parentDemos: Record<string, OperationDemoData[]> = {
         {
           caption: x(
             'Open Ask for leave to see My leave requests.',
-            '点「申请请假」查看「我的请假申请」。',
+            '点「葵籽请假」查看「我的请假申请」。',
           ),
           screen: [
             parentBar,
@@ -2251,7 +2251,12 @@ const staffTabs = (active: number, id?: string, unread?: number) =>
   tabs(
     active,
     {
-      ...button(active === 0 ? id : undefined, 'Pickup', '接领', 'secondary'),
+      ...button(
+        active === 0 ? id : undefined,
+        'Pickup',
+        '星光接园',
+        'secondary',
+      ),
       ...(unread === 0 && { detail: unreadOne }),
     },
     {
@@ -2263,7 +2268,7 @@ const staffTabs = (active: number, id?: string, unread?: number) =>
       ),
       ...(unread === 1 && { detail: unreadOne }),
     },
-    button(undefined, 'Leave', '请假', 'secondary'),
+    button(undefined, 'Leave', '葵籽请假', 'secondary'),
   );
 const message = (en: string, zh: string, adminOnly?: boolean): DemoBubble => ({
   tone: 'message',
@@ -2399,7 +2404,7 @@ const messagesDemo = (
         caption: pickup
           ? x(
               'The Pickup button shows how many pickup messages are unread. Open Pickup.',
-              '「接领」按钮下显示接领留言待读数。打开「接领」。',
+              '「星光接园」按钮下显示接领留言待读数。打开「星光接园」。',
             )
           : x(
               'The Attendance button shows how many attendance messages are unread. Open Attendance.',
@@ -2736,7 +2741,7 @@ const parentAdditions: OperationDemoData[] = [
       {
         caption: x(
           'Before your child is checked in, choose how many minutes until you arrive. The time may show on the school display.',
-          '孩子签到前，在「送园」区选择还有几分钟到园。预计时间可能显示在园内显示屏上。',
+          '孩子签到前，在「追光入园」区选择还有几分钟到园。预计时间可能显示在园内显示屏上。',
         ),
         screen: [
           parentBar,

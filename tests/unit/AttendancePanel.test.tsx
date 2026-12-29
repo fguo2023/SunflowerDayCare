@@ -304,7 +304,7 @@ test('teacher leave lists current students once for the school day, with read-on
     leave('sample-b', day, '2027-01-03', ''),
     leave('sample-b', day, day, 'overlap'),
   ]);
-  expect(markup).toContain('今日请假');
+  expect(markup).toContain('今日葵籽请假');
   expect(markup).toContain('sample-a');
   expect(markup).toContain('sample-b');
   expect(markup.match(/<li /g)).toHaveLength(2);
@@ -413,6 +413,37 @@ test('both rosters offer notes only after check-in, including after clock-out', 
     expect(html).not.toContain('note-waiting');
     expect(html).not.toContain('note-away');
   }
+});
+
+test('the teacher list puts ready and note side by side under the name, as for administrators', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <TeacherAttendance
+        {...attendance}
+        arrivals={[]}
+        upcoming={[]}
+        onToggleReady={async () => {}}
+        evaluationAction={({ id }) => (
+          <div className="roster-evaluation">
+            <button type="button">{'note-' + id}</button>
+          </div>
+        )}
+      />
+    </LocaleProvider>,
+  );
+  const rows = markup.split('<li').slice(1);
+  const here = rows.find((row) => row.includes('note-here'))!;
+  // One group holding both buttons, after the name.
+  const tools = here.slice(here.indexOf('teacher-student-tools'));
+  expect(here.indexOf('teacher-student-tools')).toBeGreaterThan(
+    here.indexOf('teacher-student-action'),
+  );
+  expect(tools).toContain('标记');
+  expect(tools).toContain('note-here');
+  expect(here).not.toContain('teacher-student-extra');
+  // A child not checked in has neither.
+  const waiting = rows.find((row) => row.includes('waiting'))!;
+  expect(waiting).not.toContain('teacher-student-tools');
 });
 
 test('the administrator has ready, clock-out with confirmation and a note in the same action group', () => {

@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { LeaveDetails } from './LeaveDetails';
 import type { StudentLeave } from './studentLeaves';
+import { FunTitle } from '../../app/FunTitle';
 
 export function TeacherLeaveToday({
   students,
@@ -36,7 +37,9 @@ export function TeacherLeaveToday({
   return (
     <section className="panel family-panel teacher-today-leave">
       <div className="teacher-leave-heading">
-        <h2>{t('On leave today', '今日请假')}</h2>
+        <h2>
+          <FunTitle emoji="🍃">{t('On leave today', '今日葵籽请假')}</FunTitle>
+        </h2>
         {rows.length > 0 && (
           <button
             className="secondary-button"

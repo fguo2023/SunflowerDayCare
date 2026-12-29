@@ -92,9 +92,9 @@ test('the family headings start folded and keep the note filters and leave form 
   expect(
     markup.match(/aria-expanded="false"[^>]*aria-controls="[^"]*-panel-/g),
   ).toHaveLength(3);
-  expect(markup).toMatch(/aria-expanded="false"[^>]*aria-label="园所公告"/);
-  expect(markup).toContain('老师留言');
-  expect(markup).toContain('申请请假');
+  expect(markup).toMatch(/aria-expanded="false"[^>]*aria-label="向阳播报"/);
+  expect(markup).toContain('园丁传信');
+  expect(markup).toContain('葵籽请假');
   const panels = markup.split('role="region"').slice(1);
   expect(panels).toHaveLength(3);
   for (const panel of panels) expect(panel.split('>')[0]).toContain('hidden');
