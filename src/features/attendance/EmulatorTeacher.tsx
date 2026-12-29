@@ -3,7 +3,7 @@ import { SchoolNameHeading } from '../admin/SchoolNameHeading';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
-import teacherIllustration from '../../assets/teacher-sunflower.png';
+import teacherIllustration from '../../assets/teacher-sunflower.webp';
 import {
   createEmulatorClient,
   localSchoolId,
@@ -378,8 +378,8 @@ function TeacherAccountControls({
           className="teacher-account-illustration"
           src={teacherIllustration}
           alt=""
-          width={468}
-          height={512}
+          width={351}
+          height={384}
         />
       </div>
       {canEdit && open && (

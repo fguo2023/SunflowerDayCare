@@ -15,7 +15,7 @@ import { TeacherRecoveryRequest } from './TeacherRecoveryRequest';
 import { useLocale } from '../../app/locale';
 import { cloudTest } from '../../config/firebaseEmulator';
 import parentIllustration from '../../assets/parent-hero.svg';
-import teacherIllustration from '../../assets/teacher-sunflower.png';
+import teacherIllustration from '../../assets/teacher-sunflower.webp';
 import {
   emulatorBrowser,
   localSchoolId,
@@ -45,7 +45,7 @@ import { maxChildNamesLength } from './parentRegistration';
 
 const accessIllustrations = {
   parent: { src: parentIllustration, width: 280, height: 250 },
-  teacher: { src: teacherIllustration, width: 468, height: 512 },
+  teacher: { src: teacherIllustration, width: 351, height: 384 },
 };
 
 function registrationInput(form: HTMLFormElement, name: string) {

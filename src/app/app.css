@@ -377,7 +377,7 @@ h4 {
   inset-inline-end: 0.5rem;
   width: var(--admin-art-size);
   aspect-ratio: 1;
-  background: url('../assets/admin-sunflower-garden.png') center / contain
+  background: url('../assets/admin-sunflower-garden.webp') center / contain
     no-repeat;
   filter: drop-shadow(0 0.15rem 0.22rem var(--illustration-shadow));
   transform: translateY(-50%);
