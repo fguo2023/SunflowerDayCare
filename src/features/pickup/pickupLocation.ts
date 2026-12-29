@@ -71,7 +71,9 @@ export function pickupAddressFields(
     .split(/[,\n]/)
     .map((part) => part.trim())
     .filter(Boolean);
-  const region = lines.at(-1)?.match(/^([A-Z]{2})(?:\s+(\d{5}(?:-\d{4})?))?$/i);
+  const region = lines[lines.length - 1]?.match(
+    /^([A-Z]{2})(?:\s+(\d{5}(?:-\d{4})?))?$/i,
+  );
   if (lines.length >= 3 && region) {
     return {
       street: lines.slice(0, -2).join(', '),

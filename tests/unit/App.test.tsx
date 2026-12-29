@@ -665,6 +665,34 @@ test('travel time guidance keeps manual countdown available without a school add
   expect(markup).not.toContain('google.com/maps/dir/');
 });
 
+test('the linked family view can format names and addresses on mobile browsers without Array.at', () => {
+  const at = vi.spyOn(Array.prototype, 'at').mockImplementation(() => {
+    throw new TypeError('Array.at unavailable');
+  });
+  try {
+    const child = createFamilyChild('synthetic', {
+      firstName: 'Sample',
+      lastName: 'Family Name',
+      classroom: '',
+    });
+    expect(child.displayName).toBe('Sample N.');
+    expect(child.initials).toBe('SN');
+    expect(
+      createFamilyChild('single', {
+        firstName: 'Example',
+        lastName: '',
+        classroom: '',
+      }).displayName,
+    ).toBe('Example');
+    expect(
+      pickupAddressFields({ address: '1 Sample Lane, Example, CA 90000' })
+        .state,
+    ).toBe('CA');
+  } finally {
+    at.mockRestore();
+  }
+});
+
 test('a preferred student name is shown while the display uses an abbreviation', () => {
   const child = createFamilyChild('sample', {
     firstName: 'Sample',

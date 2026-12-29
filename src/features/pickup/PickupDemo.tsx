@@ -54,7 +54,7 @@ export function createFamilyChild(
   const [shownFirst = '', ...shownLast] = name.split(/\s+/);
   const firstInitial = Array.from(shownFirst)[0]?.toUpperCase() ?? '';
   const lastInitial =
-    Array.from(shownLast.at(-1) ?? '')[0]?.toUpperCase() ?? '';
+    Array.from(shownLast[shownLast.length - 1] ?? '')[0]?.toUpperCase() ?? '';
   return {
     id,
     firstName,
