@@ -2,6 +2,7 @@ import { browserSessionPersistence } from 'firebase/auth';
 import { SchoolNameHeading } from '../admin/SchoolNameHeading';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { CurrentVersion } from '../../app/CurrentVersion';
 import { useLocale } from '../../app/locale';
 import teacherIllustration from '../../assets/teacher-sunflower.webp';
 import {
@@ -534,6 +535,7 @@ function TeacherAccountControls({
               </p>
             )}
           </form>
+          <CurrentVersion />
         </div>
       )}
       {canEdit && status === 'saved' && (

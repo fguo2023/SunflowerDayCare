@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { CurrentVersion } from './CurrentVersion';
 import {
   ParentProfileForm,
   type ParentProfileDetails,
@@ -203,6 +204,7 @@ export function ProfilePreview({
             </div>
           )}
         </dl>
+        <CurrentVersion />
       </section>
 
       <section

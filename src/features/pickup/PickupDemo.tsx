@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { CurrentVersion } from '../../app/CurrentVersion';
 import { useLocale } from '../../app/locale';
 import parentIllustration from '../../assets/parent-hero.svg?no-inline';
 import { isSchoolClosingSoon, type SchoolHours } from '../admin/openingTime';
@@ -661,6 +662,7 @@ export function ParentView({
             }}
           />
           {passwordChange?.(() => closeProfileAfter('password'))}
+          <CurrentVersion />
         </section>
       )}
 

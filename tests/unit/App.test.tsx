@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { doc } from 'firebase/firestore';
 import { MemoryRouter } from 'react-router';
@@ -138,12 +139,14 @@ test('product statement is collapsed and available in both languages', () => {
   const chinese = render('zh-CN');
   expect(chinese).toContain('<details class="panel product-statement">');
   expect(chinese).toContain('关于 Sunflower Connect');
+  expect(chinese).toContain('当前版本 ' + version + '</p>');
   expect(chinese).toContain('不必提前在门口等待');
   expect(chinese).toContain('当面核验接领人身份');
   expect(chinese).toContain('href="mailto:fguo81@gmail.com"');
   expect(chinese).toContain('请勿在邮件中填写儿童信息、密码或其他敏感资料');
   const english = render('en');
   expect(english).toContain('About Sunflower Connect');
+  expect(english).toContain('Current version ' + version + '</p>');
   expect(english).toContain('verify the pickup person’s identity in person');
   expect(english).toContain('Feedback and technical support:');
 });
@@ -646,6 +649,25 @@ test('hides travel directions only after all linked children are picked up', () 
   expect(render([completed])).toContain('Check travel time in Google Maps');
 });
 
+test('the family profile shows the running release without build metadata', () => {
+  const html = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <ParentView
+        familyChildren={[]}
+        pickupChildren={[]}
+        profile={{ name: 'Sample', email: 'sample@example.test' }}
+        showProfileInitially
+        pickupLocation={{ address: '' }}
+        onSaveProfile={() => undefined}
+        onArrive={() => undefined}
+        onCancel={() => undefined}
+        onSavePickupTime={() => undefined}
+      />
+    </LocaleProvider>,
+  );
+  expect(html).toContain('当前版本 ' + version + '</p>');
+});
+
 test('an archived day shows read-only family cards even with an active arrival or drop-off', () => {
   const roster = ['student-a', 'student-b'].map((id) =>
     createFamilyChild(id, { firstName: 'Sample', lastName: '', classroom: '' }),
@@ -807,6 +829,13 @@ test('localizes the parent profile, TV roster and school settings', () => {
   expect(renderRoute('/parent', 'zh-CN')).not.toContain('添加孩子');
   expect(renderRoute('/parent', 'zh-CN')).toContain('个人资料');
   expect(renderRoute('/profile', 'zh-CN')).toContain('保存资料');
+  expect(renderRoute('/profile', 'zh-CN')).toContain(
+    '当前版本 ' + version + '</p>',
+  );
+  expect(renderRoute('/profile', 'en')).toContain(
+    'Current version ' + version + '</p>',
+  );
+  expect(renderRoute('/parent', 'zh-CN')).not.toContain('当前版本');
   expect(renderRoute('/display', 'zh-CN')).toContain('缺席');
   expect(renderRoute('/teacher', 'zh-CN')).toContain('进入出勤');
   expect(renderRoute('/admin', 'zh-CN')).toContain('保存地址');

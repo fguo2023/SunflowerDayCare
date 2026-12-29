@@ -1,3 +1,4 @@
+import { CurrentVersion } from '../../app/CurrentVersion';
 import { useLocale } from '../../app/locale';
 
 export function ProductStatement() {
@@ -29,6 +30,7 @@ export function ProductStatement() {
           '请勿在邮件中填写儿童信息、密码或其他敏感资料。',
         )}
       </p>
+      <CurrentVersion />
     </details>
   );
 }
