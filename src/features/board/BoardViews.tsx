@@ -1203,7 +1203,7 @@ export function EvaluationPanel({
                 }}
               >
                 {viewing && !isAdmin
-                  ? t('Hide notes', '收起留言')
+                  ? t('Hide notes', `收起${noteWord}`)
                   : t('View notes', `查看${noteWord}`)}
               </button>
             </div>

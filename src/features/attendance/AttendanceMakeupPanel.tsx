@@ -39,7 +39,6 @@ export function AttendanceMakeupPanel({
   actorUid,
   day,
   today,
-  records,
   students,
   expectedOn,
   onSaved,
@@ -65,8 +64,7 @@ export function AttendanceMakeupPanel({
   const [status, setStatus] = useState<
     'saving' | 'saved' | 'failed' | 'exists'
   >();
-  // Today is made up only after it is saved; until then, check in as usual.
-  const saved = day < today || Object.keys(records ?? {}).length > 0;
+  const saved = day < today;
   useEffect(() => {
     if (!saved) return;
     let current = true;

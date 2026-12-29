@@ -567,6 +567,7 @@ async function bypassSave(
     doc(admin, 'attendanceArchives', day, 'scheduledRecords', recordId),
     archived,
   );
+  batch.set(doc(admin, 'displayAttendanceDays', day), { locked: true });
   batch.set(doc(admin, 'attendanceArchives', day), {
     day,
     archivedAt: serverTimestamp(),

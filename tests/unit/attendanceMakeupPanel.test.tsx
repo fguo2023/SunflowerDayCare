@@ -45,11 +45,9 @@ test('only expected current students without a check-in can be made up', () => {
   expect(markup).toContain('补记后不能修改');
 });
 
-test('today is made up only after it is saved', () => {
+test('today cannot be made up even after an archive', () => {
   expect(render('2026-12-25', {})).toBe('');
-  expect(render('2026-12-25', { came: { clockInAt: 1 } })).toContain(
-    '补记出勤',
-  );
+  expect(render('2026-12-25', { came: { clockInAt: 1 } })).toBe('');
 });
 
 test('school times convert in winter and summer', () => {

@@ -93,6 +93,9 @@ async function archiveSchoolDay(db, schoolRef, day, source) {
       transaction.set(archiveRef.collection('scheduledRecords').doc(id), data);
     }
 
+    if(source === 'scheduled') {
+      transaction.set(schoolRef.collection('displayAttendanceDays').doc(day), {locked:true});
+    }
     transaction.set(
       archiveRef,
       {

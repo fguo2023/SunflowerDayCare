@@ -666,6 +666,7 @@ async function archiveAttendanceDay(
       { merge: true },
     );
     if (save) {
+      transaction.set(doc(school, 'displayAttendanceDays', day), { locked: true });
       transaction.set(
         control,
         { generation, revision: revision + 1 },
@@ -749,6 +750,7 @@ export async function undoTodayAttendanceSave(
       throw new Error('There is no save to undo.');
     }
     const scheduledAt: Timestamp = header.scheduledAt;
+    transaction.delete(doc(school, 'displayAttendanceDays', day));
     const unlock = {
       scheduledAt: deleteField(),
       frozen: deleteField(),

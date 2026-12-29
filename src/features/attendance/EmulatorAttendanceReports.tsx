@@ -366,7 +366,7 @@ export function EmulatorAttendanceReports({
                 expectedOn={expectedOn}
                 onSaved={() => setRevision((value) => value + 1)}
               />
-              {attendanceArchiveEnabled && (
+              {attendanceArchiveEnabled && day < today && (
                 <AttendanceArchiveCorrections
                   key={day}
                   school={school}
