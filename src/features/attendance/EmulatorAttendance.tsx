@@ -252,7 +252,9 @@ function DayAttendance({
   const [pendingRequests, setPendingRequests] = useState<
     LeaveRequest[] | 'failed'
   >();
-  const watchPending = role === 'teacher' && (teacherTab === 'leave' || teacherTab === 'leaveRequests');
+  const watchPending =
+    role === 'teacher' &&
+    (teacherTab === 'leave' || teacherTab === 'leaveRequests');
   useEffect(() => {
     if (!watchPending) return;
     setPendingRequests(undefined);
@@ -1088,16 +1090,16 @@ function DayAttendance({
             </>
           )}
           {teacherTab === 'leaveRequests' && (
-              <TeacherLeaveReview
-                school={school}
-                today={day}
-                pending={pendingRequests}
-                students={students}
-                studentName={(id) =>
-                  students.find((student) => student.id === id)?.name ??
-                  t('Removed student', '已删除的学生')
-                }
-              />
+            <TeacherLeaveReview
+              school={school}
+              today={day}
+              pending={pendingRequests}
+              students={students}
+              studentName={(id) =>
+                students.find((student) => student.id === id)?.name ??
+                t('Removed student', '已删除的学生')
+              }
+            />
           )}
         </>
       ) : adminView === 'evaluations' ? (

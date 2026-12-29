@@ -40,6 +40,7 @@ test('teachers get the administrator’s Waiting and Leave records sections, rea
       />
     </LocaleProvider>,
   );
+  expect(markup).toContain('请假消息');
   expect(markup).toContain('待审批');
   expect(markup).toContain('请假记录');
   expect(markup).toContain('仅供查看');

@@ -18,7 +18,12 @@ export function DropoffReminder({ count }: { count: number }) {
   const { t } = useLocale();
   if (count === 0) return null;
   return (
-    <span className="dropoff-unread" role="status" aria-atomic="true">
+    <span
+      className="dropoff-unread"
+      data-count={count}
+      role="status"
+      aria-atomic="true"
+    >
       {t(
         count === 1 ? '1 unread message' : count + ' unread messages',
         count + ' 条留言待读',

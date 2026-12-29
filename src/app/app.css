@@ -413,6 +413,60 @@ h4 {
   font-weight: var(--weight-bold);
 }
 
+/* Shared phone controls for family and teacher accounts. */
+@media (max-width: 41.99rem) {
+  :is(.teacher-shell, .parent-shell) .account-access-panel .login-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  :is(.teacher-shell, .parent-shell) .login-actions > button {
+    width: 100%;
+    padding-inline: 0.55rem;
+    text-wrap: balance;
+  }
+
+  :is(.teacher-shell, .parent-shell)
+    .login-actions
+    > :is(.primary-button, :last-child:nth-child(even)) {
+    grid-column: 1 / -1;
+  }
+
+  :is(.teacher-shell, .parent-shell) .family-form .board-links > button {
+    flex: 1 1 7rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.teacher-shell, .parent-shell) .family-form > button:only-of-type {
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  :is(.teacher-shell, .parent-shell)
+    .family-field
+    :is(input, select, textarea) {
+    min-width: 0;
+    font-size: max(1rem, var(--text-body));
+  }
+
+  .parent-shell .parent-child-heading .board-links {
+    flex: 1 1 auto;
+    justify-content: end;
+  }
+  .parent-shell .parent-child-heading .board-links button {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+  .parent-shell .pickup-map-panel .pickup-map-button {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+    text-wrap: balance;
+  }
+}
+
 .account-access-panel .family-field input:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
@@ -702,6 +756,14 @@ h4 {
   justify-self: start;
 }
 
+.password-visibility input[type='checkbox'] {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: var(--green);
+}
+
 .password-visibility {
   display: flex;
   align-items: center;
@@ -946,7 +1008,7 @@ a.secondary-button:hover {
   }
 
   .content:has(.parent-pickup-hero) {
-    gap: 0.25rem;
+    gap: 0.625rem;
   }
 
   .pickup-map-panel,
@@ -955,8 +1017,8 @@ a.secondary-button:hover {
   }
 
   .pickup-map-panel {
-    gap: 0.1rem;
-    padding-block: 0.3rem;
+    gap: 0.375rem;
+    padding-block: 0.65rem;
   }
 
   .pickup-note:not([open]),
@@ -966,23 +1028,6 @@ a.secondary-button:hover {
 
   .content:has(.parent-pickup-hero) > .product-statement summary {
     min-height: 2.75rem;
-  }
-
-  .parent-pickup-hero[data-illustrated]:has(.parent-account-email)
-    > p:not(.parent-account-email) {
-    grid-column: 1 / -1;
-  }
-
-  .parent-pickup-hero[data-illustrated]:has(.parent-account-email)
-    .parent-pickup-illustration {
-    grid-row: 3;
-    align-self: center;
-  }
-
-  .parent-pickup-hero[data-illustrated] .parent-account-email {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    padding-inline-end: calc(clamp(3rem, 16vw, 4.5rem) + 0.3rem);
   }
 
   .parent-pickup-hero {
@@ -997,21 +1042,43 @@ a.secondary-button:hover {
     grid-column: 1 / -1;
   }
 
-  .parent-pickup-hero[data-illustrated] p {
-    grid-column: 1;
-  }
-
-  .parent-pickup-illustration {
-    grid-row: 2;
-    width: clamp(3rem, 16vw, 4.5rem);
-  }
-
   .parent-pickup-hero .board-links {
     grid-column: 2;
     grid-row: 1;
   }
 
+  .parent-pickup-hero[data-illustrated] {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 0.7rem;
+  }
+  .parent-pickup-hero[data-illustrated] .parent-pickup-illustration {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: center;
+    width: clamp(3.2rem, 17vw, 4.5rem);
+    height: auto;
+  }
+  .parent-pickup-hero[data-illustrated] h1 {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: calc(1.125rem * var(--font-scale, 1));
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .parent-pickup-hero[data-illustrated] .board-links {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .parent-pickup-hero[data-illustrated] p {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
   .parent-pickup-hero .board-links button {
+    min-height: 2.75rem;
     padding-inline: 0.55rem;
     font-size: var(--text-small);
   }
@@ -4971,10 +5038,94 @@ button.teacher-student-action:hover {
 }
 
 .teacher-leave-heading h2 {
+  flex: 1 1 min-content;
+  min-width: min(100%, 7rem);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   margin: 0;
 }
 
-/* Today's and the 7-day leave lists: one line per leave, all the same height. */
+/* Today's compact list and the coming week's date groups. */
+.teacher-leave-count {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: 0.45rem;
+  min-width: 1.6em;
+  min-height: 1.6em;
+  padding-inline: 0.35em;
+  border-radius: 1rem;
+  color: var(--green);
+  background: var(--leaf-light);
+  font-size: var(--text-small);
+}
+.teacher-week-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.teacher-week {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+.teacher-week-day {
+  min-width: 0;
+}
+.teacher-week-day h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  color: var(--green);
+  font-size: var(--text-body);
+}
+.teacher-week-day h3::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.teacher-week .teacher-upcoming-list > li {
+  background: var(--surface);
+}
+.teacher-week .teacher-upcoming-list > li > button {
+  height: auto;
+  min-height: 3.25rem;
+  padding-block: 0.55rem;
+  white-space: normal;
+}
+.teacher-week-student {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.2rem;
+  overflow-wrap: anywhere;
+}
+.teacher-week-student .teacher-upcoming-dates {
+  text-align: start;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.teacher-week-approved,
+.teacher-week .teacher-upcoming-pending {
+  max-width: 44%;
+  border-radius: 0.6rem;
+  padding: 0.25em 0.55em;
+  font-size: var(--text-small);
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.teacher-week-approved {
+  background: var(--leaf-light);
+  color: var(--green);
+}
+.teacher-week .teacher-upcoming-pending {
+  background: var(--surface-soft);
+  color: var(--ink);
+  border: 1px solid var(--border-warm);
+}
 .teacher-upcoming-list {
   display: grid;
   gap: 0.35rem;
@@ -4996,10 +5147,10 @@ button.teacher-student-action:hover {
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  height: 2.75rem;
+  min-height: 2.75rem;
   border: 0;
   border-radius: inherit;
-  padding: 0 0.7rem;
+  padding: 0.35rem 0.7rem;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -5021,17 +5172,35 @@ button.teacher-student-action:hover {
 }
 
 .teacher-upcoming-dates {
-  flex: none;
+  flex: 0 1 auto;
+  white-space: normal;
+  text-align: end;
+  text-wrap: balance;
   font-variant-numeric: tabular-nums;
 }
 
 .teacher-upcoming-pending {
-  flex: none;
+  flex: 0 1 auto;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
   font-size: 0.85em;
+}
+
+.teacher-today-leave .teacher-upcoming-list > li > button {
+  white-space: normal;
+}
+.teacher-today-leave .teacher-upcoming-name {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.teacher-today-leave .teacher-upcoming-dates {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.teacher-today-leave:not(.teacher-upcoming-leave) .teacher-upcoming-dates {
+  max-width: 53%;
 }
 
 .teacher-upcoming-list .attendance-leave {
@@ -7108,6 +7277,36 @@ div.school-term-reminder {
   padding-inline: 0.2em;
 }
 
+@media (max-width: 41.99rem) {
+  .parent-shell .pickup-minute-options {
+    gap: 0.45rem;
+  }
+  .parent-shell .pickup-minute-options .secondary-button {
+    padding-inline: 0.15rem;
+    text-wrap: balance;
+  }
+  .parent-shell[data-font-size] .pickup-minute-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .parent-shell .pickup-minute-options > :last-child:nth-child(4n + 3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 24.99rem) {
+  .parent-shell:is([data-font-size='large'], [data-font-size='larger'])
+    .pickup-minute-options,
+  .parent-shell:lang(en) .pickup-minute-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 32rem) {
+  .parent-shell[data-font-size='larger'] .pickup-minute-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 :is(.parent-shell, .teacher-shell, .admin-shell)[data-font-size]
   .pickup-time-question {
   flex-wrap: wrap;
@@ -7482,6 +7681,8 @@ div.school-term-reminder {
 }
 
 .teacher-shell .teacher-views {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: row;
   gap: 0.4rem;
   padding: 0.4rem;
   border-radius: 0.9rem;
@@ -7491,12 +7692,111 @@ div.school-term-reminder {
 /* Each view is its own bordered tile, so the tabs read as separate
    (owner, 2026-12-28). */
 .teacher-shell .teacher-views button {
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+  padding-inline: 0.25rem;
   min-height: max(2.6rem, 2.2em);
   border: 1px solid var(--border-warm);
   border-radius: 0.7rem;
   background: var(--surface);
   color: var(--ink);
   font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 51.99rem) {
+  .teacher-shell .teacher-views {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 41.99rem) {
+  .teacher-shell .teacher-views button:has(.teacher-tab-icon) {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    display: flex;
+    flex-direction: column;
+    min-height: 4rem;
+    gap: 0.25rem;
+    padding: 0.45rem 0.18rem;
+    font-size: calc(0.875rem * var(--font-scale, 1));
+    overflow-wrap: break-word;
+  }
+
+  /* Keep the full status text for screen readers. */
+  .teacher-shell
+    .teacher-views
+    :is(.dropoff-unread, .board-unread)[data-count] {
+    position: absolute;
+    inset-block-start: 0.22rem;
+    inset-inline-end: 0.24rem;
+    margin: 0;
+    padding: 0;
+    border-radius: 1rem;
+    font-size: 0;
+  }
+  .teacher-shell
+    .teacher-views
+    :is(.dropoff-unread, .board-unread)[data-count]::after {
+    content: attr(data-count) / '';
+    display: grid;
+    place-items: center;
+    min-width: 1.22rem;
+    min-height: 1.22rem;
+    padding-inline: 0.2rem;
+    font-size: 0.75rem;
+    line-height: 1;
+  }
+}
+@media (max-width: 23rem) {
+  .teacher-shell:is([data-font-size='large'], [data-font-size='larger'])
+    .teacher-views,
+  .teacher-shell:lang(en) .teacher-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 34rem) {
+  .teacher-shell:is([data-font-size='large'], [data-font-size='larger']):lang(
+      en
+    )
+    .teacher-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 24.99rem) {
+  :is(.teacher-shell, .parent-shell):lang(en)
+    .account-access-panel
+    .login-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parent-shell .dropoff-message-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parent-shell .dropoff-message-form button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 26rem) {
+  .teacher-shell .teacher-week .teacher-upcoming-list > li > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem;
+    justify-items: start;
+  }
+  .teacher-week-student {
+    width: 100%;
+  }
+  .teacher-week .leave-review-chevron {
+    grid-area: 1 / 2 / 3;
+    align-self: center;
+  }
+  .teacher-week .teacher-week-approved,
+  .teacher-week .teacher-upcoming-pending {
+    max-width: 100%;
+  }
 }
 
 .teacher-shell .teacher-views button:hover:enabled {
@@ -8101,24 +8401,6 @@ button.parent-card-toggle:hover:enabled {
   }
 }
 
-/* Teacher page, owner 2026-12-25: the header buttons and the account card
-   keep one fixed size whatever text size is chosen, and are smaller than
-   before. Text size changes only the content below them. */
-.teacher-shell .header-tools .language-toggle {
-  min-height: 2.25rem;
-  font-size: 0.8125rem;
-  line-height: 1.15;
-}
-
-.teacher-shell .header-tools .language-toggle.theme-toggle {
-  width: 2.25rem;
-}
-
-.teacher-shell .header-tools .theme-toggle svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-
 /* Account card: a larger picture on the left, the school name and the
    buttons stacked beside it. */
 .teacher-shell .panel.teacher-account-controls {
@@ -8149,9 +8431,9 @@ button.parent-card-toggle:hover:enabled {
 }
 
 .teacher-shell .teacher-account-heading .secondary-button {
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   padding: 0.2rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   line-height: 1.15;
 }
 
@@ -9247,15 +9529,7 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   font-weight: var(--weight-bold);
 }
 
-/* The board (owner, 2026-12-28): announcements and daily reports. */
-@media (max-width: 36rem) {
-  /* Five teacher views: three to a row on phones. */
-  .teacher-views {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
+/* Announcements and daily reports. */
 .board-panel {
   display: flex;
   flex-direction: column;
@@ -9698,6 +9972,50 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+@media (max-width: 41.99rem) {
+  .parent-shell .parent-board-tabs button {
+    border-color: var(--border-warm);
+    background: var(--surface);
+    border-radius: 0.7rem;
+    padding: 0.45rem 0.2rem;
+    min-height: 4rem;
+    font-size: calc(0.875rem * var(--font-scale, 1));
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .parent-shell .parent-board-tabs button[aria-expanded='true'] {
+    background: var(--yellow);
+    border-color: var(--yellow-edge);
+    color: var(--on-yellow);
+  }
+  .parent-shell .parent-board-strip {
+    gap: 0.4rem;
+    padding: 0.4rem;
+    background: var(--segment-track);
+    border-radius: 0.9rem;
+  }
+  .parent-shell .parent-board-tabs {
+    gap: 0.4rem;
+  }
+  .parent-shell .parent-board-strip[data-folded='false'] .parent-board-fold {
+    background: var(--surface);
+    border: 1px solid var(--border-warm);
+    border-radius: 0.7rem;
+  }
+}
+@media (max-width: 23rem) {
+  .parent-shell:lang(en) .parent-board-tabs button {
+    font-size: calc(0.8125rem * var(--font-scale, 1));
+  }
+  .parent-shell .parent-board-strip[data-folded='false'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parent-shell .parent-board-strip[data-folded='false'] .parent-board-fold {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
 .parent-board-tabs svg {
   width: 1.4rem;
   height: 1.4rem;

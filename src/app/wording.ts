@@ -403,7 +403,7 @@ const entries = {
   /** #5, #16 */
   announcements: { en: 'Announcements', plain: '园所公告', v1: '向阳播报' },
   /** The teacher tab is shorter in plain wording. */
-  announcementsTab: { en: 'Announcements', plain: '公告', v1: '向阳播报' },
+  announcementsTab: { en: 'Notices', plain: '公告', v1: '向阳播报' },
   addAnnouncement: {
     en: 'Add announcement',
     plain: '添加园所公告',

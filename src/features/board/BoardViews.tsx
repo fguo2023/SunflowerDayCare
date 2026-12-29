@@ -69,7 +69,12 @@ export function BoardUnread({ count }: { count: number }) {
   const { t } = useLocale();
   if (count === 0) return null;
   return (
-    <span className="board-unread" role="status" aria-atomic="true">
+    <span
+      className="board-unread"
+      data-count={count}
+      role="status"
+      aria-atomic="true"
+    >
       {t(`${count} unread`, `${count} 条未读`)}
     </span>
   );
@@ -1573,7 +1578,7 @@ export function ParentBoard({
   const tabs = [
     {
       // Playful names for families (owner, 2026-12-28).
-      label: w('announcements'),
+      label: w('announcementsTab'),
       count: announcementMarks.unreadCount,
     },
     {

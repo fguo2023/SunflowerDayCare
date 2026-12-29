@@ -892,7 +892,7 @@ export function TeacherLeaveReview({
   students: readonly { id: string; name: string; active?: boolean }[];
   studentName: (studentId: string) => string;
 }) {
-  const { locale, t, w } = useLocale();
+  const { locale, t } = useLocale();
   const id = useId();
   const enrollments = useStudentEnrollments(school);
   const programs = enrollments instanceof Map ? enrollments : undefined;

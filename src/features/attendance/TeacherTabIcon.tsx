@@ -1,6 +1,11 @@
 /** Line icons for the teacher views (owner, 2026-12-28). Decorative only. */
 export type TeacherTab =
-  'pickup' | 'attendance' | 'leave' | 'leaveRequests' | 'announcements' | 'evaluations';
+  | 'pickup'
+  | 'attendance'
+  | 'leave'
+  | 'leaveRequests'
+  | 'announcements'
+  | 'evaluations';
 
 const paths: Record<TeacherTab, string> = {
   // The sun on the horizon, morning and evening: drop-off and pickup.

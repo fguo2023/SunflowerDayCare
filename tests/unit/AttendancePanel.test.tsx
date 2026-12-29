@@ -522,7 +522,8 @@ test('teachers see leave starting in the next 7 days under today’s, earliest f
   ].map((id) => ({ id, name: id, active: id !== 'sample-e' }));
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <TeacherLeaveUpcoming pending={[]}
+      <TeacherLeaveUpcoming
+        pending={[]}
         day={day}
         students={students}
         leaves={upcoming}
@@ -538,7 +539,8 @@ test('teachers see leave starting in the next 7 days under today’s, earliest f
   expect(
     renderToStaticMarkup(
       <LocaleProvider initialLocale="zh-CN">
-        <TeacherLeaveUpcoming pending={[]}
+        <TeacherLeaveUpcoming
+          pending={[]}
           day={day}
           students={students}
           leaves={[]}
@@ -585,7 +587,9 @@ test('teachers also see pending requests in the 7-day window, marked and read on
       <TeacherLeaveUpcoming
         day={day}
         students={students}
-        leaves={[leave('sample-b', '2027-01-03', '2027-01-03', 'recorded')]}
+        leaves={[
+          leave('sample-b', '2027-01-03', '2027-01-03', 'private reason'),
+        ]}
         pending={shown}
         defaultOpen
       />
@@ -595,13 +599,51 @@ test('teachers also see pending requests in the 7-day window, marked and read on
   expect(markup.match(/teacher-upcoming-pending/g)).toHaveLength(2);
   expect(markup).toContain('已登记 1 条 · 待审批 2 条');
   expect(markup).toContain('dateTime="2027-01-03"');
-  expect(markup).not.toMatch(/synthetic|recorded|同意|拒绝|<form|<textarea/);
+  expect(markup).toContain('dateTime="2026-12-31">今天');
+  expect(markup).not.toContain('dateTime="2026-12-30"');
+  expect(markup).not.toMatch(
+    /synthetic|private reason|同意|拒绝|<form|<textarea/,
+  );
+});
+
+test('leave with a common start date shares one heading and keeps both names', () => {
+  const day = '2026-12-31';
+  const students = ['sample-a', 'sample-b'].map((id) => ({
+    id,
+    name: id,
+    active: true,
+  }));
+  const render = (pending: 'failed' | undefined | []) =>
+    renderToStaticMarkup(
+      <LocaleProvider initialLocale="en">
+        <TeacherLeaveUpcoming
+          day={day}
+          students={students}
+          leaves={[
+            leave('sample-a', '2027-01-02', '2027-01-03', ''),
+            leave('sample-b', '2027-01-02', '2027-01-02', ''),
+          ]}
+          pending={pending}
+          defaultOpen
+        />
+      </LocaleProvider>,
+    );
+  const markup = render([]);
+  expect(markup.match(/<time /g)).toHaveLength(1);
+  expect(markup).toContain('sample-a');
+  expect(markup).toContain('sample-b');
+  expect(render(undefined)).toContain('role="status"');
+  const partial = render('failed');
+  expect(partial).toContain('role="alert"');
+  expect(partial).toContain('sample-b');
+  expect(partial).not.toContain('teacher-week-summary');
 });
 
 test('the 7-day list starts folded, showing only how many there are', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <TeacherLeaveUpcoming pending={[]}
+      <TeacherLeaveUpcoming
+        pending={[]}
         day="2026-12-31"
         students={[{ id: 'sample-a', name: 'sample-a', active: true }]}
         leaves={[leave('sample-a', '2027-01-02', '2027-01-04', 'synthetic')]}
