@@ -93,8 +93,10 @@ async function archiveSchoolDay(db, schoolRef, day, source) {
       transaction.set(archiveRef.collection('scheduledRecords').doc(id), data);
     }
 
-    if(source === 'scheduled') {
-      transaction.set(schoolRef.collection('displayAttendanceDays').doc(day), {locked:true});
+    if (source === 'scheduled') {
+      transaction.set(schoolRef.collection('displayAttendanceDays').doc(day), {
+        locked: true,
+      });
     }
     transaction.set(
       archiveRef,
@@ -139,6 +141,10 @@ async function deleteExpiredArchives(db, schoolRef, today) {
     .where(FieldPath.documentId(), '<', expirationDay)
     .get();
   for (const archive of expired.docs) {
+    await schoolRef
+      .collection('displayAttendanceDays')
+      .doc(archive.id)
+      .delete();
     await db.recursiveDelete(archive.ref);
   }
 }

@@ -69,6 +69,7 @@ export async function clearTodayForTesting(
   references.push(
     doc(school, 'attendanceDays', day),
     doc(school, 'attendanceArchives', day),
+    doc(school, 'displayAttendanceDays', day),
   );
   for (let start = 0; start < references.length; start += groupSize) {
     const group = references.slice(start, start + groupSize);

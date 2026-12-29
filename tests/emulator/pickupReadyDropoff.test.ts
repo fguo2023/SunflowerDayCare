@@ -18,6 +18,16 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
+import {
+  submitPickupArrival,
+  cancelPickupArrival,
+  submitPickupEstimate,
+} from '../../src/features/pickup/firebasePickupRequests';
+import { savePickupMessage } from '../../src/features/pickup/pickupMessages';
+import {
+  saveTodayAttendance,
+  undoTodayAttendanceSave,
+} from '../../src/features/attendance/firebaseAttendance';
 import { saveAttendance } from '../../src/features/attendance/firebaseAttendance';
 import {
   clearPickupReady,
@@ -83,7 +93,10 @@ async function seed() {
         displayName: `Sample ${uid}`,
       });
     for (const id of ['kid-1', 'kid-2'])
-      batch.set(doc(school, 'students', id), { active: true, name: id });
+      batch.set(doc(school, 'students', id), {
+        active: true,
+        displayName: 'Sample ' + id,
+      });
     batch.set(doc(school, 'guardians', 'kid-1', 'grants', 'PARENT'), {
       authorized: true,
       relationship: 'mother',
@@ -144,6 +157,90 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await environment?.cleanup();
+});
+
+test('manual save closes both directions and parents see only the lock until admin reopens', async () => {
+  const parent = schoolFor('PARENT');
+  const admin = schoolFor('ADMIN');
+  const flag = doc(parent, 'displayAttendanceDays', today);
+  const header = doc(parent, 'attendanceArchives', today);
+  const arrive = () => submitPickupArrival(parent, today, 'kid-1', 'PARENT');
+  const estimate = () =>
+    submitPickupEstimate(parent, today, 'kid-1', 'PARENT', 10);
+  const dropoff = () =>
+    submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 15);
+  await assertSucceeds(dropoff());
+  await assertSucceeds(estimate());
+  expect((await getDoc(flag)).exists()).toBe(false);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const ref = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(doc(ref, 'settings', 'opening'), {
+      openingTime: '00:00',
+      closingTime: '00:01',
+    });
+  });
+  await assertSucceeds(saveTodayAttendance(admin, today, 'ADMIN', '00:01'));
+  expect((await getDoc(flag)).data()).toEqual({ locked: true });
+  await assertFails(getDoc(header));
+  await assertFails(getDocs(collection(parent, 'displayAttendanceDays')));
+  await assertFails(deleteDoc(flag));
+  await assertFails(setDoc(flag, { locked: false }));
+  await assertFails(dropoff());
+  await assertFails(cancelDropoffEstimate(parent, today, 'kid-1'));
+  await assertFails(estimate());
+  await assertFails(arrive());
+  await assertFails(
+    saveDropoffMessage(parent, today, 'kid-1', 'PARENT', undefined, 'Demo'),
+  );
+  await assertFails(
+    savePickupMessage(parent, today, 'kid-1', 'PARENT', undefined, 'Demo'),
+  );
+  await assertSucceeds(undoTodayAttendanceSave(admin, today));
+  expect((await getDoc(flag)).exists()).toBe(false);
+  await assertSucceeds(estimate());
+  const request = await assertSucceeds(arrive());
+  const cancel = () => cancelPickupArrival(parent, 'kid-1', request, 'PARENT');
+  await assertSucceeds(saveTodayAttendance(admin, today, 'ADMIN', '00:01'));
+  await assertFails(cancel());
+  await assertSucceeds(undoTodayAttendanceSave(admin, today));
+  await assertSucceeds(cancel());
+});
+
+test('an automatic archive blocks family pickup updates, messaging and staff readiness', async () => {
+  const parent = schoolFor('PARENT');
+  const admin = schoolFor('ADMIN');
+  await checkIn('kid-1');
+  await markPickupReady(admin, today, 'kid-1', 'ADMIN');
+  await savePickupMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    'Sample',
+  );
+  const ref = doc(admin, 'attendanceArchives', today);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    const school = doc(context.firestore(), 'schools', schoolId);
+    await setDoc(doc(school, 'attendanceArchives', today), {
+      day: today,
+      scheduledAt: serverTimestamp(),
+      archiveSource: 'scheduled',
+      frozen: true,
+    });
+  });
+  await assertFails(clearPickupReady(admin, today, 'kid-1'));
+  await assertFails(
+    deleteDoc(doc(admin, 'pickupMessageDays', today, 'records', 'kid-1')),
+  );
+  await assertFails(submitPickupEstimate(parent, today, 'kid-1', 'PARENT', 10));
+  await assertFails(submitPickupArrival(parent, today, 'kid-1', 'PARENT'));
+  expect((await getDoc(ref)).data()?.frozen).toBe(true);
+  await assertSucceeds(undoTodayAttendanceSave(admin, today));
+  await assertSucceeds(clearPickupReady(admin, today, 'kid-1'));
+  await assertSucceeds(
+    deleteDoc(doc(admin, 'pickupMessageDays', today, 'records', 'kid-1')),
+  );
 });
 
 test('staff mark a checked-in child ready; a linked parent reads it; clock-out ends it', async () => {

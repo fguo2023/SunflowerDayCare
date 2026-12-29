@@ -666,7 +666,9 @@ async function archiveAttendanceDay(
       { merge: true },
     );
     if (save) {
-      transaction.set(doc(school, 'displayAttendanceDays', day), { locked: true });
+      transaction.set(doc(school, 'displayAttendanceDays', day), {
+        locked: true,
+      });
       transaction.set(
         control,
         { generation, revision: revision + 1 },

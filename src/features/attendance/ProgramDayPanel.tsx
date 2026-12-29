@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import type { DocumentReference } from 'firebase/firestore';
 import { useLocale } from '../../app/locale';
-import { schoolDayAt } from '../pickup/schoolPickupTime';
+import { useAttendanceLock } from './useAttendanceLock';
+import { useSchoolDay } from './useSchoolDay';
 import { watchOpeningTime } from '../admin/schoolOpeningTime';
 import {
   holidayDays,
@@ -55,7 +56,8 @@ export function ProgramDayPanel({
     weekday: 'short',
     timeZone: 'UTC',
   });
-  const today = schoolDayAt(Date.now());
+  const today = useSchoolDay();
+  const dayLock = useAttendanceLock(school, today);
   const windowEnd = programWindowEnd(today);
   const [calendar, setCalendar] = useState<SchoolCalendar | 'failed'>();
   const [enrollments, setEnrollments] = useState<
@@ -110,7 +112,10 @@ export function ProgramDayPanel({
             kind: 'holiday' as const,
           })),
         ]
-          .filter(({ day }) => day >= today && day <= windowEnd)
+          .filter(
+            ({ day }) =>
+              day >= today && day <= windowEnd && (!dayLock || day !== today),
+          )
           .sort((a, b) => a.day.localeCompare(b.day))
       : [];
   const listed = enrollments instanceof Array ? enrollments : [];
@@ -212,7 +217,12 @@ export function ProgramDayPanel({
   }
 
   async function add() {
-    if (newEntries.length === 0 || status?.kind === 'saving') return;
+    if (
+      (dayLock && targetDays.includes(today)) ||
+      newEntries.length === 0 ||
+      status?.kind === 'saving'
+    )
+      return;
     setStatus({ kind: 'saving' });
     try {
       const count = await addDayListEntries(school, actorUid, newEntries);
@@ -228,6 +238,7 @@ export function ProgramDayPanel({
   }
 
   async function remove(studentId: string) {
+    if (dayLock && shownDay === today) return;
     try {
       await removeProgramEnrollment(school, actorUid, shownDay, studentId);
       setStatus({ kind: 'removed' });
@@ -244,6 +255,7 @@ export function ProgramDayPanel({
     );
   if (!calendar || !enrollments)
     return <p role="status">{t('Loading…', '正在读取…')}</p>;
+
   if (days.length === 0 && !fixedDay)
     return (
       <p className="pickup-status">

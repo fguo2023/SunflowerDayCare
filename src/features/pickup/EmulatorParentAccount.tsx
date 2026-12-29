@@ -28,6 +28,7 @@ import {
   type ParentDropoff,
 } from './dropoffEstimates';
 import type { MessageReceipt } from './privateMessages';
+import { useAttendanceLock } from '../attendance/useAttendanceLock';
 import { useSchoolDay } from '../attendance/useSchoolDay';
 import {
   maximumPickupMinutes,
@@ -377,6 +378,7 @@ function ParentChildren({
   const { t } = useLocale();
   const profileRoute = useMatch('/profile');
   const day = useSchoolDay();
+  const pickupLock = useAttendanceLock(school, day);
   const [profile, setProfile] = useState<ParentProfileDetails>();
   const [contact, setContact] = useState<ParentContact | null>();
   const [contactFailed, setContactFailed] = useState(false);
@@ -759,7 +761,7 @@ function ParentChildren({
     updatesCountdown = false,
   ) {
     const key = `${day}/${studentId}`;
-    if (saving.current.has(key)) return;
+    if (pickupLock || saving.current.has(key)) return;
     const setStatus = (status: ParentPickupActionStatus) =>
       setPickupActions((current) => new Map(current).set(key, status));
     const shared = sharedPickups.get(studentId);
@@ -813,6 +815,7 @@ function ParentChildren({
       <ParentView
         familyChildren={demoChildren}
         pickupChildren={pickupChildren}
+        pickupLock={pickupLock}
         pickupLocation={pickupLocation}
         schoolHours={schoolHours}
         accountActions={signOutButton}
@@ -871,6 +874,7 @@ function ParentChildren({
       {/* Keep the family tabs and their subscriptions available on the home page. */}
       {profileRoute === null && (
         <ParentBoard
+          attendanceLocked={Boolean(pickupLock)}
           notifyOn={notifyOn}
           school={school}
           uid={uid}

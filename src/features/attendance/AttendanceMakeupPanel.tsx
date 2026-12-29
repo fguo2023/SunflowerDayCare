@@ -39,6 +39,7 @@ export function AttendanceMakeupPanel({
   actorUid,
   day,
   today,
+  records,
   students,
   expectedOn,
   onSaved,
@@ -64,6 +65,7 @@ export function AttendanceMakeupPanel({
   const [status, setStatus] = useState<
     'saving' | 'saved' | 'failed' | 'exists'
   >();
+  // Reopen the day for live changes. Makeups are for previous days only.
   const saved = day < today;
   useEffect(() => {
     if (!saved) return;

@@ -478,7 +478,7 @@ export function AttendanceDaySave({
     .sort((a, b) => a.localeCompare(b));
   // Expected today, not on leave and never checked in: saving counts them
   // absent. If a child came, check them in first (owner, 2026-12-25);
-  // after saving only an administrator's make-up can correct it.
+  // a saved day must be reopened before taking attendance again.
   const checkedIn = stillIn?.day === day ? stillIn.checkedIn : undefined;
   const { expected: expectedToday, missing: notCheckedIn } = checkedIn
     ? studentsNotCheckedIn(students, checkedIn, day, expectedOn, onLeave)

@@ -50,7 +50,12 @@ const maxDocuments = 60_000;
 const idPattern = '[A-Za-z0-9_-]{1,120}';
 const day = '(?<day>\\d{4}-\\d{2}-\\d{2})';
 const pathPatterns: readonly [RegExp, 'day' | 'endDate' | 'listDay'][] = [
-  [new RegExp(`^(attendanceDays|attendanceArchives)/${day}$`), 'day'],
+  [
+    new RegExp(
+      `^(attendanceDays|attendanceArchives|displayAttendanceDays)/${day}$`,
+    ),
+    'day',
+  ],
   [
     new RegExp(
       `^(attendanceDays|displayAttendanceDays|displayClockOutDays)/${day}/records/${idPattern}$`,

@@ -114,6 +114,39 @@ const request = {
   reason: 'Fever',
 };
 
+test('archived attendance freezes pending requests for today, but a future request remains possible', async () => {
+  const parent = schoolFor('PARENT');
+  const admin = schoolFor('ADMIN');
+  const id = await submitLeaveRequest(parent, 'PARENT', request);
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(
+        context.firestore(),
+        'schools',
+        schoolId,
+        'attendanceArchives',
+        today,
+      ),
+      { scheduledAt: serverTimestamp(), frozen: true },
+    );
+  });
+  await assertFails(submitLeaveRequest(parent, 'PARENT', request));
+  await assertFails(updateLeaveRequestReason(parent, id, 'Another reason'));
+  await assertFails(withdrawLeaveRequest(parent, id));
+  await assertFails(decideLeaveRequest(admin, 'ADMIN', id, 'approved', ''));
+  await assertFails(decideLeaveRequest(admin, 'ADMIN', id, 'declined', ''));
+  expect((await getDoc(doc(parent, 'leaveRequests', id))).data()?.status).toBe(
+    'pending',
+  );
+  await assertSucceeds(
+    submitLeaveRequest(parent, 'PARENT', {
+      ...request,
+      startDate: latest,
+      endDate: latest,
+    }),
+  );
+});
+
 test('a parent asks for leave for a linked child; only they and administrators read it', async () => {
   const parent = schoolFor('PARENT');
   const requestId = await assertSucceeds(

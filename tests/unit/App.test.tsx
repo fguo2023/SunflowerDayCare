@@ -646,6 +646,50 @@ test('hides travel directions only after all linked children are picked up', () 
   expect(render([completed])).toContain('Check travel time in Google Maps');
 });
 
+test('an archived day shows read-only family cards even with an active arrival or drop-off', () => {
+  const roster = ['student-a', 'student-b'].map((id) =>
+    createFamilyChild(id, { firstName: 'Sample', lastName: '', classroom: '' }),
+  );
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="en">
+      <ParentView
+        familyChildren={roster}
+        pickupChildren={[
+          {
+            child: roster[0],
+            awaitingCheckIn: true,
+            status: undefined,
+            pickupTime: null,
+          },
+          {
+            child: roster[1],
+            inSchool: true,
+            status: 'arrived',
+            pickupTime: null,
+          },
+        ]}
+        pickupLock="locked"
+        pickupLocation={{ address: '' }}
+        onSaveProfile={() => undefined}
+        onArrive={() => undefined}
+        onCancel={() => undefined}
+        onSavePickupTime={() => undefined}
+        onSendDropoff={async () => {}}
+        onCancelDropoff={async () => {}}
+        onSaveDropoffMessage={async () => {}}
+        onSavePickupMessage={async () => {}}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('Drop-off and pickup are closed');
+  expect(markup).not.toContain('google.com/maps/dir/');
+  expect(markup).not.toContain('You can still choose a manual countdown');
+  expect(markup).not.toContain('Cancel arrival');
+  expect(markup).not.toContain('pickup-time-picker');
+  expect(markup).not.toContain('dropoff-time-panel');
+  expect(markup).not.toContain('pickup-message-field');
+});
+
 test('travel time guidance keeps manual countdown available without a school address', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">

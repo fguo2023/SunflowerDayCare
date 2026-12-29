@@ -294,6 +294,7 @@ function ParentPickupCard({
   child,
   status,
   pickupTime,
+  pickupLock,
   onArrive,
   onCancel,
   onSavePickupTime,
@@ -312,6 +313,7 @@ function ParentPickupCard({
   pickupMessage,
   onSavePickupMessage,
 }: ParentPickupChild & {
+  pickupLock?: 'checking' | 'locked' | 'error';
   onSavePickupMessage?: (
     expected: MessageReceipt | undefined,
     message: string,
@@ -332,6 +334,35 @@ function ParentPickupCard({
 }) {
   const { t, localize, w } = useLocale();
   const childHeadingId = useId();
+  if (pickupLock)
+    return (
+      <section className="panel parent-panel" aria-labelledby={childHeadingId}>
+        <header className="parent-child-heading">
+          <ChildIdentity child={child} headingId={childHeadingId} />
+        </header>
+        <p
+          className="pickup-status"
+          role={pickupLock === 'error' ? 'alert' : 'status'}
+        >
+          {pickupLock === 'checking'
+            ? t('Checking today’s attendance…', '正在核对今日出勤…')
+            : pickupLock === 'error'
+              ? t(
+                  'Cannot verify today’s attendance. Refresh before sending an update.',
+                  '无法核实今日出勤状态，请刷新后再操作。',
+                )
+              : t(
+                  'Today’s attendance has been archived. Drop-off and pickup are closed. Please contact the school if needed.',
+                  '今日出勤已归档，送园和接园登记已关闭。如需协助，请联系园方。',
+                )}
+        </p>
+        {status && (
+          <p className="pickup-status">{localize(pickupMessages[status])}</p>
+        )}
+        {dropoff?.receipt?.reply && <p>{dropoff.receipt.reply}</p>}
+        {pickupMessage?.reply && <p>{pickupMessage.reply}</p>}
+      </section>
+    );
   // An arrival already sent can still be cancelled on a leave day.
   const pausedForLeave = Boolean(onLeave) && status !== 'arrived';
   const canUpdatePickup =
@@ -461,6 +492,7 @@ function ParentPickupCard({
 }
 
 export function ParentView({
+  pickupLock,
   familyChildren,
   pickupChildren,
   pickupLocation,
@@ -501,6 +533,7 @@ export function ParentView({
   onCancelDropoff?: (childId: string) => Promise<void>;
   familyChildren: DemoChild[];
   pickupChildren: ParentPickupChild[];
+  pickupLock?: 'checking' | 'locked' | 'error';
   pickupLocation: PickupLocation;
   profile?: ParentProfileDetails;
   onSaveProfile: (profile: ParentProfileDetails) => void;
@@ -536,7 +569,8 @@ export function ParentView({
   const now = usePickupClock();
   // A closure day has no reminder; a holiday-program day uses its own hours.
   const todayHours = hoursOnDay(schoolHours, schoolDayAt(now));
-  const closingSoon = todayHours ? isSchoolClosingSoon(todayHours, now) : false;
+  const closingSoon =
+    !pickupLock && todayHours ? isSchoolClosingSoon(todayHours, now) : false;
   const allChildrenPickedUp =
     familyChildren.length > 0 &&
     familyChildren.every((child) =>
@@ -560,9 +594,9 @@ export function ParentView({
             <FunTitle emoji="🌻">{w('parentTitle')}</FunTitle>
           )}
         </Heading>
-        {familyChildren.length > 0 && pickupChildren.length > 0 && (
-          <p>{w('parentIntro')}</p>
-        )}
+        {!pickupLock &&
+          familyChildren.length > 0 &&
+          pickupChildren.length > 0 && <p>{w('parentIntro')}</p>}
         <div className="board-links">
           {profile && (
             <button
@@ -646,6 +680,7 @@ export function ParentView({
               <ParentPickupCard
                 key={child.id}
                 {...pickupChild}
+                pickupLock={pickupLock}
                 onArrive={() => onArrive(child)}
                 onCancel={() => onCancel(child.id)}
                 onSavePickupTime={(time, minutes) =>
@@ -679,7 +714,7 @@ export function ParentView({
           })}
         </div>
       )}
-      {(!pickupLocation.address || !allChildrenPickedUp) && (
+      {!pickupLock && (!pickupLocation.address || !allChildrenPickedUp) && (
         <section className="panel family-panel pickup-map-panel">
           {pickupLocation.address ? (
             <a
@@ -712,7 +747,7 @@ export function ParentView({
           closed until tapped, so the phone screen stays short. */}
       <ParentInfoTabs
         tabs={[
-          ...(pickupLocation.address && !allChildrenPickedUp
+          ...(!pickupLock && pickupLocation.address && !allChildrenPickedUp
             ? [
                 {
                   id: 'route',

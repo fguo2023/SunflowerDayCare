@@ -261,7 +261,19 @@ test('teachers, missing reasons or activity, wrong days and unsaved today are re
   await assertFails(
     withActivity(admin, 'ADMIN', makeup(past, { verified: true })),
   );
-  // Today is made up only once it has been saved.
+  // Even an admin cannot add time to today's archived report before reopening.
+  await environment!.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(
+        context.firestore(),
+        'schools',
+        schoolId,
+        'attendanceArchives',
+        today,
+      ),
+      { frozen: true, scheduledAt: serverTimestamp() },
+    );
+  });
   await assertFails(
     withActivity(
       admin,

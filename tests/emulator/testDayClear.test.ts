@@ -45,6 +45,7 @@ function schoolFor(uid: string) {
 const dayPaths = (day: string) => [
   ['attendanceDays', day],
   ['attendanceDays', day, 'records', 'kid-1'],
+  ['displayAttendanceDays', day],
   ['displayAttendanceDays', day, 'records', 'kid-1'],
   ['displayClockOutDays', day, 'records', 'kid-1'],
   ['attendanceArchives', day],

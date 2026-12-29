@@ -108,9 +108,8 @@ service cloud.firestore {
 
     // On a closure day a teacher checks in only the students listed for that
     // day, within that day's opening hours.
-    function teacherCheckInAllowed(schoolId, studentId) {
+    function teacherCheckInAllowed(schoolId, studentId, today) {
       let path = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
-      let today = schoolDate(schoolLocalTimeAt(request.time));
       return schoolAdmin(schoolId)
         || !exists(path)
         || (!('closingTime' in get(path).data))
@@ -217,12 +216,20 @@ service cloud.firestore {
     // an admin cannot unlock and change attendance in the same batch.
     function attendanceOpen(schoolId, day) {
       let path = attendanceArchiveHeaderPath(schoolId, day);
-      return !exists(path) || !get(path).data.keys().hasAny(['scheduledAt', 'frozen']);
+      let header = get(path);
+      return header == null || !header.data.keys().hasAny(['scheduledAt', 'frozen']);
     }
 
     // The header is private. Families subscribe only to a school-day flag.
     function attendanceFlag(schoolId, day) {
       return /databases/$(database)/documents/schools/$(schoolId)/displayAttendanceDays/$(day);
+    }
+
+    function leaveDatesOpen(schoolId, before, after) {
+      let today = schoolDate(schoolLocalTimeAt(request.time));
+      return ((before.startDate > today || before.endDate < today)
+        && (after.startDate > today || after.endDate < today))
+        || attendanceOpen(schoolId, today);
     }
 
     function leaveOpen(schoolId, data) {
@@ -232,14 +239,12 @@ service cloud.firestore {
 
     function attendanceControlAdvances(schoolId, day) {
       let path = attendanceControlPath(schoolId, day);
-      return existsAfter(path) && (
-        (exists(path)
-          && getAfter(path).data.generation == get(path).data.generation
-          && getAfter(path).data.revision == get(path).data.revision + 1)
-        || (!exists(path)
-          && getAfter(path).data.generation == 0
-          && getAfter(path).data.revision == 1)
-      );
+      let before = get(path);
+      let after = getAfter(path);
+      return after != null && (before == null
+        ? after.data.generation == 0 && after.data.revision == 1
+        : after.data.generation == before.data.generation
+          && after.data.revision == before.data.revision + 1);
     }
 
     function attendanceResetControlAfter(schoolId, day) {
@@ -601,8 +606,8 @@ service cloud.firestore {
     // (the school rules below allow no such field): set it by hand in the
     // console or the emulator. Never set it on a production school.
     function testWipeDay(schoolId, day) {
-      return schoolAdmin(schoolId) && day is string && isSchoolToday(day)
-        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('testTools', false) == true
+      return day is string && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('testTools', false) == true
+        && schoolAdmin(schoolId) && isSchoolToday(day)
         && attendanceOpen(schoolId, day);
     }
 
@@ -1477,7 +1482,7 @@ service cloud.firestore {
               && noClockOutStaff()
               && checkInStaff(schoolId)
               && activeStudent(schoolId, studentId)
-              && teacherCheckInAllowed(schoolId, studentId)
+              && teacherCheckInAllowed(schoolId, studentId, day)
               && displayAttendanceAfter(schoolId, day, studentId, 'checkedIn'))
             // Undoing a manual save puts the saved times back on the board.
             || (restoredFromSave(schoolId, day, studentId, request.resource.data)
@@ -1505,7 +1510,7 @@ service cloud.firestore {
               && request.time >= resource.data.clockInAt)
             || (resource.data.clockOutAt is timestamp
               && activeStudent(schoolId, studentId)
-              && teacherCheckInAllowed(schoolId, studentId)
+              && teacherCheckInAllowed(schoolId, studentId, day)
               && request.resource.data.clockInAt == request.time
               && request.resource.data.clockOutAt == null
               && noClockOutStaff()
@@ -1524,11 +1529,16 @@ service cloud.firestore {
         // No identities, counts, or staff metadata. Only exact-day gets.
         allow get: if isSchoolToday(day) && request.auth != null && activeSchool(schoolId)
           && (approvedParent(schoolId) || schoolStaff(schoolId))
-          && (resource == null || resource.data == {'locked': true});
+          // Older saves had no flag. Deny that ambiguous case; the UI stays
+          // read-only until it can verify an open day.
+          && (resource == null ? attendanceOpen(schoolId, day) : resource.data == {'locked': true});
         allow create, update: if isSchoolToday(day) && schoolStaff(schoolId)
           && request.resource.data == {'locked': true}
           && attendanceSavedAfter(schoolId, day);
-        allow delete: if attendanceSaveUndoneAfter(schoolId, day) || resetDay(schoolId, day);
+        allow delete: if attendanceSaveUndoneAfter(schoolId, day)
+          || resetDay(schoolId, day) || testWipeDay(schoolId, day);
+        allow create: if restoreDay(schoolId, day) && request.resource.data == {'locked': true};
+        allow get: if resetDay(schoolId, day) || testWipeDay(schoolId, day);
       }
 
       match /attendanceArchives/{day} {
@@ -1647,7 +1657,7 @@ service cloud.firestore {
 
           allow get, list: if schoolAdmin(schoolId) && isRetainedSchoolDay(day);
           allow create: if schoolAdmin(schoolId) && isRecentSchoolDay(day)
-            && !isSchoolToday(day) && validCorrection();
+            && day < schoolDate(schoolLocalTimeAt(request.time)) && validCorrection();
           allow update, delete: if false;
         }
 
@@ -1786,7 +1796,7 @@ service cloud.firestore {
       match /{parent}/{day}/records/{studentId} {
         allow get, list: if messageDay(parent) && isSchoolToday(day)
           && (schoolAdmin(schoolId) || (schoolTeacher(schoolId) && resource.data.adminOnly == false));
-        allow create, update: if attendanceOpen(schoolId, day)
+        allow create, update: if messageDay(parent) && attendanceOpen(schoolId, day)
           && canSendMessage(parent, day, studentId)
           && (resource == null || get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid)
           && getAfter(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid
@@ -1799,8 +1809,7 @@ service cloud.firestore {
           && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
           && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
           && request.resource.data.submittedAt == request.time;
-        allow delete: if attendanceOpen(schoolId, day)
-          && messageDay(parent) && isSchoolToday(day)
+        allow delete: if messageDay(parent) && attendanceOpen(schoolId, day) && isSchoolToday(day)
           && (schoolStaff(schoolId)
             || (canPlanPickup(schoolId, studentId)
               && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid
@@ -1813,7 +1822,7 @@ service cloud.firestore {
       match /{parent}/{day}/owners/{studentId} {
         allow get: if messageDay(parent) && isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && (resource == null || resource.data.guardianUid == request.auth.uid);
-        allow create, update: if attendanceOpen(schoolId, day)
+        allow create, update: if messageDay(parent) && attendanceOpen(schoolId, day)
           && canSendMessage(parent, day, studentId)
           && (resource == null || resource.data.guardianUid == request.auth.uid)
           && request.resource.data.keys().hasOnly(['guardianUid', 'submittedAt', 'message', 'adminOnly'])
@@ -1822,8 +1831,7 @@ service cloud.firestore {
           && request.resource.data.submittedAt == request.time
           && getAfter(privateMessage(parent, day, studentId)).data.submittedAt == request.time
           && request.resource.data.message == getAfter(privateMessage(parent, day, studentId)).data.message;
-        allow delete: if attendanceOpen(schoolId, day)
-          && messageDay(parent) && isSchoolToday(day)
+        allow delete: if messageDay(parent) && attendanceOpen(schoolId, day) && isSchoolToday(day)
           && (schoolStaff(schoolId)
             || (canPlanPickup(schoolId, studentId) && resource.data.guardianUid == request.auth.uid
               && !existsAfter(privateMessage(parent, day, studentId))));
@@ -1843,8 +1851,7 @@ service cloud.firestore {
               && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
         allow list: if messageDay(parent) && isSchoolToday(day)
           && (schoolAdmin(schoolId) || (schoolTeacher(schoolId) && resource.data.adminOnly == false));
-        allow create: if attendanceOpen(schoolId, day)
-          && messageDay(parent) && isSchoolToday(day)
+        allow create: if messageDay(parent) && attendanceOpen(schoolId, day) && isSchoolToday(day)
           && (schoolAdmin(schoolId)
             || (schoolTeacher(schoolId) && get(privateMessage(parent, day, studentId)).data.adminOnly == false))
           && request.resource.data.keys().hasOnly(['reply', 'repliedAt', 'repliedBy', 'adminOnly', 'messageAt'])
@@ -1855,8 +1862,7 @@ service cloud.firestore {
           && request.resource.data.repliedBy == request.auth.uid
           && request.resource.data.adminOnly == get(privateMessage(parent, day, studentId)).data.adminOnly
           && request.resource.data.messageAt == get(privateMessage(parent, day, studentId)).data.submittedAt;
-        allow delete: if attendanceOpen(schoolId, day)
-          && messageDay(parent) && isSchoolToday(day)
+        allow delete: if messageDay(parent) && attendanceOpen(schoolId, day) && isSchoolToday(day)
           && (resource == null || schoolStaff(schoolId)
             || (canPlanPickup(schoolId, studentId)
               && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
@@ -1874,8 +1880,7 @@ service cloud.firestore {
               && (resource == null || schoolAdmin(schoolId) || resource.data.adminOnly == false))
             || (canPlanPickup(schoolId, studentId)
               && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
-        allow create, update: if attendanceOpen(schoolId, day)
-          && messageDay(parent) && isSchoolToday(day)
+        allow create, update: if messageDay(parent) && attendanceOpen(schoolId, day) && isSchoolToday(day)
           && (schoolAdmin(schoolId)
             || (schoolTeacher(schoolId) && get(privateMessage(parent, day, studentId)).data.adminOnly == false))
           && request.resource.data.keys().hasOnly(['seenAt', 'seenBy', 'adminOnly', 'messageAt'])
@@ -1883,8 +1888,7 @@ service cloud.firestore {
           && request.resource.data.seenBy == request.auth.uid
           && request.resource.data.adminOnly == get(privateMessage(parent, day, studentId)).data.adminOnly
           && request.resource.data.messageAt == get(privateMessage(parent, day, studentId)).data.submittedAt;
-        allow delete: if attendanceOpen(schoolId, day)
-          && messageDay(parent) && isSchoolToday(day)
+        allow delete: if messageDay(parent) && attendanceOpen(schoolId, day) && isSchoolToday(day)
           && (resource == null || schoolStaff(schoolId)
             || (canPlanPickup(schoolId, studentId)
               && get(messageReceipt(parent, day, studentId)).data.guardianUid == request.auth.uid));
@@ -2092,7 +2096,8 @@ service cloud.firestore {
         }
 
         allow get, list: if schoolStaff(schoolId);
-        allow create: if schoolStaff(schoolId) && leaveOpen(schoolId, request.resource.data)
+        allow create: if schoolStaff(schoolId)
+          && leaveOpen(schoolId, request.resource.data)
           && leaveId.matches('^[A-Za-z0-9]{1,40}$')
           && validLeave(request.resource.data)
           && activeStudent(schoolId, request.resource.data.studentId)
@@ -2102,8 +2107,7 @@ service cloud.firestore {
             'endDate': request.resource.data.endDate
           };
         // The first day back can be today or later. Keep all past leave.
-        function earlierReturn() {
-          let local = schoolLocalTimeAt(request.time);
+        function earlierReturn(local) {
           let yesterday = schoolDate(local - duration.value(1, 'd'));
           let data = request.resource.data;
           return data.diff(resource.data).affectedKeys().hasOnly(['endDate'])
@@ -2123,8 +2127,8 @@ service cloud.firestore {
         // (owner, 2026-12-25), within the same window as new leave, with
         // the display copy and an activity entry naming both ranges.
         allow update: if schoolAdmin(schoolId)
-          && leaveOpen(schoolId, resource.data) && leaveOpen(schoolId, request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['startDate', 'endDate'])
+          && leaveDatesOpen(schoolId, resource.data, request.resource.data)
           && leaveDay(request.resource.data.startDate)
           && leaveDay(request.resource.data.endDate)
           && request.resource.data.startDate <= request.resource.data.endDate
@@ -2138,18 +2142,23 @@ service cloud.firestore {
           && recordsManagementActivity(schoolId, ['student-leave-dates-changed'], leaveId);
         // The administrator corrects the reason of any leave still kept,
         // past ones included (owner's request, 2026-12-25).
-        allow update: if schoolAdmin(schoolId)
-          && leaveOpen(schoolId, resource.data) && leaveOpen(schoolId, request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
+        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
+          && schoolAdmin(schoolId)
+          && leaveOpen(schoolId, resource.data)
           && request.resource.data.reason is string
           && request.resource.data.reason.size() <= 200;
-        allow update: if schoolStaff(schoolId)
-          && leaveOpen(schoolId, resource.data) && leaveOpen(schoolId, request.resource.data)
-          && resource.data.endDate >= schoolDate(schoolLocalTimeAt(request.time))
-          && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
-              && request.resource.data.reason is string
-              && request.resource.data.reason.size() <= 200)
-            || earlierReturn());
+        function currentLeaveEditable() {
+          let local = schoolLocalTimeAt(request.time);
+          let today = schoolDate(local);
+          let change = request.resource.data.diff(resource.data).affectedKeys();
+          return resource.data.endDate >= today
+            && (resource.data.startDate > today || attendanceOpen(schoolId, today))
+            && ((change.hasOnly(['reason'])
+                && request.resource.data.reason is string
+                && request.resource.data.reason.size() <= 200)
+              || earlierReturn(local));
+        }
+        allow update: if schoolStaff(schoolId) && currentLeaveEditable();
         // Staff may cancel leave that has not ended. The administrator may
         // delete any leave, past ones included (owner's request, 2026-12-25),
         // each with an activity entry. Ended leave is otherwise kept for a

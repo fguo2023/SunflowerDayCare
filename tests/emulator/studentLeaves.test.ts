@@ -100,6 +100,46 @@ afterAll(async () => {
 
 const range = { studentId: 'kid-a', startDate: today, endDate: today };
 
+test('an archive freezes leave for today and still allows future leave', async () => {
+  const admin = schoolFor('ADMIN');
+  const actor = schoolFor('TEACHER');
+  const id = await createStudentLeave(admin, 'ADMIN', {
+    ...range,
+    reason: 'Demo',
+  });
+  const tomorrow = new Date(Date.parse(today) + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  await environment!.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(
+      doc(ctx.firestore(), 'schools', schoolId, 'attendanceArchives', today),
+      { frozen: true, scheduledAt: serverTimestamp() },
+    );
+  });
+  await assertFails(
+    updateDoc(doc(admin, 'studentLeaves', id), { reason: 'Changed' }),
+  );
+  await assertFails(
+    updateDoc(doc(actor, 'studentLeaves', id), { reason: 'Changed' }),
+  );
+  await assertFails(
+    createStudentLeave(admin, 'ADMIN', {
+      ...range,
+      studentId: 'kid-b',
+      reason: 'Other',
+    }),
+  );
+  await assertSucceeds(
+    createStudentLeave(admin, 'ADMIN', {
+      ...range,
+      studentId: 'kid-b',
+      startDate: tomorrow,
+      endDate: tomorrow,
+      reason: 'Other',
+    }),
+  );
+});
+
 test('early return keeps past days, ends overlapping leave and leaves later trips alone', async () => {
   const teacher = schoolFor('TEACHER');
   const admin = schoolFor('ADMIN');
@@ -513,9 +553,7 @@ test('ended leave is kept a year, then only an administrator deletes it with an 
   await assertFails(forged({ relatedId: 'kid-off' }));
   await assertFails(forged({ relatedName: 'Someone else' }));
   await assertFails(forged({ extra: true }));
-  await assertSucceeds(
-    deleteExpiredLeave(admin, 'ADMIN', 'expired'),
-  );
+  await assertSucceeds(deleteExpiredLeave(admin, 'ADMIN', 'expired'));
   await environment!.withSecurityRulesDisabled(async (context) => {
     const school = doc(context.firestore(), 'schools', schoolId);
     for (const path of ['studentLeaves', 'displayLeaves'])

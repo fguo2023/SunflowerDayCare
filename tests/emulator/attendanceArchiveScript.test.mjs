@@ -69,6 +69,9 @@ test.skipIf(!isolatedEmulator)(
       'scheduled',
       new Date('2026-07-16T03:50:00Z'),
     );
+    expect(
+      (await school.collection('displayAttendanceDays').doc(day).get()).data(),
+    ).toEqual({ locked: true });
     const first = (await summer.get()).data()?.scheduledAt;
     expect(first).toBeInstanceOf(Timestamp);
     const records = summer.collection('records');
@@ -173,11 +176,15 @@ test.skipIf(!isolatedEmulator)(
     await school.set({ active: true });
     const today = new Date('2026-12-16T18:00:00Z');
     const expired = archives.doc('2025-12-16');
+    const expiredFlag = school
+      .collection('displayAttendanceDays')
+      .doc(expired.id);
     const boundary = archives.doc('2025-12-17');
     const child = expired.collection('corrections').doc('g0_synthetic');
     const pickup = school.collection('pickupRequests').doc('preserved');
     await Promise.all([
       expired.set({}),
+      expiredFlag.set({ locked: true }),
       child.set({}),
       boundary.set({}),
       pickup.set({}),
@@ -197,6 +204,7 @@ test.skipIf(!isolatedEmulator)(
     ).rejects.toThrow(/isolated/);
     await runAttendanceArchive(db, 'cleanup-emulator', today);
     expect((await expired.get()).exists).toBe(false);
+    expect((await expiredFlag.get()).exists).toBe(false);
     expect((await child.get()).exists).toBe(false);
     expect((await boundary.get()).exists).toBe(true);
     expect((await pickup.get()).exists).toBe(true);

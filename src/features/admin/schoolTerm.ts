@@ -429,6 +429,7 @@ export async function scanTermDocuments(
   for (let day = first; day < before; day = shiftDay(day, 1)) {
     parents.push(doc(school, 'attendanceDays', day));
     parents.push(doc(school, 'attendanceArchives', day));
+    parents.push(doc(school, 'displayAttendanceDays', day));
     for (const [parent, child] of dayCollections)
       lists.push([parent, day, child]);
   }

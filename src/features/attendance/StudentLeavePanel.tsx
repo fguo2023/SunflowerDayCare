@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { DocumentReference } from 'firebase/firestore';
 import { useLocale } from '../../app/locale';
+import { useAttendanceLock } from './useAttendanceLock';
 import { schoolDayAt } from '../pickup/schoolPickupTime';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { useSchoolDay } from './useSchoolDay';
@@ -64,17 +65,19 @@ export function StudentLeavePanel({
   const { t } = useLocale();
   const id = useId();
   const today = useSchoolDay();
+  const dayLock = useAttendanceLock(school, today);
   const { earliest, latest } = leaveWindow(today);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [reason, setReason] = useState('');
   const [status, setStatus] = useState<'saving' | 'failed'>();
+  const touchesToday = dayLock && startDate <= today && endDate >= today;
   const problem = leaveProblem({ startDate, endDate, reason }, today);
   const durationDays =
     !problem && (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000 + 1;
 
   async function save() {
-    if (problem || status === 'saving') return;
+    if (touchesToday || problem || status === 'saving') return;
     onSaving(true);
     setStatus('saving');
     try {
@@ -101,6 +104,14 @@ export function StudentLeavePanel({
           void save();
         }}
       >
+        {touchesToday && (
+          <p role="status">
+            {t(
+              'Today is locked. Choose a range that excludes today.',
+              '今日已锁定，请选择不含今天的日期。',
+            )}
+          </p>
+        )}
         <strong className="student-leave-name">{studentName}</strong>
         <div className="student-leave-dates">
           <label className="family-field">
@@ -178,20 +189,24 @@ export function StudentLeavePanel({
           <button
             className="primary-button"
             type="submit"
-            disabled={problem !== undefined || status === 'saving'}
+            disabled={
+              Boolean(touchesToday) ||
+              problem !== undefined ||
+              status === 'saving'
+            }
           >
             {status === 'saving'
               ? t('Saving…', '正在保存…')
               : t('Save leave', '保存请假')}
           </button>
-              <button
-              className="secondary-button"
-              type="button"
-              disabled={status === 'saving'}
-              onClick={onClose}
-            >
-              {t('Back', '返回')}
-            </button>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={status === 'saving'}
+            onClick={onClose}
+          >
+            {t('Back', '返回')}
+          </button>
         </div>
         {status === 'failed' && (
           <p role="alert">
@@ -216,6 +231,7 @@ export function AdminLeaveActions({
   actorUid,
   leave,
   studentName,
+  attendanceLocked = false,
   editReason = true,
   editDates = false,
   onDeleted,
@@ -225,6 +241,7 @@ export function AdminLeaveActions({
   leave: StudentLeave;
   studentName: string;
   /** False where the reason already has its own Edit button. */
+  attendanceLocked?: boolean;
   editReason?: boolean;
   /** The administrator may change an approved leave's dates (owner, 2026-12-25). */
   editDates?: boolean;
@@ -233,6 +250,9 @@ export function AdminLeaveActions({
 }) {
   const { t } = useLocale();
   const [failed, setFailed] = useState(false);
+  const today = useSchoolDay();
+  if (attendanceLocked && leave.startDate <= today && leave.endDate >= today)
+    return <span>{t('Today’s leave is locked.', '今日请假已锁定。')}</span>;
   async function remove() {
     setFailed(false);
     try {
@@ -246,6 +266,7 @@ export function AdminLeaveActions({
     <span className="admin-leave-actions">
       {editDates && (
         <LeaveDatesEdit
+          attendanceLocked={attendanceLocked}
           leave={leave}
           onSave={(startDate, endDate) =>
             updateLeaveDates(school, actorUid, leave.id, startDate, endDate)
@@ -291,10 +312,12 @@ export function AdminLeaveActions({
  * the window new leave may use. Saved only once the server confirms.
  */
 function LeaveDatesEdit({
+  attendanceLocked,
   leave,
   onSave,
 }: {
   leave: StudentLeave;
+  attendanceLocked: boolean;
   onSave: (startDate: string, endDate: string) => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -323,6 +346,9 @@ function LeaveDatesEdit({
         if (
           !draft.startDate ||
           !draft.endDate ||
+          (attendanceLocked &&
+            draft.startDate <= today &&
+            draft.endDate >= today) ||
           draft.startDate > draft.endDate ||
           draft.startDate < earliest ||
           draft.endDate > latest
@@ -376,11 +402,26 @@ function LeaveDatesEdit({
           />
         </label>
       </div>
+      {attendanceLocked &&
+        draft.startDate <= today &&
+        draft.endDate >= today && (
+          <p role="status">
+            {t(
+              'Today is locked. Choose dates excluding today.',
+              '今日已锁定，请选择不含今天的日期。',
+            )}
+          </p>
+        )}
       <div className="leave-dates-edit-actions">
         <button
           className="primary-button"
           type="submit"
-          disabled={state === 'saving'}
+          disabled={
+            state === 'saving' ||
+            (attendanceLocked &&
+              draft.startDate <= today &&
+              draft.endDate >= today)
+          }
         >
           {t('Save', '保存')}
         </button>

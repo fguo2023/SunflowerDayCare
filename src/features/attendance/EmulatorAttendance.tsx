@@ -612,7 +612,7 @@ function DayAttendance({
   ).length;
   const listOpen =
     programListOpen ?? (programDay !== undefined && expectedCount === 0);
-  const programList = role === 'admin' && (
+  const programList = !locked && role === 'admin' && (
     <details
       className="panel family-panel today-program-list"
       open={listOpen}
@@ -632,7 +632,7 @@ function DayAttendance({
           )}
         </h2>
       </summary>
-      {(listOpen || hasOpenedProgramList) && (
+      {!locked && (listOpen || hasOpenedProgramList) && (
         <ProgramAttendanceRoster
           school={school}
           actorUid={actorUid}
@@ -695,6 +695,7 @@ function DayAttendance({
     kind: 'dropoffEstimateDays' | 'pickupMessageDays',
     entries: typeof inbox.unread,
   ) {
+    if (locked) return;
     for (const [id, { messageAt }] of entries)
       if (messageAt !== undefined)
         void markMessageSeen(school, kind, day, id, actorUid, messageAt).catch(
@@ -703,8 +704,10 @@ function DayAttendance({
   }
   const dropoffInbox = (
     <DropoffMessageInbox
+      readOnly={locked}
       {...inbox}
       markSeen={(entries) => {
+        if (locked) return;
         inbox.markSeen(entries);
         tellSenders('dropoffEstimateDays', entries);
       }}
@@ -770,8 +773,10 @@ function DayAttendance({
   );
   const pickupMessageInbox = pickupMessagesAlert || (
     <DropoffMessageInbox
+      readOnly={locked}
       {...pickupInbox}
       markSeen={(entries) => {
+        if (locked) return;
         pickupInbox.markSeen(entries);
         tellSenders('pickupMessageDays', entries);
       }}
@@ -1068,18 +1073,22 @@ function DayAttendance({
             records={withReports}
             programs={programs}
             leaves={todayLeaves === 'failed' ? undefined : todayLeaves}
-            onSaveLeaveReason={saveLeaveReason}
+            onSaveLeaveReason={locked ? undefined : saveLeaveReason}
             // The administrator can also delete the leave (owner, 2026-12-25).
-            leaveActions={(leave, studentName) => (
-              <AdminLeaveActions
-                school={school}
-                actorUid={actorUid}
-                leave={leave}
-                studentName={studentName}
-                editReason={false}
-              />
-            )}
-            onReturnFromLeave={setReturnDate}
+            leaveActions={
+              locked
+                ? undefined
+                : (leave, studentName) => (
+                    <AdminLeaveActions
+                      school={school}
+                      actorUid={actorUid}
+                      leave={leave}
+                      studentName={studentName}
+                      editReason={false}
+                    />
+                  )
+            }
+            onReturnFromLeave={locked ? undefined : setReturnDate}
             today={day}
             onClockIn={(id) => void update(id, 'in')}
             onClockOut={(id) => void update(id, 'out')}

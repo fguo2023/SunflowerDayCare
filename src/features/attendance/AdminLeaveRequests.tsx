@@ -11,7 +11,12 @@ import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 import { ProgramBadge } from './ProgramBadge';
 import { useStudentEnrollments } from './ProgramDayPanel';
 import { EarlyReturnAction } from './EarlyReturnAction';
-import { AdminLeaveActions, ExpiredLeavesPanel, useStudentLeaves } from './StudentLeavePanel';
+import { useAttendanceLock } from './useAttendanceLock';
+import {
+  AdminLeaveActions,
+  ExpiredLeavesPanel,
+  useStudentLeaves,
+} from './StudentLeavePanel';
 import {
   leavePastDays,
   leaveRetentionCutoff,
@@ -241,7 +246,10 @@ export function combineLeaveRecords(
       recorded: leave,
     });
   }
-  return rows.sort((a,b) => b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id));
+  return rows.sort(
+    (a, b) =>
+      b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id),
+  );
 }
 
 type ReviewGroup = 'waiting' | 'overdue' | 'answered';
@@ -268,10 +276,7 @@ function LeaveRequestSection<T extends LeaveRange>({
   students: readonly { id: string; name: string }[];
   studentName: (id: string) => string;
   programs: EnrollmentMap | undefined;
-  children: (
-    shown: readonly T[],
-    filter: RequestFilter,
-  ) => ReactNode;
+  children: (shown: readonly T[], filter: RequestFilter) => ReactNode;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -447,6 +452,9 @@ export function AdminLeaveRequests({
     );
   // Only answered records past the retention cutoff use a separate server read.
   const expiredList = Array.isArray(expired) ? expired : [];
+  const dayLock = useAttendanceLock(school, today);
+  const touchesToday = (range: { startDate: string; endDate: string }) =>
+    Boolean(dayLock) && range.startDate <= today && range.endDate >= today;
   const groups = groupLeaveRequests(requests, today);
   const cutoff = leaveRetentionCutoff(today);
   const recordedLeaves = Array.isArray(leaves)
@@ -456,6 +464,7 @@ export function AdminLeaveRequests({
   const filters = { students, programs, studentName };
   const renderPending = (request: LeaveRequest) => (
     <PendingRequest
+      locked={touchesToday(request)}
       key={request.id}
       today={today}
       school={school}
@@ -542,8 +551,19 @@ export function AdminLeaveRequests({
             answeredAll.filter((request) => request.status === status).length;
           return (
             <>
-                     {leaves === 'failed' && <p role="alert">{t('Could not read recorded leave.', '无法读取已登记的请假。')}</p>}
-              {leaves === undefined && <p role="status">{t('Loading leave records…', '正在读取请假记录…')}</p>}
+              {leaves === 'failed' && (
+                <p role="alert">
+                  {t(
+                    'Could not read recorded leave.',
+                    '无法读取已登记的请假。',
+                  )}
+                </p>
+              )}
+              {leaves === undefined && (
+                <p role="status">
+                  {t('Loading leave records…', '正在读取请假记录…')}
+                </p>
+              )}
               {(answeredAll.length > 0 || answeredStatus !== 'all') && (
                 <div
                   className="leave-status-filter"
@@ -553,7 +573,11 @@ export function AdminLeaveRequests({
                   {(
                     [
                       ['all', t('All', '全部'), answeredAll.length],
-                      ['staff', t('Staff entry', '园方登记'), statusCount('staff')],
+                      [
+                        'staff',
+                        t('Staff entry', '园方登记'),
+                        statusCount('staff'),
+                      ],
                       [
                         'approved',
                         t('Approved', '已同意'),
@@ -579,63 +603,90 @@ export function AdminLeaveRequests({
                 </div>
               )}
               {answered.length === 0 && Array.isArray(leaves) ? (
-                <p className="pickup-status">{t('No matching records.', '暂无符合条件的记录。')}</p>
-              ) : answered.length > 0 && (
-                <ul className="leave-request-list" role="list">
-                  {answered.map((row) => {
-                    const { request, recorded, studentId } = row;
-                    const name = studentName(studentId);
-                    return (
-                      <li key={row.id} className="leave-request" data-status={row.status}>
-                        <LeaveRequestFold request={row} studentName={name} showStatus>
-                          {request && (
-                            <RequestSummary
-                              request={request}
-                              studentName={name}
-                              parentName={parentName(request.parentUid)}
-                              programs={programs}
-                            />
-                          )}
-                          {request?.reply && (
-                            <p className="leave-request-reply">
-                              {t(`Reply: ${request.reply}`, `回复：${request.reply}`)}
-                            </p>
-                          )}
-                          {recorded && (
-                            <RecordedLeave
-                              school={school}
-                              adminUid={adminUid}
-                              leave={recorded}
-                              request={request}
-                              studentName={name}
-                              today={today}
-                              leaves={recordedLeaves}
-                              canReturn={recorded.endDate >= today && students.some(student => student.id === studentId && student.active !== false)}
-                              onDeleted={() => setDeleted(true)}
-                            />
-                          )}
-                          {request?.status === 'declined' && (
-                            <DeclinedRequestDelete
-                              school={school}
-                              adminUid={adminUid}
-                              request={request}
-                              studentName={name}
-                              onDeleted={() => setDeclinedDeleted(true)}
-                            />
-                          )}
-                        </LeaveRequestFold>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <p className="pickup-status">
+                  {t('No matching records.', '暂无符合条件的记录。')}
+                </p>
+              ) : (
+                answered.length > 0 && (
+                  <ul className="leave-request-list" role="list">
+                    {answered.map((row) => {
+                      const { request, recorded, studentId } = row;
+                      const name = studentName(studentId);
+                      return (
+                        <li
+                          key={row.id}
+                          className="leave-request"
+                          data-status={row.status}
+                        >
+                          <LeaveRequestFold
+                            request={row}
+                            studentName={name}
+                            showStatus
+                          >
+                            {request && (
+                              <RequestSummary
+                                request={request}
+                                studentName={name}
+                                parentName={parentName(request.parentUid)}
+                                programs={programs}
+                              />
+                            )}
+                            {request?.reply && (
+                              <p className="leave-request-reply">
+                                {t(
+                                  `Reply: ${request.reply}`,
+                                  `回复：${request.reply}`,
+                                )}
+                              </p>
+                            )}
+                            {recorded && touchesToday(recorded) && (
+                              <p className="pickup-status">
+                                {t(
+                                  'Today’s leave is locked.',
+                                  '今日请假记录已锁定。',
+                                )}
+                              </p>
+                            )}
+                            {recorded && !touchesToday(recorded) && (
+                              <RecordedLeave
+                                attendanceLocked={Boolean(dayLock)}
+                                school={school}
+                                adminUid={adminUid}
+                                leave={recorded}
+                                request={request}
+                                studentName={name}
+                                today={today}
+                                leaves={recordedLeaves}
+                                canReturn={
+                                  recorded.endDate >= today &&
+                                  students.some(
+                                    (student) =>
+                                      student.id === studentId &&
+                                      student.active !== false,
+                                  )
+                                }
+                                onDeleted={() => setDeleted(true)}
+                              />
+                            )}
+                            {request?.status === 'declined' &&
+                              !touchesToday(request) && (
+                                <DeclinedRequestDelete
+                                  school={school}
+                                  adminUid={adminUid}
+                                  request={request}
+                                  studentName={name}
+                                  onDeleted={() => setDeclinedDeleted(true)}
+                                />
+                              )}
+                          </LeaveRequestFold>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
               )}
               {deleted && (
-                <p role="status">
-                  {t(
-                    'Leave deleted.',
-                    '请假已删除。',
-                  )}
-                </p>
+                <p role="status">{t('Leave deleted.', '请假已删除。')}</p>
               )}
               {declinedDeleted && (
                 <p role="status">
@@ -646,26 +697,28 @@ export function AdminLeaveRequests({
                 </p>
               )}
               <details className="leave-retention">
-                <summary>{t('Records kept for a year', '保留满一年的记录')}</summary>
+                <summary>
+                  {t('Records kept for a year', '保留满一年的记录')}
+                </summary>
                 <ExpiredLeavesPanel school={school} actorUid={adminUid} />
-              <RequestsPastRetention
-                school={school}
-                adminUid={adminUid}
-                expired={expired}
-                shown={
-                  isFiltered(filter)
-                    ? filterLeaveRequests(
-                        expiredList,
-                        filter.month,
-                        filter.studentId,
-                      )
-                    : undefined
-                }
-                studentName={studentName}
-                parentName={parentName}
-                programs={programs}
-                onChanged={() => setExpiredRead((value) => value + 1)}
-              />
+                <RequestsPastRetention
+                  school={school}
+                  adminUid={adminUid}
+                  expired={expired}
+                  shown={
+                    isFiltered(filter)
+                      ? filterLeaveRequests(
+                          expiredList,
+                          filter.month,
+                          filter.studentId,
+                        )
+                      : undefined
+                  }
+                  studentName={studentName}
+                  parentName={parentName}
+                  programs={programs}
+                  onChanged={() => setExpiredRead((value) => value + 1)}
+                />
               </details>
             </>
           );
@@ -682,6 +735,7 @@ export function AdminLeaveRequests({
  * administrator can correct the reason or delete it here (owner, 2026-12-25).
  */
 function RecordedLeave({
+  attendanceLocked,
   today,
   leaves,
   canReturn,
@@ -692,6 +746,7 @@ function RecordedLeave({
   studentName,
   onDeleted,
 }: {
+  attendanceLocked: boolean;
   school: DocumentReference;
   adminUid: string;
   leave: StudentLeave;
@@ -706,7 +761,8 @@ function RecordedLeave({
   const reason = leave.reason.trim();
   // Shown only once it differs from the request, to keep the row short.
   const changed =
-    !request || leave.startDate !== request.startDate ||
+    !request ||
+    leave.startDate !== request.startDate ||
     leave.endDate !== request.endDate ||
     reason !== request.reason.trim();
   return (
@@ -727,10 +783,13 @@ function RecordedLeave({
           name={studentName}
           leave={leave}
           today={today}
-          onReturn={(returnDay) => returnFromLeave(school, leave.studentId, leaves, today, returnDay)}
+          onReturn={(returnDay) =>
+            returnFromLeave(school, leave.studentId, leaves, today, returnDay)
+          }
         />
       )}
       <AdminLeaveActions
+        attendanceLocked={attendanceLocked}
         school={school}
         actorUid={adminUid}
         leave={leave}
@@ -817,7 +876,7 @@ function LeaveRequestFold({
   showStatus = false,
   children,
 }: {
-  request: LeaveRange & {status: LeaveRequest['status'] | 'staff'};
+  request: LeaveRange & { status: LeaveRequest['status'] | 'staff' };
   studentName: string;
   showStatus?: boolean;
   children: ReactNode;
@@ -835,9 +894,13 @@ function LeaveRequestFold({
             `请假 ${days} 天`,
           )}
         </span>
-        {request.status === 'staff'
-            ? <span className="leave-request-status">{t('Staff entry', '园方登记')}</span>
-            : showStatus && <LeaveRequestStatus status={request.status} />}
+        {request.status === 'staff' ? (
+          <span className="leave-request-status">
+            {t('Staff entry', '园方登记')}
+          </span>
+        ) : (
+          showStatus && <LeaveRequestStatus status={request.status} />
+        )}
         <span className="leave-review-chevron" aria-hidden="true" />
       </summary>
       <div className="leave-request-fold-body">{children}</div>
@@ -900,6 +963,7 @@ function RequestSummary({
 }
 
 function PendingRequest({
+  locked,
   today,
   school,
   adminUid,
@@ -908,6 +972,7 @@ function PendingRequest({
   parentName,
   programs,
 }: {
+  locked: boolean;
   today: string;
   school: DocumentReference;
   adminUid: string;
@@ -927,6 +992,7 @@ function PendingRequest({
   const saving = state === 'saving';
 
   async function decide(decision: 'approved' | 'declined') {
+    if (locked) return;
     setState('saving');
     try {
       // The list moves the request to Answered once the server has it.
@@ -954,12 +1020,20 @@ function PendingRequest({
           expired={expired}
         />
         {/* One compact row, so several requests can be answered in a row. */}
+        {locked && (
+          <p role="status">
+            {t(
+              'Today’s attendance is locked. Reopen the archive before reviewing this request.',
+              '今日出勤已锁定，撤销归档后才能处理此申请。',
+            )}
+          </p>
+        )}
         <div className="leave-request-actions">
           <input
             id={`${id}-reply`}
             value={reply}
             maxLength={maxLeaveReplyLength}
-            disabled={saving}
+            disabled={locked || saving}
             placeholder={t('Reply (optional)', '回复（选填）')}
             aria-label={t('Reply (optional)', '回复（选填）')}
             onChange={(event) => setReply(event.currentTarget.value)}
@@ -967,7 +1041,7 @@ function PendingRequest({
           <button
             className="primary-button"
             type="button"
-            disabled={saving || tooOldToApprove}
+            disabled={locked || saving || tooOldToApprove}
             onClick={() => void decide('approved')}
           >
             {t('Approve', '同意')}
@@ -975,7 +1049,7 @@ function PendingRequest({
           <button
             className="secondary-button"
             type="button"
-            disabled={saving}
+            disabled={locked || saving}
             onClick={() => void decide('declined')}
           >
             {t('Decline', '不同意')}

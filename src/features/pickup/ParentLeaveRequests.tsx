@@ -96,12 +96,14 @@ export function ParentLeaveRequestItem({
   school,
   request,
   childName,
+  readOnly = false,
   withdrawn = false,
   onWithdrawn,
 }: {
   school: DocumentReference;
   request: LeaveRequest;
   childName: string;
+  readOnly?: boolean;
   withdrawn?: boolean;
   onWithdrawn?: (request: LeaveRequest) => void;
 }) {
@@ -150,7 +152,7 @@ export function ParentLeaveRequestItem({
         )}
       </div>
       <p>{leaveDates(locale, request)}</p>
-      {editing ? (
+      {editing && !readOnly ? (
         <form
           className="parent-leave-edit"
           onSubmit={(event) => {
@@ -212,7 +214,7 @@ export function ParentLeaveRequestItem({
           )}
         </p>
       )}
-      {!withdrawn && request.status === 'pending' && !editing && (
+      {!readOnly && !withdrawn && request.status === 'pending' && !editing && (
         <div className="leave-actions">
           <button
             className="leave-action-button"
@@ -301,6 +303,7 @@ export function useParentLeaveRequests(
 /** The leave tab opens directly on the form and history. Keep drafts and
  * withdrawals when switching tabs, and wait for server acknowledgement. */
 export function ParentLeaveRequests({
+  attendanceLocked = false,
   school,
   uid,
   today,
@@ -312,6 +315,7 @@ export function ParentLeaveRequests({
   today: string;
   familyChildren: readonly Pick<FamilyChild, 'id' | 'name'>[];
   requests: ReturnType<typeof useParentLeaveRequests>;
+  attendanceLocked?: boolean;
 }) {
   const { t, w } = useLocale();
   const requestWindow = leaveRequestWindow(today);
@@ -329,6 +333,8 @@ export function ParentLeaveRequests({
   const nameOf = (child: string) =>
     familyChildren.find(({ id }) => id === child)?.name ??
     t('Former link', '已解除关联的学生');
+  const touchesToday =
+    attendanceLocked && startDate <= today && endDate >= today;
   const problem = leaveProblem(
     { startDate, endDate, reason },
     today,
@@ -345,7 +351,7 @@ export function ParentLeaveRequests({
   }
 
   async function send() {
-    if (sending || !chosen || problem) return;
+    if (touchesToday || sending || !chosen || problem) return;
     setStatus('sending');
     try {
       await submitLeaveRequest(school, uid, {
@@ -470,6 +476,14 @@ export function ParentLeaveRequests({
                 onChange={(event) => setReason(event.currentTarget.value)}
               />
             </label>
+            {touchesToday && (
+              <p role="status">
+                {t(
+                  'Today is archived. Choose dates that exclude today.',
+                  '今日已归档，请选择不含今天的日期。',
+                )}
+              </p>
+            )}
             {problem === 'order' && (
               <p role="alert">
                 {t(
@@ -490,7 +504,9 @@ export function ParentLeaveRequests({
               <button
                 className="primary-button"
                 type="submit"
-                disabled={sending || !chosen || problem !== undefined}
+                disabled={
+                  touchesToday || sending || !chosen || problem !== undefined
+                }
               >
                 {sending
                   ? t('Sending…', '正在发送…')
@@ -542,6 +558,11 @@ export function ParentLeaveRequests({
                 <ul className="leave-request-list" role="list">
                   {items.map((request) => (
                     <ParentLeaveRequestItem
+                      readOnly={
+                        attendanceLocked &&
+                        request.startDate <= today &&
+                        request.endDate >= today
+                      }
                       key={request.id}
                       school={school}
                       request={request}

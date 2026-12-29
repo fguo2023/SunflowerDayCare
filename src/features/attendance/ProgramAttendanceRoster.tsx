@@ -1,3 +1,4 @@
+import { useAttendanceLock } from './useAttendanceLock';
 import { useEffect, useState } from 'react';
 import type { DocumentReference } from 'firebase/firestore';
 import { useLocale } from '../../app/locale';
@@ -46,6 +47,7 @@ export function ProgramAttendanceRoster({
   today: string;
 }) {
   const { t, locale } = useLocale();
+  const dayLock = useAttendanceLock(school, today);
   const windowEnd = programWindowEnd(today);
   const [calendar, setCalendar] = useState<SchoolCalendar | 'failed'>();
   const [chosenDay, setChosenDay] = useState('');
@@ -138,7 +140,8 @@ export function ProgramAttendanceRoster({
     snapshot && snapshot !== 'failed' && snapshot.day === selectedDay
       ? snapshot.ids
       : undefined;
-  const editing = draft?.day === selectedDay ? draft : undefined;
+  const archived = Boolean(dayLock) && selectedDay === today;
+  const editing = !archived && draft?.day === selectedDay ? draft : undefined;
   const saving = status === 'saving';
   const names = new Map(students.map(({ id, name }) => [id, name]));
   const currentStudents = students
@@ -435,7 +438,12 @@ export function ProgramAttendanceRoster({
             {t('Expected students', '应出勤学员')}{' '}
             {selectedIds && <span>{selectedIds.size}</span>}
           </h3>
-          {saved && expectedIds && !editing && (
+          {archived && (
+            <p role="status">
+              {t('Today’s roster is locked.', '今日出勤名单已锁定。')}
+            </p>
+          )}
+          {!archived && saved && expectedIds && !editing && (
             <button
               type="button"
               className="secondary-button"

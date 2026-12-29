@@ -3,7 +3,14 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, writeBatch } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  writeBatch,
+  serverTimestamp,
+  setDoc,
+  deleteDoc,
+} from 'firebase/firestore';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { holidayDays } from '../../src/features/admin/schoolCalendar';
 import { shiftDay } from '../../src/features/admin/schoolTerm';
@@ -88,6 +95,32 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await environment?.cleanup();
+});
+
+test('staff cannot edit today’s extra roster after archiving; a future list remains editable', async () => {
+  const school = doc(
+    environment!
+      .authenticatedContext('ADMIN', { email_verified: true })
+      .firestore(),
+    'schools',
+    schoolId,
+  );
+  await environment!.withSecurityRulesDisabled(async (c) => {
+    await setDoc(
+      doc(c.firestore(), 'schools', schoolId, 'attendanceArchives', today),
+      { frozen: true, scheduledAt: serverTimestamp() },
+    );
+  });
+  const entry = (day: string) =>
+    doc(school, 'programEnrollments', day + '_kid-a');
+  await expect(deleteDoc(entry(today))).rejects.toMatchObject({
+    code: 'permission-denied',
+  });
+  await expect(
+    addToSavedWeekendLists(school, 'ADMIN', 'kid-new', today),
+  ).rejects.toThrow();
+  expect((await getDoc(entry(today))).exists()).toBe(true);
+  await deleteDoc(entry(shiftDay(today, 3)));
 });
 
 test('a new weekend student joins the weekend lists already saved from today on, and no others', async () => {

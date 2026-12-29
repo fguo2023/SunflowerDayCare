@@ -37,11 +37,13 @@ export function DropoffMessageInbox({
   names,
   unread,
   markSeen,
+  readOnly = false,
   kind = 'dropoff',
   onDelete,
   replies,
   onReply,
 }: DropoffInbox & {
+  readOnly?: boolean;
   kind?: 'dropoff' | 'pickup';
   onDelete?: (studentId: string) => Promise<void>;
   replies?: ReadonlyMap<string, MessageReply>;
@@ -104,7 +106,7 @@ export function DropoffMessageInbox({
         <h2>
           {title} <strong>{unread.length}</strong>
         </h2>
-        {unread.length > 1 && (
+        {!readOnly && unread.length > 1 && (
           <button
             type="button"
             className="secondary-button"
@@ -156,7 +158,7 @@ export function DropoffMessageInbox({
                   <bdi>{reply.reply}</bdi>
                 </p>
               )}
-              {replyingHere && (
+              {!readOnly && replyingHere && (
                 <form
                   id={formId}
                   className="dropoff-reply-form"
@@ -197,118 +199,122 @@ export function DropoffMessageInbox({
                   )}
                 </form>
               )}
-              <div
-                className={
-                  replyingHere && confirming !== id
-                    ? 'dropoff-inbox-actions dropoff-inbox-actions-reply'
-                    : 'dropoff-inbox-actions'
-                }
-              >
-                {confirming === id ? (
-                  <>
-                    <button
-                      type="button"
-                      className="secondary-button dropoff-delete"
-                      disabled={deleting !== undefined}
-                      aria-label={t(
-                        `Delete ${name}’s message for everyone`,
-                        `确认删除${name}的留言`,
-                      )}
-                      onClick={() => void remove(id)}
-                    >
-                      {deleting === id
-                        ? t('Deleting…', '正在删除…')
-                        : t('Confirm delete', '确认删除')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      disabled={deleting !== undefined}
-                      onClick={() => setConfirming(undefined)}
-                    >
-                      {t('Cancel', '取消')}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {/* Send and Cancel share the row with Read and Delete
-                        (owner, 2026-12-28); Send submits the form above. */}
-                    {replyingHere && (
-                      <>
-                        <button
-                          type="submit"
-                          form={formId}
-                          className="secondary-button dropoff-send"
-                          aria-label={t(
-                            `Send reply to ${name}`,
-                            `发送对${name}的回复`,
-                          )}
-                          disabled={sending || !validReply(draft)}
-                        >
-                          {/* Short, so the four buttons are one size. */}
-                          {sending ? t('Sending', '发送中') : t('Send', '发送')}
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          disabled={sending}
-                          onClick={() => {
-                            setReplying(undefined);
-                            setReplyFailed(undefined);
-                          }}
-                        >
-                          {t('Cancel', '取消')}
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      aria-label={t(
-                        `Mark ${name}’s message read`,
-                        `${name}的留言标为已读`,
-                      )}
-                      onClick={() => markSeen([[id, estimate]])}
-                    >
-                      {t('Read', '已读')}
-                    </button>
-                    {canReply && !replyingHere && (
+              {!readOnly && (
+                <div
+                  className={
+                    replyingHere && confirming !== id
+                      ? 'dropoff-inbox-actions dropoff-inbox-actions-reply'
+                      : 'dropoff-inbox-actions'
+                  }
+                >
+                  {confirming === id ? (
+                    <>
                       <button
                         type="button"
-                        className="secondary-button"
+                        className="secondary-button dropoff-delete"
+                        disabled={deleting !== undefined}
                         aria-label={t(
-                          `Reply to ${name}’s message`,
-                          `回复${name}的留言`,
+                          `Delete ${name}’s message for everyone`,
+                          `确认删除${name}的留言`,
                         )}
-                        onClick={() => {
-                          setReplying(id);
-                          setDraft('');
-                          setReplyFailed(undefined);
-                        }}
+                        onClick={() => void remove(id)}
                       >
-                        {t('Reply', '回复')}
+                        {deleting === id
+                          ? t('Deleting…', '正在删除…')
+                          : t('Confirm delete', '确认删除')}
                       </button>
-                    )}
-                    {onDelete && (
                       <button
                         type="button"
                         className="secondary-button"
                         disabled={deleting !== undefined}
-                        aria-label={t(
-                          `Delete ${name}’s message`,
-                          `删除${name}的留言`,
-                        )}
-                        onClick={() => {
-                          setConfirming(id);
-                          setFailed(false);
-                        }}
+                        onClick={() => setConfirming(undefined)}
                       >
-                        {t('Delete', '删除')}
+                        {t('Cancel', '取消')}
                       </button>
-                    )}
-                  </>
-                )}
-              </div>
+                    </>
+                  ) : (
+                    <>
+                      {/* Send and Cancel share the row with Read and Delete
+                        (owner, 2026-12-28); Send submits the form above. */}
+                      {replyingHere && (
+                        <>
+                          <button
+                            type="submit"
+                            form={formId}
+                            className="secondary-button dropoff-send"
+                            aria-label={t(
+                              `Send reply to ${name}`,
+                              `发送对${name}的回复`,
+                            )}
+                            disabled={sending || !validReply(draft)}
+                          >
+                            {/* Short, so the four buttons are one size. */}
+                            {sending
+                              ? t('Sending', '发送中')
+                              : t('Send', '发送')}
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={sending}
+                            onClick={() => {
+                              setReplying(undefined);
+                              setReplyFailed(undefined);
+                            }}
+                          >
+                            {t('Cancel', '取消')}
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        aria-label={t(
+                          `Mark ${name}’s message read`,
+                          `${name}的留言标为已读`,
+                        )}
+                        onClick={() => markSeen([[id, estimate]])}
+                      >
+                        {t('Read', '已读')}
+                      </button>
+                      {canReply && !replyingHere && (
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          aria-label={t(
+                            `Reply to ${name}’s message`,
+                            `回复${name}的留言`,
+                          )}
+                          onClick={() => {
+                            setReplying(id);
+                            setDraft('');
+                            setReplyFailed(undefined);
+                          }}
+                        >
+                          {t('Reply', '回复')}
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          disabled={deleting !== undefined}
+                          aria-label={t(
+                            `Delete ${name}’s message`,
+                            `删除${name}的留言`,
+                          )}
+                          onClick={() => {
+                            setConfirming(id);
+                            setFailed(false);
+                          }}
+                        >
+                          {t('Delete', '删除')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </li>
           );
         })}

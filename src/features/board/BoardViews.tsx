@@ -1492,6 +1492,7 @@ export function EvaluationPanel({
 /** Keep all panels mounted so switching tabs preserves a partially entered
  * request, the selected dates and the request notification subscription. */
 export function ParentBoard({
+  attendanceLocked = false,
   school,
   uid,
   today,
@@ -1503,6 +1504,7 @@ export function ParentBoard({
   uid: string;
   today: string;
   familyChildren: readonly { id: string; name: string }[];
+  attendanceLocked?: boolean;
 }) {
   const { t, w } = useLocale();
   const baseId = useId();
@@ -1774,6 +1776,7 @@ export function ParentBoard({
       </div>
       <div {...panel(2)}>
         <ParentLeaveRequests
+          attendanceLocked={attendanceLocked}
           school={school}
           uid={uid}
           today={today}
