@@ -1004,9 +1004,9 @@ a.secondary-button:hover {
 
 .parent-pickup-hero .parent-account-children {
   grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
