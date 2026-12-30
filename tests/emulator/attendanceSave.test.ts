@@ -21,6 +21,7 @@ import {
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
   archiveAndResetAttendance,
+  AttendanceAlreadySavedError,
   BeforeClosingError,
   isAfterClosing,
   readAttendanceSaveState,
@@ -201,8 +202,12 @@ test('an admin save freezes today like the 20:50 save and keeps the board', asyn
     records.docs.find(({ id }) => id === 'g0_kid-b')?.data().clockOutAt,
   ).toEqual(before['kid-b'].clockOutAt);
 
-  // A saved day cannot be saved again until the save is undone.
-  await expect(saveTodayAttendance(admin, day, 'ADMIN')).rejects.toThrow();
+  // A teacher can still be looking at the old Save button after an admin saved.
+  await expect(
+    saveTodayAttendanceNow(schoolFor('TEACHER'), day, 'TEACHER'),
+  ).rejects.toBeInstanceOf(AttendanceAlreadySavedError);
+  expect(await readAttendanceSaveState(admin, day)).toEqual(state);
+  expect(await liveRecords()).toEqual(before);
 });
 
 test('the day cannot be saved while a child is still checked in', async () => {
@@ -667,10 +672,15 @@ test('automatic archive locks check-in and clock-out even when a child is still 
     });
     await batch.commit();
   });
-  expect(await readAttendanceSaveState(admin, day)).toMatchObject({
-    saved: true,
-    manual: false,
-  });
+  const automatic = await readAttendanceSaveState(admin, day);
+  expect(automatic).toMatchObject({ saved: true, manual: false });
+  // A manual retry must not replace an automatic save, even when a child
+  // still needs a clock-out. Check the archive before validating live times.
+  await expect(
+    saveTodayAttendanceNow(admin, day, 'ADMIN'),
+  ).rejects.toBeInstanceOf(AttendanceAlreadySavedError);
+  expect(await readAttendanceSaveState(admin, day)).toEqual(automatic);
+  expect(await liveRecords()).toEqual(before);
   await assertFails(undoTodayAttendanceSave(teacher, day));
   await expect(
     archiveAndResetAttendance(admin, day, 'ADMIN'),

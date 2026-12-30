@@ -38,17 +38,20 @@ test.skipIf(!isolatedEmulator)(
   async () => {
     await school.set({ active: true });
     const winter = archives.doc('2026-12-16');
-    await runAttendanceArchive(
+    const skipped = await runAttendanceArchive(
       db,
       'scheduled',
       new Date('2026-12-17T03:50:00Z'),
     );
+    expect(skipped).toContain('2026-12-16 19:50 PT');
+    expect(skipped).toContain('not saved by this run');
     expect((await winter.get()).exists).toBe(false);
-    await runAttendanceArchive(
+    const saved = await runAttendanceArchive(
       db,
       'scheduled',
       new Date('2026-12-17T04:50:00Z'),
     );
+    expect(saved).toContain('Schools saved now: 1');
     expect((await winter.get()).data()?.scheduledAt).toBeInstanceOf(Timestamp);
 
     const day = '2026-07-15';
@@ -83,11 +86,12 @@ test.skipIf(!isolatedEmulator)(
       .doc('synthetic-student')
       .update({ clockOutAt: lateClockOut });
     await attendance.doc(day).update({ revision: 2 });
-    await runAttendanceArchive(
+    const retry = await runAttendanceArchive(
       db,
       'scheduled',
       new Date('2026-07-16T04:50:00Z'),
     );
+    expect(retry).toContain('Already saved: 1');
     expect((await summer.get()).data()?.scheduledAt.toMillis()).toBe(
       first.toMillis(),
     );
@@ -125,11 +129,12 @@ test.skipIf(!isolatedEmulator)(
       archiveSource: 'scheduled',
       undoneAt: Timestamp.fromDate(new Date('2026-07-21T04:10:00Z')),
     });
-    await runAttendanceArchive(
+    const reopened = await runAttendanceArchive(
       db,
       'scheduled',
       new Date('2026-07-21T04:50:00Z'),
     );
+    expect(reopened).toContain('Left open after admin undo: 1');
     expect((await archive.get()).data()?.scheduledAt).toBeUndefined();
   },
 );
@@ -146,11 +151,12 @@ test.skipIf(!isolatedEmulator)(
       .collection('records')
       .doc('g0_synthetic-student')
       .set({ generation: 0, archiveSource: 'manual-reset' });
-    await runAttendanceArchive(
+    const backfill = await runAttendanceArchive(
       db,
       'backfill',
       new Date('2026-12-16T18:00:00Z'),
     );
+    expect(backfill).toContain('Today (2026-12-16 PT) is excluded.');
     const records = archive.collection('records');
     expect(
       (await records.doc('g0_synthetic-student').get()).data()?.archiveSource,

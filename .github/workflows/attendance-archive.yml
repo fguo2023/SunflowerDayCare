@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Check settings first: FIREBASE_PROJECT_ID, ATTENDANCE_ARCHIVE_ENABLED (Variables), FIREBASE_SERVICE_ACCOUNT_JSON (Secret)'
+        description: 'scheduled: from 20:50 PT only. backfill: past days only. check-config: FIREBASE_PROJECT_ID, ATTENDANCE_ARCHIVE_ENABLED (Variables), FIREBASE_SERVICE_ACCOUNT_JSON (Secret)'
         required: true
         type: choice
         options:

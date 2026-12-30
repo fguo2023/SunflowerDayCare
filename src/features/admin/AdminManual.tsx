@@ -340,8 +340,8 @@ const adminSections: readonly Section[] = [
         '选择学员后，点击「导出学员 PDF」生成该学员当月的报表：常规、周末、假期出勤天数，缺席、请假天数及日期，以及每一天（出勤、缺席或请假）的日期类型、签到和签退时间。不受页面上日期类型筛选影响，始终包含整月。生成后按钮变为「下载 PDF」。文件只在本设备生成，应用不保存；下载的报表请妥善保管。',
       ],
       [
-        'Archived clock-out corrections: for a past day saved by the 20:50 automatic save with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept. It is shown only where the automatic save runs; a manually saved day always has every clock-out.',
-        '归档签退补记：20:50 自动保存的以往日期遗漏签退时，核实实际交接后可补记一次时间和原因，原始记录会保留。仅在启用自动保存时显示；手动保存的日子一定已全部签退。',
+        'Archived clock-out corrections: for a past day saved by the 20:50 automatic save with a missing clock-out, verify the real handoff, then record the time and a reason once. The original record is kept. It is shown in the cloud app and in archive test setups; a manually saved day always has every clock-out.',
+        '归档签退补记：20:50 自动保存的以往日期遗漏签退时，核实实际交接后可补记一次时间和原因，原始记录会保留。云端版本和归档测试环境中显示；手动保存的日子一定已全部签退。',
       ],
       [
         'Make up attendance: when a previous day counted a child absent who actually came (no check-in was recorded), choose the day in the report, open Make up attendance, pick the student, enter the arrival time (leaving time is optional) and a reason. Only students who were expected and have no check-in are offered. The original record is kept; the day counts as attended, so the absence count drops by one. The report marks the day as made up, the chart shows a separate Made up bar for that student, and it is recorded in the activity log. A make-up cannot be changed.',
@@ -590,8 +590,8 @@ const adminSections: readonly Section[] = [
         '家长申请过了日期仍未审批：在「查看到期申请」中处理。「同意」会补登记请假，「不同意」则按缺席统计。未同意的申请可以删除。',
       ],
       [
-        'A clock-out is missing. Today: clock the child out before saving (the save stays disabled until everyone is clocked out). On a day saved by the 20:50 automatic save: Reports → Archived clock-out corrections (shown only where the automatic save runs).',
-        '漏了签退：当天保存前补签退（有人未签退时无法保存）。20:50 自动保存的日子，在「出勤报表」用「归档签退补记」（仅在启用自动保存时显示）。',
+        'A clock-out is missing. Today: clock the child out before saving (the save stays disabled until everyone is clocked out). On a day saved by the 20:50 automatic save: Reports → Archived clock-out corrections (in the cloud app and archive test setups).',
+        '漏了签退：当天保存前补签退（有人未签退时无法保存）。20:50 自动保存的日子，在「出勤报表」用「归档签退补记」（云端版本和归档测试环境中显示）。',
       ],
       [
         'Saved too early or saved a mistake today: Reset (same day only), correct, then save again.',

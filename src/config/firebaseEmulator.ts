@@ -63,10 +63,18 @@ export const attendanceArchiveEnabled =
 export const cloudTest =
   import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
 
+// Archived clock-out corrections: the admin's way to record a clock-out
+// missed before the 20:50 save. The cloud project can run that save from
+// GitHub Actions, so its report reads and offers corrections too (owner,
+// 2026-12-29). Rules already limit them to administrators and to records
+// archived without a clock-out.
+export const attendanceCorrectionsEnabled =
+  attendanceArchiveEnabled || cloudTest;
+
 // "Save today's attendance" (report and teacher page, with the admin's
 // undo) also runs on the owner's own LAN emulator set and the cloud test
-// project, where no 20:50 save runs, so the report would never get a new
-// day (owner, 2026-12-27). Never on the shared loopback emulator.
+// project, where the 20:50 save may not run, so the report would never get
+// a new day (owner, 2026-12-27). Never on the shared loopback emulator.
 export const manualAttendanceResetEnabled =
   attendanceArchiveEnabled ||
   cloudTest ||

@@ -450,6 +450,13 @@ export class StudentsNotClockedOutError extends Error {
   }
 }
 
+export class AttendanceAlreadySavedError extends Error {
+  constructor() {
+    super('Today’s attendance is already saved.');
+    this.name = 'AttendanceAlreadySavedError';
+  }
+}
+
 export class BeforeClosingError extends Error {
   constructor() {
     super('Confirm the current closing time before saving early.');
@@ -507,8 +514,12 @@ async function archiveAttendanceDay(
       transaction.get(archive),
       save ? transaction.get(doc(school, 'settings', 'opening')) : undefined,
     ]);
-    if (headerSnapshot.data()?.scheduledAt || headerSnapshot.data()?.frozen) {
-      throw new Error('Today’s attendance is already saved.');
+    const header = headerSnapshot.data();
+    if (header?.scheduledAt instanceof Timestamp) {
+      throw new AttendanceAlreadySavedError();
+    }
+    if (header?.scheduledAt || header?.frozen) {
+      throw new Error('Invalid attendance archive header.');
     }
     if (save) {
       // A holiday-program day closes at that program's closing time.

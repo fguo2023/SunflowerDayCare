@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
-  attendanceArchiveEnabled,
+  attendanceCorrectionsEnabled,
   manualAttendanceResetEnabled,
 } from '../../config/firebaseEmulator';
 import { SchoolTime } from '../pickup/SchoolTime';
@@ -29,6 +29,7 @@ import {
 } from './studentPrograms';
 import type { SchoolHours } from '../admin/openingTime';
 import {
+  AttendanceAlreadySavedError,
   BeforeClosingError,
   isAfterClosing,
   watchAttendanceSaveState,
@@ -286,7 +287,7 @@ export function EmulatorAttendanceReports({
   const loadMonth = useCallback(
     async (month: string) => {
       const [records, inactiveOn] = await Promise.all([
-        loadAttendanceMonth(school, month, today, attendanceArchiveEnabled),
+        loadAttendanceMonth(school, month, today, attendanceCorrectionsEnabled),
         loadInactivity(month),
       ]);
       return { records, inactiveOn };
@@ -366,7 +367,7 @@ export function EmulatorAttendanceReports({
                 expectedOn={expectedOn}
                 onSaved={() => setRevision((value) => value + 1)}
               />
-              {attendanceArchiveEnabled && day < today && (
+              {attendanceCorrectionsEnabled && day < today && (
                 <AttendanceArchiveCorrections
                   key={day}
                   school={school}
@@ -420,12 +421,13 @@ export function AttendanceDaySave({
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<
     | 'saving'
-    | 'saved'
+    | { confirmedFor: typeof state; duplicate: boolean }
+    | 'saveFailed'
+    | 'undoFailed'
     | 'undoing'
     | 'undone'
     | 'stillIn'
     | 'beforeClosing'
-    | 'failure'
   >();
   // School hours; undefined while loading or unreadable.
   const [hours, setHours] = useState<SchoolHours>();
@@ -448,6 +450,13 @@ export function AttendanceDaySave({
     checkedIn: string[];
   }>();
   const busy = outcome === 'saving' || outcome === 'undoing';
+  // The transaction can finish before the archive listener catches up. A
+  // later snapshot (including an admin reopening the day) takes precedence.
+  const unsaved = state && state !== 'error' && !state.saved;
+  const confirmation =
+    unsaved && typeof outcome === 'object' && outcome.confirmedFor === state
+      ? outcome
+      : undefined;
 
   useEffect(
     () =>
@@ -522,15 +531,25 @@ export function AttendanceDaySave({
     setOutcome(done === 'saved' ? 'saving' : 'undoing');
     void action().then(
       () => {
-        setOutcome(done);
+        setOutcome(
+          done === 'saved' ? { confirmedFor: state, duplicate: false } : done,
+        );
       },
       (error: unknown) => {
+        if (done === 'saved' && error instanceof AttendanceAlreadySavedError) {
+          setOutcome({ confirmedFor: state, duplicate: true });
+          return;
+        }
+        if (done === 'undone') {
+          setOutcome('undoFailed');
+          return;
+        }
         setOutcome(
           error instanceof StudentsNotClockedOutError
             ? 'stillIn'
             : error instanceof BeforeClosingError
               ? 'beforeClosing'
-              : 'failure',
+              : 'saveFailed',
         );
       },
     );
@@ -549,6 +568,7 @@ export function AttendanceDaySave({
   function attendanceHelp() {
     if (state === undefined || state === 'error' || (collapsible && !open))
       return;
+    if (confirmation) return;
     if (!state.saved)
       return t(
         'Save after all students have clocked out or are absent. Check in anyone who attended but was missed. If all children leave early, you can confirm an early save.',
@@ -584,7 +604,11 @@ export function AttendanceDaySave({
               aria-controls={bodyId}
               onClick={() => setOpen(!open)}
             >
-              <span>{title}</span>
+              <span>
+                {(state && state !== 'error' && state.saved) || confirmation
+                  ? t('Today’s attendance saved', '今日出勤已保存')
+                  : title}
+              </span>
               <span aria-hidden="true" className="leave-review-chevron" />
             </button>
           ) : undefined
@@ -609,7 +633,20 @@ export function AttendanceDaySave({
             )}
           </p>
         )}
-        {state !== undefined && state !== 'error' && !state.saved && (
+        {confirmation && (
+          <p className="pickup-status attendance-saved-status" role="status">
+            {confirmation.duplicate
+              ? t(
+                  'Today’s attendance was already saved. The original record was kept. Refresh to see the save time.',
+                  '今日出勤已保存，已保留原记录，无需重复保存。请刷新查看保存时间。',
+                )
+              : t(
+                  'Today’s attendance is saved. Waiting for the save time. Refresh if it does not appear.',
+                  '今日出勤已保存，正在同步保存时间。若迟迟未显示，请刷新页面。',
+                )}
+          </p>
+        )}
+        {unsaved && !confirmation && (
           <>
             {stillInIds === undefined && (
               <p className="pickup-status" role="status">
@@ -735,7 +772,7 @@ export function AttendanceDaySave({
             {t('Reopening…', '正在撤销归档…')}
           </p>
         )}
-        {outcome === 'undone' && state && state !== 'error' && !state.saved && (
+        {outcome === 'undone' && unsaved && (
           <p className="pickup-status" role="status">
             {t(
               'Reopened. Save again after corrections.',
@@ -743,7 +780,15 @@ export function AttendanceDaySave({
             )}
           </p>
         )}
-        {outcome === 'beforeClosing' && (
+        {outcome === 'saveFailed' && unsaved && (
+          <p className="pickup-status" role="alert">
+            {t(
+              'Could not confirm the save. Refresh and check today’s attendance status before trying again.',
+              '暂时无法确认保存结果，请先刷新核对今日出勤状态，再决定是否重试。',
+            )}
+          </p>
+        )}
+        {outcome === 'beforeClosing' && unsaved && (
           <p className="pickup-status" role="alert">
             {t(
               'The closing time could not be confirmed. Check today’s hours and try again.',
@@ -751,14 +796,17 @@ export function AttendanceDaySave({
             )}
           </p>
         )}
-        {outcome === 'failure' && (
-          <p className="pickup-status" role="alert">
-            {t(
-              'Action failed. Only today’s archive can be reopened. Refresh and try again.',
-              '操作未完成。只能撤销当天的归档，请刷新后重试。',
-            )}
-          </p>
-        )}
+        {outcome === 'undoFailed' &&
+          state &&
+          state !== 'error' &&
+          state.saved && (
+            <p className="pickup-status" role="alert">
+              {t(
+                'Action failed. Only today’s archive can be reopened. Refresh and try again.',
+                '操作未完成。只能撤销当天的归档，请刷新后重试。',
+              )}
+            </p>
+          )}
       </div>
     </section>
   );

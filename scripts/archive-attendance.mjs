@@ -1,4 +1,5 @@
 import { log } from 'node:console';
+import { appendFile } from 'node:fs/promises';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { cert, deleteApp, initializeApp } from 'firebase-admin/app';
@@ -39,10 +40,10 @@ async function archiveSchoolDay(db, schoolRef, day, source) {
   const recordsRef = controlRef.collection('records');
   const archiveRef = schoolRef.collection('attendanceArchives').doc(day);
 
-  await db.runTransaction(async (transaction) => {
+  return db.runTransaction(async (transaction) => {
     const previous = (await transaction.get(archiveRef)).data();
     if (source === 'scheduled') {
-      if (previous?.scheduledAt) return;
+      if (previous?.scheduledAt) return 'alreadySaved';
       // A summer retry must not relock a day reopened after the cutoff.
       const reopened = previous?.undoneAt?.toDate();
       if (
@@ -50,7 +51,7 @@ async function archiveSchoolDay(db, schoolRef, day, source) {
         schoolDayAt(reopened) === day &&
         isAfterArchiveTime(reopened)
       )
-        return;
+        return 'reopened';
     }
     const controlSnapshot = await transaction.get(controlRef);
     const recordsSnapshot = await transaction.get(recordsRef);
@@ -115,6 +116,7 @@ async function archiveSchoolDay(db, schoolRef, day, source) {
       },
       { merge: true },
     );
+    return 'saved';
   });
 }
 
@@ -168,11 +170,17 @@ export async function runAttendanceArchive(db, mode, now = new Date()) {
   }
   const today = schoolDayAt(now);
   if (mode === 'scheduled' && !isAfterArchiveTime(now)) {
-    log('Skipped: it is before the Los Angeles archive time.');
-    return;
+    const time = now.toLocaleTimeString('en-US', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    return `Scheduled archive skipped at ${today} ${time} PT. Today’s attendance was not saved by this run. The earliest automatic save is 20:50 PT. To save early, use Save today’s attendance in the app.`;
   }
 
   const schools = await db.collection('schools').get();
+  const counts = { saved: 0, alreadySaved: 0, reopened: 0 };
   for (const school of schools.docs) {
     if (mode === 'backfill') {
       await backfillSchool(db, school.ref, today);
@@ -185,10 +193,19 @@ export async function runAttendanceArchive(db, mode, now = new Date()) {
         shiftSchoolDay(today, -1),
         'late-backfill',
       );
-      await archiveSchoolDay(db, school.ref, today, 'scheduled');
+      const outcome = await archiveSchoolDay(
+        db,
+        school.ref,
+        today,
+        'scheduled',
+      );
+      counts[outcome]++;
     }
   }
-  log(`Archived attendance for ${schools.size} school(s) in ${mode} mode.`);
+  if (mode === 'scheduled') {
+    return `Attendance for ${today} (PT) · Schools saved now: ${counts.saved} · Already saved: ${counts.alreadySaved} · Left open after admin undo: ${counts.reopened}.`;
+  }
+  return `${mode} completed for ${schools.size} school(s). Today (${today} PT) is excluded.`;
 }
 
 async function main() {
@@ -208,7 +225,11 @@ async function main() {
     ...(serviceAccount && { credential: cert(JSON.parse(serviceAccount)) }),
   });
   try {
-    await runAttendanceArchive(getFirestore(app), mode);
+    const result = await runAttendanceArchive(getFirestore(app), mode);
+    log(result);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      await appendFile(process.env.GITHUB_STEP_SUMMARY, result + '\n');
+    }
   } finally {
     await deleteApp(app);
   }
