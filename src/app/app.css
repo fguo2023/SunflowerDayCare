@@ -1738,6 +1738,16 @@ a.secondary-button:hover {
   background: var(--surface);
 }
 
+/* Removing a closure range asks first, inside its card. */
+.school-range-confirm {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.school-range-confirm p {
+  margin: 0;
+}
+
 .school-calendar-range .school-calendar-hours-editor {
   margin: 0.4rem 0 0;
 }

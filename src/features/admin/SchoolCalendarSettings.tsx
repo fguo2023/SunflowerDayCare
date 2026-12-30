@@ -172,6 +172,8 @@ export function ClosureDaysSettings({
   const [holidayDraft, setHolidayDraft] = useState<Record<string, string>>();
   const [hoursDraft, setHoursDraft] = useState<Record<string, ClosureHours>>();
   const [hoursEditor, setHoursEditor] = useState<HoursEditor>();
+  /** The first day of the range whose removal waits for confirmation. */
+  const [removingRange, setRemovingRange] = useState<string>();
   const [holidayEditor, setHolidayEditor] = useState<{
     original?: string;
     month: string;
@@ -272,6 +274,7 @@ export function ClosureDaysSettings({
       );
     }
     setHoursEditor(undefined);
+    setRemovingRange(undefined);
     setDraft(next);
     setStatus(undefined);
   }
@@ -673,7 +676,7 @@ export function ClosureDaysSettings({
       {/* Once any day opens, the button says it changes those hours. */}
       {days.some((day) => closureHours[day])
         ? t('Change hours', '更改开园时间')
-        : t('Set opening', '设置开园')}
+        : t('Set opening hours', '设置开园时间')}
     </button>
   );
 
@@ -724,14 +727,14 @@ export function ClosureDaysSettings({
       >
         <p className="pickup-status">
           {t(
-            `Choose the holidays of each year, up to ${formatDay(windowEnd, true)}. The regular program is closed on these days and parents get no closing reminder. To open on a holiday, choose Set opening: regular hours, weekend hours or custom hours. Students who come that day are added in the weekend / holiday attendance list below the attendance list; only they are expected.`,
-            `按年份选择假期，可设置到${formatDay(windowEnd, true)}。这些日子常规班不开园，家长也不会收到关园提醒。假期要开园时，点击「设置开园」，选择常规班时间、周末班时间或自定义时间。当天来的学员在出勤页下方的「周末班 / 假期班出勤名单」中添加，只有他们算应到。`,
+            `Choose the holidays of each year, up to ${formatDay(windowEnd, true)}. The regular program is closed on these days and parents get no closing reminder. To open on a holiday, choose Set opening hours: regular hours, weekend hours or custom hours. Students who come that day are added in the weekend / holiday attendance list below the attendance list; only they are expected.`,
+            `按年份选择假期，可设置到${formatDay(windowEnd, true)}。这些日子常规班不开园，家长也不会收到关园提醒。假期要开园时，点击「设置开园时间」，选择常规班时间、周末班时间或自定义时间。当天来的学员在出勤页下方的「周末班 / 假期班出勤名单」中添加，只有他们算应到。`,
           )}
         </p>
         <p>
           {t(
-            'For one closure day, use the same start and end date. Dates already in a break appear only on that card. Under Set opening, choose one date or the entire range, then save the closure days.',
-            '只闭园一天时，起止日期选同一天。假期内的常见假日只在假期卡片中显示。点「设置开园」，在「适用日期」中选一天或整段假期，确认后点「保存闭园日」。',
+            'For one closure day, use the same start and end date. Dates already in a break appear only on that card. Under Set opening hours, choose one date or the entire range, then save the closure days.',
+            '只闭园一天时，起止日期选同一天。假期内的常见假日只在假期卡片中显示。点「设置开园时间」，在「适用日期」中选一天或整段假期，确认后点「保存闭园日」。',
           )}
         </p>
         {historyStart < today && (
@@ -1030,8 +1033,8 @@ export function ClosureDaysSettings({
           {status === 'holiday-duplicate' && (
             <p role="alert">
               {t(
-                'This date already has a holiday. Use the existing holiday or choose Set opening on its range.',
-                '该日期已有假日。请使用原有假日，或在所属假期中点「设置开园」。',
+                'This date already has a holiday. Use the existing holiday or choose Set opening hours on its range.',
+                '该日期已有假日。请使用原有假日，或在所属假期中点「设置开园时间」。',
               )}
             </p>
           )}
@@ -1068,6 +1071,13 @@ export function ClosureDaysSettings({
             const key = `range-${range.startDate}`;
             const days = daysBetween(range.startDate, range.endDate);
             const past = range.endDate < today;
+            const rangeText =
+              range.endDate === range.startDate
+                ? formatDay(range.startDate)
+                : t(
+                    `${formatDay(range.startDate)} to ${formatDay(range.endDate)}`,
+                    `${formatDay(range.startDate)}至${formatDay(range.endDate)}`,
+                  );
             return (
               <div
                 className="school-calendar-range"
@@ -1127,15 +1137,47 @@ export function ClosureDaysSettings({
                     <button
                       className="secondary-button"
                       type="button"
-                      disabled={busy}
+                      disabled={busy || removingRange === range.startDate}
+                      aria-expanded={removingRange === range.startDate}
                       onClick={() => {
-                        change(removeRange(range));
-                        if (editingRange?.startDate === range.startDate)
-                          clearRangeEditor();
+                        setRemovingRange(range.startDate);
+                        setHoursEditor(undefined);
+                        setStatus(undefined);
                       }}
                     >
                       {t('Remove', '移除')}
                     </button>
+                  </div>
+                )}
+                {removingRange === range.startDate && (
+                  <div className="school-range-confirm">
+                    <p role="alert">
+                      {t(
+                        `Remove “${range.name}” (${rangeText})?${days.some((day) => closureHours[day]) ? ' Its opening hours are removed too.' : ''} Choose Save closure days afterwards to apply it.`,
+                        `确定移除「${range.name}」（${rangeText}）吗？${days.some((day) => closureHours[day]) ? '已设置的开园时间也会一并清除。' : ''}移除后点「保存闭园日」生效。`,
+                      )}
+                    </p>
+                    <div className="school-settings-actions">
+                      <button
+                        className="primary-button delete-school-button"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          change(removeRange(range));
+                          if (editingRange?.startDate === range.startDate)
+                            clearRangeEditor();
+                        }}
+                      >
+                        {t('Confirm removal', '确认移除')}
+                      </button>
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => setRemovingRange(undefined)}
+                      >
+                        {t('Cancel', '取消')}
+                      </button>
+                    </div>
                   </div>
                 )}
                 {hoursEditorFor(key)}
@@ -1306,8 +1348,8 @@ export function ClosureDaysSettings({
         {status === 'closure-duplicate' && (
           <p role="alert">
             {t(
-              'This day is already scheduled. Choose Set opening on the existing holiday or range, then select the date.',
-              '这一天已设置过。请在原假日或假期的「设置开园」中调整当天时间。',
+              'This day is already scheduled. Choose Set opening hours on the existing holiday or range, then select the date.',
+              '这一天已设置过。请在原假日或假期的「设置开园时间」中调整当天时间。',
             )}
           </p>
         )}

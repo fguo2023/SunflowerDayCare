@@ -158,7 +158,7 @@ test('other closure days list their actions, with the add form and help closed',
   const custom = markup.split('其他闭园日').at(-1)!;
   expect(custom).toContain('合成培训');
   expect(custom).toContain('2026-12-29');
-  expect(custom).toContain('设置开园');
+  expect(custom).toContain('设置开园时间');
   // A day that stays closed shows no chip.
   expect(custom).not.toContain('school-calendar-hours');
   // The add form opens on Add closure days.
@@ -181,7 +181,7 @@ test('a closure day that opens shows its hours', () => {
   expect(markup).toContain('title="开园 09:00–15:00 · 自定义时间"');
   // A day that opens offers to change its hours rather than set them.
   expect(markup).toContain('>更改开园时间</button>');
-  expect(markup).not.toContain('>设置开园</button>');
+  expect(markup).not.toContain('>设置开园时间</button>');
   // Shown as the hours only; the words are for screen readers.
   expect(markup).toContain('<span aria-hidden="true">09:00–15:00</span>');
   expect(markup).toContain(
@@ -205,7 +205,7 @@ test('a break owns preset dates even across years and shows them again when remo
   const common = markup.split('常见假日</legend>')[1].split('</fieldset>')[0];
   expect(common).not.toMatch(/平安夜|圣诞节|园庆日/);
   expect(common).toContain('新年前夜');
-  expect(markup.match(/>设置开园<\/button>/g)).toHaveLength(1);
+  expect(markup.match(/>设置开园时间<\/button>/g)).toHaveLength(1);
   expect(markup).toContain('2027 年共 4 个闭园日');
   const removed = holidayList('2027-12-20T09:00:00-08:00', '08:00', {
     ...calendar,
@@ -243,7 +243,7 @@ test('a selected single preset keeps its own checkbox and one opening editor', (
   });
   expect(markup.match(/dateTime="2027-07-04"/g)).toHaveLength(1);
   expect(markup).toContain('独立日');
-  expect(markup.match(/>设置开园<\/button>/g)).toHaveLength(1);
+  expect(markup.match(/>设置开园时间<\/button>/g)).toHaveLength(1);
 });
 
 test('a range with different hours lists each opening run compactly', () => {

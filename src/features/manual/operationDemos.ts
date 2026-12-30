@@ -1286,8 +1286,8 @@ const adminSettings: OperationDemoData[] = [
       },
       {
         caption: x(
-          'To open on a closure day, tap Set opening on its card and choose the hours.',
-          '某个假日要开园时，在卡片上点「设置开园」并选择时间。',
+          'To open on a closure day, tap Set opening hours on its card and choose the hours.',
+          '某个假日要开园时，在卡片上点「设置开园时间」并选择时间。',
         ),
         screen: [
           adminBar,
@@ -1295,7 +1295,7 @@ const adminSettings: OperationDemoData[] = [
             x('Spring break', '春假'),
             [x('Mar 22 to Mar 26', '3月22日 至 3月26日')],
             undefined,
-            button('open', 'Set opening', '设置开园', 'secondary'),
+            button('open', 'Set opening hours', '设置开园时间', 'secondary'),
             undefined,
           ),
         ],
