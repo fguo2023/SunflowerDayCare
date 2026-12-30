@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
+import { useTodayClosingInHeader } from '../../app/TodayClosing';
 import { cloudTest } from '../../config/firebaseEmulator';
 import {
   emulatorBrowser,
@@ -321,6 +322,7 @@ function Approvals({
     () => watchOpeningTime(school, setSchoolHours, () => setFailed(true)),
     [],
   );
+  useTodayClosingInHeader(failed ? undefined : schoolHours);
   useEffect(
     () => watchSchoolTerm(school, setSchoolTerm, () => setFailed(true)),
     [],

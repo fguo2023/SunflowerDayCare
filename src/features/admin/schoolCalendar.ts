@@ -293,8 +293,11 @@ export function addClosureRange(
 
 export type ClosureRange = { startDate: string; endDate: string; name: string };
 
-/** Consecutive dates with the same name form one editable range. */
-export function closureRanges(closures: Record<string, string>) {
+/** Group like-named days, keeping read-only history separate from editable days. */
+export function closureRanges(
+  closures: Record<string, string>,
+  firstEditableDay?: string,
+) {
   const ranges: ClosureRange[] = [];
   for (const [day, name] of Object.entries(closures).sort(([a], [b]) =>
     a.localeCompare(b),
@@ -303,12 +306,32 @@ export function closureRanges(closures: Record<string, string>) {
     if (
       last &&
       last.name === name &&
+      day !== firstEditableDay &&
       Date.parse(day) - Date.parse(last.endDate) === 86_400_000
     )
       last.endDate = day;
     else ranges.push({ startDate: day, endDate: day, name });
   }
   return ranges;
+}
+
+/** An absent entry means closed. A mixed range has no single choice to prefill. */
+export function sharedClosureHours(
+  days: string[],
+  hours: Record<string, ClosureHours>,
+) {
+  const first = hours[days[0]];
+  for (const day of days) {
+    const current = hours[day];
+    if (
+      current?.source !== first?.source ||
+      current?.programId !== first?.programId ||
+      current?.openingTime !== first?.openingTime ||
+      current?.closingTime !== first?.closingTime
+    )
+      return 'mixed';
+  }
+  return first;
 }
 
 /** The dates a program runs: every day, or the chosen weekdays only. */

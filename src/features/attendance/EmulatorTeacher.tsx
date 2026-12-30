@@ -5,6 +5,9 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { CurrentVersion } from '../../app/CurrentVersion';
 import { ChangePasswordFields } from '../pickup/PasswordFields';
 import { useLocale } from '../../app/locale';
+import { useTodayClosingInHeader } from '../../app/TodayClosing';
+import type { SchoolHours } from '../admin/openingTime';
+import { watchOpeningTime } from '../admin/schoolOpeningTime';
 import teacherIllustration from '../../assets/teacher-sunflower.webp';
 import {
   createEmulatorClient,
@@ -151,6 +154,12 @@ function TeacherRoster({
 function TeacherWorkspace({ uid, name }: { uid: string; name: string }) {
   const { t } = useLocale();
   const students = useStudentRoster(school);
+  const [hours, setHours] = useState<SchoolHours>();
+  useEffect(
+    () => watchOpeningTime(school, setHours, () => setHours(undefined)),
+    [],
+  );
+  useTodayClosingInHeader(hours);
   if (students === 'denied')
     return (
       <p role="alert">

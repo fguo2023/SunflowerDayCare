@@ -16,6 +16,7 @@ import {
   isCalendarDay,
   isHolidayMonthDay,
   programKind,
+  sharedClosureHours,
   maxCustomHolidays,
   maxProgramNameLength,
   weekendProgramFor,
@@ -95,7 +96,9 @@ type HoursEditor = {
   /** The row being edited: a preset day or the first day of a range. */
   key: string;
   days: string[];
-  choice: HoursChoice;
+  /** Empty for the whole range. */
+  selectedDay: string;
+  choice: HoursChoice | undefined;
   openingTime: string;
   closingTime: string;
 };
@@ -161,6 +164,7 @@ export function ClosureDaysSettings({
     | 'custom-invalid'
     | 'custom-after-term'
     | 'holiday-duplicate'
+    | 'closure-duplicate'
     | 'hours-invalid'
   >();
   const closures = draft ?? calendar.closures;
@@ -177,22 +181,16 @@ export function ClosureDaysSettings({
   // A holiday is past once today's opening time (at most 08:30) has come.
   const pastPreset = (day: string) =>
     day < today || (day === today && time >= cutoff);
-  // Past holidays show only if they were closure days, and cannot change.
-  const presets = holidayOptions(year, customHolidays).filter(({ day }) =>
-    pastPreset(day) ? day >= historyStart && day in closures : day <= windowEnd,
-  );
-  const standardPresets = presets.filter(({ customDate }) => !customDate);
-  const recurringPresets = presets.filter(({ customDate }) => customDate);
-  const knownPresets = years.flatMap((value) => [
-    ...commonHolidays(value),
-    ...holidayOptions(value, customHolidays),
-  ]);
+  const options = holidayOptions(year, customHolidays);
+  const standardDays = commonHolidays(year);
+  const knownPresets = [...standardDays, ...options];
   const visibleClosures = Object.fromEntries(
     Object.entries(closures).filter(
       ([day]) => day >= historyStart && day <= windowEnd,
     ),
   );
-  const custom = closureRanges(visibleClosures).filter(
+  // A range owns every date it covers, even when a preset falls inside it.
+  const custom = closureRanges(visibleClosures, today).filter(
     ({ startDate, endDate, name }) =>
       startDate <= `${year}-12-31` &&
       endDate >= `${year}-01-01` &&
@@ -203,6 +201,19 @@ export function ClosureDaysSettings({
             preset.name.some((presetName) => presetName === name),
         )),
   );
+  const presets = options.filter(({ day }) => {
+    if (
+      custom.some(
+        ({ startDate, endDate }) => day >= startDate && day <= endDate,
+      )
+    )
+      return false;
+    return pastPreset(day)
+      ? day >= historyStart && day in closures
+      : day <= windowEnd;
+  });
+  const standardPresets = presets.filter(({ customDate }) => !customDate);
+  const recurringPresets = presets.filter(({ customDate }) => customDate);
   const yearClosures = Object.keys(closures).filter((day) =>
     day.startsWith(`${year}-`),
   ).length;
@@ -218,7 +229,19 @@ export function ClosureDaysSettings({
     (program) => programKind(program) === 'weekend',
   );
 
-  function change(next: Record<string, string>) {
+  function change(next: Record<string, string>, hours = closureHours) {
+    // Dropping a date must also remove its opening if it is added back later.
+    if (
+      hours !== closureHours ||
+      Object.keys(closureHours).some((day) => !(day in next))
+    ) {
+      setHoursDraft(
+        Object.fromEntries(
+          Object.entries(hours).filter(([day]) => day in next),
+        ),
+      );
+    }
+    setHoursEditor(undefined);
     setDraft(next);
     setStatus(undefined);
   }
@@ -254,34 +277,33 @@ export function ClosureDaysSettings({
 
   /** The hours of a closure day as a short chip. */
   function hoursChip(days: string[]) {
-    const all = days.map((day) => closureHours[day]);
-    const first = all[0];
-    const same = all.every(
-      (hours) =>
-        hours?.source === first?.source &&
-        hours?.openingTime === first?.openingTime &&
-        hours?.closingTime === first?.closingTime,
-    );
-    // Staying closed is the default and needs no chip.
-    if (same && !first) return null;
+    const first = sharedClosureHours(days, closureHours);
+    if (!first) return null;
     return (
       <span
         className="school-calendar-hours"
-        data-open={same ? 'true' : 'mixed'}
+        data-open={first === 'mixed' ? 'mixed' : 'true'}
       >
-        {!same || !first
-          ? t('Some days open', '部分日期开园')
+        {first === 'mixed'
+          ? days.every((day) => closureHours[day])
+            ? t('Hours vary by day', '每天的开园时间不同')
+            : t('Some days open', '部分日期开园')
           : `${t('Open', '开园')} ${first.openingTime}–${first.closingTime} · ${sourceName(first.source)}`}
       </span>
     );
   }
 
-  function openHoursEditor(key: string, days: string[]) {
-    const current = closureHours[days[0]];
+  function openHoursEditor(key: string, days: string[], selectedDay = '') {
+    const shared = sharedClosureHours(
+      selectedDay ? [selectedDay] : days,
+      closureHours,
+    );
+    const current = shared === 'mixed' ? undefined : shared;
     setHoursEditor({
       key,
       days,
-      choice: current?.source ?? 'closed',
+      selectedDay,
+      choice: shared === 'mixed' ? undefined : (current?.source ?? 'closed'),
       openingTime: current?.openingTime ?? regularHours.openingTime,
       closingTime: current?.closingTime ?? regularHours.closingTime,
     });
@@ -289,8 +311,9 @@ export function ClosureDaysSettings({
   }
 
   function applyHours(editor: HoursEditor) {
+    if (!editor.choice) return false;
     const next = { ...closureHours };
-    for (const day of editor.days) {
+    for (const day of editor.selectedDay ? [editor.selectedDay] : editor.days) {
       if (editor.choice === 'closed') {
         delete next[day];
         continue;
@@ -331,7 +354,10 @@ export function ClosureDaysSettings({
   function hoursEditorFor(key: string) {
     if (hoursEditor?.key !== key) return null;
     const editor = hoursEditor;
-    const weekend = weekendProgramFor(calendar.holidayPrograms, editor.days[0]);
+    const weekend = weekendProgramFor(
+      calendar.holidayPrograms,
+      editor.selectedDay || editor.days[0],
+    );
     const choices: { value: HoursChoice; label: string; disabled?: boolean }[] =
       [
         { value: 'closed', label: t('Closed', '闭园（不开园）') },
@@ -356,12 +382,46 @@ export function ClosureDaysSettings({
       <fieldset className="school-calendar-hours-editor" disabled={busy}>
         <legend>
           {editor.days.length > 1
-            ? t(
-                `Opening on these ${editor.days.length} days`,
-                `这 ${editor.days.length} 天的开园时间`,
-              )
+            ? t('Holiday hours', '假期开闭园时间')
             : t('Opening on this day', '当天开园时间')}
         </legend>
+        {editor.days.length > 1 && (
+          <label className="family-field">
+            <span>{t('Apply to', '适用日期')}</span>
+            <select
+              value={editor.selectedDay}
+              onChange={(event) =>
+                openHoursEditor(key, editor.days, event.currentTarget.value)
+              }
+            >
+              <option value="">
+                {t(
+                  `Entire range (${editor.days.length} days)`,
+                  `整段假期（共 ${editor.days.length} 天）`,
+                )}
+              </option>
+              {editor.days.map((day) => {
+                const hours = closureHours[day];
+                return (
+                  <option key={day} value={day}>
+                    {formatDay(day, true)} ·{' '}
+                    {hours
+                      ? `${hours.openingTime}–${hours.closingTime}`
+                      : t('Closed', '闭园')}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        )}
+        {editor.choice === undefined && (
+          <p className="pickup-status">
+            {t(
+              'Hours vary. Select a date above to change one day. Applying to the entire range will replace all daily settings.',
+              '每天安排不同。要改一天，请先在上方选择日期。应用到整段假期会覆盖各天的设置。',
+            )}
+          </p>
+        )}
         <div className="school-calendar-hours-choices">
           {choices.map(({ value, label, disabled }) => (
             <label key={value}>
@@ -372,8 +432,11 @@ export function ClosureDaysSettings({
                 disabled={disabled}
                 onChange={() => {
                   setStatus(undefined);
-                  // Staying closed needs nothing more: apply and close.
-                  if (value === 'closed') {
+                  // A whole-range change always needs an explicit confirmation.
+                  if (
+                    value === 'closed' &&
+                    (editor.days.length === 1 || editor.selectedDay)
+                  ) {
                     applyHours({ ...editor, choice: value });
                     setHoursEditor(undefined);
                     return;
@@ -447,6 +510,7 @@ export function ClosureDaysSettings({
           <button
             type="button"
             className="secondary-button"
+            disabled={!editor.choice}
             onClick={() => {
               if (!applyHours(editor)) {
                 setStatus('hours-invalid');
@@ -456,7 +520,9 @@ export function ClosureDaysSettings({
               setStatus(undefined);
             }}
           >
-            {t('Apply', '确定')}
+            {editor.days.length > 1 && !editor.selectedDay
+              ? t('Apply to all days', '应用到整段假期')
+              : t('Apply', '确定')}
           </button>
           <button
             type="button"
@@ -477,6 +543,7 @@ export function ClosureDaysSettings({
     <button
       type="button"
       className="secondary-button"
+      aria-expanded={hoursEditor?.key === key}
       disabled={busy || hoursEditor?.key === key}
       onClick={() => openHoursEditor(key, days)}
     >
@@ -513,7 +580,7 @@ export function ClosureDaysSettings({
     <button
       className="primary-button"
       type="button"
-      disabled={busy || !dirty}
+      disabled={busy || !dirty || hoursEditor !== undefined}
       onClick={() => void saveAll()}
     >
       {busy ? t('Saving…', '正在保存…') : t('Save closure days', '保存闭园日')}
@@ -537,8 +604,8 @@ export function ClosureDaysSettings({
         </p>
         <p>
           {t(
-            'For a single day, use the same date in both fields. Add the dates, then save the closure days.',
-            '只闭园一天时，开始和结束日期选同一天。添加后，点「保存闭园日」生效。',
+            'For one closure day, use the same start and end date. Dates already in a break appear only on that card. Under Set opening, choose one date or the entire range, then save the closure days.',
+            '只闭园一天时，起止日期选同一天。假期内的常见假日只在假期卡片中显示。点「设置开园」，在「适用日期」中选一天或整段假期，确认后点「保存闭园日」。',
           )}
         </p>
         {historyStart < today && (
@@ -589,9 +656,14 @@ export function ClosureDaysSettings({
         </p>
         {saveButton}
       </div>
-      {dirty && !status && (
+      {(dirty || hoursEditor) && !status && (
         <p className="pickup-status" role="status">
-          {t('Changes are not saved yet.', '修改尚未保存。')}
+          {hoursEditor
+            ? t(
+                'Apply or cancel the hours before saving.',
+                '请先确认或取消开闭园时间，再保存闭园日。',
+              )
+            : t('Changes are not saved yet.', '修改尚未保存。')}
         </p>
       )}
       <fieldset className="school-calendar-presets" disabled={busy}>
@@ -629,7 +701,6 @@ export function ClosureDaysSettings({
                         if (event.currentTarget.checked)
                           next[day] = t(name[0], name[1]);
                         else delete next[day];
-                        if (hoursEditor?.key === day) setHoursEditor(undefined);
                         change(next);
                       }}
                     />
@@ -781,9 +852,12 @@ export function ClosureDaysSettings({
                     setStatus('custom-holiday-invalid');
                     return;
                   }
+                  const date = `${year}-${monthDay}`;
                   if (
                     monthDay !== holidayEditor.original &&
-                    monthDay in customHolidays
+                    (monthDay in customHolidays ||
+                      standardDays.some(({ day }) => day === date) ||
+                      date in closures)
                   ) {
                     setStatus('holiday-duplicate');
                     return;
@@ -830,8 +904,8 @@ export function ClosureDaysSettings({
           {status === 'holiday-duplicate' && (
             <p role="alert">
               {t(
-                'A custom holiday already uses that date. Edit the existing holiday.',
-                '该日期已有自定义常见假日，请更改原有选项。',
+                'This date already has a holiday. Use the existing holiday or choose Set opening on its range.',
+                '该日期已有假日。请使用原有假日，或在所属假期中点「设置开园」。',
               )}
             </p>
           )}
@@ -928,8 +1002,6 @@ export function ClosureDaysSettings({
                           change(removeRange(range));
                           if (editingRange?.startDate === range.startDate)
                             clearRangeEditor();
-                          if (hoursEditor?.key === key)
-                            setHoursEditor(undefined);
                         }}
                       >
                         {t('Remove', '移除')}
@@ -978,11 +1050,7 @@ export function ClosureDaysSettings({
                   ref={rangeStartInput}
                   type="date"
                   value={customStartDay}
-                  min={
-                    editingRange && editingRange.startDate < today
-                      ? editingRange.startDate
-                      : maxDay(today, `${editingRange ? thisYear : year}-01-01`)
-                  }
+                  min={maxDay(today, `${editingRange ? thisYear : year}-01-01`)}
                   max={
                     editingRange || `${year}-12-31` > windowEnd
                       ? windowEnd
@@ -1031,14 +1099,12 @@ export function ClosureDaysSettings({
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  // Past days are read-only: no new closure may start before
-                  // today, except an ongoing range that keeps its first day.
+                  // The read-only portion of an ongoing break is a separate card.
                   if (
                     (editingRange
                       ? customStartDay < `${thisYear}-01-01`
                       : !customStartDay.startsWith(`${year}-`)) ||
-                    (customStartDay < today &&
-                      customStartDay !== editingRange?.startDate) ||
+                    customStartDay < today ||
                     customEndDay < today
                   ) {
                     setStatus('custom-invalid');
@@ -1047,6 +1113,16 @@ export function ClosureDaysSettings({
                   // Not past the term (owner, 2026-12-26).
                   if (customEndDay > windowEnd) {
                     setStatus('custom-after-term');
+                    return;
+                  }
+                  if (
+                    customStartDay === customEndDay &&
+                    customStartDay in closures &&
+                    (!editingRange ||
+                      customStartDay < editingRange.startDate ||
+                      customStartDay > editingRange.endDate)
+                  ) {
+                    setStatus('closure-duplicate');
                     return;
                   }
                   const next = addClosureRange(
@@ -1059,17 +1135,24 @@ export function ClosureDaysSettings({
                     setStatus(next === 'invalid' ? 'custom-invalid' : next);
                     return;
                   }
-                  // An edited range keeps the opening hours it had.
+                  // Retain per-date exceptions. An extension inherits hours only
+                  // when the old range had one schedule and the day is new.
                   const kept =
-                    editingRange && closureHours[editingRange.startDate];
-                  if (kept) {
-                    const hours = { ...closureHours };
-                    for (const day of daysBetween(customStartDay, customEndDay))
-                      hours[day] = { ...kept };
-                    setHoursDraft(hours);
+                    editingRange &&
+                    sharedClosureHours(
+                      daysBetween(editingRange.startDate, editingRange.endDate),
+                      closureHours,
+                    );
+                  const hours = { ...closureHours };
+                  if (kept && kept !== 'mixed') {
+                    for (const day of daysBetween(
+                      customStartDay,
+                      customEndDay,
+                    )) {
+                      if (!(day in closures)) hours[day] = kept;
+                    }
                   }
-                  setHoursEditor(undefined);
-                  change(next);
+                  change(next, hours);
                   clearRangeEditor();
                 }}
               >
@@ -1090,6 +1173,14 @@ export function ClosureDaysSettings({
               </button>
             </div>
           </div>
+        )}
+        {status === 'closure-duplicate' && (
+          <p role="alert">
+            {t(
+              'This day is already scheduled. Choose Set opening on the existing holiday or range, then select the date.',
+              '这一天已设置过。请在原假日或假期的「设置开园」中调整当天时间。',
+            )}
+          </p>
         )}
         {status === 'custom-after-term' && (
           <p role="alert">
@@ -1141,6 +1232,7 @@ export function ClosureDaysSettings({
         status !== 'saving' &&
         status !== 'saved' &&
         status !== 'holiday-duplicate' &&
+        status !== 'closure-duplicate' &&
         status !== 'hours-invalid' &&
         (!holidayEditor ||
           (status !== 'custom-holiday-invalid' &&

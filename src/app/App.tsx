@@ -64,6 +64,7 @@ import type { DropoffTime } from '../features/pickup/dropoffEstimates';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
 import { useFontSize } from './fontSize';
 import { HeaderIconTools } from './HeaderIconTools';
+import { TodayClosingBadge, TodayClosingSlotProvider } from './TodayClosing';
 import { WordingToggle } from './WordingToggle';
 import {
   NotificationBell,
@@ -767,334 +768,353 @@ function DemoApp({
 
   return (
     <NotificationSlotProvider>
-      <div
-        className={
-          isAdmin
-            ? 'app-shell admin-shell'
-            : isTeacher
-              ? 'app-shell teacher-shell'
-              : isParent
-                ? 'app-shell parent-shell'
-                : 'app-shell'
-        }
-        data-font-size={sizedText ? fontSize : undefined}
-      >
-        <a className="skip-link" href="#main-content">
-          {t('Skip to content', '跳转到主要内容')}
-        </a>
-        {!isDisplay && (
-          <header className="site-header">
-            <div className="site-header-inner">
-              {/* The clock sits beside the brand so the controls get a full row. */}
-              <div className="header-brand-row">
-                <span className="brand">
-                  <img
-                    className="brand-mark"
-                    src={`${import.meta.env.BASE_URL}icons/sunflower-64.png`}
-                    alt=""
-                    width={38}
-                    height={38}
-                  />
-                  Sunflower Connect
-                </span>
-                <DeviceClock />
-              </div>
-              {hasIconHeader ? (
-                <HeaderIconTools
-                  fontSize={fontSize}
-                  onFontSize={selectFontSize}
-                  theme={appTheme}
-                  onTheme={selectAppTheme}
-                />
-              ) : (
-                <div className="header-tools">
-                  <ClockFormatToggle />
-                  <LanguageToggle />
-                  <WordingToggle />
-                  {/* Shown once a signed-in page offers it (owner, 2026-12-28). */}
-                  <NotificationBell />
-                  <AppThemeToggle theme={appTheme} onChange={selectAppTheme} />
-                </div>
-              )}
-            </div>
-          </header>
-        )}
-
+      <TodayClosingSlotProvider>
         <div
           className={
-            isTest
-              ? 'workspace workspace-test'
-              : isDisplay
-                ? 'workspace workspace-display'
-                : 'workspace'
+            isAdmin
+              ? 'app-shell admin-shell'
+              : isTeacher
+                ? 'app-shell teacher-shell'
+                : isParent
+                  ? 'app-shell parent-shell'
+                  : 'app-shell'
           }
+          data-font-size={sizedText ? fontSize : undefined}
         >
-          <main className="content" id="main-content" tabIndex={-1}>
-            {import.meta.env.PROD && <UpdateNotice />}
-            {lanAccountTest && (
-              // Kept tiny so the pages look as they will once released
-              // (owner, 2026-12-25).
-              <p className="lan-test-note" role="status">
-                {t(
-                  'LAN emulator test only. Use synthetic data and accounts; this connection is not encrypted.',
-                  '仅供局域网模拟器测试。请使用合成数据和账号；此连接未加密。',
-                )}
-              </p>
-            )}
-            <Routes>
-              <Route index element={<Navigate to="/parent" replace />} />
-              <Route
-                path="/parent"
-                element={parentAccount ?? renderParent(demoParents.first.id)}
-              />
-              {parentAccount && (
-                <>
-                  <Route path="/login" element={parentAccount} />
-                  <Route path="/profile" element={parentAccount} />
-                </>
-              )}
-              <Route path="/teacher" element={firebaseTeacher ?? teacherView} />
-              <Route path="/display" element={firebaseDisplay ?? displayView} />
-              <Route
-                element={
-                  allowManagementPreviews || (isAdmin && adminAccount) ? (
-                    <Outlet />
-                  ) : (
-                    <h1>
-                      {t('Management preview is unavailable', '管理预览不可用')}
-                    </h1>
-                  )
-                }
-              >
-                <Route path="/preview" element={<ScreenPreviews />} />
-                <Route
-                  path="/test"
-                  element={
-                    onResetTest && (
-                      <TestWorkspace
-                        firstParent={renderParent(demoParents.first.id)}
-                        secondParent={renderParent(demoParents.second.id)}
-                        thirdParent={renderThirdTestParent()}
-                        teacher={teacherView}
-                        display={displayView}
-                        directory={directoryView}
-                        onReset={onResetTest}
-                      />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin"
-                  element={
-                    adminAccount ?? (
-                      <>
-                        <header className="board-heading admin-heading">
-                          <div>
-                            <h1>{t('Admin', '管理端')}</h1>
-                            <p className="page-intro">
-                              {t(
-                                'Manage sample teachers, parents and students in this preview.',
-                                '在预览中管理教师、家长和学生的示例资料。',
-                              )}
-                            </p>
-                          </div>
-                          <div className="board-links">
-                            <Link
-                              className="secondary-button settings-link"
-                              to="/preview"
-                            >
-                              {t('Screen previews', '页面预览')}
-                            </Link>
-                            <Link
-                              className="secondary-button settings-link"
-                              to="/test"
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {t('Test workspace', '联调测试工作台')}
-                            </Link>
-                          </div>
-                        </header>
-                        <AdminTools
-                          active={adminTool}
-                          onChange={(tool) =>
-                            setAdminTab(adminTool === tool ? 'pickup' : tool)
-                          }
-                        />
-                        {adminTool && (
-                          <AdminToolBack
-                            tool={adminTool}
-                            schoolChosen
-                            onBack={() => setAdminTab('pickup')}
-                          />
-                        )}
-                        {!adminTool && (
-                          <AdminNavigation
-                            active={adminTab}
-                            onChange={setAdminTab}
-                            items={[
-                              {
-                                id: 'settings',
-                                label: w('schoolSettings'),
-                              },
-                              {
-                                id: 'attendance',
-                                label: w('attendance'),
-                              },
-                              {
-                                id: 'pickup',
-                                label: w('sendPickupTab'),
-                              },
-                              {
-                                id: 'directory',
-                                label: t('Directory', '人员名册'),
-                              },
-                              {
-                                id: 'reports',
-                                label: w('reports'),
-                              },
-                              {
-                                id: 'activity',
-                                label: w('activityLog'),
-                              },
-                            ]}
-                          />
-                        )}
-                        <div hidden={adminTab !== 'pickup'}>
-                          {dropoffList}
-                          <PickupBoard
-                            queue={queue}
-                            upcoming={upcoming}
-                            reportedPickups={reportedPickups}
-                            makeUpCheckIn={{
-                              ids: pendingCheckInIds,
-                              onCheckIn: clockIn,
-                            }}
-                            pickupClockOut={{
-                              records: attendance,
-                              onClockOut: clockOut,
-                            }}
-                          />
-                        </div>
-                        <div hidden={adminTab !== 'attendance'}>
-                          <AttendancePanel
-                            roster={attendanceRoster}
-                            dropoffs={dropoffs}
-                            records={attendance}
-                            onClockIn={clockIn}
-                            onClockOut={clockOut}
-                            today={schoolDay}
-                          />
-                        </div>
-                        {adminTab === 'activity' && (
-                          <AttendanceActivity
-                            today={schoolDay}
-                            attendanceByDay={attendanceByDay}
-                            students={students}
-                            managementEvents={managementEvents}
-                            viewerUid="demo-admin"
-                          />
-                        )}
-                        <div hidden={adminTab !== 'directory'}>
-                          {directoryView}
-                        </div>
-                        <div hidden={adminTab !== 'access'}>
-                          <RoleAccess initialOrigin={previewOrigin} />
-                        </div>
-                        {adminTab === 'manual' && <AdminManual />}
-                        <div hidden={adminTab !== 'settings'}>
-                          <SchoolSettings
-                            location={pickupLocation}
-                            onSave={(location) => {
-                              setPickupLocation(location);
-                              recordDemoManagement({
-                                kind: 'pickup-address-saved',
-                                subjectId: 'pickup',
-                              });
-                            }}
-                            onDelete={() => {
-                              setPickupLocation({ address: '' });
-                              recordDemoManagement({
-                                kind: 'pickup-address-deleted',
-                                subjectId: 'pickup',
-                              });
-                            }}
-                          />
-                          <OpeningTimeSettings
-                            hours={schoolHours}
-                            onSave={(hours) => {
-                              setSchoolHours(hours);
-                              recordDemoManagement({
-                                kind: 'school-hours-saved',
-                                subjectId: 'opening',
-                              });
-                            }}
-                          />
-                        </div>
-                        <div hidden={adminTab !== 'reports'}>
-                          <AttendanceHistory
-                            today={schoolDay}
-                            attendanceByDay={attendanceByDay}
-                            archiveUnavailable={archiveUnavailable}
-                            students={students}
-                          />
-                        </div>
-                      </>
-                    )
-                  }
-                />
-                {!parentAccount && (
-                  <>
-                    <Route path="/login" element={<SignInPreview />} />
-                    <Route
-                      path="/profile"
-                      element={
-                        <ProfilePreview
-                          childrenList={getFamilyChildren(demoParents.first.id)}
-                          schoolAddress={pickupLocation.address}
-                          profile={getParentProfile(demoParents.first.id)}
-                          onSaveProfile={(details) =>
-                            saveParentProfile(demoParents.first.id, details)
-                          }
-                        />
-                      }
+          <a className="skip-link" href="#main-content">
+            {t('Skip to content', '跳转到主要内容')}
+          </a>
+          {!isDisplay && (
+            <header className="site-header">
+              <div className="site-header-inner">
+                {/* The clock sits beside the brand so the controls get a full row. */}
+                <div className="header-brand-row">
+                  <span className="brand">
+                    <img
+                      className="brand-mark"
+                      src={`${import.meta.env.BASE_URL}icons/sunflower-64.png`}
+                      alt=""
+                      width={38}
+                      height={38}
                     />
+                    Sunflower Connect
+                  </span>
+                  <DeviceClock />
+                </div>
+                <TodayClosingBadge />
+                {hasIconHeader ? (
+                  <HeaderIconTools
+                    fontSize={fontSize}
+                    onFontSize={selectFontSize}
+                    theme={appTheme}
+                    onTheme={selectAppTheme}
+                  />
+                ) : (
+                  <div className="header-tools">
+                    <ClockFormatToggle />
+                    <LanguageToggle />
+                    <WordingToggle />
+                    {/* Shown once a signed-in page offers it (owner, 2026-12-28). */}
+                    <NotificationBell />
+                    <AppThemeToggle
+                      theme={appTheme}
+                      onChange={selectAppTheme}
+                    />
+                  </div>
+                )}
+              </div>
+            </header>
+          )}
+
+          <div
+            className={
+              isTest
+                ? 'workspace workspace-test'
+                : isDisplay
+                  ? 'workspace workspace-display'
+                  : 'workspace'
+            }
+          >
+            <main className="content" id="main-content" tabIndex={-1}>
+              {import.meta.env.PROD && <UpdateNotice />}
+              {lanAccountTest && (
+                // Kept tiny so the pages look as they will once released
+                // (owner, 2026-12-25).
+                <p className="lan-test-note" role="status">
+                  {t(
+                    'LAN emulator test only. Use synthetic data and accounts; this connection is not encrypted.',
+                    '仅供局域网模拟器测试。请使用合成数据和账号；此连接未加密。',
+                  )}
+                </p>
+              )}
+              <Routes>
+                <Route index element={<Navigate to="/parent" replace />} />
+                <Route
+                  path="/parent"
+                  element={parentAccount ?? renderParent(demoParents.first.id)}
+                />
+                {parentAccount && (
+                  <>
+                    <Route path="/login" element={parentAccount} />
+                    <Route path="/profile" element={parentAccount} />
                   </>
                 )}
-              </Route>
-              <Route
-                path="/messages"
-                element={
-                  <>
-                    <h1>{t('Messaging is unavailable', '消息功能暂未开放')}</h1>
-                    <p>
-                      <Link to="/parent">
-                        {t('Return to parent pickup', '返回家长接领页')}
-                      </Link>
-                    </p>
-                  </>
-                }
-              />
-              <Route
-                path="*"
-                element={
-                  <>
-                    <h1>{t('Page not found', '找不到页面')}</h1>
-                    <p>
-                      <Link to="/parent">
-                        {t('Return to parent pickup', '返回家长接领页')}
-                      </Link>
-                    </p>
-                  </>
-                }
-              />
-            </Routes>
-            {isAdmin && allowManagementPreviews && <ProductStatement />}
-            {isTeacher && <RoleGuide role="teacher" />}
-            {isParent && !isRoot && <RoleGuide role="parent" />}
-          </main>
+                <Route
+                  path="/teacher"
+                  element={firebaseTeacher ?? teacherView}
+                />
+                <Route
+                  path="/display"
+                  element={firebaseDisplay ?? displayView}
+                />
+                <Route
+                  element={
+                    allowManagementPreviews || (isAdmin && adminAccount) ? (
+                      <Outlet />
+                    ) : (
+                      <h1>
+                        {t(
+                          'Management preview is unavailable',
+                          '管理预览不可用',
+                        )}
+                      </h1>
+                    )
+                  }
+                >
+                  <Route path="/preview" element={<ScreenPreviews />} />
+                  <Route
+                    path="/test"
+                    element={
+                      onResetTest && (
+                        <TestWorkspace
+                          firstParent={renderParent(demoParents.first.id)}
+                          secondParent={renderParent(demoParents.second.id)}
+                          thirdParent={renderThirdTestParent()}
+                          teacher={teacherView}
+                          display={displayView}
+                          directory={directoryView}
+                          onReset={onResetTest}
+                        />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin"
+                    element={
+                      adminAccount ?? (
+                        <>
+                          <header className="board-heading admin-heading">
+                            <div>
+                              <h1>{t('Admin', '管理端')}</h1>
+                              <p className="page-intro">
+                                {t(
+                                  'Manage sample teachers, parents and students in this preview.',
+                                  '在预览中管理教师、家长和学生的示例资料。',
+                                )}
+                              </p>
+                            </div>
+                            <div className="board-links">
+                              <Link
+                                className="secondary-button settings-link"
+                                to="/preview"
+                              >
+                                {t('Screen previews', '页面预览')}
+                              </Link>
+                              <Link
+                                className="secondary-button settings-link"
+                                to="/test"
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {t('Test workspace', '联调测试工作台')}
+                              </Link>
+                            </div>
+                          </header>
+                          <AdminTools
+                            active={adminTool}
+                            onChange={(tool) =>
+                              setAdminTab(adminTool === tool ? 'pickup' : tool)
+                            }
+                          />
+                          {adminTool && (
+                            <AdminToolBack
+                              tool={adminTool}
+                              schoolChosen
+                              onBack={() => setAdminTab('pickup')}
+                            />
+                          )}
+                          {!adminTool && (
+                            <AdminNavigation
+                              active={adminTab}
+                              onChange={setAdminTab}
+                              items={[
+                                {
+                                  id: 'settings',
+                                  label: w('schoolSettings'),
+                                },
+                                {
+                                  id: 'attendance',
+                                  label: w('attendance'),
+                                },
+                                {
+                                  id: 'pickup',
+                                  label: w('sendPickupTab'),
+                                },
+                                {
+                                  id: 'directory',
+                                  label: t('Directory', '人员名册'),
+                                },
+                                {
+                                  id: 'reports',
+                                  label: w('reports'),
+                                },
+                                {
+                                  id: 'activity',
+                                  label: w('activityLog'),
+                                },
+                              ]}
+                            />
+                          )}
+                          <div hidden={adminTab !== 'pickup'}>
+                            {dropoffList}
+                            <PickupBoard
+                              queue={queue}
+                              upcoming={upcoming}
+                              reportedPickups={reportedPickups}
+                              makeUpCheckIn={{
+                                ids: pendingCheckInIds,
+                                onCheckIn: clockIn,
+                              }}
+                              pickupClockOut={{
+                                records: attendance,
+                                onClockOut: clockOut,
+                              }}
+                            />
+                          </div>
+                          <div hidden={adminTab !== 'attendance'}>
+                            <AttendancePanel
+                              roster={attendanceRoster}
+                              dropoffs={dropoffs}
+                              records={attendance}
+                              onClockIn={clockIn}
+                              onClockOut={clockOut}
+                              today={schoolDay}
+                            />
+                          </div>
+                          {adminTab === 'activity' && (
+                            <AttendanceActivity
+                              today={schoolDay}
+                              attendanceByDay={attendanceByDay}
+                              students={students}
+                              managementEvents={managementEvents}
+                              viewerUid="demo-admin"
+                            />
+                          )}
+                          <div hidden={adminTab !== 'directory'}>
+                            {directoryView}
+                          </div>
+                          <div hidden={adminTab !== 'access'}>
+                            <RoleAccess initialOrigin={previewOrigin} />
+                          </div>
+                          {adminTab === 'manual' && <AdminManual />}
+                          <div hidden={adminTab !== 'settings'}>
+                            <SchoolSettings
+                              location={pickupLocation}
+                              onSave={(location) => {
+                                setPickupLocation(location);
+                                recordDemoManagement({
+                                  kind: 'pickup-address-saved',
+                                  subjectId: 'pickup',
+                                });
+                              }}
+                              onDelete={() => {
+                                setPickupLocation({ address: '' });
+                                recordDemoManagement({
+                                  kind: 'pickup-address-deleted',
+                                  subjectId: 'pickup',
+                                });
+                              }}
+                            />
+                            <OpeningTimeSettings
+                              hours={schoolHours}
+                              onSave={(hours) => {
+                                setSchoolHours(hours);
+                                recordDemoManagement({
+                                  kind: 'school-hours-saved',
+                                  subjectId: 'opening',
+                                });
+                              }}
+                            />
+                          </div>
+                          <div hidden={adminTab !== 'reports'}>
+                            <AttendanceHistory
+                              today={schoolDay}
+                              attendanceByDay={attendanceByDay}
+                              archiveUnavailable={archiveUnavailable}
+                              students={students}
+                            />
+                          </div>
+                        </>
+                      )
+                    }
+                  />
+                  {!parentAccount && (
+                    <>
+                      <Route path="/login" element={<SignInPreview />} />
+                      <Route
+                        path="/profile"
+                        element={
+                          <ProfilePreview
+                            childrenList={getFamilyChildren(
+                              demoParents.first.id,
+                            )}
+                            schoolAddress={pickupLocation.address}
+                            profile={getParentProfile(demoParents.first.id)}
+                            onSaveProfile={(details) =>
+                              saveParentProfile(demoParents.first.id, details)
+                            }
+                          />
+                        }
+                      />
+                    </>
+                  )}
+                </Route>
+                <Route
+                  path="/messages"
+                  element={
+                    <>
+                      <h1>
+                        {t('Messaging is unavailable', '消息功能暂未开放')}
+                      </h1>
+                      <p>
+                        <Link to="/parent">
+                          {t('Return to parent pickup', '返回家长接领页')}
+                        </Link>
+                      </p>
+                    </>
+                  }
+                />
+                <Route
+                  path="*"
+                  element={
+                    <>
+                      <h1>{t('Page not found', '找不到页面')}</h1>
+                      <p>
+                        <Link to="/parent">
+                          {t('Return to parent pickup', '返回家长接领页')}
+                        </Link>
+                      </p>
+                    </>
+                  }
+                />
+              </Routes>
+              {isAdmin && allowManagementPreviews && <ProductStatement />}
+              {isTeacher && <RoleGuide role="teacher" />}
+              {isParent && !isRoot && <RoleGuide role="parent" />}
+            </main>
+          </div>
         </div>
-      </div>
+      </TodayClosingSlotProvider>
     </NotificationSlotProvider>
   );
 }

@@ -64,6 +64,7 @@ import type { ParentProfileDetails } from './ParentProfile';
 import { useMessageNotifications } from '../../app/messageNotifications';
 import { ParentBoard } from '../board/BoardViews';
 import { useNotificationBell } from '../../app/MessageNotificationToggle';
+import { useTodayClosingInHeader } from '../../app/TodayClosing';
 import { ParentPasswordChange } from './ParentPasswordChange';
 import {
   relationshipComplete,
@@ -393,6 +394,7 @@ function ParentChildren({
   >(new Map());
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [schoolHours, setSchoolHours] = useState<SchoolHours>();
+  useTodayClosingInHeader(schoolHours);
   const [schoolHoursFailed, setSchoolHoursFailed] = useState(false);
   const [pickupStates, setPickupStates] =
     useState<ReadonlyMap<string, ParentPickupState>>();

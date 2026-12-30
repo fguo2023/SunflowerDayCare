@@ -9,6 +9,7 @@ import {
   calendarKey,
   calendarProblem,
   closureRanges,
+  sharedClosureHours,
   commonHolidays,
   holidayDays,
   holidayOptions,
@@ -338,6 +339,51 @@ test('contiguous custom closure dates group into editable ranges', () => {
     { startDate: '2028-01-04', endDate: '2028-01-04', name: 'Winter break' },
     { startDate: '2028-01-05', endDate: '2028-01-05', name: 'Training' },
   ]);
+});
+
+test('a cross-year closure keeps history read-only and each date has its own hours', () => {
+  const days = ['2027-12-31', '2028-01-01', '2028-01-02'];
+  const closures = Object.fromEntries(days.map((day) => [day, 'Winter break']));
+  expect(closureRanges(closures, days[1])).toEqual([
+    { name: 'Winter break', startDate: days[0], endDate: days[0] },
+    { name: 'Winter break', startDate: days[1], endDate: days[2] },
+  ]);
+  const custom = {
+    source: 'custom',
+    openingTime: '09:30',
+    closingTime: '13:00',
+  } as const;
+  const hours = { [days[1]]: custom };
+  expect(sharedClosureHours(days, {})).toBeUndefined();
+  expect(sharedClosureHours(days, hours)).toBe('mixed');
+  expect(sharedClosureHours([days[1]], hours)).toEqual(custom);
+  expect(
+    sharedClosureHours(
+      days,
+      Object.fromEntries(days.map((day) => [day, custom])),
+    ),
+  ).toEqual(custom);
+  expect(
+    sharedClosureHours(days, {
+      ...hours,
+      [days[0]]: custom,
+      [days[2]]: { ...custom, closingTime: '16:00' },
+    }),
+  ).toBe('mixed');
+  const calendar = { closures, closureHours: hours, holidayPrograms: {} };
+  const regularHours = { openingTime: '07:00', closingTime: '18:00', calendar };
+  const saved = syncClosureHours(calendar, regularHours);
+  expect(saved).toEqual(hours);
+  expect(calendarProblem(calendar)).toBeUndefined();
+  expect(hoursOnDay(regularHours, days[1])).toMatchObject({
+    openingTime: '09:30',
+    closingTime: '13:00',
+  });
+  expect(hoursOnDay(regularHours, days[2])).toMatchObject({
+    openingTime: '07:00',
+    closingTime: '18:00',
+    closed: 'Winter break',
+  });
 });
 
 test('custom holiday options repeat annually without automatically closing school', () => {

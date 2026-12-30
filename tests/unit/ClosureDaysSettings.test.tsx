@@ -181,3 +181,59 @@ test('a closure day that opens shows its hours', () => {
   expect(markup).toContain('开园 09:00–15:00 · 自定义时间');
   expect(markup).not.toContain('周一');
 });
+
+test('a break owns preset dates even across years and shows them again when removed', () => {
+  const calendar: SchoolCalendar = {
+    closures: {
+      '2027-12-24': '寒假',
+      '2027-12-25': '寒假',
+      '2027-12-26': '寒假',
+      '2027-12-27': '寒假',
+    },
+    customHolidays: { '12-26': '园庆日' },
+    holidayPrograms: {},
+  };
+  const markup = holidayList('2027-12-20T09:00:00-08:00', '08:00', calendar);
+  const common = markup.split('常见假日</legend>')[1].split('</fieldset>')[0];
+  expect(common).not.toMatch(/平安夜|圣诞节|园庆日/);
+  expect(common).toContain('新年前夜');
+  expect(markup.match(/>设置开园<\/button>/g)).toHaveLength(1);
+  expect(markup).toContain('2027 年共 4 个闭园日');
+  const removed = holidayList('2027-12-20T09:00:00-08:00', '08:00', {
+    ...calendar,
+    closures: {},
+  });
+  expect(removed).toContain('圣诞节');
+  expect(removed).toContain('园庆日');
+  const nextYear = holidayList('2028-12-20T09:00:00-08:00', '08:00', calendar);
+  expect(nextYear).toContain('园庆日');
+  expect(nextYear).toContain('圣诞节');
+});
+
+test('a renamed closure owns the date, regardless of the built-in holiday name', () => {
+  const markup = holidayList('2027-07-01T07:00:00-07:00', '08:00', {
+    closures: { '2027-07-04': '合成校庆' },
+    holidayPrograms: {},
+    closureHours: {
+      '2027-07-04': {
+        source: 'custom',
+        openingTime: '10:15',
+        closingTime: '14:30',
+      },
+    },
+  });
+  expect(markup.match(/dateTime="2027-07-04"/g)).toHaveLength(1);
+  expect(markup).not.toContain('独立日');
+  expect(markup).toContain('合成校庆');
+  expect(markup).toContain('10:15–14:30');
+});
+
+test('a selected single preset keeps its own checkbox and one opening editor', () => {
+  const markup = holidayList('2027-07-01T08:00:00-07:00', '08:00', {
+    closures: { '2027-07-04': 'Independence Day' },
+    holidayPrograms: {},
+  });
+  expect(markup.match(/dateTime="2027-07-04"/g)).toHaveLength(1);
+  expect(markup).toContain('独立日');
+  expect(markup.match(/>设置开园<\/button>/g)).toHaveLength(1);
+});
