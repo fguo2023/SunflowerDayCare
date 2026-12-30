@@ -12,12 +12,7 @@ import {
 } from './ToolIcons';
 import { wordings } from './wording';
 
-/**
- * The teacher and admin page header as icons (owner, 2026-12-29): clock
- * format, language, text size, wording, the notification bell and the
- * theme, all the same square size. A tap shows a short hint naming what
- * changed. The parent page keeps its labelled buttons.
- */
+/** Shared by parents, teachers and admins. A tap briefly announces the new setting. */
 export function HeaderIconTools({
   fontSize,
   onFontSize,

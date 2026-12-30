@@ -1,12 +1,17 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { FontSizeToggle } from '../../src/app/fontSize';
+import { HeaderIconTools } from '../../src/app/HeaderIconTools';
 import { LocaleProvider } from '../../src/app/locale';
 
 const render = (fontSize: 'small' | 'normal' | 'large' | 'larger') =>
   renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
-      <FontSizeToggle fontSize={fontSize} onChange={() => undefined} />
+      <HeaderIconTools
+        fontSize={fontSize}
+        onFontSize={() => undefined}
+        theme="light"
+        onTheme={() => undefined}
+      />
     </LocaleProvider>,
   );
 

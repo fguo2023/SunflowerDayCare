@@ -821,7 +821,7 @@ test.each([
   },
 );
 
-test.each(['/teacher', '/admin'])(
+test.each(['/teacher', '/admin', '/', '/parent', '/login', '/profile'])(
   '%s shows the header controls as named icons with a tap hint',
   (path) => {
     const header = renderRoute(path)
@@ -840,12 +840,15 @@ test.each(['/teacher', '/admin'])(
   },
 );
 
-test('the parent header keeps its labelled buttons', () => {
-  const header = renderRoute('/parent')
+test('the Chinese parent header includes the wording icon and labels each setting', () => {
+  const header = renderRoute('/parent', 'zh-CN')
     .split('<header class="site-header">')[1]
     .split('</header>')[0];
-  expect(header).not.toContain('data-icons');
-  expect(header).toContain('Text: Standard');
+  expect(header).toContain('data-icons=""');
+  expect(header).toContain('aria-label="切换界面用语"');
+  expect(header).toContain('aria-label="Switch to English"');
+  expect(header).toContain('aria-label="字号：标准，切换为大"');
+  expect(header).not.toContain('>English<');
 });
 
 test('the display has no app theme button', () => {

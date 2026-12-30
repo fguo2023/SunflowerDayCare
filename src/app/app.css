@@ -7492,30 +7492,7 @@ div.school-term-reminder {
   text-align: end;
 }
 
-:is(.parent-shell, .teacher-shell, .admin-shell) .header-tools {
-  display: grid;
-  align-items: stretch;
-  /* Equal text buttons, then the theme icon; at larger text a label wraps
-     and the row grows. */
-  grid-template-columns:
-    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
-    auto;
-  gap: 0.5rem;
-}
-
-:is(.parent-shell, .teacher-shell, .admin-shell)
-  .header-tools
-  .language-toggle {
-  width: 100%;
-  min-width: 0;
-  padding-inline: 0.4rem;
-  overflow-wrap: break-word;
-  text-wrap: balance;
-  line-height: 1.2;
-}
-
-.header-tools .theme-toggle,
-:is(.parent-shell, .teacher-shell, .admin-shell) .header-tools .theme-toggle {
+.header-tools .theme-toggle {
   display: inline-grid;
   place-items: center;
   width: max(2.75rem, 2.4em);
@@ -7526,18 +7503,6 @@ div.school-term-reminder {
 .theme-toggle svg {
   width: 24px;
   height: 24px;
-}
-
-@media (max-width: 41.99rem) {
-  /* Phones: widths follow the labels (24h is short; Text: Extra large is
-     long), so the text-size label stays on one line at the largest text
-     (owner, 2026-12-26). The moon and sun keep their own size. */
-  :is(.parent-shell, .teacher-shell, .admin-shell) .header-tools {
-    grid-template-columns:
-      minmax(0, 0.75fr) minmax(0, 1fr) minmax(0, 1.5fr)
-      auto;
-    gap: 0.375rem;
-  }
 }
 
 @media (max-width: 23.99rem) {
@@ -7555,21 +7520,6 @@ div.school-term-reminder {
     width: 2rem;
     height: 2rem;
   }
-
-  /* Narrow phones at large text: room for "English" on one line. */
-  :is(.parent-shell, .teacher-shell, .admin-shell) .header-tools {
-    gap: 0.35rem;
-  }
-
-  :is(.parent-shell, .teacher-shell, .admin-shell)
-    .header-tools
-    .language-toggle:not(.theme-toggle) {
-    padding-inline: 0.15rem;
-  }
-
-  :is(.parent-shell, .teacher-shell, .admin-shell) .header-tools .theme-toggle {
-    width: 2.75rem;
-  }
 }
 
 @media (min-width: 42rem) {
@@ -7577,17 +7527,6 @@ div.school-term-reminder {
   :is(.parent-shell, .teacher-shell, .admin-shell) .site-header-inner {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-  }
-
-  :is(.parent-shell, .teacher-shell, .admin-shell) .header-tools {
-    display: flex;
-  }
-
-  :is(.parent-shell, .teacher-shell, .admin-shell)
-    .header-tools
-    .language-toggle:not(.theme-toggle) {
-    width: auto;
-    padding-inline: 0.8rem;
   }
 }
 
@@ -9027,50 +8966,6 @@ html {
   position: relative;
 }
 
-:is(.parent-shell, .teacher-shell, .admin-shell)
-  .header-tools:has(.notify-bell) {
-  grid-template-columns:
-    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
-    auto auto;
-}
-
-/* Phones: the labels take the room they need and the two icons keep
-   theirs, so English never breaks; at 320px with the largest text only the
-   text-size label wraps onto two lines. */
-@media (max-width: 41.99rem) {
-  :is(.parent-shell, .teacher-shell, .admin-shell)
-    .header-tools:has(.notify-bell) {
-    grid-template-columns: auto auto auto max-content max-content;
-  }
-}
-
-/* The wording switch is a third icon (owner, 2026-12-28). */
-:is(.parent-shell, .teacher-shell, .admin-shell)
-  .header-tools:has(.wording-toggle) {
-  grid-template-columns:
-    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
-    auto auto;
-}
-
-:is(.parent-shell, .teacher-shell, .admin-shell)
-  .header-tools:has(.wording-toggle):has(.notify-bell) {
-  grid-template-columns:
-    repeat(var(--header-text-tools, 3), minmax(0, 1fr))
-    auto auto auto;
-}
-
-@media (max-width: 41.99rem) {
-  :is(.parent-shell, .teacher-shell, .admin-shell)
-    .header-tools:has(.wording-toggle) {
-    grid-template-columns: auto auto auto max-content max-content;
-  }
-
-  :is(.parent-shell, .teacher-shell, .admin-shell)
-    .header-tools:has(.wording-toggle):has(.notify-bell) {
-    grid-template-columns: auto auto auto repeat(3, max-content);
-  }
-}
-
 .wording-toggle > span {
   font-size: 1.3em;
   line-height: 1;
@@ -9080,10 +8975,7 @@ html {
   display: grid;
 }
 
-.header-tools .notify-bell-button,
-:is(.parent-shell, .teacher-shell, .admin-shell)
-  .header-tools
-  .language-toggle.notify-bell-button {
+.header-tools .notify-bell-button {
   display: inline-grid;
   place-items: center;
   width: max(2.75rem, 2.4em);
@@ -9094,15 +8986,6 @@ html {
 .notify-bell-button svg {
   width: 24px;
   height: 24px;
-}
-
-/* Narrow phones: the same size as the theme button beside it. */
-@media (max-width: 23.99rem) {
-  :is(.parent-shell, .teacher-shell, .admin-shell)
-    .header-tools
-    .language-toggle.notify-bell-button {
-    width: 2.75rem;
-  }
 }
 
 .notify-bell-button[data-on='true'] {
@@ -10843,19 +10726,14 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   font-weight: normal;
 }
 
-/* Teacher and admin headers as icons (owner, 2026-12-29): one row of
-   squares at the end of the header, the same size as the theme button. */
-:is(.teacher-shell, .admin-shell) .header-tools.header-tools[data-icons] {
+/* Shared role headers: align the icon controls at the end of the row. */
+.header-tools[data-icons] {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: end;
   gap: 0.375rem;
 }
 
-:is(.teacher-shell, .admin-shell)
-  .header-tools[data-icons]
+.header-tools[data-icons]
   :is(.header-icon-button, .theme-toggle, .notify-bell-button) {
   display: inline-grid;
   place-items: center;
@@ -10866,10 +10744,7 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
   line-height: 1;
 }
 
-:is(.teacher-shell, .admin-shell)
-  .header-tools[data-icons]
-  :is(.theme-toggle, .notify-bell-button)
-  svg {
+.header-tools[data-icons] :is(.theme-toggle, .notify-bell-button) svg {
   display: block;
   width: 24px;
   height: 24px;

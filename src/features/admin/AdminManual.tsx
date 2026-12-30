@@ -25,12 +25,12 @@ const controls: Section = {
       '点目录标题跳到相应步骤。展开「操作演示」查看每一步点哪里。演示使用虚构姓名，播放时不会改动园所记录。',
     ],
     [
-      'Tap 中文 or English at the top to switch languages (on the teacher and admin pages, the globe icon). On a Chinese page, tap the flower or speech bubble to cycle the button labels. To match the Chinese examples here, stop at 💬. The text and icon change together and the browser remembers your choice.',
-      '点顶部的「中文」或「English」切换语言（老师端和管理员端是地球图标）。在中文页面，每点一次顶部的花朵或气泡图标，图标和按钮文字会一起变。想对照手册中的中文按钮操作，点到 💬 即可。浏览器会记住选择。',
+      'Tap the globe at the top to switch between Chinese and English. On a Chinese page, tap the flower or speech bubble to cycle the button labels. To match the Chinese examples here, stop at 💬. The text and icon change together and the browser remembers your choice.',
+      '点顶部的地球图标切换中文和英文。在中文页面，每点一次顶部的花朵或气泡图标，图标和按钮文字会一起变。想对照手册中的中文按钮操作，点到 💬 即可。浏览器会记住选择。',
     ],
     [
-      'Tap Text size to cycle through the available sizes (on the teacher and admin pages, the AA icon; the clock icon switches 12- or 24-hour time). Each icon shows a short note when tapped. When available, the bell opens notification settings. On a shared device, check the account before acting and sign out when you finish.',
-      '用页面顶部的「字号」调整文字大小（老师端和管理员端是 AA 图标，时钟图标切换 12 或 24 小时制；点图标会短暂显示提示，如「字号：大」）。看到铃铛时可点开设置通知。共用设备上先核对登录账号，用完后点「退出」。',
+      'Tap AA to change the text size. Tap the clock to switch between 12- and 24-hour time. A brief hint shows the new setting. When available, the bell opens notification settings. On a shared device, check the account before acting and sign out when you finish.',
+      '点页头的 AA 图标调整字号，点时钟图标切换 12 或 24 小时制。切换后，页头会短暂显示新设置，如「字号：大」。看到铃铛时可点开设置通知。共用设备上先核对登录账号，用完后点「退出」。',
     ],
   ],
 };

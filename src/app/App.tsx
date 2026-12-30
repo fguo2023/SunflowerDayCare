@@ -62,7 +62,7 @@ import type {
 import { ExpectedDropoffs } from '../features/attendance/ExpectedDropoffs';
 import type { DropoffTime } from '../features/pickup/dropoffEstimates';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
-import { FontSizeToggle, useFontSize } from './fontSize';
+import { useFontSize } from './fontSize';
 import { HeaderIconTools } from './HeaderIconTools';
 import { WordingToggle } from './WordingToggle';
 import {
@@ -133,8 +133,8 @@ function DemoApp({
     isRoot || page === 'parent' || page === 'login' || page === 'profile';
   // Parents, teachers and admins choose their own text size (owner, 2026-12-25).
   const [fontSize, selectFontSize] = useFontSize();
-  const showFontSize = isTeacher || isParent || isAdmin;
-  const sizedText = showFontSize && fontSize !== 'normal';
+  const hasIconHeader = isTeacher || isParent || isAdmin;
+  const sizedText = hasIconHeader && fontSize !== 'normal';
   // Every page but the display can switch to dark colours (owner, 2026-12-25).
   const [appTheme, selectAppTheme] = useAppTheme(!isDisplay);
   const isTest = onResetTest !== undefined;
@@ -799,7 +799,7 @@ function DemoApp({
                 </span>
                 <DeviceClock />
               </div>
-              {isTeacher || isAdmin ? (
+              {hasIconHeader ? (
                 <HeaderIconTools
                   fontSize={fontSize}
                   onFontSize={selectFontSize}
@@ -810,12 +810,6 @@ function DemoApp({
                 <div className="header-tools">
                   <ClockFormatToggle />
                   <LanguageToggle />
-                  {showFontSize && (
-                    <FontSizeToggle
-                      fontSize={fontSize}
-                      onChange={selectFontSize}
-                    />
-                  )}
                   <WordingToggle />
                   {/* Shown once a signed-in page offers it (owner, 2026-12-28). */}
                   <NotificationBell />

@@ -1328,10 +1328,10 @@
 
 #### P-02 🟢 字号
 
-1. 点「字号」切换（老师端和管理员端是 AA 图标）。
+1. 在家长端、老师端和管理员端分别点页头的 AA 图标切换字号。
 
-- 预期：家长、教师、管理端文字大小变化。家长端按钮名称显示当前字号；老师端和管理员端页头的时钟、地球、AA、用语、铃铛和主题都是同样大小的方形图标，没有文字，图标居中；点一下在页头下方短暂显示提示（如「字号：大」「24 小时制」「English」「深色主题」），读屏名称显示当前和下一个字号。
-- 自动化：单元 `fontSizeToggle`；`App` — /teacher、/admin shows the header controls as named icons with a tap hint；the parent header keeps its labelled buttons。图标居中用浏览器核对。
+- 预期：三端文字大小变化。页头的时钟、地球、AA、用语（中文）、铃铛（通知可用时）和主题都是同样大小的方形图标，没有文字，图标居中；点一下在页头下方短暂显示提示（如「字号：大」「24 小时制」「English」「深色主题」），读屏名称显示当前和下一个字号。
+- 自动化：单元 `fontSizeToggle`；`App` — shows the header controls as named icons with a tap hint。图标居中用浏览器核对。
 - 结果：☐ 通过 ☐ 失败　备注：
 
 #### P-03 🟢 浅色 / 深色主题
@@ -1393,7 +1393,7 @@
 
 #### P-10 🟢 中英文切换
 
-1. 各页面点「English」再点「中文」（老师端和管理员端点地球图标）。
+1. 在家长端、老师端和管理员端点页头的地球图标切换中英文。
 
 - 预期：全部文字切换，没有遗漏的另一种语言。
 - 自动化：单元 `App` — renders both language versions。

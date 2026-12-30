@@ -2,10 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Wording } from './wording';
 
 /**
- * Line icons and the short tap hint for icon-only controls (owner,
- * 2026-12-29): the classroom display header, and the teacher and admin
- * page headers. Each button keeps its full name for screen readers and on
- * hover; the hint says what changed.
+ * Shared header icons keep their full names on hover and for screen readers.
+ * A short hint tells the user which setting changed.
  */
 
 /**
