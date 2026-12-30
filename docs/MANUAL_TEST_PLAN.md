@@ -114,7 +114,7 @@
 #### B-01 🟢 家长注册
 
 1. 用另一个浏览器打开家长端，点「注册家长账号」。
-2. 填写姓名、登录邮箱（如 `parent.test1@example.test`）、密码（至少 6 位），选择关系「妈妈」，选填孩子姓名，提交。
+2. 填写姓名、登录邮箱（如 `parent.test1@example.test`）、密码（至少 6 位），选择关系「妈妈」，填写孩子姓名（必填，如 `Blair Chen`），提交。
 
 - 预期：显示「等待园方关联孩子」和申请编号。
 - 自动化：单元 `parentRegistration`；模拟器 `parentApplication` — a parent applies with child names and no phone。
@@ -126,17 +126,19 @@
 2. 邮箱填 `abc`。
 3. 密码填 5 位。
 4. 电话填不完整的号码。
+5. 孩子姓名留空或只填空格。
+6. 用直接 SDK 请求提交不带 `childNames` 的申请。
 
-- 预期：逐项提示错误，不提交。
-- 自动化：单元 `parentRegistration`、`phoneInput`。
+- 预期：逐项提示错误，不提交；孩子姓名提示「请输入孩子姓名，不能只有空格。」。第 6 步被服务器拒绝。
+- 自动化：单元 `parentRegistration`、`phoneInput`；模拟器 `parentApplication` — child names and phone are validated。
 - 结果：☐ 通过 ☐ 失败　备注：
 
 #### B-03 🟡 只填必填项注册
 
-1. 不填联系邮箱、电话和孩子姓名，提交。
+1. 不填联系邮箱和电话，只填姓名、登录邮箱、密码、关系和孩子姓名，提交。
 
 - 预期：注册成功。
-- 自动化：单元 `parentRegistration` — phone, contact email and children are optional。
+- 自动化：单元 `parentRegistration` — phone and contact email are optional; children are required。
 - 结果：☐ 通过 ☐ 失败　备注：
 
 #### B-04 🟡 关系选「其他」并填写说明
@@ -180,6 +182,17 @@
 
 - 预期：其他孩子的姓名、留言和请假都不可见。
 - 自动化：模拟器 `firebase` — verified parents can read only authorized children。
+- 结果：☐ 通过 ☐ 失败　备注：
+
+#### B-07b 🟢 登录后显示孩子和关系
+
+1. 用 B-05 已关联 Blair Chen 的家长登录，查看页头「登录账号」上方。
+2. 管理员在「已关联家长」把关系改为「外婆」，家长端再看。
+3. 再关联一个孩子并把关系选「其他」填说明；然后解除其中一个关联。
+4. 用尚未关联孩子的家长登录。
+
+- 预期：每个孩子一行，显示「孩子姓名 关系」，如「Blair Chen 妈妈」；改关系后显示「外婆」；「其他」显示家长填写的说明；解除关联后该行消失。未关联时不显示这一块。关系取自园方确认的关联记录，不是申请时填写的内容。
+- 自动化：单元 `parentLinkedChildren`。
 - 结果：☐ 通过 ☐ 失败　备注：
 
 #### B-08 🟢 家长修改个人资料
@@ -1415,7 +1428,7 @@
 | 组           | 用例数 | 通过 | 失败 | 备注 |
 | ------------ | ------ | ---- | ---- | ---- |
 | A 登录与账号 | 8      |      |      |      |
-| B 注册与关联 | 9      |      |      |      |
+| B 注册与关联 | 10     |      |      |      |
 | C 送园       | 12     |      |      |      |
 | D 签到       | 11     |      |      |      |
 | E 接园与签退 | 13     |      |      |      |
