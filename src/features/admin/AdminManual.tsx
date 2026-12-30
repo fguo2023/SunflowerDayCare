@@ -114,8 +114,8 @@ const adminSections: readonly Section[] = [
         '未签到：孩子尚未到园。开园前，未到园的学员都显示为「未签到」。',
       ],
       [
-        'Absent: during school hours, a child who has not checked in shows as absent.',
-        '缺席：开园至闭园期间仍未签到的学员显示为「缺席」。',
+        'Awaiting check-in: a child who has not checked in shows as awaiting check-in all day on the attendance page and the display. Absent is used only in Reports: expected that day, not on leave and never checked in.',
+        '待签到：还没签到的学员在出勤页和显示屏上整天显示为「待签到」。「缺席」只用于出勤报表：当天应到、未请假且没有签到。',
       ],
       [
         'Check in when the child arrives. Clock out only after the child is handed to an authorized caregiver.',
@@ -442,8 +442,8 @@ const adminSections: readonly Section[] = [
     title: ['Parents', '家长关联'],
     points: [
       [
-        'Pending parents: check the caregiver against school records and match the application number shown on their page before linking a child. Before linking you can add or correct their phone, contact email and stated relationship (Edit or Add beside each); the relationship then fills in the link form.',
-        '待关联家长：按园方登记资料核验身份，核对家长页面显示的申请编号后，再关联孩子。关联前可点各项旁的「修改」或「补填」，更正联系电话、联系邮箱和与孩子的关系；改后的关系会作为关联时的默认值。',
+        'Pending parents: choose Manage on a parent’s row to open the application. Choose Close to collapse it. Check the caregiver against school records and match the application number shown on their page before linking a child. Before linking you can add or correct their phone, contact email and stated relationship (Edit or Add beside each); the relationship then fills in the link form.',
+        '待关联家长：每位家长的资料默认收起。点姓名或「管理」展开，点「收起」关闭。按园方登记资料核验身份，核对家长页面显示的申请编号后，再关联孩子。关联前可点各项旁的「修改」或「补填」，更正联系电话、联系邮箱和与孩子的关系；改后的关系会作为关联时的默认值。',
       ],
       [
         'Linked parents: choose Manage to review which children each parent can see, and to update their phone, contact email and relationship to each child.',
@@ -486,8 +486,8 @@ const adminSections: readonly Section[] = [
     title: ['School settings and the TV display', '园所设置与显示屏'],
     points: [
       [
-        'School hours decide when a child who has not arrived shows as absent.',
-        '开关园时间决定未到园的学员何时显示为「缺席」。',
+        'School hours decide when teachers can check children in. Children not checked in show as awaiting check-in, never absent, on live pages.',
+        '开关园时间决定老师可签到的时段。未签到的学员在出勤页和显示屏上显示「待签到」，不显示缺席。',
       ],
       [
         'Use Print role links to share the correct sign-in page. Guide opens the administrator, parent and teacher manuals. Print / save as PDF includes all three in English and Chinese.',
@@ -530,8 +530,8 @@ const adminSections: readonly Section[] = [
         '在「园所地址」卡片上方可更改或删除地址。先选择州，再从该州的城市列表中选择城市；列表中没有时选「其他（手动填写）」并输入城市名。点击 Google Maps 链接会向 Google 发送地址或已核对的坐标，帮助家长找到入口。',
       ],
       [
-        'The TV display is read-only. It shows the total number of students and how many are checked in, picked up, not checked in or absent.',
-        '显示屏为只读，显示全部学员人数，以及在园、已签退、未签到或缺席人数。',
+        'The TV display is read-only. It shows the total number of students and how many are checked in, picked up or awaiting check-in. It never marks anyone absent; absences are counted only in Reports.',
+        '显示屏为只读，显示全部学员人数，以及在园、已签退、待签到人数。显示屏不显示缺席，缺席只在出勤报表中统计。',
       ],
       [
         'On the display, use the clock controls for 12 or 24 hours and to show or hide seconds. Set the text size and light or dark theme for the room. After refreshing, tap once to restore sound. If the display loses connection, verify attendance on a connected staff device.',
@@ -542,8 +542,8 @@ const adminSections: readonly Section[] = [
         '显示屏顶部点「屏幕设置」打开「画面适配」：「自动适配」、「铺满宽度」（边距最小）或「防裁边」（边距加宽，适合会裁掉画面边缘的电视）。点「全屏显示」隐藏浏览器栏，「退出全屏」恢复；浏览器不允许时，请在浏览器菜单中选择全屏。面板还显示「浏览器可用画面」和「像素比」，便于调试屏幕。画面适配按显示屏保存，点「收起设置」关闭面板。',
       ],
       [
-        'Below the checked-in students, the display lists Unscheduled drop-offs (children a parent is bringing who are not on today’s list), then students not checked in, shown as absent once the absence time passes, and students on leave. Attendance pending means a student’s record has not loaded yet. If the connection drops, a notice shows the last sync time and arrival sounds pause; the display updates by itself when the connection returns. If some updates could not load, tap Reconnect.',
-        '显示屏在已签到学员下方依次列出「名单外送园」（家长要送来、但不在今日名单上的孩子）、未签到学员（过了缺席时间显示为缺席）和请假学员。「出勤待同步」表示该学员的记录尚未读到。连接中断时，顶部提示最后同步时间并暂停到园提示音，连接恢复后自动更新；提示部分信息无法读取时，点「重新连接」。',
+        'Below the checked-in students, the display lists Unscheduled drop-offs (children a parent is bringing who are not on today’s list), then students awaiting check-in (never shown as absent: absence is counted only in Reports, for students expected that day who were not on leave and never checked in), and students on leave. Attendance pending means a student’s record has not loaded yet. If the connection drops, a notice shows the last sync time and arrival sounds pause; the display updates by itself when the connection returns. If some updates could not load, tap Reconnect.',
+        '显示屏在已签到学员下方依次列出「名单外送园」（家长要送来、但不在今日名单上的孩子）、待签到学员（显示屏不显示缺席；缺席只在报表中统计，指当天应到、未请假且没有签到的学员）和请假学员。「出勤待同步」表示该学员的记录尚未读到。连接中断时，顶部提示最后同步时间并暂停到园提示音，连接恢复后自动更新；提示部分信息无法读取时，点「重新连接」。',
       ],
       [
         'Tap Back to school pages to return to daily work. Open Activity log to check the time and details of administrator actions.',
@@ -878,8 +878,8 @@ const teacherSections: readonly Section[] = [
         '开启语音后，家长发出或更改预计到园时间时，显示屏会读出例如「小满：爸爸还有15分钟到园。请准备。」；家长到园时，先播放提示音再读出。预计时间和到园通知都不能作为交接依据，仍须当面核验接领人身份。',
       ],
       [
-        'If the edges of the picture are cut off or the text is too small, open Screen settings on the display and choose Safe margins or Fill width, or Full screen. The display also lists Unscheduled drop-offs, students not checked in or absent, and students on leave.',
-        '画面边缘被裁掉或文字太小时，点显示屏上的「屏幕设置」，选择「防裁边」或「铺满宽度」，也可点「全屏显示」。显示屏还会列出「名单外送园」、未签到或缺席学员和请假学员。',
+        'If the edges of the picture are cut off or the text is too small, open Screen settings on the display and choose Safe margins or Fill width, or Full screen. The display also lists Unscheduled drop-offs, students awaiting check-in, and students on leave.',
+        '画面边缘被裁掉或文字太小时，点显示屏上的「屏幕设置」，选择「防裁边」或「铺满宽度」，也可点「全屏显示」。显示屏还会列出「名单外送园」、待签到学员和请假学员。',
       ],
     ],
   },
@@ -990,8 +990,8 @@ const parentSections: readonly Section[] = [
         '登录后，页面列出园方为您关联的孩子。',
       ],
       [
-        'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive and tap Send in the box that opens, or write an attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent, with Change and Delete message.',
-        '早上孩子签到前：在「送园」区选择还有几分钟到园，并在弹出的确认框点「确认发送」，或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」，可点「修改」或「删除留言」。',
+        'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive and tap Send in the box that opens (Custom sets any minute count with − and +, then Confirm), or write an attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent; if you sent no message yet, the message box stays open there, so you can add one without opening anything. A sent message stays folded: tap Update message to change it. Change time edits the time; Delete message removes the message.',
+        '早上孩子签到前：在「送园」区选择还有几分钟到园，并在弹出的确认框点「确认发送」（「自定义」可用 − 和 + 调分钟数后点「确认」），或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」；还没留言时留言框仍在下方，可直接补发，无须先点修改；已发的留言收起显示，点「更新留言」才出现输入框。「修改时间」只改时间，「删除留言」删除留言。',
       ],
       [
         'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. With the bell turned on, you also get a notification while the app is open or in the background.',

@@ -5,7 +5,8 @@ export const attendanceGroups = [
   { key: 'checkedIn', label: ['Checked in', '已签到'] },
   { key: 'needsCheckIn', label: ['Needs check-in', '待补签到'] },
   { key: 'pickedUp', label: ['Picked up', '已接走'] },
-  { key: 'notArrived', label: ['Absent', '缺席'] },
+  // Live pages never say absent (owner, 2026-12-29); reports count it.
+  { key: 'notArrived', label: ['Awaiting check-in', '待签到'] },
 ] as const;
 
 export type AttendanceStatus = (typeof attendanceGroups)[number]['key'];

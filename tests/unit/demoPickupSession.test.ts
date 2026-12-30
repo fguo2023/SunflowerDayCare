@@ -21,7 +21,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test('restores only the preset caregivers’ selected preset child cards', () => {
   const guardians = ['demo-parent', 'demo-parent-2'];
-  const children = new Set(['avery', 'blair']);
+  const children = new Set(['avery', 'blair', 'casey']);
   saveDemoFamilies(
     {
       'demo-parent': ['blair', 'avery', 'blair', 'custom-child'],
@@ -40,6 +40,14 @@ test('restores only the preset caregivers’ selected preset child cards', () =>
 test('restores the saved arrival and original countdown deadline only for the same school day', () => {
   const day = '2026-12-12';
   const changes = new Map<string, PickupChange>([
+    [
+      'casey',
+      {
+        revision: 1,
+        source: 'sample',
+        dropoff: { expectedAt: 2000, arrived: true },
+      },
+    ],
     ['avery', { revision: 2, source: 'sample', expectedAt: new Date(300_000) }],
     [
       'blair',
@@ -51,12 +59,16 @@ test('restores the saved arrival and original countdown deadline only for the sa
     ],
   ]);
   saveDemoPickups(day, changes);
-  expect(readDemoPickups(day, ['avery', 'blair'])).toEqual(changes);
+  expect(readDemoPickups(day, ['avery', 'blair', 'casey'])).toEqual(changes);
   expect(readDemoPickups(day, ['avery'])).toEqual(
     new Map([['avery', changes.get('avery')]]),
   );
-  expect(readDemoPickups('2026-12-13', ['avery', 'blair']).size).toBe(0);
-  expect(readDemoPickups(day, ['avery', 'blair'], 3_000).size).toBe(0);
+  expect(readDemoPickups('2026-12-13', ['avery', 'blair', 'casey']).size).toBe(
+    0,
+  );
+  expect(readDemoPickups(day, ['avery', 'blair', 'casey'], 3_000).size).toBe(0);
   saveDemoPickups(day, changes, 3_000);
-  expect(readDemoPickups(day, ['avery', 'blair'], 3_000)).toEqual(changes);
+  expect(readDemoPickups(day, ['avery', 'blair', 'casey'], 3_000)).toEqual(
+    changes,
+  );
 });

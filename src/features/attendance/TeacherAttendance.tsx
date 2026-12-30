@@ -8,13 +8,7 @@ import {
   buildAttendanceRoster,
   type AttendanceStatus,
 } from './attendanceRoster';
-import {
-  absentLabel,
-  isAbsenceTime,
-  isExpectedToday,
-  notCheckedInLabel,
-  type AbsenceWindow,
-} from './absenceWindow';
+import { isExpectedToday, type AbsenceWindow } from './absenceWindow';
 import { ClockInAction } from './ClockInAction';
 import { ClockInAllAction } from './ClockInAllAction';
 import { ClockOutAction } from './ClockOutAction';
@@ -95,16 +89,11 @@ export function TeacherAttendance({
   onClockOut: (childId: string) => void;
   absenceWindow?: AbsenceWindow;
 }) {
-  const { t, localize: localizeText, w } = useLocale();
+  const { t, localize, w } = useLocale();
   const [filter, setFilter] = useState<AttendanceStatus | 'all'>('all');
   const now = usePickupClock();
-  const notArrivedLabel = isAbsenceTime(absenceWindow, now)
-    ? absentLabel
-    : notCheckedInLabel;
-  // Group labels pass through here so "not arrived" reads as absent only
-  // during school hours.
-  const localize = (label: readonly [string, string]) =>
-    localizeText(label[0] === 'Absent' ? notArrivedLabel : label);
+  // Students not checked in read as awaiting check-in all day (owner,
+  // 2026-12-29); absence is counted only in reports.
   // The roster builder also adds students from arrivals, even off the roster.
   const onLeave = absenceWindow?.onLeave;
   const shownArrivals = arrivals.filter(({ child }) => !onLeave?.has(child.id));

@@ -19,10 +19,8 @@ import {
 } from '../pickup/schoolPickupTime';
 import { usePickupClock } from '../pickup/usePickupClock';
 import {
-  absentLabel,
-  isAbsenceTime,
+  awaitingCheckInLabel,
   isExpectedToday,
-  notCheckedInLabel,
   onLeaveLabel,
   type AbsenceWindow,
 } from './absenceWindow';
@@ -82,7 +80,7 @@ export function AttendanceDisplay({
   chime?: { status: ArrivalChimeStatus; onToggle: () => void };
   speech?: { status: ArrivalSpeechStatus; onToggle: () => void };
   renderAbsentName?: (child: DisplayChild) => ReactNode;
-  /** School hours and reset time that decide absent versus not checked in. */
+  /** Who is expected today and who is on leave; never marks anyone absent. */
   absenceWindow?: AbsenceWindow;
 }) {
   const { t, localize, displayClockSeconds, displayTheme, w } = useLocale();
@@ -91,9 +89,8 @@ export function AttendanceDisplay({
   const [fit, changeFit] = useDisplayFit();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const now = usePickupClock();
-  const notArrivedLabel = isAbsenceTime(absenceWindow, now)
-    ? absentLabel
-    : notCheckedInLabel;
+  // Absence is counted only in reports; the board says awaiting check-in.
+  const notArrivedLabel = awaitingCheckInLabel;
   const groupLabel = (key: string, label: readonly [string, string]) =>
     localize(key === 'notArrived' ? notArrivedLabel : label);
   const confirmed = (child: DisplayChild) =>
@@ -173,9 +170,11 @@ export function AttendanceDisplay({
           <span className="tv-dropoff">
             {' · '}
             {relationshipLabel(dropoff.relationship, localize)}
-            {t(' expected at ', '预计 ')}
+            {dropoff.arrived
+              ? t(' arrived at ', '已到园 · ')
+              : t(' expected at ', '预计 ')}
             <SchoolTime at={dropoff.expectedAt} shortZone />
-            {t('', ' 到园')}
+            {!dropoff.arrived && t('', ' 到园')}
           </span>
         )}
       </li>
@@ -511,11 +510,7 @@ export function AttendanceDisplay({
               <ul
                 className="tv-absent-list"
                 role="list"
-                aria-label={
-                  notArrivedLabel === absentLabel
-                    ? t('Absent students', '缺席学生')
-                    : t('Students not checked in', '未签到学生')
-                }
+                aria-label={t('Students awaiting check-in', '待签到学生')}
               >
                 {absentStudents.map((child) =>
                   renderNotArrived(child, 'notArrived'),

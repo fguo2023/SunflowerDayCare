@@ -139,12 +139,14 @@ export function DropoffMessageInbox({
               <p className="dropoff-inbox-meta">
                 <strong>{name}</strong>
                 {' · '}
-                {relationshipLabel(estimate.relationship, localize)}
+                {relationshipLabel(estimate.messageRelationship ?? estimate.relationship, localize)}
                 {estimate.expectedAt !== undefined && (
                   <>
-                    {t(' expected at ', ' 预计 ')}
+                    {estimate.arrived
+                      ? t(' arrived at ', '已到园 · ')
+                      : t(' expected at ', ' 预计 ')}
                     <SchoolTime at={estimate.expectedAt} />
-                    {t('', ' 到园')}
+                    {!estimate.arrived && t('', ' 到园')}
                   </>
                 )}
               </p>

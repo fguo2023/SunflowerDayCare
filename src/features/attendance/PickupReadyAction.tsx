@@ -81,9 +81,11 @@ export function DropoffEstimateNote({
     <p className="dropoff-estimate">
       {estimate.expectedAt !== undefined ? (
         <>
-          {t(`${who} expects to arrive at `, `${who}预计 `)}
+          {estimate.arrived
+            ? t(`${who} arrived at `, `${who}已到园，待签到 · `)
+            : t(`${who} expects to arrive at `, `${who}预计 `)}
           <SchoolTime at={estimate.expectedAt} />
-          {t('', ' 到园')}
+          {estimate.arrived ? t(' · Awaiting check-in', '') : t('', ' 到园')}
         </>
       ) : (
         who

@@ -45,6 +45,8 @@ export function expectedDropoffRows({
     })
     .sort(
       (a, b) =>
+        Number(Boolean(b.estimate.arrived)) -
+          Number(Boolean(a.estimate.arrived)) ||
         (a.estimate.expectedAt ?? last) - (b.estimate.expectedAt ?? last),
     );
 }

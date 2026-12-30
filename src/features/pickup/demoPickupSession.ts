@@ -1,4 +1,4 @@
-import type { DemoPickup } from './PickupDemo';
+import type { DemoDropoff, DemoPickup } from './PickupDemo';
 
 const familyKey = 'sunflower-connect-demo-families:v1';
 const pickupKey = 'sunflower-connect-demo-pickup-session:v1';
@@ -10,6 +10,7 @@ export type PickupChange = {
   source: string;
   arrival?: Pick<DemoPickup, 'arrivedAt' | 'status'>;
   expectedAt?: Date;
+  dropoff?: DemoDropoff;
 };
 
 function readSession(key: string): unknown {
@@ -69,6 +70,7 @@ type StoredChange = {
   source: string;
   arrival?: { at: number; status: DemoPickup['status'] };
   expectedAt?: number;
+  dropoff?: DemoDropoff;
 };
 
 function readTime(time: number | undefined) {
@@ -115,6 +117,7 @@ export function readDemoPickups(
       source: stored.source,
       arrival,
       expectedAt: readTime(stored.expectedAt),
+      ...(readTime(stored.dropoff?.expectedAt) && { dropoff: stored.dropoff }),
     });
   }
   return changes;
@@ -129,18 +132,22 @@ export function saveDemoPickups(
     day,
     version,
     changes: Object.fromEntries(
-      Array.from(changes, ([id, { revision, source, arrival, expectedAt }]) => [
-        id,
-        {
-          revision,
-          source,
-          arrival: arrival && {
-            at: arrival.arrivedAt.getTime(),
-            status: arrival.status,
-          },
-          expectedAt: expectedAt?.getTime(),
-        } satisfies StoredChange,
-      ]),
+      Array.from(
+        changes,
+        ([id, { revision, source, arrival, expectedAt, dropoff }]) => [
+          id,
+          {
+            revision,
+            source,
+            arrival: arrival && {
+              at: arrival.arrivedAt.getTime(),
+              status: arrival.status,
+            },
+            expectedAt: expectedAt?.getTime(),
+            dropoff,
+          } satisfies StoredChange,
+        ],
+      ),
     ),
   });
 }

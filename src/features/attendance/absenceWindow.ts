@@ -118,6 +118,12 @@ export function isAbsenceTime(window: AbsenceWindow | undefined, now: number) {
 const connectNothing = () => Promise.resolve();
 
 export const notCheckedInLabel = ['Not checked in', '未签到'] as const;
+/**
+ * The display never calls anyone absent (owner, 2026-12-29): absence is a
+ * report figure (expected today, not on leave, no check-in); the live board
+ * shows who is still to check in.
+ */
+export const awaitingCheckInLabel = ['Awaiting check-in', '待签到'] as const;
 export const absentLabel = ['Absent', '缺席'] as const;
 export const onLeaveLabel = ['On leave', '请假'] as const;
 

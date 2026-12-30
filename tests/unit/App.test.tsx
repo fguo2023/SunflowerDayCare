@@ -836,7 +836,7 @@ test('localizes the parent profile, TV roster and school settings', () => {
     'Current version ' + version + '</p>',
   );
   expect(renderRoute('/parent', 'zh-CN')).not.toContain('当前版本');
-  expect(renderRoute('/display', 'zh-CN')).toContain('缺席');
+  expect(renderRoute('/display', 'zh-CN')).toContain('待签到');
   expect(renderRoute('/teacher', 'zh-CN')).toContain('进入出勤');
   expect(renderRoute('/admin', 'zh-CN')).toContain('保存地址');
 });
@@ -1253,7 +1253,8 @@ test('lists every student status for the selected day and preserves the first ch
 
 test('the standalone parent preview displays only the student linked to its sample account', () => {
   const parent = renderRoute('/parent');
-  expect(parent.match(/>Pickup countdown<\/h3>/g)).toHaveLength(1);
+  expect(parent.match(/class="dropoff-time-panel"/g)).toHaveLength(1);
+  expect(parent).not.toContain('Pickup countdown');
   expect(parent).toContain('Avery Lane');
   for (const name of [
     'Blair Oak',
@@ -1317,7 +1318,9 @@ test('renders three caregivers with five authorized children each alongside teac
     expect(view).not.toContain('Remove child');
     expect(view).toContain('Profile');
     expect(view).not.toContain('Select child');
-    expect(view.match(/>Pickup countdown<\/h3>/g)).toHaveLength(5);
+    const dropoffs = view.match(/class="dropoff-time-panel"/g) ?? [];
+    const pickups = view.match(/>Pickup countdown<\/h3>/g) ?? [];
+    expect(dropoffs.length + pickups.length).toBe(5);
   }
   const ids = Array.from(
     workspace.matchAll(/\sid="([^"]+)"/g),
@@ -1461,7 +1464,7 @@ test('a standalone TV preview starts with the complete roster awaiting check-in'
   ).toHaveLength(12);
   expect(markup).not.toContain('class="tv-student"');
   expect(markup).toContain(
-    'class="tv-absent-heading">Absent <strong>12</strong>',
+    'class="tv-absent-heading">Awaiting check-in <strong>12</strong>',
   );
   expect(markup).toContain('>Avery Lane</li>');
   expect(markup).toContain('>Rowan Park</li>');
@@ -1492,6 +1495,26 @@ test('offers the school address editor only on the admin page', () => {
   expect(renderRoute('/parent')).not.toContain('Save address');
 });
 
+test('the display never calls a student absent, even during school hours', () => {
+  const markup = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-CN">
+      <AttendanceDisplay
+        roster={[{ id: 'casey', displayName: 'Casey R.' }]}
+        records={{}}
+        arrivals={[]}
+        upcoming={[]}
+        absenceWindow={{
+          hours: { openingTime: '00:00', closingTime: '23:59' },
+          onLeave: new Set(),
+        }}
+      />
+    </LocaleProvider>,
+  );
+  expect(markup).toContain('待签到 <strong>1</strong>');
+  expect(markup).toContain('aria-label="待签到学生"');
+  expect(markup).not.toContain('缺席');
+});
+
 test('moves a normally checked-in student out of the absent section and updates the totals', () => {
   const markup = renderToStaticMarkup(
     <LocaleProvider initialLocale="zh-CN">
@@ -1507,7 +1530,9 @@ test('moves a normally checked-in student out of the absent section and updates 
     </LocaleProvider>,
   );
   expect(markup).toContain('data-status="checkedIn">已签到 <strong>1</strong>');
-  expect(markup).toContain('data-status="notArrived">缺席 <strong>1</strong>');
+  expect(markup).toContain(
+    'data-status="notArrived">待签到 <strong>1</strong>',
+  );
   const rows = Array.from(
     markup.matchAll(
       /class="tv-student" data-status="([^"]+)"><strong[^>]*>([^<]+)/g,
@@ -1972,7 +1997,11 @@ test('shows attendance filters and uses the TV order for teacher cards', () => {
   expect(markup).toContain('aria-pressed="true">全部 <strong>3</strong>');
   expect(markup).toMatch(/data-status="checkedIn" aria-pressed="false">已签到/);
   expect(markup).toMatch(/data-status="pickedUp" aria-pressed="false">已接走/);
-  expect(markup).toMatch(/data-status="notArrived" aria-pressed="false">缺席/);
+  // Teachers see awaiting check-in, never absent (owner, 2026-12-29).
+  expect(markup).toMatch(
+    /data-status="notArrived" aria-pressed="false">待签到/,
+  );
+  expect(markup).not.toContain('缺席');
   expect(
     markup.match(/<li class="teacher-student" data-status="[^"]+"/g),
   ).toEqual([
@@ -2132,7 +2161,9 @@ test('prioritizes an unrecorded check-in with a pickup over handed-off or absent
 });
 
 test('places minute-based pickup estimates on the parent route only', () => {
-  expect(renderRoute('/parent')).toContain('Pickup countdown');
+  expect(renderRoute('/parent')).toContain(
+    'Drop-off: minutes until you arrive',
+  );
   const parent = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
       <ParentView

@@ -186,6 +186,9 @@ test('manual save closes both directions and parents see only the lock until adm
   await assertFails(deleteDoc(flag));
   await assertFails(setDoc(flag, { locked: false }));
   await assertFails(dropoff());
+  await assertFails(
+    submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 'arrived'),
+  );
   await assertFails(cancelDropoffEstimate(parent, today, 'kid-1'));
   await assertFails(estimate());
   await assertFails(arrive());
@@ -345,6 +348,54 @@ test('the rules refuse forged ready records', async () => {
   await assertSucceeds(
     setDoc(ready, { readyAt: serverTimestamp(), readyBy: 'TEACHER' }),
   );
+});
+
+test('drop-off arrival replaces the estimate without requesting pickup or checking in', async () => {
+  const parent = schoolFor('PARENT');
+  const time = dropoffEstimateDocument(parent, today, 'kid-1');
+  const arrive = () =>
+    submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 'arrived');
+  await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 15);
+  await saveDropoffMessage(
+    parent,
+    today,
+    'kid-1',
+    'PARENT',
+    undefined,
+    '测试留言',
+  );
+  await assertSucceeds(arrive());
+  const record = (await getDoc(time)).data()!;
+  expect(record).toEqual({
+    arrived: true,
+    submittedAt: expect.any(Timestamp),
+    relationship: 'mother',
+    relationshipNote: '',
+  });
+  expect(parseDropoffEstimate(record)).toMatchObject({
+    arrived: true,
+    expectedAt: record.submittedAt.toMillis(),
+  });
+  expect(await serverDoc(['activePickups', 'kid-1'])).toBeUndefined();
+  expect(
+    (await getDocs(collection(schoolFor('TEACHER'), 'pickupRequests'))).empty,
+  ).toBe(true);
+  expect(
+    await serverDoc(['attendanceDays', today, 'records', 'kid-1']),
+  ).toBeUndefined();
+  await cancelDropoffEstimate(parent, today, 'kid-1');
+  expect((await getDoc(time)).exists()).toBe(false);
+  expect(
+    await serverDoc(['dropoffEstimateDays', today, 'records', 'kid-1']),
+  ).toMatchObject({ message: '测试留言' });
+  await arrive();
+  await checkIn('kid-1');
+  expect((await getDoc(time)).exists()).toBe(false);
+  await assertFails(arrive());
+  await assertSucceeds(submitPickupArrival(parent, today, 'kid-1', 'PARENT'));
+  expect(await serverDoc(['activePickups', 'kid-1'])).toMatchObject({
+    status: 'arrived',
+  });
 });
 
 test('a linked parent sends a drop-off estimate before check-in; check-in ends it', async () => {
@@ -717,6 +768,24 @@ test('the rules refuse forged drop-off estimates', async () => {
     await assertFails(setDoc(record, estimate({ message })));
   await assertFails(setDoc(record, estimate({ guardianUid: 'PARENT' })));
   await assertFails(setDoc(record, estimate({ relationship: 'father' })));
+  await assertFails(setDoc(record, estimate({ arrived: true })));
+  const arrival = {
+    arrived: true,
+    submittedAt: serverTimestamp(),
+    relationship: 'mother',
+    relationshipNote: '',
+  };
+  await assertFails(setDoc(record, { ...arrival, arrived: false }));
+  await assertFails(
+    setDoc(record, { ...arrival, submittedAt: Timestamp.fromMillis(1) }),
+  );
+  await assertFails(setDoc(record, { ...arrival, guardianUid: 'PARENT' }));
+  await assertFails(
+    setDoc(
+      dropoffEstimateDocument(schoolFor('OTHER_PARENT'), today, 'kid-1'),
+      arrival,
+    ),
+  );
   await assertFails(setDoc(record, estimate({ minutes: 0 })));
   await assertFails(setDoc(record, estimate({ minutes: 241 })));
   await assertFails(setDoc(record, estimate({ minutes: 2.5 })));

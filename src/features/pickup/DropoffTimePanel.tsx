@@ -5,9 +5,11 @@ import { AttendanceConfirmationAction } from '../attendance/AttendanceConfirmati
 import { AdminOnlyChoice, AdminOnlyTag, SchoolReply } from './AdminOnlyChoice';
 import {
   maximumDropoffCharacters,
+  maximumDropoffMinutes,
   validDropoffMessage,
   type ParentDropoff,
 } from './dropoffEstimates';
+import { CustomMinutesEditor } from './PickupTimePicker';
 import { FunTitle } from '../../app/FunTitle';
 
 const presets = [5, 10, 15, 20, 30, 45, 60];
@@ -59,6 +61,16 @@ export function DropoffTimePanel({
     'idle',
   );
   const [editing, setEditing] = useState(initiallyOpen);
+  // Any whole minute up to the server's limit, as for pickup (owner,
+  // 2026-12-29); the stepper's Confirm is the confirmation step.
+  const [custom, setCustom] = useState(false);
+  // A sent message stays folded until Update message is tapped (owner,
+  // 2026-12-29); with no message yet the box is open.
+  const [messageOpen, setMessageOpen] = useState(false);
+  const updateButton = useRef<HTMLButtonElement>(null);
+  const messageInput = useRef<HTMLInputElement>(null);
+  const customButton = useRef<HTMLButtonElement>(null);
+  const returnToCustom = useRef(false);
   // Stays set until the record is gone, so the panel does not reopen while
   // the confirmed snapshot is on its way.
   const [sent, setSent] = useState(false);
@@ -73,6 +85,8 @@ export function DropoffTimePanel({
     try {
       await action();
       setDraft(undefined);
+      setCustom(false);
+      setMessageOpen(false);
       setState('saved');
       setSent(!leaves);
       setEditing(false);
@@ -88,6 +102,17 @@ export function DropoffTimePanel({
     if (folded && state === 'saved') changeButton.current?.focus();
   }, [folded, state]);
 
+  useEffect(() => {
+    if (messageOpen) messageInput.current?.focus();
+  }, [messageOpen]);
+
+  useEffect(() => {
+    if (!custom && returnToCustom.current) {
+      returnToCustom.current = false;
+      customButton.current?.focus();
+    }
+  }, [custom]);
+
   const failure = state === 'failed' && (
     <p className="pickup-status" role="alert">
       {t(
@@ -97,7 +122,23 @@ export function DropoffTimePanel({
     </p>
   );
 
-  const minuteOptions = (
+  const minuteOptions = custom ? (
+    <CustomMinutesEditor
+      value={
+        estimate?.expectedAt !== undefined
+          ? new Date(estimate.expectedAt)
+          : null
+      }
+      maxMinutes={maximumDropoffMinutes}
+      busy={busy}
+      confirmLabel={t('Send the estimated arrival', '发送预计到园时间')}
+      onConfirm={(minutes) => void run(() => onSend(minutes), false)}
+      onCancel={() => {
+        returnToCustom.current = true;
+        setCustom(false);
+      }}
+    />
+  ) : (
     <div className="pickup-minute-options">
       {/* A tap asks first, so a stray tap sends nothing (owner, 2026-12-28). */}
       {presets.map((minutes) => (
@@ -123,7 +164,114 @@ export function DropoffTimePanel({
           {t(`${minutes} min`, `${minutes} 分钟`)}
         </AttendanceConfirmationAction>
       ))}
+      <button
+        ref={customButton}
+        className="secondary-button pickup-custom-button"
+        type="button"
+        disabled={busy}
+        aria-label={t('Custom minutes', '自定义分钟数')}
+        onClick={() => setCustom(true)}
+      >
+        {t('Custom', '自定义')}
+      </button>
     </div>
+  );
+
+  // The message can be sent or changed without opening the panel, also
+  // after a time was sent (owner, 2026-12-29).
+  const messageForm = onSaveMessage && (
+    <form
+      className="dropoff-message-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!valid || !trimmed || busy) return;
+        void run(() => onSaveMessage(estimate, trimmed, adminOnly), false);
+      }}
+    >
+      <label htmlFor={inputId}>
+        {t(
+          'Attendance message (optional, no time needed)',
+          `${w('dropoffMessage')}（选填，可不选时间）`,
+        )}
+      </label>
+      <span aria-live="polite">
+        {count}/{maximumDropoffCharacters}
+      </span>
+      <input
+        ref={messageInput}
+        id={inputId}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={
+          saved
+            ? t('Enter a replacement message', '请输入新留言')
+            : t('e.g. Traffic', '例如：路上堵车')
+        }
+        value={message}
+        disabled={busy}
+        aria-describedby={hintId}
+        aria-invalid={!valid}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setState('idle');
+        }}
+      />
+      <button
+        type="submit"
+        className="secondary-button"
+        disabled={busy || !valid || !trimmed}
+      >
+        {saved ? t('Update message', '更新留言') : w('sendDropoffMessage')}
+      </button>
+      {folded && messageOpen && (
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy}
+          onClick={() => {
+            setDraft(undefined);
+            setMessageOpen(false);
+            setState('idle');
+            requestAnimationFrame(() => updateButton.current?.focus());
+          }}
+        >
+          {t('Cancel', '取消')}
+        </button>
+      )}
+      <AdminOnlyChoice
+        checked={adminOnly}
+        disabled={busy}
+        onChange={(value) => {
+          setAdminOnly(value);
+          setState('idle');
+        }}
+      />
+      <details className="message-hint">
+        <summary>
+          {t('Who can see this message?', '谁能看到这条留言？')}
+        </summary>
+        <p id={hintId}>
+          <strong>
+            {t(
+              'Only teachers and administrators at this school can read your attendance message.',
+              '出勤留言仅本园老师和管理员可见。',
+            )}
+          </strong>
+          {t(
+            ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it.',
+            '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。',
+          )}
+        </p>
+      </details>
+      {!valid && (
+        <p role="alert">
+          {t(
+            'Use one line of up to 20 characters.',
+            '请用单行文字，最多20个字。',
+          )}
+        </p>
+      )}
+    </form>
   );
 
   if (folded)
@@ -148,9 +296,11 @@ export function DropoffTimePanel({
         )}
         {timed && (
           <p className="pickup-status" role="status">
-            {t('Sent: expected at ', '已发送：预计 ')}
+            {estimate?.arrived
+              ? t('Arrived for drop-off at ', '送园已到达：')
+              : t('Sent: expected at ', '已发送：预计 ')}
             <SchoolTime at={estimate!.expectedAt!} />
-            {t('', ' 到园')}
+            {!estimate?.arrived && t('', ' 到园')}
           </p>
         )}
         {saved && (
@@ -186,21 +336,42 @@ export function DropoffTimePanel({
             {t('Sent.', '已发送。')}
           </p>
         )}
+        {(!saved || messageOpen) && messageForm}
         <div className="board-links">
-          <button
-            ref={changeButton}
-            className="secondary-button"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setDraft(estimate?.receipt?.message);
-              setAdminOnly(sentAdminOnly);
-              setEditing(true);
-              setState('idle');
-            }}
-          >
-            {t('Change', '修改')}
-          </button>
+          {/* The message form is already open above, so Change is only
+              for the sent time (owner, 2026-12-29). */}
+          {timed && !estimate?.arrived && (
+            <button
+              ref={changeButton}
+              className="secondary-button"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setDraft(estimate?.receipt?.message);
+                setAdminOnly(sentAdminOnly);
+                setEditing(true);
+                setState('idle');
+              }}
+            >
+              {t('Change time', '修改时间')}
+            </button>
+          )}
+          {saved && onSaveMessage && !messageOpen && (
+            <button
+              ref={updateButton}
+              className="secondary-button"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setDraft(estimate?.receipt?.message);
+                setAdminOnly(sentAdminOnly);
+                setMessageOpen(true);
+                setState('idle');
+              }}
+            >
+              {t('Update message', '更新留言')}
+            </button>
+          )}
           {saved && onSaveMessage && (
             <button
               className="secondary-button"
@@ -211,7 +382,7 @@ export function DropoffTimePanel({
               {t('Delete message', '删除留言')}
             </button>
           )}
-          {timed && (
+          {timed && !estimate?.arrived && (
             <button
               className="secondary-button"
               type="button"
@@ -229,14 +400,18 @@ export function DropoffTimePanel({
   return (
     <section className="dropoff-time-panel" aria-labelledby={headingId}>
       <h3 id={headingId}>
-        {t(
-          `Drop-off: minutes until you arrive with ${childName}?`,
-          `送园：您还有几分钟送${childName}到园？`,
-        )}
+        {estimate?.arrived
+          ? w('dropoff')
+          : t(
+              `Drop-off: minutes until you arrive with ${childName}?`,
+              `送园：您还有几分钟送${childName}到园？`,
+            )}
       </h3>
       {timed ? (
         <p className="pickup-status" role="status">
-          {t('Estimated arrival sent: ', '已发送预计到园时间：')}
+          {estimate?.arrived
+            ? t('Arrived for drop-off at ', '送园已到达：')
+            : t('Estimated arrival sent: ', '已发送预计到园时间：')}
           <SchoolTime at={estimate!.expectedAt!} />
         </p>
       ) : (
@@ -247,85 +422,8 @@ export function DropoffTimePanel({
           )}
         </p>
       )}
-      {minuteOptions}
-      {onSaveMessage && (
-        <form
-          className="dropoff-message-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!valid || !trimmed || busy) return;
-            void run(() => onSaveMessage(estimate, trimmed, adminOnly), false);
-          }}
-        >
-          <label htmlFor={inputId}>
-            {t(
-              'Attendance message (optional, no time needed)',
-              `${w('dropoffMessage')}（选填，可不选时间）`,
-            )}
-          </label>
-          <span aria-live="polite">
-            {count}/{maximumDropoffCharacters}
-          </span>
-          <input
-            id={inputId}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={
-              saved
-                ? t('Enter a replacement message', '请输入新留言')
-                : t('e.g. Traffic', '例如：路上堵车')
-            }
-            value={message}
-            disabled={busy}
-            aria-describedby={hintId}
-            aria-invalid={!valid}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              setState('idle');
-            }}
-          />
-          <button
-            type="submit"
-            className="secondary-button"
-            disabled={busy || !valid || !trimmed}
-          >
-            {saved ? t('Update message', '更新留言') : w('sendDropoffMessage')}
-          </button>
-          <AdminOnlyChoice
-            checked={adminOnly}
-            disabled={busy}
-            onChange={(value) => {
-              setAdminOnly(value);
-              setState('idle');
-            }}
-          />
-          <details className="message-hint">
-            <summary>
-              {t('Who can see this message?', '谁能看到这条留言？')}
-            </summary>
-            <p id={hintId}>
-              <strong>
-                {t(
-                  'Only teachers and administrators at this school can read your attendance message.',
-                  '出勤留言仅本园老师和管理员可见。',
-                )}
-              </strong>
-              {t(
-                ' Other guardians and the school display cannot see it; you can see what you sent. Up to 20 characters. You can change or delete it.',
-                '其他家长和园内显示屏都看不到留言，您本人可以看到自己发送的内容。最多20个字，可修改或删除。',
-              )}
-            </p>
-          </details>
-          {!valid && (
-            <p role="alert">
-              {t(
-                'Use one line of up to 20 characters.',
-                '请用单行文字，最多20个字。',
-              )}
-            </p>
-          )}
-        </form>
-      )}
+      {!estimate?.arrived && minuteOptions}
+      {messageForm}
       {estimate && (
         <div className="board-links">
           <button
@@ -335,12 +433,13 @@ export function DropoffTimePanel({
             onClick={() => {
               setDraft(undefined);
               setEditing(false);
+              setMessageOpen(false);
               setState('idle');
             }}
           >
             {t('Close', '收起')}
           </button>
-          {timed && (
+          {timed && !estimate?.arrived && (
             <button
               className="secondary-button"
               type="button"

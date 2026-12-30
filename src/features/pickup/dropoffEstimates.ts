@@ -46,8 +46,11 @@ export function dropoffEstimateDocument(
 /** A time, a message, or both: a message needs no time (owner, 2026-12-27). */
 export type DropoffEstimate = {
   expectedAt?: number;
+  arrived?: true;
   relationship: RelationshipChoice;
   message?: string;
+  /** A different guardian may report arrival after a message was sent. */
+  messageRelationship?: RelationshipChoice;
   /** Administrators only (owner, 2026-12-28). */
   adminOnly?: boolean;
   /** When the message was sent: a reply names it (owner, 2026-12-28). */
@@ -57,19 +60,16 @@ export type DropoffEstimate = {
 export function parseDropoffEstimate(
   data: DocumentData | undefined,
 ): DropoffEstimate | null {
-  const { minutes, submittedAt, message } = data ?? {};
+  const { submittedAt, message } = data ?? {};
   if (!(submittedAt instanceof Timestamp)) return null;
-  const timed = Number.isInteger(minutes);
+  const timing = parseTime(data);
   const said =
     typeof message === 'string' &&
     message !== '' &&
     validDropoffMessage(message);
-  if (!timed && !said) return null;
+  if (!timing && !said) return null;
   return {
-    ...(timed && {
-      expectedAt: submittedAt.toMillis() + (minutes as number) * 60_000,
-    }),
-    relationship: parseRelationship(data ?? {}),
+    ...(timing ?? { relationship: parseRelationship(data ?? {}) }),
     ...(said && { message }),
     ...(said && data?.adminOnly === true && { adminOnly: true }),
     ...(said && { messageAt: submittedAt.toMillis() }),
@@ -86,15 +86,26 @@ export function dropoffMessageDocument(
 }
 
 export type DropoffTime = {
+  arrived?: true;
   expectedAt: number;
   relationship: RelationshipChoice;
 };
-export type ParentDropoff = { expectedAt?: number; receipt?: MessageReceipt };
+export type ParentDropoff = {
+  arrived?: true;
+  expectedAt?: number;
+  receipt?: MessageReceipt;
+};
 
 function parseTime(data: DocumentData | undefined): DropoffTime | null {
-  const { minutes, submittedAt } = data ?? {};
-  if (!Number.isInteger(minutes) || !(submittedAt instanceof Timestamp))
-    return null;
+  const { minutes, submittedAt, arrived } = data ?? {};
+  if (!(submittedAt instanceof Timestamp)) return null;
+  if (arrived === true && minutes === undefined)
+    return {
+      arrived: true,
+      expectedAt: submittedAt.toMillis(),
+      relationship: parseRelationship(data ?? {}),
+    };
+  if (arrived !== undefined || !Number.isInteger(minutes)) return null;
   return {
     expectedAt: submittedAt.toMillis() + minutes * 60_000,
     relationship: parseRelationship(data ?? {}),
@@ -142,10 +153,11 @@ export function watchDropoffEstimates(
     const combined = new Map<string, DropoffEstimate>(times);
     for (const [id, message] of messages) {
       const time = times.get(id);
-      combined.set(
-        id,
-        time ? { ...message, expectedAt: time.expectedAt } : message,
-      );
+      if (time?.arrived) {
+        combined.set(id, {...message,...time,messageRelationship:message.relationship});
+      } else {
+        combined.set(id, time ? { ...message, expectedAt: time.expectedAt } : message);
+      }
     }
     onEstimates(combined);
   }
@@ -201,6 +213,7 @@ export function watchChildDropoffEstimate(
       time || receipt
         ? {
             ...(time && { expectedAt: time.expectedAt }),
+            ...(time?.arrived && { arrived: true }),
             ...(receipt && { receipt }),
           }
         : null,
@@ -245,12 +258,13 @@ export async function submitDropoffEstimate(
   day: string,
   studentId: string,
   guardianUid: string,
-  minutes: number,
+  arrival: number | 'arrived',
 ) {
   if (
-    !Number.isInteger(minutes) ||
-    minutes < 1 ||
-    minutes > maximumDropoffMinutes
+    arrival !== 'arrived' &&
+    (!Number.isInteger(arrival) ||
+      arrival < 1 ||
+      arrival > maximumDropoffMinutes)
   )
     throw new RangeError('The drop-off estimate is out of range.');
   const grant = doc(school, 'guardians', studentId, 'grants', guardianUid);
@@ -259,7 +273,7 @@ export async function submitDropoffEstimate(
     const grantSnapshot = await transaction.get(grant);
     transaction.set(record, {
       ...pickupRelationship(grantSnapshot.data() ?? {}),
-      minutes,
+      ...(arrival === 'arrived' ? { arrived: true } : { minutes: arrival }),
       submittedAt: serverTimestamp(),
     });
   });

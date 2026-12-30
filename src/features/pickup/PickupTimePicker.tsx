@@ -32,18 +32,22 @@ function PickupEstimateValue({ expectedAt }: { expectedAt: Date }) {
   );
 }
 
-function CustomMinutesEditor({
+/** Minute stepper for a custom arrival time; drop-off reuses it. */
+export function CustomMinutesEditor({
   value,
   onConfirm,
   onCancel,
   maxMinutes,
   busy,
+  confirmLabel,
 }: {
   value: Date | null;
   onConfirm: (minutes: number) => void;
   onCancel: () => void;
   maxMinutes: number;
   busy: boolean;
+  /** Screen-reader name of the confirm button. */
+  confirmLabel?: string;
 }) {
   const { t } = useLocale();
   const [minutes, setMinutes] = useState(() =>
@@ -105,7 +109,7 @@ function CustomMinutesEditor({
           className="primary-button"
           type="submit"
           disabled={busy}
-          aria-label={t('Confirm countdown', '确认倒计时')}
+          aria-label={confirmLabel ?? t('Confirm countdown', '确认倒计时')}
         >
           {t('Confirm', '确认')}
         </button>

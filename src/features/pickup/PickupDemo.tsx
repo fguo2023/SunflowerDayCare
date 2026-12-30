@@ -23,7 +23,7 @@ import { PickupTimePicker } from './PickupTimePicker';
 import { DropoffTimePanel } from './DropoffTimePanel';
 import { PickupMessageField } from './PickupMessageField';
 import type { MessageReceipt } from './privateMessages';
-import type { ParentDropoff } from './dropoffEstimates';
+import type { DropoffTime, ParentDropoff } from './dropoffEstimates';
 import { SchoolTime } from './SchoolTime';
 import {
   formatPickupCountdown,
@@ -84,7 +84,9 @@ export type DemoPickupPlan = {
   guardianId?: string;
 };
 
+export type DemoDropoff = Pick<DropoffTime, 'expectedAt' | 'arrived'>;
 export type DemoPickupState = {
+  dropoffs?: Record<string, DemoDropoff | undefined>;
   pickups: DemoPickup[];
   pickupPlans: DemoPickupPlan[];
 };
@@ -109,6 +111,7 @@ export function rescheduleDemoPickup(
   }
 
   return {
+    ...state,
     pickups: state.pickups.filter((pickup) => pickup.child.id !== child.id),
     pickupPlans: [
       ...state.pickupPlans.filter((plan) => plan.child.id !== child.id),
@@ -272,6 +275,19 @@ const pickupActionMessages = {
   ],
 } as const;
 
+type ArrivalPhase = 'dropoff' | 'pickup';
+
+const dropoffActionMessages = {
+  saving: ['Saving drop-off update…', '正在保存送园登记…'],
+  waiting: ['Waiting for confirmation…', '正在等待园所确认…'],
+  saved: ['Drop-off updated.', '送园登记已更新。'],
+  failed: [
+    'Drop-off update not confirmed. Check the current status and retry.',
+    '送园登记未获确认，请检查当前状态后重试。',
+  ],
+  'already-handled': ['Another guardian has an active pickup. Check its status first.', '另一位家长已有接园登记，请先核对状态。'],
+} as const;
+
 export type ParentPickupChild = {
   child: DemoChild;
   status: keyof typeof pickupMessages | undefined;
@@ -320,8 +336,8 @@ function ParentPickupCard({
     message: string,
     adminOnly?: boolean,
   ) => Promise<void>;
-  onArrive: () => void;
-  onCancel: () => void;
+  onArrive: (phase: ArrivalPhase) => void;
+  onCancel: (phase: ArrivalPhase) => void;
   onSavePickupTime: (time: Date, minutes: number) => void;
   maxMinutes?: number;
   closingSoon: boolean;
@@ -376,6 +392,11 @@ function ParentPickupCard({
     !onLeave &&
     onSendDropoff !== undefined &&
     onCancelDropoff !== undefined;
+  // Let the sender withdraw a pickup created before the routing fix.
+  const phase = awaitingCheckIn && status !== 'arrived' ? 'dropoff' : 'pickup';
+  const arrivedForDropoff = phase === 'dropoff' && dropoff?.arrived;
+  const actionMessages =
+    phase === 'dropoff' ? dropoffActionMessages : pickupActionMessages;
 
   return (
     <section
@@ -387,20 +408,22 @@ function ParentPickupCard({
         <ChildIdentity child={child} headingId={childHeadingId} />
         {canUpdatePickup && (
           <div className="board-links">
-            {status === 'arrived' ? (
+            {status === 'arrived' || arrivedForDropoff ? (
               <button
                 className="secondary-button"
                 type="button"
-                onClick={onCancel}
+                onClick={() => onCancel(phase)}
                 disabled={busy}
               >
-                {t('Cancel arrival', '取消到达登记')}
+                {arrivedForDropoff
+                  ? t('Cancel drop-off arrival', '取消送园到达')
+                  : t('Cancel arrival', '取消到达登记')}
               </button>
             ) : (
               <button
                 className="primary-button"
                 type="button"
-                onClick={onArrive}
+                onClick={() => onArrive(phase)}
                 disabled={busy}
               >
                 {w('imHere')}
@@ -452,22 +475,24 @@ function ParentPickupCard({
       )}
       <div className="parent-actions">
         <p className="pickup-status" role="status">
-          {otherGuardianPickup === 'arrived'
-            ? t('Another caregiver has arrived.', '另一位家长已登记到达。')
-            : otherGuardianPickup === 'reported'
-              ? localize(pickupMessages.collected)
-              : status
-                ? localize(pickupMessages[status])
-                : pausedForLeave
-                  ? t('Pickup is paused today.', '今天暂停接送登记。')
-                  : t('Ready when you arrive.', '到园后可登记到达。')}
+          {arrivedForDropoff
+            ? t('Waiting for staff check-in.', '已到园，等待老师签到。')
+            : otherGuardianPickup === 'arrived'
+              ? t('Another caregiver has arrived.', '另一位家长已登记到达。')
+              : otherGuardianPickup === 'reported'
+                ? localize(pickupMessages.collected)
+                : status
+                  ? localize(pickupMessages[status])
+                  : pausedForLeave
+                    ? t('Pickup is paused today.', '今天暂停接送登记。')
+                    : t('Ready when you arrive.', '到园后可登记到达。')}
         </p>
         {actionStatus && (
           <p
             className="pickup-status"
             role={actionStatus === 'failed' ? 'alert' : 'status'}
           >
-            {localize(pickupActionMessages[actionStatus])}
+            {localize(actionMessages[actionStatus])}
           </p>
         )}
       </div>
@@ -539,8 +564,8 @@ export function ParentView({
   pickupLocation: PickupLocation;
   profile?: ParentProfileDetails;
   onSaveProfile: (profile: ParentProfileDetails) => void;
-  onArrive: (child: DemoChild) => void;
-  onCancel: (childId: string) => void;
+  onArrive: (child: DemoChild, phase: ArrivalPhase) => void;
+  onCancel: (childId: string, phase: ArrivalPhase) => void;
   onSavePickupTime: (child: DemoChild, time: Date, minutes: number) => void;
   testParentName?: string;
   showIllustration?: boolean;
@@ -713,8 +738,8 @@ export function ParentView({
                 key={child.id}
                 {...pickupChild}
                 pickupLock={pickupLock}
-                onArrive={() => onArrive(child)}
-                onCancel={() => onCancel(child.id)}
+                onArrive={(phase) => onArrive(child, phase)}
+                onCancel={(phase) => onCancel(child.id, phase)}
                 onSavePickupTime={(time, minutes) =>
                   onSavePickupTime(child, time, minutes)
                 }

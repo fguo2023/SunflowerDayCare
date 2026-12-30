@@ -335,12 +335,15 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
     awaitingCheckIn: true,
     dropoff: { ...dropoff, receipt: { submittedAt: at } },
   });
-  // A sent estimate folds to a summary with Change and Withdraw.
+  // A sent estimate folds to a summary with Change time and Withdraw.
   expect(sent).toContain('data-folded="true"');
   expect(sent).toContain('已发送：预计 ');
   expect(sent).toContain('入园叮嘱已发送');
   expect(sent).not.toContain(dropoff.message);
-  expect(sent).toContain('>修改</button>');
+  expect(sent).toContain('>修改时间</button>');
+  // A sent message stays folded behind Update message (owner, 2026-12-29).
+  expect(sent).toContain('>更新留言</button>');
+  expect(sent).not.toContain('dropoff-message-form');
   // The sender's receipt carries their own copy (owner, 2026-12-28).
   const ownCopy = parent({
     status: undefined,
@@ -354,7 +357,6 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   expect(ownCopy).toContain('您的留言：');
   expect(ownCopy).toContain(dropoff.message);
   expect(sent).toContain('撤回预计时间');
-  expect(sent).not.toContain('更新留言');
   expect(sent).not.toContain('pickup-minute-options');
 
   // On a leave day there is no drop-off picker.
@@ -365,6 +367,52 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
     onLeave: true,
   });
   expect(leave).not.toContain('dropoff-time-panel');
+});
+
+test('a drop-off arrival can be withdrawn and appears first until staff check in', () => {
+  const card = parent({
+    status: undefined,
+    awaitingCheckIn: true,
+    dropoff: { expectedAt: at, arrived: true },
+    actionStatus: 'saved',
+  });
+  expect(card).toContain('取消送园到达');
+  expect(card).toContain('等待老师签到');
+  expect(card).not.toContain('撤回预计时间');
+  expect(card).not.toContain('接领更新');
+  const roster = ['early', 'arrived', 'checked'].map((id) => ({
+    id,
+    name: 'Sample ' + id,
+  }));
+  const notice = { ...dropoff, arrived: true as const };
+  const staff = zh(
+    <ExpectedDropoffs
+      roster={roster}
+      records={{ checked: { clockInAt: at } }}
+      absenceWindow={{ day: '2026-12-28' }}
+      dropoffs={
+        new Map<string, DropoffEstimate>([
+          ['early', { ...dropoff, expectedAt: at - 60000 }],
+          ['arrived', notice],
+          ['checked', notice],
+        ])
+      }
+    />,
+  );
+  expect(staff.match(/Sample \w+/g)).toEqual([
+    'Sample arrived',
+    'Sample early',
+  ]);
+  expect(staff).toContain('已到园，待签到');
+  expect(staff).toContain(dropoff.message);
+  const checked = parent({
+    status: undefined,
+    inSchool: true,
+    awaitingCheckIn: false,
+    dropoff: notice,
+  });
+  expect(checked).not.toContain('取消送园到达');
+  expect(checked).toContain('pickup-time-panel');
 });
 
 test('after a message alone, the minute buttons stay to add a time', () => {
@@ -399,6 +447,67 @@ test('after a message alone, the minute buttons stay to add a time', () => {
   );
   expect(timed).toContain('已发送：预计 ');
   expect(timed).not.toContain('pickup-minute-options');
+});
+
+test('drop-off offers a custom time after the seven presets, as pickup does', () => {
+  const panel = zh(
+    <DropoffTimePanel
+      childName="Sample"
+      onSaveMessage={toggle}
+      onSend={toggle}
+      onCancel={toggle}
+    />,
+  );
+  const options = panel.slice(panel.indexOf('pickup-minute-options'));
+  const labels = [...options.matchAll(/<button[^>]*>([^<]*)<\/button>/g)]
+    .slice(0, 8)
+    .map(([, label]) => label);
+  // Eight buttons fill two rows of four, so no button spans a row.
+  expect(labels).toEqual([
+    '5 分钟',
+    '10 分钟',
+    '15 分钟',
+    '20 分钟',
+    '30 分钟',
+    '45 分钟',
+    '60 分钟',
+    '自定义',
+  ]);
+  expect(panel).toContain('aria-label="自定义分钟数"');
+});
+
+test('after sending a time, a message can be sent without Change', () => {
+  const timedOnly = zh(
+    <DropoffTimePanel
+      childName="Sample"
+      estimate={{ expectedAt: at }}
+      onSaveMessage={toggle}
+      onSend={toggle}
+      onCancel={toggle}
+    />,
+  );
+  expect(timedOnly).toContain('data-folded="true"');
+  expect(timedOnly).toContain('已发送：预计 ');
+  expect(timedOnly).toContain('dropoff-message-form');
+  expect(timedOnly).toContain('0/20');
+  expect(timedOnly).toContain('>修改时间</button>');
+  expect(timedOnly).toContain('撤回预计时间');
+  // With only a message sent, the minute buttons are already shown, so
+  // there is no Change button.
+  const messageOnly = zh(
+    <DropoffTimePanel
+      childName="Sample"
+      estimate={{ receipt: { submittedAt: at } }}
+      onSaveMessage={toggle}
+      onSend={toggle}
+      onCancel={toggle}
+    />,
+  );
+  // The sent message is folded behind Update message.
+  expect(messageOnly).not.toContain('dropoff-message-form');
+  expect(messageOnly).toContain('>更新留言</button>');
+  expect(messageOnly).toContain('pickup-minute-options');
+  expect(messageOnly).not.toContain('修改时间');
 });
 
 test('Change opens the drop-off panel with the message form', () => {

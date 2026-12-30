@@ -1924,11 +1924,14 @@ service cloud.firestore {
         allow list: if isSchoolToday(day) && (schoolStaff(schoolId) || schoolDisplay(schoolId));
         allow create, update: if attendanceOpen(schoolId, day)
           && canSendMessage('dropoffEstimateDays', day, studentId)
-          && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'relationship', 'relationshipNote'])
+          && request.resource.data.keys().hasOnly(['minutes', 'arrived', 'submittedAt', 'relationship', 'relationshipNote'])
           && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
           && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
-          && request.resource.data.minutes is int
-          && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240
+          && ((request.resource.data.get('arrived', false) == true
+              && !('minutes' in request.resource.data))
+            || (!('arrived' in request.resource.data)
+              && request.resource.data.minutes is int
+              && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 240))
           && request.resource.data.submittedAt == request.time;
         allow delete: if attendanceOpen(schoolId, day)
           && isSchoolToday(day)

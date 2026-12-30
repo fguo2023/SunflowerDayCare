@@ -830,12 +830,16 @@ function DayAttendance({
   // 葵籽送接 (owner, 2026-12-28): the morning drop-off above, the evening
   // pickup below, for teachers and administrators alike. Check-in and
   // clock-out stay on the attendance list.
-  const pendingDropoffs = expectedDropoffRows({
+  const dropoffRows = expectedDropoffRows({
     roster,
     records: withReports,
     absenceWindow,
     dropoffs,
-  }).length;
+  });
+  const pendingDropoffs = dropoffRows.length;
+  const arrivedDropoffs = dropoffRows.filter(
+    ({ estimate }) => estimate.arrived,
+  ).length;
   const arrivedPickups = arrivals.length + reportedPickups.length;
   const autoOpen = sendPickupAutoOpen({
     pendingDropoffs,
@@ -862,9 +866,17 @@ function DayAttendance({
         emoji="☀️"
         title={w('dropoff')}
         summary={
-          pendingDropoffs > 0
-            ? t(`${pendingDropoffs} expected`, `${pendingDropoffs} 人预计到园`)
-            : t('No one on the way', '暂无待到园')
+          arrivedDropoffs > 0
+            ? t(
+                `${arrivedDropoffs} arrived · ${pendingDropoffs} awaiting check-in`,
+                `${arrivedDropoffs} 人已到园 · 共 ${pendingDropoffs} 人待签到`,
+              )
+            : pendingDropoffs > 0
+              ? t(
+                  `${pendingDropoffs} expected`,
+                  `${pendingDropoffs} 人预计到园`,
+                )
+              : t('No one on the way', '暂无待到园')
         }
         unread={unreadCount}
         open={dropoffOpen}

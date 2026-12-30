@@ -451,14 +451,6 @@ h4 {
     font-size: max(1rem, var(--text-body));
   }
 
-  .parent-shell .parent-child-heading .board-links {
-    flex: 1 1 auto;
-    justify-content: end;
-  }
-  .parent-shell .parent-child-heading .board-links button {
-    flex: 1 1 auto;
-    max-width: 100%;
-  }
   .parent-shell .pickup-map-panel .pickup-map-button {
     width: 100%;
     text-align: center;
@@ -691,6 +683,18 @@ h4 {
   justify-content: space-between;
   align-items: center;
   gap: 0.6rem;
+}
+
+/* Keep the action at the right edge even when a long name needs its own row. */
+.parent-child-heading .board-links {
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.parent-child-heading .primary-button {
+  min-width: 5.25rem;
+  max-width: 100%;
+  padding-inline: 0.8em;
 }
 
 .parent-list-actions button {
@@ -7324,9 +7328,6 @@ div.school-term-reminder {
   .parent-shell[data-font-size] .pickup-minute-options {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .parent-shell .pickup-minute-options > :last-child:nth-child(4n + 3) {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (max-width: 24.99rem) {
@@ -9132,6 +9133,16 @@ html {
   line-height: 1.2;
   white-space: normal;
   text-wrap: balance;
+}
+
+/* Four actions (Change time, Update message, Delete message, Withdraw
+   estimate) take two rows of two on a phone, so none wraps its label
+   (owner, 2026-12-29). */
+@media (max-width: 41.99rem) {
+  .dropoff-time-panel .board-links:has(> :nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Admin attendance list, compact (owner, 2026-12-28): a single action on

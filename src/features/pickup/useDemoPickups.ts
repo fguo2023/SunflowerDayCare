@@ -28,7 +28,11 @@ function applyChange(
   if (change.arrival) pickups.push({ child, ...change.arrival });
   if (change.expectedAt)
     pickupPlans.push({ child, expectedAt: change.expectedAt });
-  return { pickups, pickupPlans };
+  return {
+    pickups,
+    pickupPlans,
+    dropoffs: { ...state.dropoffs, [child.id]: change.dropoff },
+  };
 }
 
 export function useDemoPickups(
@@ -148,6 +152,7 @@ export function useDemoPickups(
         (plan) => plan.child.id === id,
       )?.expectedAt;
       if (
+        next.dropoffs?.[id] === previous.dropoffs?.[id] &&
         arrival === previous.pickups.find((pickup) => pickup.child.id === id) &&
         expectedAt ===
           previous.pickupPlans.find((plan) => plan.child.id === id)?.expectedAt
@@ -162,6 +167,7 @@ export function useDemoPickups(
           status: arrival.status,
         },
         expectedAt,
+        dropoff: next.dropoffs?.[id],
       };
       known.set(id, change);
       changes[id] = change;

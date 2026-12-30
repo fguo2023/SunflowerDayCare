@@ -59,6 +59,8 @@ import type {
   DemoChild,
   ParentPickupChild,
 } from '../features/pickup/PickupDemo';
+import { ExpectedDropoffs } from '../features/attendance/ExpectedDropoffs';
+import type { DropoffTime } from '../features/pickup/dropoffEstimates';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
 import { FontSizeToggle, useFontSize } from './fontSize';
 import { WordingToggle } from './WordingToggle';
@@ -137,15 +139,16 @@ function DemoApp({
   const isTest = onResetTest !== undefined;
   const schoolDay = useSchoolDay();
   const resetVersion = useDemoDayReset(schoolDay, !isTest);
-  const [{ pickups, pickupPlans }, setPickupState] = useDemoPickups(
-    schoolDay,
-    () => ({
-      pickups: isTest ? createDemoPickups() : [],
-      pickupPlans: isTest ? createDemoPickupPlans() : [],
-    }),
-    isTest ? undefined : sharedDemoChildren,
-    resetVersion,
-  );
+  const [{ pickups, pickupPlans, dropoffs: demoDropoffs }, setPickupState] =
+    useDemoPickups(
+      schoolDay,
+      () => ({
+        pickups: isTest ? createDemoPickups() : [],
+        pickupPlans: isTest ? createDemoPickupPlans() : [],
+      }),
+      isTest ? undefined : sharedDemoChildren,
+      resetVersion,
+    );
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>({
     address: '',
   });
@@ -224,6 +227,23 @@ function DemoApp({
     const entry = attendance[id];
     return active || (entry?.clockInAt !== undefined && !entry.clockOut);
   });
+  const dropoffs = new Map<string, DropoffTime>();
+  for (const { id } of attendanceRoster) {
+    const time = demoDropoffs?.[id];
+    if (time && !attendance[id])
+      dropoffs.set(id, {
+        ...time,
+        relationship: { relationship: 'guardian', relationshipNote: '' },
+      });
+  }
+  const dropoffList = dropoffs.size > 0 && (
+    <ExpectedDropoffs
+      roster={attendanceRoster}
+      records={attendance}
+      absenceWindow={{ day: schoolDay }}
+      dropoffs={dropoffs}
+    />
+  );
   const reportedPickups = attendanceRoster
     .flatMap((child) => {
       const entry = attendance[child.id];
@@ -269,6 +289,7 @@ function DemoApp({
     const now = Date.now();
     updateAttendance((current) => clockInChild(current, childId, now));
     if (
+      demoDropoffs?.[childId] ||
       entry?.handoffAt !== undefined ||
       pickups.some(
         (pickup) =>
@@ -276,6 +297,8 @@ function DemoApp({
       )
     ) {
       setPickupState((current) => ({
+        ...current,
+        dropoffs: { ...current.dropoffs, [childId]: undefined },
         pickups: current.pickups.filter(
           (pickup) => pickup.child.id !== childId,
         ),
@@ -461,6 +484,20 @@ function DemoApp({
     });
   }
 
+  function updateDemoDropoff(id: string, time?: number | 'arrived') {
+    if (attendance[id]) return;
+    const value =
+      time === 'arrived'
+        ? { expectedAt: Date.now(), arrived: true as const }
+        : time === undefined
+          ? undefined
+          : { expectedAt: Date.now() + time * 60_000 };
+    setPickupState((current) => ({
+      ...current,
+      dropoffs: { ...current.dropoffs, [id]: value },
+    }));
+  }
+
   function renderParent(guardianId: string) {
     const familyChildren = getFamilyChildren(guardianId);
     const profile = getParentProfile(guardianId);
@@ -526,6 +563,8 @@ function DemoApp({
               ? 'already-handled'
               : undefined,
             inSchool: canConfirmPickup(entry),
+            awaitingCheckIn: entry === undefined,
+            dropoff: dropoffs.get(id),
           },
         ];
       },
@@ -540,17 +579,25 @@ function DemoApp({
         schoolHours={schoolHours}
         profile={profile}
         onSaveProfile={(details) => saveParentProfile(guardianId, details)}
-        onArrive={(child) =>
-          act(child.id, () =>
-            recordArrival(child, isTest ? guardianId : undefined),
-          )
+        onSendDropoff={async (child, minutes) =>
+          updateDemoDropoff(child.id, minutes)
         }
-        onCancel={(childId) =>
-          act(childId, () =>
-            setPickupState((current) =>
-              resolveDemoPickup(current, childId, 'cancelled'),
-            ),
-          )
+        onCancelDropoff={async (id) => updateDemoDropoff(id)}
+        onArrive={(child, phase) =>
+          phase === 'dropoff'
+            ? updateDemoDropoff(child.id, 'arrived')
+            : act(child.id, () =>
+                recordArrival(child, isTest ? guardianId : undefined),
+              )
+        }
+        onCancel={(childId, phase) =>
+          phase === 'dropoff'
+            ? updateDemoDropoff(childId)
+            : act(childId, () =>
+                setPickupState((current) =>
+                  resolveDemoPickup(current, childId, 'cancelled'),
+                ),
+              )
         }
         onSavePickupTime={(child, expectedAt) =>
           act(
@@ -654,6 +701,7 @@ function DemoApp({
             outsideHours={outsideSchoolHours}
           />
           <div id="teacher-pickup-view" hidden={teacherTab !== 'pickup'}>
+            {dropoffList}
             <PickupBoard
               key={`${schoolDay}-${resetVersion}`}
               collapsible
@@ -677,6 +725,7 @@ function DemoApp({
             <TeacherAttendance
               key={`${schoolDay}-${resetVersion}`}
               roster={attendanceRoster}
+              dropoffs={dropoffs}
               records={attendance}
               arrivals={queue}
               upcoming={upcoming}
@@ -693,6 +742,7 @@ function DemoApp({
   const displayView = (
     <AttendanceDisplay
       roster={attendanceRoster}
+      dropoffs={dropoffs}
       records={attendance}
       arrivals={queue}
       upcoming={upcoming}
@@ -907,6 +957,7 @@ function DemoApp({
                           />
                         )}
                         <div hidden={adminTab !== 'pickup'}>
+                          {dropoffList}
                           <PickupBoard
                             queue={queue}
                             upcoming={upcoming}
@@ -924,6 +975,7 @@ function DemoApp({
                         <div hidden={adminTab !== 'attendance'}>
                           <AttendancePanel
                             roster={attendanceRoster}
+                            dropoffs={dropoffs}
                             records={attendance}
                             onClockIn={clockIn}
                             onClockOut={clockOut}

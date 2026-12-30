@@ -745,6 +745,10 @@ function ParentChildren({
     });
   });
   const studentsById = new Map(demoChildren.map((child) => [child.id, child]));
+  function actionKey(studentId: string) {
+    const phase = attendance?.[studentId] === undefined ? 'dropoff' : 'pickup';
+    return `${day}/${studentId}/${phase}`;
+  }
   const pickupChildren = children.flatMap<ParentPickupChild>(({ id }) => {
     const child = studentsById.get(id);
     if (!child) return [];
@@ -763,7 +767,7 @@ function ParentChildren({
           shared && shared.requestId !== pickup?.requestId
             ? shared.status
             : undefined,
-        actionStatus: pickupActions.get(`${day}/${id}`),
+        actionStatus: pickupActions.get(actionKey(id)),
         inSchool: canConfirmPickup(attendance[id]),
         onLeave: onLeave.get(id) === true,
         awaitingCheckIn: attendance[id] === undefined,
@@ -782,7 +786,9 @@ function ParentChildren({
     const key = `${day}/${studentId}`;
     if (pickupLock || saving.current.has(key)) return;
     const setStatus = (status: ParentPickupActionStatus) =>
-      setPickupActions((current) => new Map(current).set(key, status));
+      setPickupActions((current) =>
+        new Map(current).set(actionKey(studentId), status),
+      );
     const shared = sharedPickups.get(studentId);
     if (
       (shared &&
@@ -858,15 +864,19 @@ function ParentChildren({
         showProfileInitially={profileRoute !== null}
         profileServerBacked
         onSaveProfile={(details) => saveParentAccount(school, uid, details)}
-        onArrive={(child) => {
+        onArrive={(child, phase) => {
           // Paused on a leave day; the card hides the button too.
           if (onLeave.get(child.id)) return;
           void perform(child.id, () =>
-            submitPickupArrival(school, day, child.id, uid),
+            phase === 'dropoff'
+              ? submitDropoffEstimate(school, day, child.id, uid, 'arrived')
+              : submitPickupArrival(school, day, child.id, uid),
           );
         }}
-        onCancel={(childId) =>
+        onCancel={(childId, phase) =>
           void perform(childId, () => {
+            if (phase === 'dropoff')
+              return cancelDropoffEstimate(school, day, childId);
             const requestId = pickupStates.get(childId)?.requestId;
             if (!requestId) throw new Error('The arrival is no longer active.');
             return cancelPickupArrival(school, childId, requestId, uid);

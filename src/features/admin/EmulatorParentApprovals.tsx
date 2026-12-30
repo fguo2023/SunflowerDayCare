@@ -574,8 +574,8 @@ function Approvals({
             </h2>
             <p className="pickup-status">
               {t(
-                'Confirm the caregiver’s identity using school records and match the application number shown on their signed-in page. Phone, contact email and relationship can be corrected before linking.',
-                '请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。关联前可修改联系电话、联系邮箱和与孩子的关系。',
+                'Choose Manage to verify the caregiver against school records and match the application number shown on their signed-in page. You can edit contact details and the relationship before linking.',
+                '点「管理」查看申请。请按园方登记资料核验接领人身份，并核对家长登录页面显示的申请编号。关联前可修改联系方式和与孩子的关系。',
               )}
             </p>
           </header>
@@ -2079,7 +2079,7 @@ function StudentRoster({
   );
 }
 
-function ApplicationCard({
+export function ApplicationCard({
   application,
   students,
   reviewerUid,
@@ -2090,7 +2090,7 @@ function ApplicationCard({
 }) {
   const { t, localize } = useLocale();
   const detailsId = useId();
-  const [linkOpen, setLinkOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // A linked parent may have several children: the link fields open only
   // for "Add a linked student" (owner, 2026-12-25).
   const [adding, setAdding] = useState(false);
@@ -2179,7 +2179,6 @@ function ApplicationCard({
     ({ id, active }) => active && !linkedIds?.includes(id),
   );
   const pending = application.status === 'pending';
-  const detailsShown = pending || linkOpen;
   const replacing = edit?.kind === 'replace';
   const saving = status === 'saving';
   const formattedPhone = contact
@@ -2360,52 +2359,51 @@ function ApplicationCard({
     <article
       className="panel parent-card"
       aria-label={displayName}
-      data-open={detailsShown || undefined}
+      data-open={detailsOpen || undefined}
     >
-      {application.status === 'linked' ? (
-        <button
-          className="parent-card-toggle"
-          type="button"
-          aria-expanded={linkOpen}
-          aria-controls={detailsId}
-          disabled={saving}
-          onClick={() => {
-            setLinkOpen(!linkOpen);
-            openEdit();
-          }}
-        >
-          <span className="parent-card-title">
-            <strong>
-              {displayName}
-              {linked.length > 0 && t(':', '：')}
-            </strong>
-            {linked.length > 0 && (
-              <span className="parent-card-children">
-                {t(`Linked: ${linkedNames}`, `关联学员：${linkedNames}`)}
-              </span>
-            )}
-          </span>
-          <span className="parent-card-toggle-label">
-            {linkOpen ? t('Close', '收起') : t('Manage', '管理')}
-          </span>
-          <span aria-hidden="true" className="leave-review-chevron" />
-        </button>
-      ) : (
-        <div className="parent-card-toggle" data-static="true">
-          <span className="parent-card-title">
-            <strong>{displayName}</strong>
+      <button
+        className="parent-card-toggle"
+        type="button"
+        aria-expanded={detailsOpen}
+        aria-controls={detailsOpen ? detailsId : undefined}
+        disabled={saving || contactSaving}
+        onClick={() => {
+          setDetailsOpen(!detailsOpen);
+          openEdit();
+          setRelationshipEdit(undefined);
+          setEditingContact(undefined);
+          setContactStatus(undefined);
+          setLinkRelationship(application.relationship);
+        }}
+      >
+        <span className="parent-card-title">
+          <strong>
+            {displayName}
+            {!pending && linked.length > 0 && t(':', '：')}
+          </strong>
+          {pending ? (
             <span className="parent-card-children">
               {t('Waiting for a child link', '待关联孩子')}
             </span>
-          </span>
-        </div>
-      )}
-      {application.status === 'linked' && loadFailed && !linkOpen && (
+          ) : (
+            linked.length > 0 && (
+              <span className="parent-card-children">
+                {t(`Linked: ${linkedNames}`, `关联学员：${linkedNames}`)}
+              </span>
+            )
+          )}
+        </span>
+        <span className="parent-card-toggle-label">
+          {detailsOpen ? t('Close', '收起') : t('Manage', '管理')}
+        </span>
+        <span aria-hidden="true" className="leave-review-chevron" />
+      </button>
+      {!pending && loadFailed && !detailsOpen && (
         <p role="alert">
           {t('Could not load linked students.', '无法读取已关联学生。')}
         </p>
       )}
-      {detailsShown && (
+      {detailsOpen && (
         <div id={detailsId} className="parent-card-body">
           {/* The same rows, in the same order, for every parent. */}
           <dl className="parent-card-facts">
