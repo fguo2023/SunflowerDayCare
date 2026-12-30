@@ -71,7 +71,7 @@ import {
   updateLeaveReason,
 } from './studentLeaves';
 import { AttendanceResetAction } from './AttendanceResetAction';
-import { TeacherAttendance } from './TeacherAttendance';
+import { TeacherAttendance, TeacherClosingNotice } from './TeacherAttendance';
 import type { DemoAttendance } from './demoAttendance';
 import {
   archiveAndResetAttendance,
@@ -1026,6 +1026,9 @@ function DayAttendance({
               {w('notes')}
             </button>
           </nav>
+          {(teacherTab === 'pickup' || teacherTab === 'attendance') && (
+            <TeacherClosingNotice hours={absenceWindow.hours} />
+          )}
           {teacherTab === 'pickup' && dropoffAndPickup}
           {teacherTab === 'attendance' && (
             <>

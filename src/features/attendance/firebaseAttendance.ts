@@ -15,7 +15,7 @@ import {
 import { FirebaseError } from 'firebase/app';
 import {
   schoolTime,
-  validSchoolHours,
+  closedSince,
   type SchoolHours,
 } from '../admin/openingTime';
 import {
@@ -481,15 +481,8 @@ export function teacherCheckInClosedAt(
   hours: SchoolHours | undefined,
   now = Date.now(),
 ) {
-  if (
-    error instanceof FirebaseError &&
-    error.code === 'permission-denied' &&
-    hours &&
-    validSchoolHours(hours) &&
-    isAfterClosing(hours.closingTime, now)
-  ) {
-    return hours.closingTime;
-  }
+  if (error instanceof FirebaseError && error.code === 'permission-denied')
+    return closedSince(hours, now);
 }
 
 export function archiveAndResetAttendance(

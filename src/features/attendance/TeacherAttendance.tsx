@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import type { DemoPickup, DemoPickupPlan } from '../pickup/PickupDemo';
 import { usePickupClock } from '../pickup/usePickupClock';
+import { closedSince, type SchoolHours } from '../admin/openingTime';
 import {
   attendanceGroups,
   buildAttendanceRoster,
@@ -22,6 +23,41 @@ import { ProgramBadge } from './ProgramBadge';
 import { DropoffEstimateNote, PickupReadyAction } from './PickupReadyAction';
 import type { DropoffEstimate } from '../pickup/dropoffEstimates';
 import type { EnrollmentMap } from './studentPrograms';
+
+/** Visible on both teacher tabs with a check-in action, even before a tap. */
+export function TeacherClosingNotice({
+  hours,
+  outsideHours = false,
+}: {
+  hours?: SchoolHours;
+  outsideHours?: boolean;
+}) {
+  const { t } = useLocale();
+  const now = usePickupClock();
+  const closingTime = closedSince(hours, now);
+  if (closingTime) {
+    return (
+      <p role="status" className="closing-reminder">
+        <strong>
+          {t(
+            `School closed at ${closingTime} PT today.`,
+            `已过关园时间（今天 ${closingTime}，洛杉矶时间）`,
+          )}
+        </strong>
+        <br />
+        {t(
+          'Teachers cannot check students in. Contact an administrator for a missed check-in.',
+          '老师无法签到。如需补签，请联系管理员。',
+        )}
+      </p>
+    );
+  }
+  return outsideHours ? (
+    <p role="alert">
+      {t('Check-in is outside school hours.', '现在不在开园时间内，无法签到。')}
+    </p>
+  ) : null;
+}
 
 export function TeacherAttendance({
   locked = false,

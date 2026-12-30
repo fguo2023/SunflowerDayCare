@@ -1003,24 +1003,33 @@ a.secondary-button:hover {
 }
 
 .parent-pickup-hero .parent-account-children {
-  grid-column: 1 / -1;
-  display: grid;
-  justify-items: start;
-  gap: 0.25rem;
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* One pill per child: name and relationship read as a pair. */
 .parent-account-children li {
   display: inline-flex;
+  align-items: baseline;
   gap: 0.5em;
   min-width: 0;
+  max-width: 100%;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--text-card-title);
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .parent-account-child-name {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 @media (max-width: 35.99rem) {
@@ -1097,6 +1106,12 @@ a.secondary-button:hover {
   .parent-pickup-hero[data-illustrated] p {
     grid-column: 1 / -1;
     overflow-wrap: anywhere;
+  }
+  .parent-pickup-hero .parent-account-children {
+    grid-column: 1 / -1;
+  }
+  .parent-account-children li {
+    font-size: var(--text-body);
   }
   .parent-pickup-hero .board-links button {
     min-height: 2.75rem;

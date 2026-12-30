@@ -27,7 +27,10 @@ import type { AttendanceActivityEvent } from '../features/attendance/attendanceA
 import type { ManagementActivityDetails } from '../features/admin/managementActivity';
 import { AttendanceHistory } from '../features/attendance/AttendanceHistory';
 import { AttendancePanel } from '../features/attendance/AttendancePanel';
-import { TeacherAttendance } from '../features/attendance/TeacherAttendance';
+import {
+  TeacherAttendance,
+  TeacherClosingNotice,
+} from '../features/attendance/TeacherAttendance';
 import { TeacherRegistration } from '../features/attendance/TeacherRegistration';
 import {
   canConfirmPickup,
@@ -646,14 +649,10 @@ function DemoApp({
               {w('attendance')}
             </button>
           </nav>
-          {outsideSchoolHours && (
-            <p role="alert">
-              {t(
-                'Check-in is outside school hours.',
-                '现在不在开园时间内，无法签到。',
-              )}
-            </p>
-          )}
+          <TeacherClosingNotice
+            hours={schoolHours}
+            outsideHours={outsideSchoolHours}
+          />
           <div id="teacher-pickup-view" hidden={teacherTab !== 'pickup'}>
             <PickupBoard
               key={`${schoolDay}-${resetVersion}`}

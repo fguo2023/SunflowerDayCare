@@ -606,6 +606,25 @@ export function ParentView({
             <FunTitle emoji="🌻">{w('parentTitle')}</FunTitle>
           )}
         </Heading>
+        {/* Right under the title, so a parent sees at once whose account
+            this is (owner, 2026-12-29). */}
+        {linkedChildren && linkedChildren.length > 0 && (
+          <ul
+            className="parent-account-children"
+            aria-label={t('Your children', '已关联的孩子')}
+          >
+            {linkedChildren.map(({ id, name, relationship }) => (
+              <li key={id}>
+                <span className="parent-account-child-name">{name}</span>
+                {relationship && (
+                  <span className="parent-account-relationship">
+                    {relationshipLabel(relationship, localize)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {!pickupLock &&
           familyChildren.length > 0 &&
           pickupChildren.length > 0 && <p>{w('parentIntro')}</p>}
@@ -647,23 +666,6 @@ export function ParentView({
             height={250}
             alt=""
           />
-        )}
-        {linkedChildren && linkedChildren.length > 0 && (
-          <ul
-            className="parent-account-children"
-            aria-label={t('Your children', '已关联的孩子')}
-          >
-            {linkedChildren.map(({ id, name, relationship }) => (
-              <li key={id}>
-                <span className="parent-account-child-name">{name}</span>
-                {relationship && (
-                  <span className="parent-account-relationship">
-                    {relationshipLabel(relationship, localize)}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
         )}
         {signedInEmail && (
           <p className="parent-account-email">

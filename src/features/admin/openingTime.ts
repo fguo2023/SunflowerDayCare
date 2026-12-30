@@ -35,6 +35,17 @@ export function validSchoolHours({
   );
 }
 
+/** The closing time to show once today's effective schedule has ended. */
+export function closedSince(hours: SchoolHours | undefined, at: number) {
+  if (
+    hours &&
+    validSchoolHours(hours) &&
+    schoolTime.format(at) >= hours.closingTime
+  ) {
+    return hours.closingTime;
+  }
+}
+
 export function isWithinSchoolHours(hours: SchoolHours, at: number) {
   if (hours.closed) return false;
   if (!hours.openingTime || !hours.closingTime) return true;
