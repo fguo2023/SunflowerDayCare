@@ -8,7 +8,7 @@ const valid = {
   contactEmail: '',
   contactEmailTypeMismatch: false,
   phone: '',
-  childNames: '',
+  childNames: 'Sample Kid A',
   password: 'abcdef',
 };
 
@@ -18,11 +18,13 @@ test('reports every missing required field, including whitespace-only names', ()
       ...valid,
       displayName: '   ',
       email: ' ',
+      childNames: '  ',
       password: '',
     }),
   ).toEqual({
     displayName: 'required',
     email: 'required',
+    childNames: 'required',
     password: 'required',
   });
 });
@@ -54,7 +56,7 @@ test('identifies bad emails, incomplete phones and short passwords', () => {
   ).toEqual({ email: 'invalid' });
 });
 
-test('phone, contact email and children are optional', () => {
+test('phone and contact email are optional; children are required', () => {
   expect(validateParentRegistration(valid)).toEqual({});
   expect(
     validateParentRegistration({

@@ -93,6 +93,7 @@ async function linkedMother() {
     'parent@example.test',
     { email: '', phone: '000-000-0000' },
     { relationship: 'mother', relationshipNote: '' },
+    { childNames: 'Sample Child' },
   );
   await linkParentStudent(schoolFor('ADMIN'), 'PARENT', 'kid-a', 'ADMIN', {
     relationship: 'mother',
@@ -119,6 +120,7 @@ test('a parent states a valid relationship when applying', async () => {
         email: `${uid.toLowerCase()}@example.test`,
         status: 'pending',
         submittedAt: serverTimestamp(),
+        childNames: 'Sample Child',
         ...fields,
       });
     });

@@ -84,13 +84,18 @@ function apply(
 ) {
   return runTransaction(school.firestore, async (transaction) => {
     transaction.set(doc(school, 'parentContacts', uid), { email: '', phone });
-    transaction.set(doc(school, 'parentApplications', uid), {
-      displayName: 'Sample Applicant',
-      email: loginEmail(uid),
-      status: 'pending',
-      submittedAt: serverTimestamp(),
-      ...fields,
-    });
+    // A field given as undefined is left out of the application.
+    const application = Object.fromEntries(
+      Object.entries({
+        displayName: 'Sample Applicant',
+        email: loginEmail(uid),
+        status: 'pending',
+        submittedAt: serverTimestamp(),
+        childNames: 'Sample Child',
+        ...fields,
+      }).filter(([, value]) => value !== undefined),
+    );
+    transaction.set(doc(school, 'parentApplications', uid), application);
   });
 }
 
@@ -116,6 +121,8 @@ test('child names and phone are validated, and usernames are no longer accepted'
   const school = emailSchool('P2');
   await assertFails(apply(school, 'P2', { childNames: 'x'.repeat(101) }));
   await assertFails(apply(school, 'P2', { childNames: '  ' }));
+  // Required since 2026-12-29: the school needs to know whom to link.
+  await assertFails(apply(school, 'P2', { childNames: undefined }));
   await assertFails(apply(school, 'P2', {}, '123'));
   // Parents sign in with an email again (owner, 2026-12-25).
   await assertFails(apply(school, 'P2', { username: 'sample-two' }));
@@ -131,6 +138,7 @@ test('the administrator adds a missing phone, before or after linking, and the p
     loginEmail('P3'),
     { email: '', phone: '' },
     { relationship: 'father', relationshipNote: '' },
+    { childNames: 'Sample Child' },
   );
   const admin = emailSchool('ADMIN');
   // While waiting (owner, 2026-12-26); another parent still cannot.
@@ -155,6 +163,7 @@ test("the administrator corrects a parent's contact email, and only that", async
     loginEmail('P4'),
     { email: '', phone: '' },
     { relationship: 'mother', relationshipNote: '' },
+    { childNames: 'Sample Child' },
   );
   const admin = emailSchool('ADMIN');
   // Waiting parents too (owner, 2026-12-26); not for someone who never applied.
@@ -187,6 +196,7 @@ test('the administrator corrects the relationship a waiting parent stated, and o
     loginEmail('P5'),
     { email: '', phone: '' },
     { relationship: 'mother', relationshipNote: '' },
+    { childNames: 'Sample Child' },
   );
   const admin = emailSchool('ADMIN');
   const application = doc(admin, 'parentApplications', 'P5');

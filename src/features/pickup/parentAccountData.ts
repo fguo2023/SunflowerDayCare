@@ -164,13 +164,14 @@ export async function submitParentApplication(
   name: string,
   email: string,
   contact: ParentContact,
-  relationship?: RelationshipChoice,
-  /** The children the parent names; the school confirms each link. */
-  details: { childNames?: string } = {},
+  relationship: RelationshipChoice | undefined,
+  /** The children the parent names (required); the school confirms each link. */
+  details: { childNames: string },
 ) {
   const db = school.firestore;
   const application = doc(school, 'parentApplications', uid);
-  const childNames = details.childNames?.trim() ?? '';
+  const childNames = details.childNames.trim();
+  if (!childNames) throw new Error('Children’s names are required.');
   const profile = doc(db, 'users', uid);
   const contactRef = parentContactDocument(school, uid);
   await runTransaction(db, async (transaction) => {
@@ -184,7 +185,7 @@ export async function submitParentApplication(
       displayName: name,
       email,
       ...(relationship && relationshipFields(relationship)),
-      ...(childNames && { childNames }),
+      childNames,
       status: 'pending',
       submittedAt: serverTimestamp(),
     });
@@ -198,6 +199,42 @@ const guardianGrant = (relationship: RelationshipChoice) => ({
   authorized: true,
   ...relationshipFields(relationship),
 });
+
+/**
+ * The parent's own relationship to each linked child, as the school
+ * recorded it on the link (owner, 2026-12-29: shown beside the login).
+ * A child whose link cannot be read is left out.
+ */
+export function watchOwnRelationships(
+  school: DocumentReference,
+  uid: string,
+  studentIds: readonly string[],
+  onRelationships: (
+    relationships: ReadonlyMap<string, RelationshipChoice>,
+  ) => void,
+) {
+  const values = new Map<string, RelationshipChoice>();
+  const stops = studentIds.map((studentId) =>
+    onSnapshot(
+      doc(school, 'guardians', studentId, 'grants', uid),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.fromCache) return;
+        const data = snapshot.data();
+        if (data) values.set(studentId, parseRelationship(data));
+        else values.delete(studentId);
+        onRelationships(new Map(values));
+      },
+      () => {
+        values.delete(studentId);
+        onRelationships(new Map(values));
+      },
+    ),
+  );
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
 
 /** The relationship each linked child's grant records, for the administrator. */
 export async function loadGuardianRelationships(

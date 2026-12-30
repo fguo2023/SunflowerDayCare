@@ -1828,6 +1828,8 @@ test('guardians and staff synchronize pickup requests without bypassing handoff 
         'Sample Pickup Guardian',
         guardian.email,
         { email: '', phone: '000-000-0000' },
+        undefined,
+        { childNames: 'Sample Child' },
       );
       await linkParentStudent(adminSchool, guardian.uid, student.id, admin.uid);
     }
@@ -2110,6 +2112,8 @@ test('guardians share a server-timed countdown with only the school display, and
         'Sample Estimate Guardian',
         guardian.email,
         { email: '', phone: '000-000-0000' },
+        undefined,
+        { childNames: 'Sample Child' },
       );
       await linkParentStudent(
         admin.school,
@@ -2495,6 +2499,8 @@ test('only the school admin can approve applications and grant children to unver
         'Sample guardian A',
         loginEmail(first),
         { email: '', phone: '000-000-0000' },
+        undefined,
+        { childNames: 'Sample Child' },
       ),
     ).rejects.toMatchObject(deny);
     await expect(
@@ -2511,6 +2517,8 @@ test('only the school admin can approve applications and grant children to unver
       'Sample guardian A',
       loginEmail(first),
       { email: '', phone: '000-000-0000' },
+      undefined,
+      { childNames: 'Sample Child' },
     );
     await submitParentApplication(
       doc(secondDb, 'schools', schoolId),
@@ -2518,6 +2526,8 @@ test('only the school admin can approve applications and grant children to unver
       'Sample guardian B',
       loginEmail(second),
       { email: '', phone: '000-000-0000' },
+      undefined,
+      { childNames: 'Sample Child' },
     );
     const initial = (
       await getDocFromServer(application(adminDb, first))
@@ -2532,6 +2542,8 @@ test('only the school admin can approve applications and grant children to unver
       'Sample guardian retried',
       loginEmail(first),
       { email: '', phone: '000-000-0000' },
+      undefined,
+      { childNames: 'Sample Child' },
     );
     expect(
       (await getDocFromServer(application(adminDb, first))).data(),

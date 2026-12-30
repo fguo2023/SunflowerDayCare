@@ -1002,6 +1002,27 @@ a.secondary-button:hover {
   overflow-wrap: anywhere;
 }
 
+.parent-pickup-hero .parent-account-children {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parent-account-children li {
+  display: inline-flex;
+  gap: 0.5em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.parent-account-child-name {
+  font-weight: 600;
+}
+
 @media (max-width: 35.99rem) {
   .workspace:has(.parent-pickup-hero) {
     padding-block-start: 0.5rem;

@@ -43,7 +43,9 @@ export function validateParentRegistration(values: {
     !/^[0-9]{3}-[0-9]{3}-[0-9]{4}$/.test(values.phone.trim())
   )
     errors.phone = 'invalid';
-  if (values.childNames.trim().length > maxChildNamesLength)
+  // Required (owner, 2026-12-29): the school needs to know whom to link.
+  if (!values.childNames.trim()) errors.childNames = 'required';
+  else if (values.childNames.trim().length > maxChildNamesLength)
     errors.childNames = 'invalid';
   if (!values.password) errors.password = 'required';
   else if (values.password.length < 6) errors.password = 'invalid';

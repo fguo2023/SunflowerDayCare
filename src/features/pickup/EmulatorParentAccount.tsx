@@ -51,6 +51,7 @@ import {
 import {
   saveParentAccount,
   submitParentApplication,
+  watchOwnRelationships,
   watchParentChildren,
   type FamilyChild,
 } from './parentAccountData';
@@ -277,8 +278,10 @@ function ParentApplication({
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
           const name = String(fields.get('name') ?? '').trim();
+          const childNames = String(fields.get('childNames') ?? '').trim();
           if (
             !name ||
+            !childNames ||
             status === 'sending' ||
             !relationship ||
             !relationshipComplete(relationship)
@@ -296,7 +299,7 @@ function ParentApplication({
                 phone: String(fields.get('phone') ?? '').trim(),
               },
               relationship,
-              { childNames: String(fields.get('childNames') ?? '') },
+              { childNames },
             );
           } catch {
             setStatus('failed');
@@ -337,11 +340,13 @@ function ParentApplication({
           <PhoneInput />
         </label>
         <label className="family-field">
-          {t('Your children’s names (optional)', '孩子姓名（选填）')}
+          {t('Your children’s names (required)', '孩子姓名（必填）')}
           <input
             name="childNames"
             maxLength={maxChildNamesLength}
             autoComplete="off"
+            required
+            pattern=".*\S.*"
           />
         </label>
         <button
@@ -383,6 +388,9 @@ function ParentChildren({
   const [contact, setContact] = useState<ParentContact | null>();
   const [contactFailed, setContactFailed] = useState(false);
   const [children, setChildren] = useState<FamilyChild[]>();
+  const [relationships, setRelationships] = useState<
+    ReadonlyMap<string, RelationshipChoice>
+  >(new Map());
   const [pickupLocation, setPickupLocation] = useState<PickupLocation>();
   const [schoolHours, setSchoolHours] = useState<SchoolHours>();
   const [schoolHoursFailed, setSchoolHoursFailed] = useState(false);
@@ -490,6 +498,17 @@ function ParentChildren({
       stopOwners();
     };
   }, [day, uid]);
+
+  useEffect(() => {
+    setRelationships(new Map());
+    if (!studentIdsKey) return;
+    return watchOwnRelationships(
+      school,
+      uid,
+      studentIdsKey.split('/'),
+      setRelationships,
+    );
+  }, [uid, studentIdsKey]);
 
   useEffect(() => {
     setEstimates(undefined);
@@ -820,6 +839,10 @@ function ParentChildren({
         schoolHours={schoolHours}
         accountActions={signOutButton}
         signedInEmail={email}
+        linkedChildren={children.map((child) => ({
+          ...child,
+          relationship: relationships.get(child.id),
+        }))}
         passwordChange={(onSaved) => (
           <ParentPasswordChange onSaved={onSaved} auth={emulatorBrowser.auth} />
         )}

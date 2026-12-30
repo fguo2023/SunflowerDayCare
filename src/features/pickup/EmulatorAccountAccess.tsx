@@ -372,7 +372,10 @@ export default function EmulatorAccountAccess({
       ),
     },
     childNames: {
-      required: '',
+      required: t(
+        'Enter your children’s names.',
+        '请输入孩子姓名，不能只有空格。',
+      ),
       invalid: t(
         'Use at most 100 characters.',
         '孩子姓名不能超过 100 个字符。',
@@ -736,11 +739,13 @@ export default function EmulatorAccountAccess({
                   {fieldError('phone')}
                 </label>
                 <label className="family-field">
-                  {t('Your children’s names (optional)', '孩子姓名（选填）')}
+                  {t('Your children’s names (required)', '孩子姓名（必填）')}
                   <input
                     name="childNames"
                     maxLength={maxChildNamesLength}
                     autoComplete="off"
+                    required
+                    pattern=".*\S.*"
                     {...errorAttributes('childNames')}
                   />
                   <small className="relationship-note-hint">

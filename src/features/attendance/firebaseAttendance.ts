@@ -14,6 +14,11 @@ import {
 } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import {
+  schoolTime,
+  validSchoolHours,
+  type SchoolHours,
+} from '../admin/openingTime';
+import {
   pickupEstimateDocument,
   pickupEstimateOwnerDocument,
 } from '../pickup/firebasePickupEstimates';
@@ -466,13 +471,25 @@ export class BeforeClosingError extends Error {
 
 // True once the Pacific wall-clock time has reached closing time (HH:MM).
 export function isAfterClosing(closingTime: string, now = Date.now()) {
-  const time = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'America/Los_Angeles',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(now);
-  return time >= closingTime;
+  return schoolTime.format(now) >= closingTime;
+}
+
+// Only explain a server-denied teacher check-in as after hours when the
+// effective hours for this school day are known and closing has passed.
+export function teacherCheckInClosedAt(
+  error: unknown,
+  hours: SchoolHours | undefined,
+  now = Date.now(),
+) {
+  if (
+    error instanceof FirebaseError &&
+    error.code === 'permission-denied' &&
+    hours &&
+    validSchoolHours(hours) &&
+    isAfterClosing(hours.closingTime, now)
+  ) {
+    return hours.closingTime;
+  }
 }
 
 export function archiveAndResetAttendance(

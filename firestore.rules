@@ -1108,12 +1108,11 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(uid))
           && request.resource.data.keys().hasOnly(['displayName', 'email', 'status', 'submittedAt', 'relationship', 'relationshipNote', 'childNames'])
           && validName(request.resource.data.displayName)
-          // Children's names as the parent writes them; links stay the
-          // administrator's decision.
-          && (!('childNames' in request.resource.data)
-            || (request.resource.data.childNames is string
-              && request.resource.data.childNames.size() <= 100
-              && request.resource.data.childNames.matches('.*\\S.*')))
+          // Children's names as the parent writes them, required (owner,
+          // 2026-12-29); links stay the administrator's decision.
+          && request.resource.data.childNames is string
+          && request.resource.data.childNames.size() <= 100
+          && request.resource.data.childNames.matches('.*\\S.*')
           && (('relationship' in request.resource.data && validRelationship(request.resource.data, false))
             || !request.resource.data.keys().hasAny(['relationship', 'relationshipNote']))
           && request.resource.data.email is string && request.resource.data.email.size() <= 254

@@ -510,6 +510,7 @@ export function ParentView({
   schoolHours,
   accountActions,
   signedInEmail,
+  linkedChildren,
   passwordChange,
   onSendDropoff,
   onSaveDropoffMessage,
@@ -549,10 +550,20 @@ export function ParentView({
   schoolHours?: SchoolHours;
   accountActions?: ReactNode;
   signedInEmail?: string;
+  /**
+   * Linked children and how this parent is related to each, shown beside
+   * the login (owner, 2026-12-29). A child without a readable link shows
+   * the name alone.
+   */
+  linkedChildren?: readonly {
+    id: string;
+    name: string;
+    relationship?: RelationshipChoice;
+  }[];
   /** Shown in the profile panel; call onSaved once the password changed. */
   passwordChange?: (onSaved: () => void) => ReactNode;
 }) {
-  const { t, w } = useLocale();
+  const { t, localize, w } = useLocale();
   const Heading = testParentName ? 'h2' : 'h1';
   const pickupHeadingId = useId();
   const profilePanelId = useId();
@@ -636,6 +647,23 @@ export function ParentView({
             height={250}
             alt=""
           />
+        )}
+        {linkedChildren && linkedChildren.length > 0 && (
+          <ul
+            className="parent-account-children"
+            aria-label={t('Your children', '已关联的孩子')}
+          >
+            {linkedChildren.map(({ id, name, relationship }) => (
+              <li key={id}>
+                <span className="parent-account-child-name">{name}</span>
+                {relationship && (
+                  <span className="parent-account-relationship">
+                    {relationshipLabel(relationship, localize)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
         {signedInEmail && (
           <p className="parent-account-email">

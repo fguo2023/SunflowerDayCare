@@ -784,10 +784,18 @@ test('only the school administrator can read contacts and edit parents’ phone 
       submittedAt: serverTimestamp(),
     }),
   ).rejects.toMatchObject({ code: 'permission-denied' });
-  await submitParentApplication(parentSchool, uid, 'Sample Parent', email, {
-    email: 'synthetic-contact@example.test',
-    phone: '000-000-0000',
-  });
+  await submitParentApplication(
+    parentSchool,
+    uid,
+    'Sample Parent',
+    email,
+    {
+      email: 'synthetic-contact@example.test',
+      phone: '000-000-0000',
+    },
+    undefined,
+    { childNames: 'Sample Child' },
+  );
   expect((await getDocFromServer(contact(adminDb))).data()?.phone).toBe(
     '000-000-0000',
   );

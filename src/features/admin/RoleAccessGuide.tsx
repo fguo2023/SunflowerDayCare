@@ -15,8 +15,8 @@ const guides = [
         '用手机相机扫描二维码，在 Safari 或 Chrome 中打开链接。',
       ],
       [
-        'Register a parent account: your name, login email and password are required (the login email is how you sign in and reset your password); contact email, phone number and children’s names are optional. Wait for the school to verify your identity and link your children.',
-        '注册家长账号：姓名、登录邮箱和密码为必填（登录邮箱用于登录和找回密码）；联系邮箱、联系电话和孩子姓名为选填。等待园方核验身份并关联孩子。',
+        'Register a parent account: your name, login email, password and children’s names are required (the login email is how you sign in and reset your password); contact email and phone number are optional. Wait for the school to verify your identity and link your children.',
+        '注册家长账号：姓名、登录邮箱、密码和孩子姓名为必填（登录邮箱用于登录和找回密码）；联系邮箱和联系电话为选填。等待园方核验身份并关联孩子。',
       ],
       [
         'Change your password under Profile with your current password. If you forget it, choose Forgot password? on the sign-in page and a reset link is sent to your login email.',

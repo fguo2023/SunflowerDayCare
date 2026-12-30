@@ -1930,7 +1930,7 @@ const parentDemos: Record<string, OperationDemoData[]> = {
               label: x('Relationship to the child', '与孩子的关系'),
               value: x('Mother', '妈妈'),
             },
-            field('Children’s names (optional)', '孩子姓名（选填）', ming),
+            field('Children’s names (required)', '孩子姓名（必填）', ming),
             buttons(button('create', 'Create account', '创建账号')),
           ],
           tap: 'create',

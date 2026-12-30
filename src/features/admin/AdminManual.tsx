@@ -472,8 +472,8 @@ const adminSections: readonly Section[] = [
         '管理员端：关联孩子前须当面核验家长身份。在「待关联家长」和「已关联家长」中都可补填或修改家长的联系电话、联系邮箱和关系（待关联时改家长填写的关系，关联后改与每个孩子的关系）。管理员看不到也不能修改家长的登录邮箱和密码。家长要更换登录邮箱时，请其重新注册新账号，管理员核验后把孩子关联到新账号，再解除旧账号的关联。家长填写的孩子姓名和关系只是核对线索。',
       ],
       [
-        'Parents: registering needs a name, a login email and a password (at least 6 characters), all required, and a relationship to the child. The login email is used to sign in and to reset a forgotten password. Contact email, phone and children’s names are optional. Under Profile, parents edit their name, phone and contact email (both optional); the panel closes after saving. Change password needs the current password. Forgot password? on the sign-in page sends a reset link to the login email.',
-        '家长端：注册时姓名、登录邮箱、密码（至少 6 个字符）为必填，并须选择与孩子的关系。登录邮箱用于登录和找回密码。联系邮箱、联系电话和孩子姓名为选填。家长可在「个人资料」中修改姓名、联系电话和联系邮箱（电话和邮箱均为选填），保存后自动收起。「更改密码」须输入当前密码。忘记密码时，在登录页点「忘记密码？」，系统会向登录邮箱发送重置链接。',
+        'Parents: registering needs a name, a login email, a password (at least 6 characters) and the children’s names, all required, and a relationship to the child. The login email is used to sign in and to reset a forgotten password. Contact email and phone are optional. Once linked, each child’s name and the parent’s relationship appear above the login email, for example “Ming Grandmother (mother’s side)”. Under Profile, parents edit their name, phone and contact email (both optional); the panel closes after saving. Change password needs the current password. Forgot password? on the sign-in page sends a reset link to the login email.',
+        '家长端：注册时姓名、登录邮箱、密码（至少 6 个字符）和孩子姓名为必填，并须选择与孩子的关系。登录邮箱用于登录和找回密码。联系邮箱和联系电话为选填。关联孩子后，「登录账号」上方显示孩子姓名和家长与孩子的关系，例如「小明 外婆」。家长可在「个人资料」中修改姓名、联系电话和联系邮箱（电话和邮箱均为选填），保存后自动收起。「更改密码」须输入当前密码。忘记密码时，在登录页点「忘记密码？」，系统会向登录邮箱发送重置链接。',
       ],
       [
         'Teachers: sign in with the username and password the school assigned. Under Edit profile on the account card they change their own name and password; administrators cannot change a teacher’s name. A teacher who forgets them contacts an administrator, who verifies them in person and reissues a new username and one-time password. Teachers cannot see or change parents’ contact details or accounts: pass any change to an administrator. Students not yet clocked in show Waiting to clock in.',
@@ -902,8 +902,8 @@ const parentSections: readonly Section[] = [
         '扫描园方提供的二维码或打开链接，进入家长端，点「注册家长账号」。',
       ],
       [
-        'Required: your name, login email and password (at least 6 characters), and your relationship to the child. Optional: contact email, phone number and children’s names.',
-        '必填：姓名、登录邮箱、密码（至少 6 个字符），并选择与孩子的关系。选填：联系邮箱、联系电话、孩子姓名。',
+        'Required: your name, login email, password (at least 6 characters), your children’s names and your relationship to the child. Optional: contact email and phone number. Once the school links your children, each name and your relationship appear above your login email.',
+        '必填：姓名、登录邮箱、密码（至少 6 个字符）、孩子姓名，并选择与孩子的关系。选填：联系邮箱、联系电话。园方关联孩子后，「登录账号」上方会显示孩子姓名和您与孩子的关系，例如「小明 外婆」。',
       ],
       [
         'The login email is used to sign in and to reset a forgotten password. Use an email you can open.',

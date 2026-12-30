@@ -77,6 +77,7 @@ import {
   archiveAndResetAttendance,
   backfillDisplayAttendanceTimes,
   saveAttendance,
+  teacherCheckInClosedAt,
   watchAttendance,
   watchAttendanceSaveState,
   type AttendanceSaveState,
@@ -246,7 +247,8 @@ function DayAttendance({
   const [confirmedClockOuts, setConfirmedClockOuts] = useState(
     () => new Map<string, number>(),
   );
-  const [updateFailed, setUpdateFailed] = useState<'in' | 'out'>();
+  const [updateFailed, setUpdateFailed] = useState(false);
+  const [closedAt, setClosedAt] = useState<string>();
   const [teacherTab, setTeacherTab] = useState<TeacherTab>('pickup');
   // Teachers see parents' requests still awaiting approval, read only.
   const [pendingRequests, setPendingRequests] = useState<
@@ -462,7 +464,7 @@ function DayAttendance({
       return;
     saving.current.add(studentId);
     setPendingActions((current) => new Map(current).set(studentId, action));
-    setUpdateFailed(undefined);
+    setUpdateFailed(false);
     try {
       await saveAttendance(school, day, studentId, action, expected, actorUid);
       const clockInAt = expected?.clockInAt;
@@ -471,8 +473,15 @@ function DayAttendance({
           new Map(current).set(studentId, clockInAt),
         );
       }
-    } catch {
-      setUpdateFailed(action);
+    } catch (error) {
+      if (role === 'teacher' && action === 'in') {
+        const closingTime = teacherCheckInClosedAt(error, absenceWindow.hours);
+        if (closingTime) {
+          setClosedAt(closingTime);
+          return 'closed';
+        }
+      }
+      setUpdateFailed(true);
     } finally {
       saving.current.delete(studentId);
       setPendingActions((current) => {
@@ -617,7 +626,9 @@ function DayAttendance({
   }
   async function clockInAll(ids: string[]) {
     // One at a time, like clock-out all: each check-in is checked alone.
-    for (const id of ids) await update(id, 'in');
+    for (const id of ids) {
+      if ((await update(id, 'in')) === 'closed') break;
+    }
   }
   // Only the administrator's attendance view offers the program list.
   // A program day or a closure day (holiday): both use the day's list.
@@ -922,16 +933,34 @@ function DayAttendance({
             'Attendance could not be updated. Check the current status and try again.',
             '出勤更新未完成，请查看当前状态后重试。',
           )}
-          {role === 'teacher' && updateFailed === 'in' && (
-            <>
-              {' '}
-              {t(
-                'Teachers cannot check in outside the configured school hours. Contact an administrator if needed.',
-                '教师不能在设定的开关园时间之外签到；如有需要，请联系管理员。',
-              )}
-            </>
-          )}
         </p>
+      )}
+      {closedAt && (
+        <dialog
+          ref={(dialog) => {
+            if (dialog && !dialog.open) dialog.showModal();
+          }}
+          className="attendance-confirmation-dialog"
+          role="alertdialog"
+          aria-labelledby="teacher-closed-title"
+          aria-describedby="teacher-closed-message"
+          onClose={() => setClosedAt(undefined)}
+        >
+          <h3 id="teacher-closed-title">
+            {t('School has closed', '已到关园时间')}
+          </h3>
+          <p id="teacher-closed-message">
+            {t(
+              `School closed at ${closedAt} PT today. Teachers can no longer check students in. Contact an administrator for a missed check-in.`,
+              `今天已于 ${closedAt}（洛杉矶时间）关园，老师无法继续签到。如需补签到，请联系管理员。`,
+            )}
+          </p>
+          <form method="dialog" className="confirm-actions">
+            <button className="primary-button" type="submit">
+              {t('Got it', '知道了')}
+            </button>
+          </form>
+        </dialog>
       )}
       {backfillFailed && (
         <p role="alert">
