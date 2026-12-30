@@ -313,6 +313,7 @@ function DayAttendance({
       stopEvaluations();
       stopAnnouncements?.();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- school.path stands for school: a new reference to the same school must not resubscribe.
   }, [school.path, day, role]);
   const saving = useRef(new Set<string>());
   const resetting = useRef(false);

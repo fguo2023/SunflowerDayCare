@@ -1069,6 +1069,7 @@ export function EvaluationPanel({
       () => setHistoryFailed(true),
       true,
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- school.path stands for school: a new reference to the same school must not resubscribe.
   }, [school.path, today, past]);
   const access = { school, actorUid, today, isAdmin };
   const roster = students
@@ -1534,6 +1535,7 @@ export function ParentBoard({
     return watchAnnouncements(school, today, 'parent', setAnnouncements, () =>
       setAnnouncementsFailed(true),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- school.path stands for school: a new reference to the same school must not resubscribe.
   }, [school.path, today]);
 
   useEffect(() => {
@@ -1547,6 +1549,7 @@ export function ParentBoard({
       setEvaluations,
       () => setEvaluationsFailed(true),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- school.path stands for school: a new reference to the same school must not resubscribe.
   }, [school.path, today, childKey]);
 
   const cutoff = boardCutoff(today, 'readerAnnouncements');
@@ -1817,6 +1820,7 @@ export function AdminAnnouncements({
         },
         () => setFailed(true),
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- school.path stands for school: a new reference to the same school must not resubscribe.
     [school.path, today],
   );
   const cutoff = boardCutoff(today, 'announcements');

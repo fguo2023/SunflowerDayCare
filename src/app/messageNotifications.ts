@@ -223,5 +223,6 @@ export function useMessageNotifications(
     else if (current.size === 0 && previous.size > 0)
       close(kind).catch(() => undefined);
     // `signature` stands for `keys`, which is a new array on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- signature stands for keys, a new array on every render.
   }, [on, kind, signature, url]);
 }
