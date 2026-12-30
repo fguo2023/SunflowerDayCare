@@ -38,3 +38,64 @@ test('the arrival tune is the two-phrase school bell, about three seconds long',
     arrivalChimeNotes.map(({ frequency }) => Math.round(frequency)),
   ).toEqual([1319, 1047, 1175, 784, 784, 1175, 1319, 1047]);
 });
+
+test('drop-off arrivals ring a short rising morning tune, distinct from the bell', async () => {
+  const { dropoffChimeNotes, dropoffChimeSeconds } =
+    await import('../../src/features/pickup/arrivalChime');
+  const frequencies = dropoffChimeNotes.map(({ frequency }) =>
+    Math.round(frequency),
+  );
+  // G C E G C, always rising.
+  expect(frequencies).toEqual([784, 1047, 1319, 1568, 2093]);
+  expect([...frequencies].sort((a, b) => a - b)).toEqual(frequencies);
+  expect(dropoffChimeSeconds).toBeGreaterThan(1);
+  expect(dropoffChimeSeconds).toBeLessThan(2);
+});
+
+test('the drop-off tracker chimes only for new arrivals after a baseline', async () => {
+  const { createDropoffChimeTracker } =
+    await import('../../src/features/pickup/arrivalChime');
+  const tracker = createDropoffChimeTracker();
+  const here: { arrived?: true } = { arrived: true };
+  const sent: { arrived?: true } = {};
+  // The first snapshot is a baseline: who is already here never chimes.
+  expect(tracker.update(new Map([['a', here]]))).toEqual([]);
+  // A time alone never chimes; a new arrival does, once.
+  expect(
+    tracker.update(
+      new Map([
+        ['a', here],
+        ['b', sent],
+      ]),
+    ),
+  ).toEqual([]);
+  expect(
+    tracker.update(
+      new Map([
+        ['a', here],
+        ['b', here],
+      ]),
+    ),
+  ).toEqual(['b']);
+  expect(
+    tracker.update(
+      new Map([
+        ['a', here],
+        ['b', here],
+      ]),
+    ),
+  ).toEqual([]);
+  // Withdrawn, then made again: it chimes again.
+  expect(tracker.update(new Map([['a', here]]))).toEqual([]);
+  expect(
+    tracker.update(
+      new Map([
+        ['a', here],
+        ['b', here],
+      ]),
+    ),
+  ).toEqual(['b']);
+  // After a pause (offline), the next snapshot is a baseline again.
+  tracker.pause();
+  expect(tracker.update(new Map([['c', here]]))).toEqual([]);
+});

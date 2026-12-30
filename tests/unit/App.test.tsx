@@ -782,9 +782,9 @@ test.each([
   ['/preview', 'Screen previews', '页面预览'],
   ['/test', 'Test workspace', '联调测试工作台'],
   ['/login', 'Sign in', '登录'],
-  ['/parent', 'Drop-off and pickup', '葵籽送接'],
+  ['/parent', 'Drop-off and pickup', '花朵送接'],
   ['/teacher', 'Teacher', '教师端'],
-  ['/display', 'Attendance', '葵籽打卡'],
+  ['/display', 'Attendance', '向日葵打卡'],
   ['/messages', 'Messaging is unavailable', '消息功能暂未开放'],
   ['/profile', 'Profile', '个人资料'],
   ['/admin', 'Admin', '管理端'],
@@ -2277,10 +2277,10 @@ test('a slow pickup update only blocks submissions for the child being saved', (
     .slice(1);
   expect(savingCard).toContain('仍在等园所确认');
   expect(savingCard).toMatch(
-    /<button[^>]*disabled=""[^>]*>葵籽到园啦<\/button>/,
+    /<button[^>]*disabled=""[^>]*>向日葵到啦<\/button>/,
   );
   expect(otherCard).toMatch(
-    /<button class="primary-button" type="button">葵籽到园啦<\/button>/,
+    /<button class="primary-button" type="button">向日葵到啦<\/button>/,
   );
   for (const card of [savingCard, otherCard]) {
     expect(card).toContain('<fieldset class="pickup-presets"');
@@ -2317,7 +2317,7 @@ test('shows an existing pickup without disabling the other caregiver’s buttons
   expect(parent).toContain('另一位家长已登记到达。');
   expect(parent).toContain('已有接领安排，原登记继续有效。');
   expect(parent).toMatch(
-    /<button class="primary-button" type="button">葵籽到园啦<\/button>/,
+    /<button class="primary-button" type="button">向日葵到啦<\/button>/,
   );
   expect(parent).toContain('<fieldset class="pickup-presets"');
   expect(parent).not.toContain('取消到达登记');
@@ -2433,7 +2433,7 @@ test('replaces an arrival with a countdown while preserving other students and c
       />
     </LocaleProvider>,
   );
-  expect(parent).toMatch(/>葵籽到园啦<\/button>/);
+  expect(parent).toMatch(/>向日葵到啦<\/button>/);
   expect(parent).not.toContain('取消到达登记');
   const completed: DemoPickupState = {
     ...state,

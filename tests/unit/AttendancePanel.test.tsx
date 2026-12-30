@@ -331,7 +331,7 @@ test('teacher leave lists current students once for the school day, with read-on
     leave('sample-b', day, '2027-01-03', ''),
     leave('sample-b', day, day, 'overlap'),
   ]);
-  expect(markup).toContain('今日葵籽请假');
+  expect(markup).toContain('今日请假');
   expect(markup).toContain('teacher-leave-count">2</span>');
   expect(markup).not.toContain('未请假');
   expect(render(otherDays)).not.toContain('sample-');

@@ -323,13 +323,13 @@ test('teachers and families read a note as gardener to seed', () => {
   const teacher = note('kid1', 'TEACHER', 'T', '秀秀');
   const admin = note('kid1', 'ADMIN', 'A', 'Sample');
   expect(zh(<NoteTitle evaluation={teacher} child="小满" fun />)).toBe(
-    '<strong>秀秀园丁</strong> → 小葵籽<strong>小满</strong>的悄悄话',
+    '<strong>秀秀园丁</strong> → <strong>小满</strong>向日葵的悄悄话',
   );
   expect(zh(<NoteTitle evaluation={teacher} child="小满" fun own />)).toContain(
     '<strong>秀秀园丁（我）</strong>',
   );
   expect(zh(<NoteTitle evaluation={admin} child="小满" fun />)).toContain(
-    '<strong>管理员</strong> → 小葵籽',
+    '<strong>管理员</strong> → <strong>小满</strong>向日葵',
   );
   // English, and the fun={false} fallback, keep “child · author”.
   expect(zh(<NoteTitle evaluation={teacher} child="小满" fun={false} />)).toBe(
@@ -363,7 +363,7 @@ test('notes are text only, and administrators can edit teacher notes', () => {
     />,
   );
   expect(form).not.toContain('星');
-  expect(form).toContain('给小葵籽小满的悄悄话');
+  expect(form).toContain('给小满向日葵的悄悄话');
   expect(form).toContain('<textarea');
   const panel = zh(
     <EvaluationPanel

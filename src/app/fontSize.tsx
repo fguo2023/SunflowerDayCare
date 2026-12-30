@@ -49,28 +49,46 @@ const labels: Record<FontSize, readonly [string, string]> = {
 
 /**
  * One button that steps through standard, large, extra large and small text,
- * then back to standard.
+ * then back to standard. With steadyWidth (the classroom display, owner
+ * 2026-12-29) the button keeps the width of its longest label, so it does
+ * not change size as the text size changes.
  */
 export function FontSizeToggle({
   fontSize,
   onChange,
+  steadyWidth = false,
 }: {
   fontSize: FontSize;
   onChange: (next: FontSize) => void;
+  steadyWidth?: boolean;
 }) {
   const { t } = useLocale();
   const next = fontSizes[(fontSizes.indexOf(fontSize) + 1) % fontSizes.length];
+  const label = (size: FontSize) =>
+    t(`Text: ${labels[size][0]}`, `字号：${labels[size][1]}`);
   return (
     <button
       type="button"
       className="secondary-button language-toggle font-size-toggle"
+      data-steady-width={steadyWidth || undefined}
       aria-label={t(
         `Text size: ${labels[fontSize][0]}. Switch to ${labels[next][0]}`,
         `字号：${labels[fontSize][1]}，切换为${labels[next][1]}`,
       )}
       onClick={() => onChange(next)}
     >
-      {t(`Text: ${labels[fontSize][0]}`, `字号：${labels[fontSize][1]}`)}
+      {steadyWidth ? (
+        <>
+          <span>{label(fontSize)}</span>
+          {fontSizes.map((size) => (
+            <span key={size} className="font-size-toggle-sizer" aria-hidden>
+              {label(size)}
+            </span>
+          ))}
+        </>
+      ) : (
+        label(fontSize)
+      )}
     </button>
   );
 }

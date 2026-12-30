@@ -78,7 +78,7 @@ test('staff see off-list drop-offs without adding anyone to check-in actions', (
   expect(markup).not.toContain('<button');
 });
 
-test('葵籽送接 lists expected drop-offs not yet checked in, soonest first', () => {
+test('花朵送接 lists expected drop-offs not yet checked in, soonest first', () => {
   const monday = { day: '2026-12-28', onLeave: new Set(['leave']) };
   const roster = ['late', 'early', 'leave', 'checked', 'silent'].map((id) => ({
     id,
@@ -113,7 +113,7 @@ test('葵籽送接 lists expected drop-offs not yet checked in, soonest first', 
   expect(none).toContain('暂无未签到孩子的到园时间');
 });
 
-test('葵籽送接 opens 追光入园 until everyone is checked in, never hiding a pickup', () => {
+test('花朵送接 opens 追光入园 until everyone is checked in, never hiding a pickup', () => {
   const quiet = {
     pendingDropoffs: 0,
     unreadDropoffs: 0,
@@ -608,7 +608,21 @@ test('the display shows a drop-off estimate next to a child not yet checked in',
   expect(markup).toContain('tv-dropoff');
   expect(markup).not.toContain('可能会迟到5分钟');
   expect(markup).toContain('妈妈预计 ');
-  expect(markup.match(/tv-dropoff/g)).toHaveLength(1);
+  expect(markup.match(/tv-dropoff"/g)).toHaveLength(1);
+  // Morning colours mark the child coming in; others stay plain.
+  expect(markup).toMatch(/data-dropoff="expected"[^>]*>Sample C\./);
+  expect(markup).toMatch(/data-status="notArrived">Sample O\./);
+  const atDoor = zh(
+    <AttendanceDisplay
+      roster={[{ id: 'coming', displayName: 'Sample C.' }]}
+      records={{}}
+      arrivals={[]}
+      upcoming={[]}
+      dropoffs={new Map([['coming', { ...dropoff, arrived: true as const }]])}
+    />,
+  );
+  expect(atDoor).toContain('data-dropoff="arrived"');
+  expect(atDoor).toContain('已到园 · ');
 });
 
 test('the display ignores message-only records even if a stale caller supplies one', () => {

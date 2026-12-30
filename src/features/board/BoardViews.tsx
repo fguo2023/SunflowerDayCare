@@ -111,7 +111,8 @@ function authorLabel(
 
 /**
  * A note's title follows the wording pack (owner, 2026-12-28): v1 and v2
- * “秀秀园丁 → 小葵籽来来的悄悄话”, v3 “秀秀园丁 → 来来”, plain wording and
+ * “秀秀园丁 → 来来向日葵的悄悄话” (owner, 2026-12-29), v3 “秀秀园丁 → 来来”,
+ * plain wording and
  * English “child · author”.
  */
 export function NoteTitle({
@@ -149,8 +150,7 @@ export function NoteTitle({
     );
   return (
     <>
-      {author} → 小葵籽
-      <strong>{child}</strong>的悄悄话
+      {author} → <strong>{child}</strong>向日葵的悄悄话
     </>
   );
 }

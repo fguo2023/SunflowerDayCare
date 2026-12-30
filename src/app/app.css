@@ -553,9 +553,17 @@ h4 {
   gap: 0.65rem 1rem;
 }
 
-.admin-signed-in-hero .account-access-heading h1 {
+.admin-signed-in-hero .account-access-heading .admin-title {
   flex: 1 1 12rem;
   min-width: 0;
+}
+
+/* 首席园丁 · 管理员 under the playful admin title (owner, 2026-12-29). */
+.admin-role-hint {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
 }
 
 .admin-signed-in-hero .board-links {
@@ -3212,7 +3220,7 @@ button.history-day-chip:disabled {
   overflow-wrap: anywhere;
 }
 
-/* 葵籽送接 (owner, 2026-12-28): 追光入园 and 星光接园, each a heading
+/* 花朵送接 (owner, 2026-12-28): 追光入园 and 星光接园, each a heading
    with its panels under it. */
 .send-pickup-part {
   display: flex;
@@ -4006,6 +4014,21 @@ button.teacher-student-action:hover {
   line-height: 1.2;
 }
 
+/* Display buttons keep one size whatever the text size (owner, 2026-12-29):
+   the text-size button is as wide as its longest label. */
+.font-size-toggle[data-steady-width] {
+  display: inline-grid;
+  place-items: center;
+}
+
+.font-size-toggle[data-steady-width] > span {
+  grid-area: 1 / 1;
+}
+
+.font-size-toggle-sizer {
+  visibility: hidden;
+}
+
 .tv-settings [aria-pressed='true'],
 .tv-screen-toggle[aria-expanded='true'] {
   border-color: var(--yellow-edge);
@@ -4519,10 +4542,6 @@ button.teacher-student-action:hover {
 
   .tv-attendance[data-tv-size='larger'] .tv-header-tools {
     gap: 0.35rem;
-  }
-
-  .tv-attendance[data-tv-size='larger'] .tv-header-tools button {
-    padding-inline: 0.45em;
   }
 }
 
@@ -8606,6 +8625,65 @@ html {
 
 .tv-dropoff {
   font-weight: var(--weight-bold);
+}
+
+/* Drop-offs on the display (owner, 2026-12-29): a soft, bright gold,
+   deeper once the parent is at the door, so the grey awaiting list shows
+   at a glance who is coming in this morning. */
+.tv-absent-student[data-dropoff] {
+  border-color: #f0cd5a;
+  background: #fff8d9;
+  box-shadow: inset 0.3rem 0 0 #f5c518;
+  color: #463800;
+}
+
+.tv-absent-student[data-dropoff] .tv-dropoff {
+  color: #7a5d00;
+}
+
+.tv-absent-student[data-dropoff='arrived'] {
+  border-color: #e3b400;
+  background: #ffeb94;
+  box-shadow:
+    inset 0.3rem 0 0 #d9a800,
+    0 0 0 0.15rem rgb(245 197 24 / 0.45);
+}
+
+.tv-absent-student[data-dropoff='arrived'] .tv-dropoff {
+  color: #664c00;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv-absent-student[data-dropoff='arrived'] {
+    animation: tv-dropoff-glow 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes tv-dropoff-glow {
+  50% {
+    box-shadow:
+      inset 0.3rem 0 0 #d9a800,
+      0 0 0 0.3rem rgb(245 197 24 / 0.6);
+  }
+}
+
+.tv-attendance[data-theme='dark'] .tv-absent-student[data-dropoff] {
+  border-color: #c9a42c;
+  background: #3a3214;
+  box-shadow: inset 0.3rem 0 0 #f5c518;
+  color: #fff6d2;
+}
+
+.tv-attendance[data-theme='dark'] .tv-absent-student[data-dropoff] .tv-dropoff {
+  color: #ffd84d;
+}
+
+.tv-attendance[data-theme='dark'] .tv-absent-student[data-dropoff='arrived'] {
+  border-color: #ffd84d;
+  background: #5a4810;
+  box-shadow:
+    inset 0.3rem 0 0 #ffe27a,
+    0 0 0 0.15rem rgb(255 216 77 / 0.45);
 }
 
 .dropoff-message-form {

@@ -39,6 +39,8 @@ export type ArrivalAnnouncement = {
   relationship?: RelationshipChoice;
   /** Set for a parent on the way: whole minutes until the expected arrival. */
   minutesAway?: number;
+  /** A parent at the door for drop-off, before check-in (owner, 2026-12-29). */
+  dropoff?: true;
 };
 
 export function arrivalAnnouncement(
@@ -46,6 +48,7 @@ export function arrivalAnnouncement(
     label,
     relationship = legacyRelationship,
     minutesAway,
+    dropoff,
   }: ArrivalAnnouncement,
   locale: Locale,
 ) {
@@ -53,6 +56,10 @@ export function arrivalAnnouncement(
     relationship,
     (text) => text[locale === 'en' ? 0 : 1],
   );
+  if (dropoff)
+    return locale === 'zh-CN'
+      ? `${label}，${who}送孩子到了，请准备签到。`
+      : `${label}, ${who} is here for drop-off. Please get ready to check in.`;
   if (minutesAway !== undefined)
     return locale === 'zh-CN'
       ? `${label}：${who}还有${minutesAway}分钟到园。请准备。`

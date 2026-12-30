@@ -3,7 +3,7 @@ import { FunTitle } from '../../app/FunTitle';
 import { DropoffReminder } from './DropoffMessageInbox';
 
 /**
- * Which halves of 葵籽送接 open by themselves (owner, 2026-12-28): while
+ * Which halves of 花朵送接 open by themselves (owner, 2026-12-28): while
  * children are still on their way (a drop-off time or an unread drop-off
  * message), 追光入园 is open and 星光接园 folded; once they are all checked
  * in, the other way round. A pickup arrival or unread pickup message always
@@ -31,7 +31,7 @@ export function sendPickupAutoOpen({
 }
 
 /**
- * One half of 葵籽送接 (owner, 2026-12-28): 追光入园 or 星光接园 behind a
+ * One half of 花朵送接 (owner, 2026-12-28): 追光入园 or 星光接园 behind a
  * heading that folds it. Folded, the heading still says what is waiting and
  * how many messages are unread. The content stays mounted, so a reply being
  * written is kept.

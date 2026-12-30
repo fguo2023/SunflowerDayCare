@@ -48,6 +48,21 @@ test('announces the student and who has arrived, by relationship only', () => {
   ).toBe('Avery H.，姑姑到园接领，请准备离园。');
 });
 
+test('announces a drop-off arrival so staff get ready to check the child in', () => {
+  const father = { relationship: 'father', relationshipNote: '' } as const;
+  const dropoff = {
+    label: 'Avery H.',
+    relationship: father,
+    dropoff: true,
+  } as const;
+  expect(arrivalAnnouncement(dropoff, 'zh-CN')).toBe(
+    'Avery H.，爸爸送孩子到了，请准备签到。',
+  );
+  expect(arrivalAnnouncement(dropoff, 'en')).toBe(
+    'Avery H., Father is here for drop-off. Please get ready to check in.',
+  );
+});
+
 test('falls back to a parent when no relationship was recorded', () => {
   expect(arrivalAnnouncement({ label: 'Avery H.' }, 'zh-CN')).toBe(
     'Avery H.，家长到园接领，请准备离园。',

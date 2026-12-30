@@ -35,6 +35,34 @@ export function createArrivalChimeTracker() {
 }
 
 /**
+ * Decides which drop-off arrivals (a parent tapping I'm here before
+ * check-in) deserve the morning tune, with the same baseline rule as
+ * pickups: the first confirmed snapshot after (re)subscribing only records
+ * who is already here. A child chimes again only after their arrival was
+ * withdrawn and made anew.
+ */
+export function createDropoffChimeTracker() {
+  const seen = new Set<string>();
+  let baseline = true;
+  return {
+    pause() {
+      baseline = true;
+    },
+    /** Returns the student IDs whose drop-off arrival is new. */
+    update(times: ReadonlyMap<string, { arrived?: true }>) {
+      const arrived = [...times]
+        .filter(([, time]) => time.arrived === true)
+        .map(([studentId]) => studentId);
+      const fresh = baseline ? [] : arrived.filter((id) => !seen.has(id));
+      seen.clear();
+      for (const id of arrived) seen.add(id);
+      baseline = false;
+      return fresh;
+    },
+  };
+}
+
+/**
  * The arrival tune (owner, 2026-12-25): the school bell many children know
  * from home time, the Westminster Quarters (1793, public domain), played as
  * two phrases on a bright xylophone-and-bell tone. About three seconds; the
@@ -57,14 +85,39 @@ export const arrivalChimeNotes = [
   { frequency: C6, at: beat * 7.5, length: 0.85 },
 ] as const;
 
-/** Seconds from the first note until the tune has faded out. */
-export const arrivalChimeSeconds = Math.max(
-  ...arrivalChimeNotes.map(({ at, length }) => at + length + 0.05),
-);
+type ChimeNote = { frequency: number; at: number; length: number };
 
-export function playArrivalChime(context: AudioContext) {
+const tuneSeconds = (notes: readonly ChimeNote[]) =>
+  Math.max(...notes.map(({ at, length }) => at + length + 0.05));
+
+/** Seconds from the first note until the tune has faded out. */
+export const arrivalChimeSeconds = tuneSeconds(arrivalChimeNotes);
+
+/**
+ * The morning drop-off tune (owner, 2026-12-29): a short rising "sunrise"
+ * arpeggio, G C E G C, on the same mallet tone, so staff can tell a
+ * drop-off from the evening school bell. About one and a half seconds.
+ */
+const G6 = 1567.98;
+const C7 = 2093.0;
+const step = 0.16;
+export const dropoffChimeNotes = [
+  { frequency: G5, at: 0, length: 0.35 },
+  { frequency: C6, at: step, length: 0.35 },
+  { frequency: E6, at: step * 2, length: 0.35 },
+  { frequency: G6, at: step * 3, length: 0.4 },
+  { frequency: C7, at: step * 4, length: 0.8 },
+] as const;
+export const dropoffChimeSeconds = tuneSeconds(dropoffChimeNotes);
+
+export type ChimeTune = 'pickup' | 'dropoff';
+
+export function playArrivalChime(
+  context: AudioContext,
+  notes: readonly ChimeNote[] = arrivalChimeNotes,
+) {
   const start = context.currentTime + 0.01;
-  for (const note of arrivalChimeNotes) {
+  for (const note of notes) {
     // A mallet tone, with a soft octave above it that rings like a bell.
     for (const [type, multiple, volume] of [
       ['triangle', 1, 0.2],
@@ -164,19 +217,20 @@ export function useArrivalChime() {
     });
   }, [enable]);
 
-  /** Plays the tune; returns how many seconds it lasts (0 when sound is off). */
-  const play = useCallback(() => {
+  /** Plays a tune; returns how many seconds it lasts (0 when sound is off). */
+  const play = useCallback((tune: ChimeTune = 'pickup') => {
     const audio = context.current;
     if (!enabled.current || !audio) return 0;
+    const notes = tune === 'dropoff' ? dropoffChimeNotes : arrivalChimeNotes;
     if (audio.state === 'running') {
-      playArrivalChime(audio);
+      playArrivalChime(audio, notes);
     } else {
       void audio
         .resume()
-        .then(() => playArrivalChime(audio))
+        .then(() => playArrivalChime(audio, notes))
         .catch(() => undefined);
     }
-    return arrivalChimeSeconds;
+    return tune === 'dropoff' ? dropoffChimeSeconds : arrivalChimeSeconds;
   }, []);
 
   useEffect(

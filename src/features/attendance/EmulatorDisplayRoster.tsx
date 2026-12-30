@@ -15,8 +15,10 @@ import {
 import EmulatorAccountAccess from '../pickup/EmulatorAccountAccess';
 import {
   createArrivalChimeTracker,
+  createDropoffChimeTracker,
   useArrivalChime,
   type ArrivalChimeStatus,
+  type ChimeTune,
 } from '../pickup/arrivalChime';
 import {
   estimateAnnouncements,
@@ -195,7 +197,7 @@ function DayDisplayRoster({
   day: string;
   chimeStatus: ArrivalChimeStatus;
   onToggleChime: () => void;
-  playChime: () => number;
+  playChime: (tune?: ChimeTune) => number;
   speechStatus: ArrivalSpeechStatus;
   onToggleSpeech: () => void;
   announceArrivals: (
@@ -220,6 +222,7 @@ function DayDisplayRoster({
   const [failedFeeds, setFailedFeeds] = useState(noFeeds);
   const [attempt, setAttempt] = useState(0);
   const [tracker] = useState(createArrivalChimeTracker);
+  const [dropoffTracker] = useState(createDropoffChimeTracker);
   // Read inside the feed callbacks, which keep their first render's state.
   const labels = useRef<ReadonlyMap<string, string>>(new Map());
   const arrived = useRef<ReadonlySet<string>>(new Set());
@@ -265,6 +268,7 @@ function DayDisplayRoster({
     let stopDropoffs: (() => void) | undefined;
     // A new subscription's first snapshot is a baseline, never a new arrival.
     tracker.pause();
+    dropoffTracker.pause();
     // Expected times already read; undefined until a confirmed baseline.
     let announcedEstimates: Map<string, number> | undefined;
 
@@ -332,10 +336,39 @@ function DayDisplayRoster({
           school,
           day,
           (values) => {
-            if (mounted) setDropoffs(values);
+            if (!mounted) return;
+            setDropoffs(values);
+            if (!values) {
+              dropoffTracker.pause();
+              return;
+            }
+            // A parent at the door for drop-off (owner, 2026-12-29): the
+            // morning tune, then the voice, as pickup arrivals ring the
+            // school bell. A child without a display label is not read out.
+            const fresh = dropoffTracker.update(values);
+            if (fresh.length > 0) {
+              const tuneSeconds = playChime('dropoff');
+              const arrivals = fresh.flatMap((studentId) => {
+                const label = labels.current.get(studentId);
+                const time = values.get(studentId);
+                return label === undefined || !time
+                  ? []
+                  : [
+                      {
+                        label,
+                        relationship: time.relationship,
+                        dropoff: true as const,
+                      },
+                    ];
+              });
+              if (arrivals.length > 0)
+                announceArrivals(arrivals, tuneSeconds * 1000);
+            }
           },
           () => {
-            if (mounted) setDropoffs(undefined);
+            if (!mounted) return;
+            dropoffTracker.pause();
+            setDropoffs(undefined);
           },
         );
         stopEstimates = watchDisplayPickupEstimates(
@@ -382,11 +415,20 @@ function DayDisplayRoster({
       stopEstimates?.();
       stopDropoffs?.();
       tracker.pause();
+      dropoffTracker.pause();
       stopSpeech();
       for (const name of ['roster', 'pickups', 'estimates'] as const)
         markOffline(name, false);
     };
-  }, [attempt, day, playChime, announceArrivals, stopSpeech, tracker]);
+  }, [
+    attempt,
+    day,
+    playChime,
+    announceArrivals,
+    stopSpeech,
+    tracker,
+    dropoffTracker,
+  ]);
 
   useEffect(() => {
     if (studentIdsKey === undefined) return;

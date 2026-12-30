@@ -716,7 +716,7 @@ function DayAttendance({
     />
   );
 
-  // Each message shows once, both on 葵籽送接 (owner, 2026-12-28): drop-off
+  // Each message shows once, both on 花朵送接 (owner, 2026-12-28): drop-off
   // messages under 追光入园, pickup messages under 星光接园. Staff may delete one for everyone (owner, 2026-12-28).
   // Read also tells the sender, once the server has it (owner, 2026-12-28).
   // The read marks on this device still apply if that fails.
@@ -827,7 +827,7 @@ function DayAttendance({
       }
     />
   );
-  // 葵籽送接 (owner, 2026-12-28): the morning drop-off above, the evening
+  // 花朵送接 (owner, 2026-12-28): the morning drop-off above, the evening
   // pickup below, for teachers and administrators alike. Check-in and
   // clock-out stay on the attendance list.
   const dropoffRows = expectedDropoffRows({

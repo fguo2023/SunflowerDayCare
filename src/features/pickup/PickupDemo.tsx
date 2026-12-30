@@ -285,7 +285,10 @@ const dropoffActionMessages = {
     'Drop-off update not confirmed. Check the current status and retry.',
     '送园登记未获确认，请检查当前状态后重试。',
   ],
-  'already-handled': ['Another guardian has an active pickup. Check its status first.', '另一位家长已有接园登记，请先核对状态。'],
+  'already-handled': [
+    'Another guardian has an active pickup. Check its status first.',
+    '另一位家长已有接园登记，请先核对状态。',
+  ],
 } as const;
 
 export type ParentPickupChild = {
@@ -1080,7 +1083,7 @@ export function PickupBoard({
   makeUpCheckIn?: MakeUpCheckIn;
   pickupClockOut?: PickupClockOut;
   collapsible?: boolean;
-  /** Under the 星光接园 heading of 葵籽送接 (owner, 2026-12-28). */
+  /** Under the 星光接园 heading of 花朵送接 (owner, 2026-12-28). */
   subheading?: boolean;
 }) {
   const { t, localize, w } = useLocale();

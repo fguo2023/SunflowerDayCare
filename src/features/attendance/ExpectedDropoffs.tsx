@@ -15,7 +15,7 @@ type DropoffRowsInput = {
 /**
  * Children whose parent sent a drop-off time or message and who are not
  * checked in yet, soonest first. A message still in the unread inbox is not
- * repeated. 葵籽送接 also uses the count to open or fold 追光入园.
+ * repeated. 花朵送接 also uses the count to open or fold 追光入园.
  */
 export function expectedDropoffRows({
   roster,
@@ -52,7 +52,7 @@ export function expectedDropoffRows({
 }
 
 /**
- * The morning half of 葵籽送接 (owner, 2026-12-28), one compact line per
+ * The morning half of 花朵送接 (owner, 2026-12-28), one compact line per
  * child. A child not on today's list is tagged; the notice never adds them
  * to check-in. Staff still check each child in on the list.
  */

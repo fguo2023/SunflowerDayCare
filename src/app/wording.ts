@@ -1,9 +1,10 @@
 /**
  * Wording packs (owner, 2026-12-28): the plain names and three sunflower
  * versions — v1 light and unified (the default), v2 picture-book, v3 short
- * for narrow screens. The school is a sunflower, the children its seeds
- * (葵籽), the teachers its gardeners (园丁). Numbers (#) follow the owner's
- * list. English never changes.
+ * for narrow screens. Each child is a sunflower (向日葵 / 花朵) and the school
+ * its sunflower field (花田 / 花海), not seeds (owner, 2026-12-29); teachers
+ * are gardeners (园丁), parents flower guardians (护花使者). Numbers (#)
+ * follow the owner's list. English never changes.
  *
  * Kept plain in every pack (#45–#50): check-in and clock-out, confirming a
  * pickup, Read / Reply / Delete / Save / Cancel / Post / Edit, settings
@@ -22,7 +23,9 @@ const entries = {
   parentTitle: {
     en: 'Drop-off and pickup',
     plain: '送园与接园',
-    v1: '葵籽送接',
+    v1: '花朵送接',
+    v2: '花海送接',
+    v3: '花田送接',
   },
   /** #2 */
   parentIntro: {
@@ -39,17 +42,20 @@ const entries = {
   parentBoard: {
     en: 'Sunflower news',
     plain: '家园信息与请假',
-    v1: '葵园动态',
+    v1: '花田动态',
+    v2: '花海动态',
   },
   parentBoardCollapse: {
     en: 'Collapse sunflower news',
     plain: '收起家园信息与请假',
-    v1: '收起葵园动态',
+    v1: '收起花田动态',
+    v2: '收起花海动态',
   },
   parentBoardExpand: {
     en: 'Expand sunflower news',
     plain: '展开家园信息与请假',
-    v1: '展开葵园动态',
+    v1: '展开花田动态',
+    v2: '展开花海动态',
   },
   /** #18 */
   pickupCountdown: {
@@ -63,8 +69,8 @@ const entries = {
   imHere: {
     en: 'I’m here',
     plain: '我到了',
-    v1: '葵籽到园啦',
-    v2: '叮！我到花园啦',
+    v1: '向日葵到啦',
+    v2: '叮！向日葵报到啦',
     v3: '我到啦',
   },
   /** #20 */
@@ -114,23 +120,23 @@ const entries = {
   waitingLink: {
     en: 'Waiting for the school to link children',
     plain: '等待园方关联孩子',
-    v1: '等待认领小葵籽',
-    v2: '等待绑定小葵籽',
-    v3: '待绑葵籽',
+    v1: '等待认领向日葵',
+    v2: '等待绑定向日葵',
+    v3: '待绑向日葵',
   },
   requestLink: {
     en: 'Request a child link',
     plain: '申请关联孩子',
-    v1: '认领小葵籽',
-    v2: '寻找我的小葵籽',
-    v3: '绑定葵籽',
+    v1: '认领向日葵',
+    v2: '寻找我的向日葵',
+    v3: '绑定向日葵',
   },
   /** #25 */
   parentSignIn: {
     en: 'Parent sign-in',
     plain: '家长登录',
     v1: '护花使者登录',
-    v2: '回到向日葵园',
+    v2: '回到向日葵花海',
     v3: '家长入园',
   },
 
@@ -146,7 +152,7 @@ const entries = {
     en: 'Expected this morning',
     plain: '今天预计到园',
     v1: '今日待入园',
-    v2: '今日待播种',
+    v2: '今日待绽放',
     v3: '待入园',
   },
   offList: {
@@ -219,7 +225,7 @@ const entries = {
   todayAttendance: {
     en: 'Today’s attendance',
     plain: '今日出勤',
-    v1: '今日葵籽点名',
+    v1: '今日花朵点名',
     v2: '今日阳光点名册',
     v3: '今日点名',
   },
@@ -252,17 +258,25 @@ const entries = {
   adminTitle: {
     en: 'School administration',
     plain: '园所管理',
-    v1: '葵园总管',
-    v2: '大花盘管家',
-    v3: '葵园管理',
+    v1: '花田总管',
+    v2: '花海守望人',
+    v3: '花田管理',
+  },
+  /** #33: keeps 管理员 in sight beside the playful title. */
+  adminRoleHint: {
+    en: '',
+    plain: '',
+    v1: '首席园丁 · 管理员',
+    v2: '花海馆长 · 管理员',
+    v3: '园丁长 · 管理员',
   },
   /** #9, #34, #44 */
   attendance: {
     en: 'Attendance',
     plain: '出勤',
-    v1: '葵籽打卡',
+    v1: '向日葵打卡',
     v2: '阳光足迹',
-    v3: '葵籽出勤',
+    v3: '花朵出勤',
   },
   /** #35 */
   leaveRequests: {
@@ -276,8 +290,8 @@ const entries = {
   schoolSettings: {
     en: 'School settings',
     plain: '园所设置',
-    v1: '花盘设置',
-    v2: '花园规矩',
+    v1: '花田设置',
+    v2: '花海规矩',
     v3: '园所设置',
   },
   /** #37 */
@@ -292,8 +306,8 @@ const entries = {
   students: {
     en: 'Students',
     plain: '学生名册',
-    v1: '葵籽名册',
-    v2: '小葵籽名册',
+    v1: '向日葵名册',
+    v2: '向日葵花册',
   },
   /** #39 */
   pendingParents: {
@@ -315,7 +329,7 @@ const entries = {
     en: 'Reports',
     plain: '出勤报表',
     v1: '追光报表',
-    v2: '生长能量表',
+    v2: '绽放能量表',
     v3: '出勤统计',
   },
   dailyRecords: {
@@ -335,7 +349,7 @@ const entries = {
   studentChart: {
     en: 'Attendance by student',
     plain: '学生出勤柱状图',
-    v1: '葵籽出勤图',
+    v1: '出勤柱状图',
     v2: '能量柱状图',
     v3: '趋势图',
   },
@@ -344,7 +358,7 @@ const entries = {
     en: 'Activity log',
     plain: '操作记录',
     v1: '园丁日志',
-    v2: '花园大事记',
+    v2: '花海大事记',
   },
   /** #42 */
   todo: {
@@ -374,7 +388,7 @@ const entries = {
   tvAttendance: {
     en: 'Attendance',
     plain: '出勤',
-    v1: '葵籽打卡',
+    v1: '向日葵打卡',
     v2: '今日沐光榜',
     v3: '在园情况',
   },
@@ -398,7 +412,9 @@ const entries = {
   sendPickupTab: {
     en: 'Drop-off and pickup',
     plain: '送接',
-    v1: '葵籽送接',
+    v1: '花朵送接',
+    v2: '花海送接',
+    v3: '花田送接',
   },
   /** #5, #16 */
   announcements: { en: 'Announcements', plain: '园所公告', v1: '向阳播报' },
@@ -420,11 +436,11 @@ const entries = {
   /** The short word: 写传信, 查看传信, 传信已满, 共 N 条传信. */
   noteWord: { en: 'note', plain: '留言', v1: '传信', v2: '悄悄话' },
   /** #7 */
-  leave: { en: 'Leave', plain: '请假', v1: '葵籽请假' },
+  leave: { en: 'Leave', plain: '请假', v1: '向日葵请假', v3: '请假' },
   leaveToday: {
     en: 'On leave today',
     plain: '今日请假',
-    v1: '今日葵籽请假',
+    v1: '今日请假',
   },
   /** #12 */
   newNote: {
@@ -444,8 +460,8 @@ const entries = {
   noteFor: {
     en: (name) => `Teacher note for ${name}`,
     plain: (name) => `${name}的老师留言`,
-    v1: (name) => `给小葵籽${name}的悄悄话`,
-    v3: (name) => `给葵籽${name}留言`,
+    v1: (name) => `给${name}向日葵的悄悄话`,
+    v3: (name) => `给${name}留言`,
   },
 } satisfies Record<string, Entry>;
 

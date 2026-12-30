@@ -94,7 +94,7 @@ test('the family headings start folded and keep the note filters and leave form 
   ).toHaveLength(3);
   expect(markup).toMatch(/aria-expanded="false"[^>]*aria-label="向阳播报"/);
   expect(markup).toContain('园丁传信');
-  expect(markup).toContain('葵籽请假');
+  expect(markup).toContain('向日葵请假');
   const panels = markup.split('role="region"').slice(1);
   expect(panels).toHaveLength(3);
   for (const panel of panels) expect(panel.split('>')[0]).toContain('hidden');

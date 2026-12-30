@@ -534,8 +534,8 @@ const adminSections: readonly Section[] = [
         '显示屏为只读，显示全部学员人数，以及在园、已签退、待签到人数。显示屏不显示缺席，缺席只在出勤报表中统计。',
       ],
       [
-        'On the display, use the clock controls for 12 or 24 hours and to show or hide seconds. Set the text size and light or dark theme for the room. After refreshing, tap once to restore sound. If the display loses connection, verify attendance on a connected staff device.',
-        '显示屏顶部可以切换 12 或 24 小时制、显示或隐藏秒数，按观看距离调字号，按室内光线切换浅色或深色。刷新后点一次屏幕恢复声音。显示屏断线时，请在已联网的工作人员设备核对出勤。',
+        'On the display, use the clock controls for 12 or 24 hours and to show or hide seconds. Set the text size and light or dark theme for the room; the text size changes the roster, not the buttons. After refreshing, tap once to restore sound. If the display loses connection, verify attendance on a connected staff device.',
+        '显示屏顶部可以切换 12 或 24 小时制、显示或隐藏秒数，按观看距离调字号（只改名单等文字，按键大小不变），按室内光线切换浅色或深色。刷新后点一次屏幕恢复声音。显示屏断线时，请在已联网的工作人员设备核对出勤。',
       ],
       [
         'Screen settings at the top of the display opens Screen fit: Auto fit, Fill width (the smallest margins) or Safe margins (wider edges, for a TV that crops the picture). Full screen hides the browser bars and Exit full screen brings them back; if the browser does not allow it, use the browser menu. The panel also shows the browser viewport and pixel ratio for setting up the screen. The fit is remembered on that display. Close settings hides the panel.',
@@ -876,6 +876,10 @@ const teacherSections: readonly Section[] = [
       [
         'With voice on, the display reads each new or changed pickup estimate, such as "Sam: Father will arrive in 15 minutes. Please get ready.", and reads arrivals after the arrival tune. An estimate or arrival notice is never proof of identity: staff still check the adult in person.',
         '开启语音后，家长发出或更改预计到园时间时，显示屏会读出例如「小满：爸爸还有15分钟到园。请准备。」；家长到园时，先播放提示音再读出。预计时间和到园通知都不能作为交接依据，仍须当面核验接领人身份。',
+      ],
+      [
+        "Before check-in, a child whose parent sent a drop-off time has a pale gold card; when the parent taps I'm here, the card turns a deeper gold with a ring. With sound on, the display plays a short rising morning tune, different from the pickup bell; with voice on, it then says, for example, “Sam, Father is here for drop-off. Please get ready to check in.” A time alone makes no sound. Staff still check the child in by hand.",
+        '签到前，家长发了预计到园时间的孩子显示淡金黄卡片；家长点「我到了」后卡片变为更深的金黄色并带外圈。开启提示音时播放一段较短的上行「日出」提示音，与接园钟声不同；开启语音时随后读出例如「小明，爸爸送孩子到了，请准备签到。」。只发时间不会响。孩子到园后仍须老师在「出勤」签到。',
       ],
       [
         'If the edges of the picture are cut off or the text is too small, open Screen settings on the display and choose Safe margins or Fill width, or Full screen. The display also lists Unscheduled drop-offs, students awaiting check-in, and students on leave.',

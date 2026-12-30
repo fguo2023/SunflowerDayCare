@@ -213,7 +213,13 @@ function AdminHome({
     <>
       <section className="pickup-hero admin-access-hero admin-signed-in-hero">
         <div className="account-access-heading">
-          <h1>{w('adminTitle')}</h1>
+          <div className="admin-title">
+            <h1>{w('adminTitle')}</h1>
+            {/* Keeps 管理员 in sight beside the playful title (owner, 2026-12-29). */}
+            {w('adminRoleHint') && (
+              <p className="admin-role-hint">{w('adminRoleHint')}</p>
+            )}
+          </div>
           <AdminTools
             active={tool}
             onChange={(next) => setTool(tool === next ? undefined : next)}

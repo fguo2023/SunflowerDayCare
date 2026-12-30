@@ -164,7 +164,19 @@ export function AttendanceDisplay({
   ) => {
     const dropoff = dropoffs?.get(child.id);
     return (
-      <li className="tv-absent-student" data-status={status} key={child.id}>
+      <li
+        className="tv-absent-student"
+        data-status={status}
+        // Morning colours stand out from the grey list (owner, 2026-12-29).
+        data-dropoff={
+          dropoff?.expectedAt === undefined
+            ? undefined
+            : dropoff.arrived
+              ? 'arrived'
+              : 'expected'
+        }
+        key={child.id}
+      >
         {renderAbsentName?.(child) ?? child.displayName}
         {dropoff?.expectedAt !== undefined && (
           <span className="tv-dropoff">
@@ -290,7 +302,7 @@ export function AttendanceDisplay({
                   : t('Turn on voice', '开启语音')}
               </button>
             )}
-            <FontSizeToggle fontSize={size} onChange={changeSize} />
+            <FontSizeToggle fontSize={size} onChange={changeSize} steadyWidth />
             <WordingToggle />
             <button
               className="secondary-button language-toggle tv-screen-toggle"
