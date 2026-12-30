@@ -733,8 +733,8 @@ export function ClosureDaysSettings({
         </p>
         <p>
           {t(
-            'For one closure day, use the same start and end date. Dates already in a break appear only on that card. Under Set opening hours, choose one date or the entire range, then save the closure days.',
-            '只闭园一天时，起止日期选同一天。假期内的常见假日只在假期卡片中显示。点「设置开园时间」，在「适用日期」中选一天或整段假期，确认后点「保存闭园日」。',
+            'For one closure day, use the same start and end date. Holidays within a break appear only on its card. Under Set opening hours, choose one date or the entire range. Confirm and save also saves any pending closure changes.',
+            '只闭园一天时，起止日期选同一天。假期内的常见假日只在假期卡片中显示。点「设置开园时间」，在「适用日期」中选一天或整段假期。点「确定并保存」会一并保存其他待保存的闭园日修改。',
           )}
         </p>
         {historyStart < today && (

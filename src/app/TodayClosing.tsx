@@ -18,8 +18,8 @@ import { formatClockTime, type ClockFormat } from './clockFormat';
 import { useLocale } from './locale';
 
 /**
- * Today's closing time sits in the parent, teacher and admin headers
- * (owner, 2026-12-30). A signed-in page offers the school hours it watches;
+ * Today's opening and closing times sit in the parent, teacher and admin
+ * headers and on the display (owner, 2026-12-30). A signed-in page offers the school hours it watches;
  * the header follows every change the server confirms and shows nothing
  * until then.
  */
@@ -43,7 +43,7 @@ export function TodayClosingSlotProvider({
   );
 }
 
-/** Shows today's closing time in the header while this page is open. */
+/** Shows today's hours in the header while this page is open. */
 export function useTodayClosingInHeader(hours: SchoolHours | undefined) {
   const setHours = useContext(SlotContext)?.setHours;
   useEffect(() => {
@@ -55,10 +55,10 @@ export function useTodayClosingInHeader(hours: SchoolHours | undefined) {
 
 export type TodayClosing =
   | { kind: 'closed'; name: string }
-  | { kind: 'open'; closingTime: string; past: boolean };
+  | { kind: 'open'; openingTime: string; closingTime: string; past: boolean };
 
 /**
- * A closure day that stays closed, or the closing time that applies today:
+ * A closure day that stays closed, or the hours that apply today:
  * the closure day's own hours, a holiday or weekend program, or the regular
  * hours. `time` is the school's HH:MM; nothing shows without valid hours.
  */
@@ -74,6 +74,7 @@ export function todayClosing(
   if (!validSchoolHours(today)) return undefined;
   return {
     kind: 'open',
+    openingTime: today.openingTime,
     closingTime: today.closingTime,
     past: time >= today.closingTime,
   };
@@ -87,7 +88,11 @@ function formatSchoolTime(time: string, format: ClockFormat) {
 }
 
 export function TodayClosingBadge() {
-  const hours = useContext(SlotContext)?.hours;
+  return <TodayHoursBadge hours={useContext(SlotContext)?.hours} />;
+}
+
+/** Today's hours for pages without the shared header, such as the display. */
+export function TodayHoursBadge({ hours }: { hours: SchoolHours | undefined }) {
   const { t, clockFormat } = useLocale();
   const day = useSchoolDay();
   const time = useSchoolMinute();
@@ -104,10 +109,14 @@ export function TodayClosingBadge() {
     <p className="today-closing" data-state={closing.past ? 'past' : 'open'}>
       <span>
         {closing.past
-          ? t('Closed for today at', '今日已毕园')
-          : t('Closes today at', '今日毕园')}
+          ? t('Done for today', '今日已毕园')
+          : t('Open today', '今日开园')}
       </span>
       <strong>
+        <time dateTime={closing.openingTime}>
+          {formatSchoolTime(closing.openingTime, clockFormat)}
+        </time>
+        –
         <time dateTime={closing.closingTime}>
           {formatSchoolTime(closing.closingTime, clockFormat)}
         </time>

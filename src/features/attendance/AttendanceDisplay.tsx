@@ -1,4 +1,5 @@
 import { DeviceClock } from '../../app/DeviceClock';
+import { TodayHoursBadge } from '../../app/TodayClosing';
 import { useState, type ReactNode } from 'react';
 import { useFontSize } from '../../app/fontSize';
 import { DisplaySettings, useDisplayFit } from './DisplaySettings';
@@ -206,9 +207,13 @@ export function AttendanceDisplay({
       data-stale={staleSince !== undefined || undefined}
     >
       <header className="tv-attendance-heading">
-        <Heading id="tv-attendance-heading">
-          {embedded ? t('TV attendance', '电视出勤') : w('tvAttendance')}
-        </Heading>
+        <div className="tv-attendance-title">
+          <Heading id="tv-attendance-heading">
+            {embedded ? t('TV attendance', '电视出勤') : w('tvAttendance')}
+          </Heading>
+          {/* The teacher's page header already shows today's hours. */}
+          {!embedded && <TodayHoursBadge hours={absenceWindow?.hours} />}
+        </div>
         <DeviceClock showSeconds={displayClockSeconds} />
         <ul
           className="tv-attendance-counts"

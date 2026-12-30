@@ -33,8 +33,8 @@ const controls: Section = {
       '点页头的 AA 图标调整字号，点时钟图标切换 12 或 24 小时制。切换后，页头会短暂显示新设置，如「字号：大」。看到铃铛时可点开设置通知。共用设备上先核对登录账号，用完后点「退出」。',
     ],
     [
-      'After you sign in, the label under Sunflower Connect shows today’s closing time: the regular hours, a weekend or holiday program, or the hours set for a closure day that opens. It shows Closed today on a closure day that stays closed, and changes to Closed for today once the time has passed. When the administrator changes the hours, the label updates on every open page. It does not show while the connection is offline.',
-      '登录后，页头 Sunflower Connect 下方的标签显示「今日毕园」时间，按当天实际安排：常规班、周末班、假期班，或闭园日单独设置的开园时间。保持闭园的日子显示「今日闭园」，过了时间显示「今日已毕园」。管理员更改开关园时间后，已打开的页面会随即更新。断网时不显示。',
+      'After you sign in, the label under Sunflower Connect shows today’s opening and closing times, such as Open today 7:30 AM–6:00 PM: the regular hours, a weekend or holiday program, or the hours set for a closure day that opens. It shows Closed today on a closure day that stays closed, and changes to Done for today once closing time has passed. The display shows the same label beside its title. When the administrator changes the hours, the label updates on every open page. It does not show while the connection is offline.',
+      '登录后，页头 Sunflower Connect 下方的标签显示今天的开园和关园时间，如「今日开园 7:30 AM–6:00 PM」，按当天实际安排：常规班、周末班、假期班，或闭园日单独设置的开园时间。保持闭园的日子显示「今日闭园」，过了关园时间显示「今日已毕园」。电视出勤屏在标题旁显示同样的标签。管理员更改开关园时间后，已打开的页面会随即更新。断网时不显示。',
     ],
   ],
 };
