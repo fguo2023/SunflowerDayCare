@@ -75,8 +75,8 @@ function BellIcon({ on }: { on: boolean }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" />
-      <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 3 8 3 8H3s3-2 3-8Z" />
+      <path d="M10 21a2 2 0 0 0 4 0" />
       {!on && <path d="M3 3l18 18" />}
     </svg>
   );

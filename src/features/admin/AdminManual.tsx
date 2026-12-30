@@ -25,12 +25,12 @@ const controls: Section = {
       '点目录标题跳到相应步骤。展开「操作演示」查看每一步点哪里。演示使用虚构姓名，播放时不会改动园所记录。',
     ],
     [
-      'Tap 中文 or English at the top to switch languages. On a Chinese page, tap the flower or speech bubble to cycle the button labels. To match the Chinese examples here, stop at 💬. The text and icon change together and the browser remembers your choice.',
-      '点顶部的「中文」或「English」切换语言。在中文页面，每点一次顶部的花朵或气泡图标，图标和按钮文字会一起变。想对照手册中的中文按钮操作，点到 💬 即可。浏览器会记住选择。',
+      'Tap 中文 or English at the top to switch languages (on the teacher and admin pages, the globe icon). On a Chinese page, tap the flower or speech bubble to cycle the button labels. To match the Chinese examples here, stop at 💬. The text and icon change together and the browser remembers your choice.',
+      '点顶部的「中文」或「English」切换语言（老师端和管理员端是地球图标）。在中文页面，每点一次顶部的花朵或气泡图标，图标和按钮文字会一起变。想对照手册中的中文按钮操作，点到 💬 即可。浏览器会记住选择。',
     ],
     [
-      'Tap Text size to cycle through the available sizes. When available, the bell opens notification settings. On a shared device, check the account before acting and sign out when you finish.',
-      '用页面顶部的「字号」调整文字大小，看到铃铛时可点开设置通知。共用设备上先核对登录账号，用完后点「退出」。',
+      'Tap Text size to cycle through the available sizes (on the teacher and admin pages, the AA icon; the clock icon switches 12- or 24-hour time). Each icon shows a short note when tapped. When available, the bell opens notification settings. On a shared device, check the account before acting and sign out when you finish.',
+      '用页面顶部的「字号」调整文字大小（老师端和管理员端是 AA 图标，时钟图标切换 12 或 24 小时制；点图标会短暂显示提示，如「字号：大」）。看到铃铛时可点开设置通知。共用设备上先核对登录账号，用完后点「退出」。',
     ],
   ],
 };
@@ -534,12 +534,12 @@ const adminSections: readonly Section[] = [
         '显示屏为只读，显示全部学员人数，以及在园、已签退、待签到人数。显示屏不显示缺席，缺席只在出勤报表中统计。',
       ],
       [
-        'On the display, use the clock controls for 12 or 24 hours and to show or hide seconds. Set the text size and light or dark theme for the room; the text size changes the roster, not the buttons. After refreshing, tap once to restore sound. If the display loses connection, verify attendance on a connected staff device.',
-        '显示屏顶部可以切换 12 或 24 小时制、显示或隐藏秒数，按观看距离调字号（只改名单等文字，按键大小不变），按室内光线切换浅色或深色。刷新后点一次屏幕恢复声音。显示屏断线时，请在已联网的工作人员设备核对出勤。',
+        'On the display, use the clock controls for 12 or 24 hours and to show or hide seconds. Set the text size and light or dark theme for the room; the text size changes the board below the header, not the header, clock, counts or buttons. After refreshing, tap once to restore sound. If the display loses connection, verify attendance on a connected staff device.',
+        '显示屏顶部可以切换 12 或 24 小时制、显示或隐藏秒数，按观看距离调字号（只改页头下方的名单等内容，标题、时钟、人数统计和按键不变），按室内光线切换浅色或深色。刷新后点一次屏幕恢复声音。显示屏断线时，请在已联网的工作人员设备核对出勤。',
       ],
       [
-        'Screen settings at the top of the display opens Screen fit: Auto fit, Fill width (the smallest margins) or Safe margins (wider edges, for a TV that crops the picture). Full screen hides the browser bars and Exit full screen brings them back; if the browser does not allow it, use the browser menu. The panel also shows the browser viewport and pixel ratio for setting up the screen. The fit is remembered on that display. Close settings hides the panel.',
-        '显示屏顶部点「屏幕设置」打开「画面适配」：「自动适配」、「铺满宽度」（边距最小）或「防裁边」（边距加宽，适合会裁掉画面边缘的电视）。点「全屏显示」隐藏浏览器栏，「退出全屏」恢复；浏览器不允许时，请在浏览器菜单中选择全屏。面板还显示「浏览器可用画面」和「像素比」，便于调试屏幕。画面适配按显示屏保存，点「收起设置」关闭面板。',
+        "The display's top controls are icons: a music note for sound, a speaker for voice, AA for text size, the flower for wording, sliders for Screen settings and a globe for language. Each shows a short note when tapped, and its full name for screen readers. Screen settings opens Screen fit: Auto fit, Fill width (the smallest margins) or Safe margins (wider edges, for a TV that crops the picture). Full screen hides the browser bars and Exit full screen brings them back; if the browser does not allow it, use the browser menu. The panel also shows the browser viewport and pixel ratio for setting up the screen. The fit is remembered on that display. Close settings hides the panel.",
+        '显示屏顶部的按键都是图标：音符是提示音，喇叭是语音，AA 是字号，花朵是用语，滑杆是「屏幕设置」，地球是切换语言。点一下会短暂显示提示，例如「提示音已开启」「字号：大」；划线表示已关闭。点「屏幕设置」打开「画面适配」：「自动适配」、「铺满宽度」（边距最小）或「防裁边」（边距加宽，适合会裁掉画面边缘的电视）。点「全屏显示」隐藏浏览器栏，「退出全屏」恢复；浏览器不允许时，请在浏览器菜单中选择全屏。面板还显示「浏览器可用画面」和「像素比」，便于调试屏幕。画面适配按显示屏保存，点「收起设置」关闭面板。',
       ],
       [
         'Below the checked-in students, the display lists Unscheduled drop-offs (children a parent is bringing who are not on today’s list), then students awaiting check-in (never shown as absent: absence is counted only in Reports, for students expected that day who were not on leave and never checked in), and students on leave. Attendance pending means a student’s record has not loaded yet. If the connection drops, a notice shows the last sync time and arrival sounds pause; the display updates by itself when the connection returns. If some updates could not load, tap Reconnect.',
@@ -882,8 +882,8 @@ const teacherSections: readonly Section[] = [
         '签到前，家长发了预计到园时间的孩子显示淡金黄卡片；家长点「我到了」后卡片变为更深的金黄色并带外圈。开启提示音时播放一段较短的上行「日出」提示音，与接园钟声不同；开启语音时随后读出例如「小明，爸爸送孩子到了，请准备签到。」。只发时间不会响。孩子到园后仍须老师在「出勤」签到。',
       ],
       [
-        'If the edges of the picture are cut off or the text is too small, open Screen settings on the display and choose Safe margins or Fill width, or Full screen. The display also lists Unscheduled drop-offs, students awaiting check-in, and students on leave.',
-        '画面边缘被裁掉或文字太小时，点显示屏上的「屏幕设置」，选择「防裁边」或「铺满宽度」，也可点「全屏显示」。显示屏还会列出「名单外送园」、待签到学员和请假学员。',
+        'If the edges of the picture are cut off or the text is too small, open Screen settings (the sliders icon) on the display and choose Safe margins or Fill width, or Full screen. The display also lists Unscheduled drop-offs, students awaiting check-in, and students on leave.',
+        '画面边缘被裁掉或文字太小时，点显示屏上的「屏幕设置」（滑杆图标），选择「防裁边」或「铺满宽度」，也可点「全屏显示」。显示屏还会列出「名单外送园」、待签到学员和请假学员。',
       ],
     ],
   },

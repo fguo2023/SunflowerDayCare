@@ -1,13 +1,12 @@
 import { DeviceClock } from '../../app/DeviceClock';
 import { useState, type ReactNode } from 'react';
-import { FontSizeToggle, useFontSize } from '../../app/fontSize';
-import { WordingToggle } from '../../app/WordingToggle';
+import { useFontSize } from '../../app/fontSize';
 import { DisplaySettings, useDisplayFit } from './DisplaySettings';
+import { DisplayTools } from './DisplayTools';
 import {
   ClockFormatToggle,
   ClockSecondsToggle,
   DisplayThemeToggle,
-  LanguageToggle,
   useLocale,
 } from '../../app/locale';
 import type { ArrivalChimeStatus } from '../pickup/arrivalChime';
@@ -271,52 +270,14 @@ export function AttendanceDisplay({
           )}
         </ul>
         {!embedded && (
-          <div className="tv-header-tools">
-            {chime && (
-              <button
-                type="button"
-                className="secondary-button language-toggle tv-sound-toggle"
-                data-active={chime.status === 'on'}
-                data-display-sound="chime"
-                disabled={chime.status === 'unsupported'}
-                onClick={chime.onToggle}
-              >
-                {/* The label names the next action, so aria-pressed is not used. */}
-                {chime.status === 'on'
-                  ? t('Turn off sound', '关闭提示音')
-                  : chime.status === 'unsupported'
-                    ? t('Sound unavailable', '不支持提示音')
-                    : t('Turn on sound', '开启提示音')}
-              </button>
-            )}
-            {speech && (
-              <button
-                type="button"
-                className="secondary-button language-toggle tv-sound-toggle"
-                data-active={speech.status === 'on'}
-                data-display-sound="voice"
-                onClick={speech.onToggle}
-              >
-                {speech.status === 'on'
-                  ? t('Turn off voice', '关闭语音')
-                  : t('Turn on voice', '开启语音')}
-              </button>
-            )}
-            <FontSizeToggle fontSize={size} onChange={changeSize} steadyWidth />
-            <WordingToggle />
-            <button
-              className="secondary-button language-toggle tv-screen-toggle"
-              type="button"
-              aria-expanded={settingsOpen}
-              aria-controls="tv-screen-settings"
-              onClick={() => setSettingsOpen(!settingsOpen)}
-            >
-              {settingsOpen
-                ? t('Close settings', '收起设置')
-                : t('Screen settings', '屏幕设置')}
-            </button>
-            <LanguageToggle />
-          </div>
+          <DisplayTools
+            chime={chime}
+            speech={speech}
+            size={size}
+            onSize={changeSize}
+            settingsOpen={settingsOpen}
+            onSettings={setSettingsOpen}
+          />
         )}
       </header>
       {!embedded && (
@@ -338,8 +299,8 @@ export function AttendanceDisplay({
       {chime?.status === 'blocked' && (
         <p className="tv-sync-notice" role="alert">
           {t(
-            'The browser did not allow sound. Press “Turn on sound” again.',
-            '浏览器未允许播放提示音，请再次点击「开启提示音」。',
+            'The browser did not allow sound. Press the sound button (the music note) again.',
+            '浏览器未允许播放提示音，请再次点击提示音按键（音符图标）。',
           )}
         </p>
       )}

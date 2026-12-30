@@ -810,7 +810,7 @@ test.each([
     const header = renderRoute(path)
       .split('<header class="site-header">')[1]
       .split('</header>')[0];
-    const [brand, tools] = header.split('<div class="header-tools">');
+    const [brand, tools] = header.split(/<div class="header-tools"[^>]*>/);
     expect(brand).toContain('class="header-brand-row"');
     expect(brand).toMatch(/Sunflower Connect[\s\S]*class="device-clock"/);
     expect(tools).not.toContain('class="device-clock"');
@@ -820,6 +820,33 @@ test.each([
     expect(tools).toMatch(/theme-toggle" aria-label="Switch to dark theme"/);
   },
 );
+
+test.each(['/teacher', '/admin'])(
+  '%s shows the header controls as named icons with a tap hint',
+  (path) => {
+    const header = renderRoute(path)
+      .split('<header class="site-header">')[1]
+      .split('</header>')[0];
+    expect(header).toContain('class="header-tools" data-icons=""');
+    for (const name of [
+      'Switch to 24-hour time',
+      '切换至中文',
+      'Text size: Standard. Switch to Large',
+    ])
+      expect(header).toContain(`aria-label="${name}"`);
+    // Icons only: no 24h, English or Text: labels on the buttons.
+    expect(header).not.toMatch(/>(24h|AM\/PM|English|中文|Text: Standard)</);
+    expect(header).toContain('class="tool-hint" role="status"');
+  },
+);
+
+test('the parent header keeps its labelled buttons', () => {
+  const header = renderRoute('/parent')
+    .split('<header class="site-header">')[1]
+    .split('</header>')[0];
+  expect(header).not.toContain('data-icons');
+  expect(header).toContain('Text: Standard');
+});
 
 test('the display has no app theme button', () => {
   expect(renderRoute('/display')).not.toContain('theme-toggle');
@@ -1471,7 +1498,11 @@ test('a standalone TV preview starts with the complete roster awaiting check-in'
   expect(markup).not.toContain('Pickup arrived');
   expect(markup).toContain('data-tv-size="normal"');
   expect(markup).toContain('data-tv-fit="auto"');
-  expect(markup).toContain('Text: Standard');
+  expect(markup).toContain('Text size: Standard. Switch to Large');
+  // The display's controls are icons with names (owner, 2026-12-29).
+  expect(markup).toContain('tv-icon-button');
+  expect(markup).toContain('aria-label="切换至中文"');
+  expect(markup).toContain('class="tool-hint"');
   expect(markup).toContain('Screen settings');
   expect(markup).toContain('aria-controls="tv-screen-settings"');
   expect(markup).toMatch(/id="tv-screen-settings"[^>]*hidden/);

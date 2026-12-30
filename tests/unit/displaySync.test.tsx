@@ -130,9 +130,9 @@ test('the display warns that data may be out of date and when it last synced', (
 test('the display sound button is off until staff turn it on', () => {
   const onToggle = () => undefined;
   const off = renderDisplay('en', { chime: { status: 'off', onToggle } });
-  expect(off).toMatch(/data-active="false"[^>]*>Turn on sound<\/button>/);
+  expect(off).toMatch(/data-active="false"[^>]*aria-label="Turn on sound"/);
   const on = renderDisplay('zh-CN', { chime: { status: 'on', onToggle } });
-  expect(on).toMatch(/data-active="true"[^>]*>关闭提示音<\/button>/);
+  expect(on).toMatch(/data-active="true"[^>]*aria-label="关闭提示音"/);
   const blocked = renderDisplay('en', {
     chime: { status: 'blocked', onToggle },
   });
@@ -140,7 +140,7 @@ test('the display sound button is off until staff turn it on', () => {
   const unsupported = renderDisplay('en', {
     chime: { status: 'unsupported', onToggle },
   });
-  expect(unsupported).toMatch(/disabled=""[^>]*>Sound unavailable<\/button>/);
+  expect(unsupported).toMatch(/disabled=""[^>]*aria-label="Sound unavailable"/);
   expect(renderDisplay('en')).not.toContain('tv-sound-toggle');
   expect(
     renderDisplay('en', { embedded: true, chime: { status: 'off', onToggle } }),
@@ -185,12 +185,12 @@ test('voice controls and errors are shown only on the standalone display', () =>
   ).toContain('开启语音');
   expect(
     renderDisplay('zh-CN', { speech: { status: 'on', onToggle } }),
-  ).toMatch(/data-active="true"[^>]*>关闭语音<\/button>/);
+  ).toMatch(/data-active="true"[^>]*aria-label="关闭语音"/);
   expect(renderDisplay('en', { speech: { status: 'on', onToggle } })).toMatch(
-    /data-active="true"[^>]*>Turn off voice<\/button>/,
+    /data-active="true"[^>]*aria-label="Turn off voice"/,
   );
   expect(renderDisplay('en', { speech: { status: 'off', onToggle } })).toMatch(
-    /data-active="false"[^>]*>Turn on voice<\/button>/,
+    /data-active="false"[^>]*aria-label="Turn on voice"/,
   );
   expect(
     renderDisplay('en', { speech: { status: 'unavailable', onToggle } }),

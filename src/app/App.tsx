@@ -63,6 +63,7 @@ import { ExpectedDropoffs } from '../features/attendance/ExpectedDropoffs';
 import type { DropoffTime } from '../features/pickup/dropoffEstimates';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
 import { FontSizeToggle, useFontSize } from './fontSize';
+import { HeaderIconTools } from './HeaderIconTools';
 import { WordingToggle } from './WordingToggle';
 import {
   NotificationBell,
@@ -798,20 +799,29 @@ function DemoApp({
                 </span>
                 <DeviceClock />
               </div>
-              <div className="header-tools">
-                <ClockFormatToggle />
-                <LanguageToggle />
-                {showFontSize && (
-                  <FontSizeToggle
-                    fontSize={fontSize}
-                    onChange={selectFontSize}
-                  />
-                )}
-                <WordingToggle />
-                {/* Shown once a signed-in page offers it (owner, 2026-12-28). */}
-                <NotificationBell />
-                <AppThemeToggle theme={appTheme} onChange={selectAppTheme} />
-              </div>
+              {isTeacher || isAdmin ? (
+                <HeaderIconTools
+                  fontSize={fontSize}
+                  onFontSize={selectFontSize}
+                  theme={appTheme}
+                  onTheme={selectAppTheme}
+                />
+              ) : (
+                <div className="header-tools">
+                  <ClockFormatToggle />
+                  <LanguageToggle />
+                  {showFontSize && (
+                    <FontSizeToggle
+                      fontSize={fontSize}
+                      onChange={selectFontSize}
+                    />
+                  )}
+                  <WordingToggle />
+                  {/* Shown once a signed-in page offers it (owner, 2026-12-28). */}
+                  <NotificationBell />
+                  <AppThemeToggle theme={appTheme} onChange={selectAppTheme} />
+                </div>
+              )}
             </div>
           </header>
         )}

@@ -3846,6 +3846,9 @@ button.teacher-student-action:hover {
   padding: clamp(0.35rem, 0.8vh, 0.65rem) clamp(0.45rem, 1vw, 0.85rem);
   border-radius: 0.75rem;
   background: var(--surface-soft);
+  /* The header keeps one size; Text size changes only the board below it
+     (owner, 2026-12-29). */
+  --tv-font-scale: 1;
 }
 
 .tv-attendance-heading > :is(h1, h2) {
@@ -3983,6 +3986,105 @@ button.teacher-student-action:hover {
   padding-inline: 0.7rem;
 }
 
+/* Icon-only display controls (owner, 2026-12-29): square, one size. */
+.tv-header-tools {
+  position: relative;
+}
+
+/* Above .tv-header-tools .secondary-button, whose side padding would push
+   the icon off centre. */
+.tv-header-tools .secondary-button.tv-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: max(2.75rem, 4.7 * var(--tv-unit));
+  padding: 0;
+  line-height: 1;
+}
+
+/* Icons at whole multiples of their 24px grid stay sharp: 24px, or 48px
+   when a large display makes the button big enough (owner, 2026-12-29). */
+:is(.tv-icon-button, .header-icon-button) svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+@supports (width: round(down, 1px, 1px)) {
+  .tv-icon-button svg {
+    width: max(
+      24px,
+      round(down, 0.55 * max(2.75rem, 4.7 * var(--tv-unit)), 24px)
+    );
+    height: max(
+      24px,
+      round(down, 0.55 * max(2.75rem, 4.7 * var(--tv-unit)), 24px)
+    );
+  }
+}
+
+:is(.tv-icon-button, .header-icon-button) > span {
+  display: block;
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* A short note under icon controls after a tap, such as 提示音已开启. */
+.tool-hint {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  z-index: 5;
+  margin: 0;
+  pointer-events: none;
+}
+
+.tool-hint:empty {
+  display: none;
+}
+
+.tool-hint span {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.3em 0.8em;
+  background: #2f3a33;
+  color: #fff;
+  font-size: var(--text-small);
+  white-space: nowrap;
+  box-shadow: 0 0.2rem 0.6rem rgb(0 0 0 / 0.18);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool-hint span {
+    animation: tool-hint 2.2s ease forwards;
+  }
+}
+
+@keyframes tool-hint {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.2rem);
+  }
+  10%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.tv-header-tools .tool-hint span {
+  font-size: max(0.875rem, 1.8 * var(--tv-unit));
+}
+
+:is(.tv-attendance[data-theme='dark'], [data-app-theme='dark'])
+  .tool-hint
+  span {
+  background: #e3ebf1;
+  color: #13202b;
+}
+
 .tv-settings:not([hidden]),
 .tv-fit-options {
   display: flex;
@@ -4012,21 +4114,6 @@ button.teacher-student-action:hover {
   padding: 0.45em 0.75em;
   font-size: max(0.9375rem, 1.9 * var(--tv-unit));
   line-height: 1.2;
-}
-
-/* Display buttons keep one size whatever the text size (owner, 2026-12-29):
-   the text-size button is as wide as its longest label. */
-.font-size-toggle[data-steady-width] {
-  display: inline-grid;
-  place-items: center;
-}
-
-.font-size-toggle[data-steady-width] > span {
-  grid-area: 1 / 1;
-}
-
-.font-size-toggle-sizer {
-  visibility: hidden;
 }
 
 .tv-settings [aria-pressed='true'],
@@ -4516,17 +4603,6 @@ button.teacher-student-action:hover {
     border-radius: 0.5vw;
   }
 
-  /* Stack the date above the time to keep remote controls in one row. */
-  .tv-attendance[data-tv-size='larger'] .tv-attendance-heading > .device-clock {
-    display: grid;
-    gap: 0;
-  }
-
-  .tv-attendance[data-tv-size='larger'] .device-clock strong {
-    border-inline-start: 0;
-    padding-inline-start: 0;
-  }
-
   .workspace-display .tv-attendance[data-tv-size='larger'] .tv-roster {
     gap: 0.22vh;
   }
@@ -4538,10 +4614,6 @@ button.teacher-student-action:hover {
   .tv-attendance[data-tv-size='larger']
     .tv-student[data-status='checkedIn']:not(:has(.tv-pickup-detail)) {
     padding-block: 0.1rem;
-  }
-
-  .tv-attendance[data-tv-size='larger'] .tv-header-tools {
-    gap: 0.35rem;
   }
 }
 
@@ -4558,6 +4630,11 @@ button.teacher-student-action:hover {
   .tv-header-tools .language-toggle {
     min-height: 1.9rem;
     padding-block: 0.2rem;
+  }
+
+  .tv-header-tools .tv-icon-button {
+    min-height: 1.9rem;
+    width: 1.9rem;
   }
 
   .tv-header-tools {
@@ -7445,9 +7522,10 @@ div.school-term-reminder {
   padding: 0;
 }
 
+/* Whole pixels keep the 24px line icons sharp (owner, 2026-12-29). */
 .theme-toggle svg {
-  width: 1.35em;
-  height: 1.35em;
+  width: 24px;
+  height: 24px;
 }
 
 @media (max-width: 41.99rem) {
@@ -7459,11 +7537,6 @@ div.school-term-reminder {
       minmax(0, 0.75fr) minmax(0, 1fr) minmax(0, 1.5fr)
       auto;
     gap: 0.375rem;
-  }
-
-  .admin-shell .header-tools .theme-toggle svg {
-    width: 1.4rem;
-    height: 1.4rem;
   }
 }
 
@@ -9019,8 +9092,8 @@ html {
 }
 
 .notify-bell-button svg {
-  width: 1.35em;
-  height: 1.35em;
+  width: 24px;
+  height: 24px;
 }
 
 /* Narrow phones: the same size as the theme button beside it. */
@@ -9029,11 +9102,6 @@ html {
     .header-tools
     .language-toggle.notify-bell-button {
     width: 2.75rem;
-  }
-
-  .notify-bell-button svg {
-    width: 1.4rem;
-    height: 1.4rem;
   }
 }
 
@@ -10773,4 +10841,36 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 .fun-emoji {
   margin-inline-end: 0.3em;
   font-weight: normal;
+}
+
+/* Teacher and admin headers as icons (owner, 2026-12-29): one row of
+   squares at the end of the header, the same size as the theme button. */
+:is(.teacher-shell, .admin-shell) .header-tools.header-tools[data-icons] {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 0.375rem;
+}
+
+:is(.teacher-shell, .admin-shell)
+  .header-tools[data-icons]
+  :is(.header-icon-button, .theme-toggle, .notify-bell-button) {
+  display: inline-grid;
+  place-items: center;
+  width: max(2.75rem, 2.4em);
+  height: max(2.75rem, 2.4em);
+  min-height: 0;
+  padding: 0;
+  line-height: 1;
+}
+
+:is(.teacher-shell, .admin-shell)
+  .header-tools[data-icons]
+  :is(.theme-toggle, .notify-bell-button)
+  svg {
+  display: block;
+  width: 24px;
+  height: 24px;
 }
