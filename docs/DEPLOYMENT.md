@@ -121,6 +121,23 @@ npm run dev -- --mode firebase-emulator --host 127.0.0.1 --port 15174 --strictPo
 
 教师在考勤确认重置。管理员在考勤报表中选择日期并展开「归档签退补记」。仅隔离模拟器可通过上述配置显示这两个操作。考勤归档脚本的 `scheduled` 和 `backfill` 模式分别验证晚间归档及最近 365 个园所日期内的历史补档。清理使用单独的 `cleanup-emulator` 模式，仅可用于非默认端口的本机模拟器和以 `demo-sunflower-archive-` 开头的合成项目。该模式递归清理超过 365 个园所日期的归档及其子文档。
 
+### 核对 GitHub Actions 运行配置
+
+在仓库 **Settings → Secrets and variables → Actions** 下，分别用 **Variables → New repository variable** 和 **Secrets → New repository secret** 添加项目。两套工作流共用项目 ID，分别使用专用机密。
+
+| 类别     | 配置名                          | 用途                                                                        |
+| -------- | ------------------------------- | --------------------------------------------------------------------------- |
+| Variable | `FIREBASE_PROJECT_ID`           | 两个脚本共用的 Firebase 项目 ID。考勤归档读取该项目下全部园所。             |
+| Variable | `ATTENDANCE_ARCHIVE_ENABLED`    | 设为 `true` 才允许考勤定时归档、手动归档和历史补档。                        |
+| Secret   | `FIREBASE_SERVICE_ACCOUNT_JSON` | 考勤归档专用服务账号完整 JSON。                                             |
+| Variable | `BOARD_SCHOOL_ID`               | 公告及留言清理限定的园所文档 ID，取 `schools/{schoolId}` 中的 `schoolId`。  |
+| Variable | `BOARD_CLEANUP_ENABLED`         | 设为 `true` 才允许定时和手动删除。手动 `preview` 可在关闭时运行。           |
+| Secret   | `BOARD_CLEANUP_CREDENTIALS`     | 公告及留言清理专用服务账号完整 JSON，所属项目须匹配 `FIREBASE_PROJECT_ID`。 |
+
+在仓库 **Actions** 里依次选择 **Attendance archive**（`scripts/archive-attendance.mjs`）或 **Expired announcements and teacher notes**（`scripts/cleanup-board.mjs`）。点 **Run workflow**，选默认分支和 `check-config`。进入此次运行的 **Summary**，查看各项是否已设置及开关是否启用。检查模式即使开关关闭也可使用，只检查配置是否存在和开关状态。JSON 解析、目标范围和 IAM 权限需在获批环境另行验证。
+
+手动归档默认 `scheduled`，可选 `backfill`。清理默认 `preview`，可选 `delete`。前置检查发现执行所需设置缺失时会报错，并跳过业务脚本。启用前须核实项目、服务账号范围与授权。
+
 GitHub Actions 调度要求显式启用 `ATTENDANCE_ARCHIVE_ENABLED` 并配置获批项目及归档身份。洛杉矶时间 20:50 是最早执行时间。工作流延迟时，以服务端记录的实际归档时间为准。生产启用和一年期满后的清理方式需另行批准。
 
 ## 本机管理员忘记密码

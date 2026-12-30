@@ -6,21 +6,57 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Preview or delete expired board entries
+        description: 'FIREBASE_PROJECT_ID, BOARD_SCHOOL_ID, BOARD_CLEANUP_ENABLED (Variables), BOARD_CLEANUP_CREDENTIALS (Secret)'
         type: choice
-        options: [preview, delete]
+        options: [check-config, preview, delete]
         default: preview
 
 permissions:
   contents: read
 
 concurrency:
-  group: board-cleanup
+  group: board-cleanup${{ inputs.mode == 'check-config' && github.run_id || '' }}
   cancel-in-progress: false
 
 jobs:
-  cleanup:
+  configuration:
     if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && (github.event_name == 'workflow_dispatch' || vars.BOARD_CLEANUP_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - name: List required Variables and Secrets
+        env:
+          MODE: ${{ github.event_name == 'schedule' && 'delete' || inputs.mode }}
+          ENABLED: ${{ vars.BOARD_CLEANUP_ENABLED == 'true' }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID != '' && 'Set' || 'Missing' }}
+          SCHOOL: ${{ vars.BOARD_SCHOOL_ID != '' && 'Set' || 'Missing' }}
+          CREDENTIALS: ${{ secrets.BOARD_CLEANUP_CREDENTIALS != '' && 'Set' || 'Missing' }}
+        shell: bash
+        run: |
+          {
+            echo '### `scripts/cleanup-board.mjs`'
+            echo 'Settings → Secrets and variables → Actions'
+            echo
+            echo '| Type | Name | Required for | Status |'
+            echo '| --- | --- | --- | --- |'
+            echo "| Variable | FIREBASE_PROJECT_ID | Firebase project ID | $PROJECT |"
+            echo "| Variable | BOARD_SCHOOL_ID | School document ID under schools | $SCHOOL |"
+            echo "| Variable | BOARD_CLEANUP_ENABLED | Set to true for scheduled and manual deletion | $ENABLED |"
+            echo "| Secret | BOARD_CLEANUP_CREDENTIALS | Cleanup service account JSON | $CREDENTIALS |"
+            echo
+            echo 'Preview is read-only and works with deletion disabled. Check-config does not access Firebase.'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$MODE" == check-config ]]; then exit 0; fi
+          if [[ "$PROJECT" == Missing || "$SCHOOL" == Missing || "$CREDENTIALS" == Missing || ( "$MODE" == delete && "$ENABLED" != true ) ]]; then
+            echo "::error::Cleanup blocked. Check the required settings in the run summary."
+            exit 1
+          fi
+
+  cleanup:
+    needs: configuration
+    if: >-
+      inputs.mode != 'check-config' &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
       && (vars.BOARD_CLEANUP_ENABLED == 'true'
         || (github.event_name == 'workflow_dispatch' && inputs.mode == 'preview'))

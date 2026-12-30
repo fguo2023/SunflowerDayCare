@@ -875,35 +875,27 @@ function DeclinedRequestDelete({
 
 /** Calendar days a request covers, first and last day included. */
 /**
- * Teacher: the administrator's Waiting and Leave records sections, read
- * only (owner, 2026-12-29). Teachers read pending requests and recorded
- * leave; answered requests and parents' names stay with the administrator.
+ * Teacher: the administrator's Leave records section, folded and read only,
+ * under today's and the next 7 days' leave (owner, 2026-12-29). Pending
+ * requests show in the 7-day list; answered requests and parents' names
+ * stay with the administrator.
  */
-export function TeacherLeaveReview({
+export function TeacherLeaveRecords({
   school,
   today,
-  pending,
   students,
   studentName,
 }: {
   school: DocumentReference;
   today: string;
-  pending: readonly LeaveRequest[] | 'failed' | undefined;
   students: readonly { id: string; name: string; active?: boolean }[];
   studentName: (studentId: string) => string;
 }) {
   const { locale, t } = useLocale();
-  const id = useId();
   const enrollments = useStudentEnrollments(school);
   const programs = enrollments instanceof Map ? enrollments : undefined;
   const leaves = useStudentLeaves(school, leaveRetentionCutoff(today));
   const filters = { students, programs, studentName };
-  const waiting = Array.isArray(pending)
-    ? [...pending].sort(
-        (a, b) =>
-          a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id),
-      )
-    : [];
   const cutoff = leaveRetentionCutoff(today);
   const records = Array.isArray(leaves)
     ? leaves
@@ -914,63 +906,7 @@ export function TeacherLeaveReview({
         )
     : [];
   return (
-    <section
-      className="panel admin-leave-requests"
-      aria-labelledby={`${id}-heading`}
-    >
-      <h2 id={`${id}-heading`}>{t('Leave requests', '请假消息')}</h2>
-      <p className="pickup-status">
-        {t(
-          'Read only. The administrator decides requests and changes leave.',
-          '仅供查看，由管理员审批申请和修改请假。',
-        )}
-      </p>
-      <LeaveRequestSection
-        {...filters}
-        kind="waiting"
-        title={t('Waiting', '待审批')}
-        requests={waiting}
-      >
-        {(shown) =>
-          pending === 'failed' ? (
-            <p role="alert">
-              {t(
-                'Could not load leave requests awaiting approval.',
-                '无法读取待审批的请假申请。',
-              )}
-            </p>
-          ) : pending === undefined ? (
-            <p role="status">{t('Loading…', '正在读取…')}</p>
-          ) : shown.length === 0 ? (
-            <p className="pickup-status">
-              {t('No requests waiting.', '暂无待审批的请假申请。')}
-            </p>
-          ) : (
-            <ul className="leave-request-list" role="list">
-              {shown.map((request) => (
-                <li
-                  key={request.id}
-                  className="leave-request"
-                  data-status="pending"
-                >
-                  <LeaveRequestFold
-                    request={request}
-                    studentName={studentName(request.studentId)}
-                  >
-                    <RequestSummary
-                      request={request}
-                      studentName={studentName(request.studentId)}
-                      parentName={t('Parent', '家长')}
-                      programs={programs}
-                      expired={request.endDate < today}
-                    />
-                  </LeaveRequestFold>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </LeaveRequestSection>
+    <section className="panel admin-leave-requests teacher-leave-records">
       <LeaveRequestSection
         {...filters}
         kind="answered"

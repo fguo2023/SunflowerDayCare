@@ -6,10 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Archive mode
+        description: 'Check settings first: FIREBASE_PROJECT_ID, ATTENDANCE_ARCHIVE_ENABLED (Variables), FIREBASE_SERVICE_ACCOUNT_JSON (Secret)'
         required: true
         type: choice
         options:
+          - check-config
           - scheduled
           - backfill
         default: scheduled
@@ -18,12 +19,43 @@ permissions:
   contents: read
 
 concurrency:
-  group: attendance-archive-${{ vars.FIREBASE_PROJECT_ID }}
+  group: attendance-archive-${{ inputs.mode == 'check-config' && github.run_id || vars.FIREBASE_PROJECT_ID }}
   cancel-in-progress: false
 
 jobs:
+  configuration:
+    if: github.event_name == 'workflow_dispatch' || vars.ATTENDANCE_ARCHIVE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: List required Variables and Secrets
+        env:
+          MODE: ${{ inputs.mode || 'scheduled' }}
+          ENABLED: ${{ vars.ATTENDANCE_ARCHIVE_ENABLED == 'true' }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID != '' && 'Set' || 'Missing' }}
+          CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' && 'Set' || 'Missing' }}
+        shell: bash
+        run: |
+          {
+            echo '### `scripts/archive-attendance.mjs`'
+            echo 'Settings → Secrets and variables → Actions'
+            echo
+            echo '| Type | Name | Required for | Status |'
+            echo '| --- | --- | --- | --- |'
+            echo "| Variable | FIREBASE_PROJECT_ID | Firebase project ID (all schools) | $PROJECT |"
+            echo "| Variable | ATTENDANCE_ARCHIVE_ENABLED | Set to true for scheduled and backfill | $ENABLED |"
+            echo "| Secret | FIREBASE_SERVICE_ACCOUNT_JSON | Archive service account JSON | $CREDENTIALS |"
+            echo
+            echo 'Presence check only. The check-config mode does not access Firebase.'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$MODE" == check-config ]]; then exit 0; fi
+          if [[ "$ENABLED" != true || "$PROJECT" == Missing || "$CREDENTIALS" == Missing ]]; then
+            echo "::error::Archive blocked. Check the required settings in the run summary."
+            exit 1
+          fi
+
   archive:
-    if: vars.ATTENDANCE_ARCHIVE_ENABLED == 'true'
+    needs: configuration
+    if: vars.ATTENDANCE_ARCHIVE_ENABLED == 'true' && inputs.mode != 'check-config'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -32,21 +64,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - id: credentials
-        name: Check archive credentials
-        env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-        shell: bash
-        run: |
-          if [[ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" || -z "$FIREBASE_PROJECT_ID" ]]; then
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "Archive is not configured; no project was accessed."
-          else
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Archive attendance
-        if: steps.credentials.outputs.available == 'true'
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}

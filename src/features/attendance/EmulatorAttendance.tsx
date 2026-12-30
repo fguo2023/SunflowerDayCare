@@ -56,7 +56,7 @@ import {
 import { AttendancePanel } from './AttendancePanel';
 import { ExpectedDropoffs, expectedDropoffRows } from './ExpectedDropoffs';
 import { SendPickupSection, sendPickupAutoOpen } from './SendPickupSection';
-import { TeacherLeaveReview } from './AdminLeaveRequests';
+import { TeacherLeaveRecords } from './AdminLeaveRequests';
 import { AdminLeaveActions, useStudentLeaves } from './StudentLeavePanel';
 import {
   pendingWithinDays,
@@ -252,9 +252,7 @@ function DayAttendance({
   const [pendingRequests, setPendingRequests] = useState<
     LeaveRequest[] | 'failed'
   >();
-  const watchPending =
-    role === 'teacher' &&
-    (teacherTab === 'leave' || teacherTab === 'leaveRequests');
+  const watchPending = role === 'teacher' && teacherTab === 'leave';
   useEffect(() => {
     if (!watchPending) return;
     setPendingRequests(undefined);
@@ -982,15 +980,6 @@ function DayAttendance({
             <button
               className="secondary-button"
               type="button"
-              aria-pressed={teacherTab === 'leaveRequests'}
-              onClick={() => setTeacherTab('leaveRequests')}
-            >
-              <TeacherTabIcon tab="leaveRequests" />
-              {t('Leave requests', '请假消息')}
-            </button>
-            <button
-              className="secondary-button"
-              type="button"
               aria-pressed={teacherTab === 'announcements'}
               onClick={() => setTeacherTab('announcements')}
             >
@@ -1088,19 +1077,18 @@ function DayAttendance({
                 }
                 day={day}
               />
+              {/* One leave tab, nearest first: today, the next 7 days, then
+                  the folded records (owner, 2026-12-29). */}
+              <TeacherLeaveRecords
+                school={school}
+                today={day}
+                students={students}
+                studentName={(id) =>
+                  students.find((student) => student.id === id)?.name ??
+                  t('Removed student', '已删除的学生')
+                }
+              />
             </>
-          )}
-          {teacherTab === 'leaveRequests' && (
-            <TeacherLeaveReview
-              school={school}
-              today={day}
-              pending={pendingRequests}
-              students={students}
-              studentName={(id) =>
-                students.find((student) => student.id === id)?.name ??
-                t('Removed student', '已删除的学生')
-              }
-            />
           )}
         </>
       ) : adminView === 'evaluations' ? (
