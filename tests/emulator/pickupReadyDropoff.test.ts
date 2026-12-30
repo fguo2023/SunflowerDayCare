@@ -514,6 +514,22 @@ test('an open administrator attendance list receives the time, message and withd
         ]),
       ),
     );
+    await submitDropoffEstimate(parent, today, 'kid-1', 'PARENT', 'arrived');
+    await vi.waitFor(() =>
+      expect(updates).toHaveBeenLastCalledWith(
+        new Map([
+          [
+            'kid-1',
+            expect.objectContaining({
+              arrived: true,
+              messageRelationship: estimate.relationship,
+              expectedAt: expect.any(Number),
+              message: '交通堵塞',
+            }),
+          ],
+        ]),
+      ),
+    );
     // Withdrawing the time keeps the message; deleting it leaves nothing.
     await cancelDropoffEstimate(parent, today, 'kid-1');
     const messageOnly = {

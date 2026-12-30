@@ -154,9 +154,16 @@ export function watchDropoffEstimates(
     for (const [id, message] of messages) {
       const time = times.get(id);
       if (time?.arrived) {
-        combined.set(id, {...message,...time,messageRelationship:message.relationship});
+        combined.set(id, {
+          ...message,
+          ...time,
+          messageRelationship: message.relationship,
+        });
       } else {
-        combined.set(id, time ? { ...message, expectedAt: time.expectedAt } : message);
+        combined.set(
+          id,
+          time ? { ...message, expectedAt: time.expectedAt } : message,
+        );
       }
     }
     onEstimates(combined);

@@ -139,7 +139,10 @@ export function DropoffMessageInbox({
               <p className="dropoff-inbox-meta">
                 <strong>{name}</strong>
                 {' · '}
-                {relationshipLabel(estimate.messageRelationship ?? estimate.relationship, localize)}
+                {relationshipLabel(
+                  estimate.messageRelationship ?? estimate.relationship,
+                  localize,
+                )}
                 {estimate.expectedAt !== undefined && (
                   <>
                     {estimate.arrived
