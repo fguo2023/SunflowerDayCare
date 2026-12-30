@@ -98,12 +98,42 @@ type HoursEditor = {
   days: string[];
   /** Empty for the whole range. */
   selectedDay: string;
+  /** Each day's hours, kept here until the editor is confirmed. */
+  staged: Record<string, ClosureHours>;
   choice: HoursChoice | undefined;
   openingTime: string;
   closingTime: string;
 };
 
 const maxDay = (a: string, b: string) => (a > b ? a : b);
+
+/**
+ * The gold hours chip shared by closure days and programs (owner,
+ * 2026-12-30): just the times on one line; the words and time zone are for
+ * screen readers and the hover hint.
+ */
+function HoursChip({
+  openingTime,
+  closingTime,
+  description,
+}: {
+  openingTime: string;
+  closingTime: string;
+  description: string;
+}) {
+  return (
+    <span
+      className="school-calendar-hours"
+      data-open="true"
+      title={description}
+    >
+      <span className="visually-hidden">{description}</span>
+      <span aria-hidden="true">
+        {openingTime}–{closingTime}
+      </span>
+    </span>
+  );
+}
 
 /**
  * Closure days (闭园日) for a chosen year within the window around the
@@ -275,89 +305,181 @@ export function ClosureDaysSettings({
       custom: t('custom hours', '自定义时间'),
     })[source];
 
+  /**
+   * When a range's days differ, the days that open as gold chips, one per
+   * run of consecutive days with the same hours, in place of the single
+   * chip. Closed days are left out.
+   */
+  function dailyHoursList(days: string[]) {
+    if (sharedClosureHours(days, closureHours) !== 'mixed') return null;
+    const runs: { start: string; end: string; hours: ClosureHours }[] = [];
+    for (const day of days) {
+      const hours = closureHours[day];
+      const last = runs.at(-1);
+      if (!hours) continue;
+      if (
+        last &&
+        last.end === days[days.indexOf(day) - 1] &&
+        last.hours.openingTime === hours.openingTime &&
+        last.hours.closingTime === hours.closingTime
+      )
+        last.end = day;
+      else runs.push({ start: day, end: day, hours });
+    }
+    const short = (day: string) =>
+      `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
+    return (
+      <ul
+        className="school-calendar-daily-hours"
+        aria-label={t(
+          'Days that open; the other days stay closed',
+          '开园日期和时间，其余日期闭园',
+        )}
+      >
+        {runs.map(({ start, end, hours }) => (
+          <li key={start} className="school-calendar-hours" data-open="true">
+            <span>
+              {short(start)}
+              {end !== start && `–${short(end)}`}
+            </span>{' '}
+            {hours.openingTime}–{hours.closingTime}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   /** The hours of a closure day as a short chip. */
   function hoursChip(days: string[]) {
     const first = sharedClosureHours(days, closureHours);
     if (!first) return null;
-    return (
-      <span
-        className="school-calendar-hours"
-        data-open={first === 'mixed' ? 'mixed' : 'true'}
-      >
-        {first === 'mixed'
-          ? days.every((day) => closureHours[day])
+    if (first === 'mixed')
+      return (
+        <span className="school-calendar-hours" data-open="mixed">
+          {days.every((day) => closureHours[day])
             ? t('Hours vary by day', '每天的开园时间不同')
-            : t('Some days open', '部分日期开园')
-          : `${t('Open', '开园')} ${first.openingTime}–${first.closingTime} · ${sourceName(first.source)}`}
-      </span>
+            : t('Some days open', '部分日期开园')}
+        </span>
+      );
+    // Just the hours, in gold, on one line; the source is in the hint.
+    return (
+      <HoursChip
+        openingTime={first.openingTime}
+        closingTime={first.closingTime}
+        description={`${t('Open', '开园')} ${first.openingTime}–${first.closingTime} · ${sourceName(first.source)}`}
+      />
     );
   }
 
-  function openHoursEditor(key: string, days: string[], selectedDay = '') {
+  /** Shows the staged hours of the selected day, or of the whole range. */
+  function editorView(
+    editor: Pick<HoursEditor, 'key' | 'days' | 'selectedDay' | 'staged'>,
+  ): HoursEditor {
     const shared = sharedClosureHours(
-      selectedDay ? [selectedDay] : days,
-      closureHours,
+      editor.selectedDay ? [editor.selectedDay] : editor.days,
+      editor.staged,
     );
     const current = shared === 'mixed' ? undefined : shared;
-    setHoursEditor({
-      key,
-      days,
-      selectedDay,
+    return {
+      ...editor,
       choice: shared === 'mixed' ? undefined : (current?.source ?? 'closed'),
       openingTime: current?.openingTime ?? regularHours.openingTime,
       closingTime: current?.closingTime ?? regularHours.closingTime,
-    });
+    };
+  }
+
+  function openHoursEditor(key: string, days: string[]) {
+    const staged: Record<string, ClosureHours> = {};
+    for (const day of days)
+      if (closureHours[day]) staged[day] = closureHours[day];
+    setHoursEditor(editorView({ key, days, selectedDay: '', staged }));
     setStatus(undefined);
   }
 
-  function applyHours(editor: HoursEditor) {
-    if (!editor.choice) return false;
-    const next = { ...closureHours };
-    for (const day of editor.selectedDay ? [editor.selectedDay] : editor.days) {
-      if (editor.choice === 'closed') {
-        delete next[day];
-        continue;
-      }
-      if (editor.choice === 'regular') {
-        next[day] = {
+  const editorTargets = (editor: HoursEditor) =>
+    editor.selectedDay ? [editor.selectedDay] : editor.days;
+
+  /**
+   * Stages a choice for the selected day, or for every day of the range. The
+   * editor keeps it while the admin moves to another day; nothing changes on
+   * the page until Confirm and save.
+   */
+  function stage(
+    editor: HoursEditor,
+    choice: HoursChoice,
+    openingTime = editor.openingTime,
+    closingTime = editor.closingTime,
+  ): HoursEditor {
+    const staged = { ...editor.staged };
+    for (const day of editorTargets(editor)) {
+      const weekend = weekendProgramFor(calendar.holidayPrograms, day);
+      if (choice === 'closed') delete staged[day];
+      else if (choice === 'regular')
+        staged[day] = {
           source: 'regular',
           openingTime: regularHours.openingTime,
           closingTime: regularHours.closingTime,
         };
-        continue;
-      }
-      if (editor.choice === 'weekend') {
-        const found = weekendProgramFor(calendar.holidayPrograms, day);
-        if (!found) return false;
-        const [programId, program] = found;
-        next[day] = {
+      else if (choice === 'weekend' && weekend)
+        staged[day] = {
           source: 'weekend',
-          programId,
-          openingTime: program.openingTime,
-          closingTime: program.closingTime,
+          programId: weekend[0],
+          openingTime: weekend[1].openingTime,
+          closingTime: weekend[1].closingTime,
         };
-        continue;
-      }
-      if (!validSchoolHours(editor)) return false;
-      next[day] = {
-        source: 'custom',
-        openingTime: editor.openingTime,
-        closingTime: editor.closingTime,
-      };
+      else if (choice === 'custom')
+        staged[day] = { source: 'custom', openingTime, closingTime };
     }
-    // Keeping the same hours is no change to save.
-    if (JSON.stringify(next) !== JSON.stringify(closureHours))
-      setHoursDraft(next);
-    return true;
+    return { ...editor, staged, choice, openingTime, closingTime };
+  }
+
+  const sameHours = (a?: ClosureHours, b?: ClosureHours) =>
+    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+  /** Applies every staged day, then saves the closure days with them. */
+  function confirmHours(editor: HoursEditor) {
+    const invalid = editor.days.find(
+      (day) => editor.staged[day] && !validSchoolHours(editor.staged[day]),
+    );
+    if (invalid) {
+      setHoursEditor(
+        editorView({
+          ...editor,
+          selectedDay: editor.days.length > 1 ? invalid : '',
+        }),
+      );
+      setStatus('hours-invalid');
+      return;
+    }
+    const next = { ...closureHours };
+    for (const day of editor.days) {
+      const hours = editor.staged[day];
+      if (hours) next[day] = hours;
+      else delete next[day];
+    }
+    const changed = JSON.stringify(next) !== JSON.stringify(closureHours);
+    setHoursEditor(undefined);
+    setStatus(undefined);
+    if (!changed && !dirty) return;
+    // Kept on the page as well, so a failed save can be tried again.
+    if (changed) setHoursDraft(next);
+    void saveAll(next);
   }
 
   function hoursEditorFor(key: string) {
     if (hoursEditor?.key !== key) return null;
     const editor = hoursEditor;
+    const targets = editorTargets(editor);
     const weekend = weekendProgramFor(
       calendar.holidayPrograms,
       editor.selectedDay || editor.days[0],
     );
+    const weekendEverywhere = targets.every((day) =>
+      weekendProgramFor(calendar.holidayPrograms, day),
+    );
+    const changedDays = editor.days.filter(
+      (day) => !sameHours(editor.staged[day], closureHours[day]),
+    ).length;
     const choices: { value: HoursChoice; label: string; disabled?: boolean }[] =
       [
         { value: 'closed', label: t('Closed', '闭园（不开园）') },
@@ -374,7 +496,7 @@ export function ClosureDaysSettings({
                 'Weekend hours (no weekend program)',
                 '周末班时间（尚未设置周末班）',
               ),
-          disabled: !hasWeekend,
+          disabled: !hasWeekend || !weekendEverywhere,
         },
         { value: 'custom', label: t('Custom hours', '自定义时间') },
       ];
@@ -390,9 +512,15 @@ export function ClosureDaysSettings({
             <span>{t('Apply to', '适用日期')}</span>
             <select
               value={editor.selectedDay}
-              onChange={(event) =>
-                openHoursEditor(key, editor.days, event.currentTarget.value)
-              }
+              onChange={(event) => {
+                setHoursEditor(
+                  editorView({
+                    ...editor,
+                    selectedDay: event.currentTarget.value,
+                  }),
+                );
+                setStatus(undefined);
+              }}
             >
               <option value="">
                 {t(
@@ -401,7 +529,7 @@ export function ClosureDaysSettings({
                 )}
               </option>
               {editor.days.map((day) => {
-                const hours = closureHours[day];
+                const hours = editor.staged[day];
                 return (
                   <option key={day} value={day}>
                     {formatDay(day, true)} ·{' '}
@@ -417,8 +545,8 @@ export function ClosureDaysSettings({
         {editor.choice === undefined && (
           <p className="pickup-status">
             {t(
-              'Hours vary. Select a date above to change one day. Applying to the entire range will replace all daily settings.',
-              '每天安排不同。要改一天，请先在上方选择日期。应用到整段假期会覆盖各天的设置。',
+              'Hours vary. Select a date above to change one day; a choice here replaces every day.',
+              '每天安排不同。要改一天，请在上方选择日期；在这里选择会覆盖各天的设置。',
             )}
           </p>
         )}
@@ -432,16 +560,7 @@ export function ClosureDaysSettings({
                 disabled={disabled}
                 onChange={() => {
                   setStatus(undefined);
-                  // A whole-range change always needs an explicit confirmation.
-                  if (
-                    value === 'closed' &&
-                    (editor.days.length === 1 || editor.selectedDay)
-                  ) {
-                    applyHours({ ...editor, choice: value });
-                    setHoursEditor(undefined);
-                    return;
-                  }
-                  setHoursEditor({ ...editor, choice: value });
+                  setHoursEditor(stage(editor, value));
                 }}
               />
               {label}
@@ -458,10 +577,9 @@ export function ClosureDaysSettings({
                 required
                 value={editor.openingTime}
                 onChange={(event) => {
-                  setHoursEditor({
-                    ...editor,
-                    openingTime: event.currentTarget.value,
-                  });
+                  setHoursEditor(
+                    stage(editor, 'custom', event.currentTarget.value),
+                  );
                   setStatus(undefined);
                 }}
               />
@@ -474,10 +592,14 @@ export function ClosureDaysSettings({
                 required
                 value={editor.closingTime}
                 onChange={(event) => {
-                  setHoursEditor({
-                    ...editor,
-                    closingTime: event.currentTarget.value,
-                  });
+                  setHoursEditor(
+                    stage(
+                      editor,
+                      'custom',
+                      editor.openingTime,
+                      event.currentTarget.value,
+                    ),
+                  );
                   setStatus(undefined);
                 }}
               />
@@ -498,6 +620,14 @@ export function ClosureDaysSettings({
                 )}
           </p>
         </details>
+        {editor.days.length > 1 && changedDays > 0 && (
+          <p className="pickup-status" role="status">
+            {t(
+              `${changedDays} day${changedDays === 1 ? '' : 's'} changed. Choose another date, or Confirm and save when done.`,
+              `已修改 ${changedDays} 天。可继续选择其他日期，全部设好后点「确定并保存」。`,
+            )}
+          </p>
+        )}
         {status === 'hours-invalid' && (
           <p role="alert">
             {t(
@@ -509,20 +639,11 @@ export function ClosureDaysSettings({
         <div className="school-settings-actions">
           <button
             type="button"
-            className="secondary-button"
-            disabled={!editor.choice}
-            onClick={() => {
-              if (!applyHours(editor)) {
-                setStatus('hours-invalid');
-                return;
-              }
-              setHoursEditor(undefined);
-              setStatus(undefined);
-            }}
+            className="primary-button"
+            disabled={editor.choice === undefined && changedDays === 0}
+            onClick={() => confirmHours(editor)}
           >
-            {editor.days.length > 1 && !editor.selectedDay
-              ? t('Apply to all days', '应用到整段假期')
-              : t('Apply', '确定')}
+            {t('Confirm and save', '确定并保存')}
           </button>
           <button
             type="button"
@@ -532,7 +653,9 @@ export function ClosureDaysSettings({
               setStatus(undefined);
             }}
           >
-            {t('Cancel', '取消')}
+            {changedDays > 0
+              ? t('Cancel changes', '放弃修改')
+              : t('Cancel', '取消')}
           </button>
         </div>
       </fieldset>
@@ -547,16 +670,19 @@ export function ClosureDaysSettings({
       disabled={busy || hoursEditor?.key === key}
       onClick={() => openHoursEditor(key, days)}
     >
-      {t('Set opening', '设置开园')}
+      {/* Once any day opens, the button says it changes those hours. */}
+      {days.some((day) => closureHours[day])
+        ? t('Change hours', '更改开园时间')
+        : t('Set opening', '设置开园')}
     </button>
   );
 
-  async function saveAll() {
+  async function saveAll(hours = closureHours) {
     const next = {
       ...calendar,
       closures,
       customHolidays,
-      closureHours,
+      closureHours: hours,
     };
     const problem = calendarProblem(next);
     if (problem) {
@@ -930,90 +1056,93 @@ export function ClosureDaysSettings({
         </div>
       )}
       <div className="school-calendar-custom">
-        <h3>{t('Other closure days', '其他闭园日')}</h3>
-        {custom.length > 0 && (
-          <div className="school-calendar-presets school-calendar-ranges">
-            {custom.map((range) => {
-              const key = `range-${range.startDate}`;
-              const days = daysBetween(range.startDate, range.endDate);
-              const past = range.endDate < today;
-              return (
-                <div
-                  className="school-calendar-range"
-                  key={range.startDate}
-                  data-past={past || undefined}
-                >
-                  <div className="school-range-title">
-                    <span className="school-range-name">
-                      {range.name}
-                      {past && (
-                        <span className="school-calendar-past">
-                          {t('Past', '已过')}
-                        </span>
-                      )}
-                    </span>
-                    {hoursChip(days)}
-                  </div>
-                  <div className="school-calendar-range-dates">
-                    <time dateTime={range.startDate}>
+        {/* Framed like Common holidays, so both lists read alike. */}
+        <fieldset className="school-calendar-presets school-calendar-ranges">
+          <legend>{t('Other closure days', '其他闭园日')}</legend>
+          {custom.length === 0 && (
+            <p className="pickup-status">
+              {t('No other closure days yet.', '尚未添加其他闭园日。')}
+            </p>
+          )}
+          {custom.map((range) => {
+            const key = `range-${range.startDate}`;
+            const days = daysBetween(range.startDate, range.endDate);
+            const past = range.endDate < today;
+            return (
+              <div
+                className="school-calendar-range"
+                key={range.startDate}
+                data-past={past || undefined}
+              >
+                <div className="school-range-title">
+                  <span className="school-range-name">
+                    {range.name}
+                    {past && (
+                      <span className="school-calendar-past">
+                        {t('Past', '已过')}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <div className="school-calendar-range-dates">
+                  <time dateTime={range.startDate}>
+                    {formatDay(
+                      range.startDate,
+                      range.startDate.slice(0, 4) !== range.endDate.slice(0, 4),
+                    )}
+                  </time>
+                  {range.endDate !== range.startDate && (
+                    <time dateTime={range.endDate}>
+                      {t('to ', '至 ')}
                       {formatDay(
-                        range.startDate,
+                        range.endDate,
                         range.startDate.slice(0, 4) !==
                           range.endDate.slice(0, 4),
                       )}
                     </time>
-                    {range.endDate !== range.startDate && (
-                      <time dateTime={range.endDate}>
-                        {t('to ', '至 ')}
-                        {formatDay(
-                          range.endDate,
-                          range.startDate.slice(0, 4) !==
-                            range.endDate.slice(0, 4),
-                        )}
-                      </time>
-                    )}
-                  </div>
-                  {!past && (
-                    <div className="school-calendar-option-actions">
-                      {hoursButton(key, days)}
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setEditingRange(range);
-                          setCustomStartDay(range.startDate);
-                          setCustomEndDay(range.endDate);
-                          setCustomName(range.name);
-                          setRangeFormOpen(true);
-                          setStatus(undefined);
-                          requestAnimationFrame(() =>
-                            rangeStartInput.current?.focus(),
-                          );
-                        }}
-                      >
-                        {t('Edit', '更改')}
-                      </button>
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          change(removeRange(range));
-                          if (editingRange?.startDate === range.startDate)
-                            clearRangeEditor();
-                        }}
-                      >
-                        {t('Remove', '移除')}
-                      </button>
-                    </div>
                   )}
-                  {hoursEditorFor(key)}
                 </div>
-              );
-            })}
-          </div>
-        )}
+                {dailyHoursList(days) ?? hoursChip(days)}
+                {!past && (
+                  <div className="school-calendar-option-actions">
+                    {hoursButton(key, days)}
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingRange(range);
+                        setCustomStartDay(range.startDate);
+                        setCustomEndDay(range.endDate);
+                        setCustomName(range.name);
+                        setRangeFormOpen(true);
+                        setStatus(undefined);
+                        requestAnimationFrame(() =>
+                          rangeStartInput.current?.focus(),
+                        );
+                      }}
+                    >
+                      {t('Change dates', '更改闭园日期')}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        change(removeRange(range));
+                        if (editingRange?.startDate === range.startDate)
+                          clearRangeEditor();
+                      }}
+                    >
+                      {t('Remove', '移除')}
+                    </button>
+                  </div>
+                )}
+                {hoursEditorFor(key)}
+              </div>
+            );
+          })}
+        </fieldset>
         {canAddRange && !rangeFormOpen && (
           <div className="school-settings-actions">
             <button
@@ -1393,11 +1522,20 @@ export function ProgramSettings({
                 {t('Regular', '常规')}
               </span>
             </p>
-            <p className="pickup-status">
-              {hasRegularHours
-                ? `${t('Opens', '开园')} ${regularHours.openingTime} · ${t('Closes', '关园')} ${regularHours.closingTime} PT`
-                : t('Hours not set yet.', '尚未设置开关园时间。')}
-            </p>
+            {hasRegularHours ? (
+              <HoursChip
+                openingTime={regularHours.openingTime}
+                closingTime={regularHours.closingTime}
+                description={t(
+                  `Opens ${regularHours.openingTime}, closes ${regularHours.closingTime}, Pacific Time`,
+                  `开园 ${regularHours.openingTime}，关园 ${regularHours.closingTime}（太平洋时间）`,
+                )}
+              />
+            ) : (
+              <p className="pickup-status">
+                {t('Hours not set yet.', '尚未设置开关园时间。')}
+              </p>
+            )}
           </div>
           {!regularDraft && (
             <div className="board-links">
@@ -1552,15 +1690,23 @@ export function ProgramSettings({
                   )}
                 </p>
                 <p className="pickup-status">
-                  {format(program.startDate)} – {format(program.endDate)} ·{' '}
+                  {format(program.startDate)} {t('to', '至')}{' '}
+                  {format(program.endDate)} ·{' '}
                   {kind === 'weekend' &&
                     `${weekdayOrder
                       .filter((day) => program.weekdays?.includes(day))
                       .map(weekdayName)
                       .join('、')} · `}
-                  {program.openingTime}–{program.closingTime} PT ·{' '}
                   {t(`${daysOf(id).length} days`, `${daysOf(id).length} 天`)}
                 </p>
+                <HoursChip
+                  openingTime={program.openingTime}
+                  closingTime={program.closingTime}
+                  description={t(
+                    `Opens ${program.openingTime}, closes ${program.closingTime}, Pacific Time`,
+                    `开园 ${program.openingTime}，关园 ${program.closingTime}（太平洋时间）`,
+                  )}
+                />
               </div>
               <div className="board-links">
                 <button
@@ -1585,7 +1731,7 @@ export function ProgramSettings({
                     setStatus(undefined);
                   }}
                 >
-                  {t('Remove', '删除')}
+                  {t('Remove', '移除')}
                 </button>
               </div>
               {removing === id && (
@@ -1594,7 +1740,7 @@ export function ProgramSettings({
                     <p role="alert">
                       {t(
                         'Could not check the students in this program, so it cannot be removed now. Reload and try again.',
-                        '无法核对该班型的学员，暂时不能删除。请刷新后重试。',
+                        '无法核对该班型的学员，暂时不能移除。请刷新后重试。',
                       )}
                     </p>
                   ) : enrolled === undefined ? (
@@ -1609,18 +1755,18 @@ export function ProgramSettings({
                       {kind === 'weekend'
                         ? t(
                             `${enrolled} current student${enrolled === 1 ? ' is' : 's are'} enrolled in the weekend program. A program can be removed only when all its students are inactive or graduated: deactivate or graduate them first, or change their program.`,
-                            `还有 ${enrolled} 名当前学员报读周末班。只有该班型的学员都已停用或毕业才能删除：请先将他们停用或设为毕业，或在「学生名册 → 更改班型」中取消周末班。`,
+                            `还有 ${enrolled} 名当前学员报读周末班。只有该班型的学员都已停用或毕业才能移除：请先将他们停用或设为毕业，或在「学生名册 → 更改班型」中取消周末班。`,
                           )
                         : t(
                             `${enrolled} current student${enrolled === 1 ? ' comes' : 's come'} to holiday programs only. A program can be removed only when all its students are inactive or graduated: deactivate or graduate them first, or change their program.`,
-                            `还有 ${enrolled} 名当前学员仅上假期班。只有该班型的学员都已停用或毕业才能删除：请先将他们停用或设为毕业，或在「学生名册 → 更改班型」中改为其他班型。`,
+                            `还有 ${enrolled} 名当前学员仅上假期班。只有该班型的学员都已停用或毕业才能移除：请先将他们停用或设为毕业，或在「学生名册 → 更改班型」中改为其他班型。`,
                           )}
                     </p>
                   ) : (
                     <p role="alert">
                       {t(
                         `Remove “${program.name}”? Its dates will follow the regular program. This cannot be undone.`,
-                        `确定删除「${program.name}」吗？删除后这些日期将按常规班运行，此操作无法撤销。`,
+                        `确定移除「${program.name}」吗？移除后这些日期将按常规班运行，此操作无法撤销。`,
                       )}
                     </p>
                   )}
@@ -1642,7 +1788,7 @@ export function ProgramSettings({
                           );
                         }}
                       >
-                        {t('Remove program', '确认删除')}
+                        {t('Remove program', '确认移除')}
                       </button>
                     )}
                     <button
@@ -1848,7 +1994,7 @@ export function ProgramSettings({
         </p>
       )}
       {status === 'removed' && (
-        <p role="status">{t('Program removed.', '班型已删除。')}</p>
+        <p role="status">{t('Program removed.', '班型已移除。')}</p>
       )}
     </section>
   );

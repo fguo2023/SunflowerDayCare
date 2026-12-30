@@ -1549,6 +1549,20 @@ a.secondary-button:hover {
   gap: 0.15rem 0.4rem;
 }
 
+/* Each run of days that opens, as the same gold chip common holidays use. */
+.school-calendar-daily-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.school-calendar-daily-hours span {
+  font-weight: var(--weight-medium);
+}
+
 .school-calendar-range .school-calendar-option-actions {
   grid-template-columns: minmax(0, 1fr) minmax(23%, max-content) minmax(
       25%,
@@ -1664,8 +1678,15 @@ a.secondary-button:hover {
   margin: 0;
 }
 
+/* The hours chip sits right under the date, as on a closure range; the
+   buttons stay at the bottom of the card. */
 .school-calendar-option:has(.school-calendar-hours) {
-  grid-template-rows: 1fr auto auto;
+  grid-template-rows: auto auto 1fr;
+}
+
+.school-calendar-option:has(.school-calendar-hours)
+  .school-calendar-option-actions {
+  align-self: end;
 }
 
 /* Whether a closure day stays closed or opens, and with which hours. */
@@ -1685,11 +1706,20 @@ a.secondary-button:hover {
   margin: 0;
 }
 
+/* Programs use the same chip, under their dates. */
+.school-program .school-calendar-hours {
+  display: inline-block;
+  margin: 0.3rem 0 0;
+}
+
+/* An opening day: gold, just the hours, on one line (owner, 2026-12-30). */
 .school-calendar-hours[data-open='true'] {
-  border-color: #c4512d;
-  background: #fbd9cc;
-  color: #6e2410;
-  font-weight: var(--weight-semibold);
+  border-color: #ba8221;
+  background: #ffe28b;
+  color: #5a3a06;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
 }
 
 .school-calendar-option:has(.school-calendar-hours-editor),
@@ -1763,9 +1793,12 @@ a.secondary-button:hover {
 
 .school-calendar-ranges {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  padding: 0;
-  border: 0;
   align-items: start;
+}
+
+.school-calendar-ranges > p {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .school-calendar-range-dates time {

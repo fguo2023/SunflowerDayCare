@@ -178,7 +178,15 @@ test('a closure day that opens shows its hours', () => {
     },
     holidayPrograms: {},
   });
-  expect(markup).toContain('开园 09:00–15:00 · 自定义时间');
+  expect(markup).toContain('title="开园 09:00–15:00 · 自定义时间"');
+  // A day that opens offers to change its hours rather than set them.
+  expect(markup).toContain('>更改开园时间</button>');
+  expect(markup).not.toContain('>设置开园</button>');
+  // Shown as the hours only; the words are for screen readers.
+  expect(markup).toContain('<span aria-hidden="true">09:00–15:00</span>');
+  expect(markup).toContain(
+    '<span class="visually-hidden">开园 09:00–15:00 · 自定义时间</span>',
+  );
   expect(markup).not.toContain('周一');
 });
 
@@ -236,4 +244,45 @@ test('a selected single preset keeps its own checkbox and one opening editor', (
   expect(markup.match(/dateTime="2027-07-04"/g)).toHaveLength(1);
   expect(markup).toContain('独立日');
   expect(markup.match(/>设置开园<\/button>/g)).toHaveLength(1);
+});
+
+test('a range with different hours lists each opening run compactly', () => {
+  const custom = {
+    source: 'custom',
+    openingTime: '09:00',
+    closingTime: '15:00',
+  } as const;
+  const regular = {
+    source: 'regular',
+    openingTime: '07:30',
+    closingTime: '18:00',
+  } as const;
+  const markup = holidayList('2027-01-10T10:00:00-08:00', '07:30', {
+    closures: Object.fromEntries(
+      ['15', '16', '17', '18', '19'].map((day) => [
+        `2027-01-${day}`,
+        '合成冬假',
+      ]),
+    ),
+    closureHours: {
+      '2027-01-16': custom,
+      '2027-01-17': regular,
+      '2027-01-18': regular,
+    },
+    holidayPrograms: {},
+  });
+  const list = markup
+    .split('class="school-calendar-daily-hours"')[1]
+    ?.split('</ul>')[0];
+  expect(list).toContain('<span>1/16</span> 09:00–15:00');
+  expect(list).toContain('<span>1/17–1/18</span> 07:30–18:00');
+  expect(list).not.toContain('1/15');
+  expect(list).not.toContain('1/19');
+  // One schedule for every day needs only the chip.
+  const same = holidayList('2027-01-10T10:00:00-08:00', '07:30', {
+    closures: { '2027-01-15': '合成冬假', '2027-01-16': '合成冬假' },
+    closureHours: { '2027-01-15': custom, '2027-01-16': custom },
+    holidayPrograms: {},
+  });
+  expect(same).not.toContain('school-calendar-daily-hours');
 });
