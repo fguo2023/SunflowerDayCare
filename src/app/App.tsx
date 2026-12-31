@@ -280,7 +280,7 @@ function DemoApp({
       ),
   );
 
-  function clockIn(childId: string) {
+  function clockIn(childId: string, checkInAt?: number) {
     const entry = attendance[childId];
     if (
       !studentsById.get(childId)?.active ||
@@ -289,35 +289,38 @@ function DemoApp({
       return;
 
     const now = Date.now();
-    updateAttendance((current) => clockInChild(current, childId, now));
-    if (
-      demoDropoffs?.[childId] ||
+    updateAttendance((current) =>
+      clockInChild(current, childId, checkInAt ?? now),
+    );
+    // A missed first check-in may have both a drop-off and a live pickup.
+    // Only a new visit clears the previous pickup.
+    const returning =
       entry?.handoffAt !== undefined ||
       pickups.some(
         (pickup) =>
           pickup.child.id === childId && pickup.status === 'completed',
-      )
-    ) {
+      );
+    if (demoDropoffs?.[childId] || returning) {
       setPickupState((current) => ({
         ...current,
         dropoffs: { ...current.dropoffs, [childId]: undefined },
-        pickups: current.pickups.filter(
-          (pickup) => pickup.child.id !== childId,
-        ),
-        pickupPlans: current.pickupPlans.filter(
-          ({ child }) => child.id !== childId,
-        ),
+        pickups: returning
+          ? current.pickups.filter((pickup) => pickup.child.id !== childId)
+          : current.pickups,
+        pickupPlans: returning
+          ? current.pickupPlans.filter(({ child }) => child.id !== childId)
+          : current.pickupPlans,
       }));
     }
   }
 
-  function teacherClockIn(childId: string) {
+  function teacherClockIn(childId: string, checkInAt?: number) {
     if (!isWithinSchoolHours(schoolHours, Date.now())) {
       setOutsideSchoolHours(true);
       return;
     }
     setOutsideSchoolHours(false);
-    clockIn(childId);
+    clockIn(childId, checkInAt);
   }
 
   function clockOut(childId: string, makeUpCheckIn = false) {
@@ -715,6 +718,7 @@ function DemoApp({
                 onCheckIn: teacherClockIn,
               }}
               pickupClockOut={{
+                allowMakeUpOnConfirm: false,
                 records: attendance,
                 onClockOut: teacherClockOut,
               }}
@@ -985,6 +989,7 @@ function DemoApp({
                                 onCheckIn: clockIn,
                               }}
                               pickupClockOut={{
+                                allowMakeUpOnConfirm: false,
                                 records: attendance,
                                 onClockOut: clockOut,
                               }}
@@ -992,6 +997,7 @@ function DemoApp({
                           </div>
                           <div hidden={adminTab !== 'attendance'}>
                             <AttendancePanel
+                              pendingCheckInIds={pendingCheckInIds}
                               roster={attendanceRoster}
                               dropoffs={dropoffs}
                               records={attendance}

@@ -2,7 +2,7 @@ import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
-import { schoolTimeZone } from '../pickup/schoolPickupTime';
+import { schoolTimeOn } from '../pickup/schoolPickupTime';
 import {
   loadAttendanceMakeups,
   MakeupExistsError,
@@ -11,22 +11,6 @@ import {
   type AttendanceMakeup,
 } from './attendanceMakeups';
 import type { DemoAttendance } from './demoAttendance';
-
-const localTime = new Intl.DateTimeFormat('en-GB', {
-  timeZone: schoolTimeZone,
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-/** A Los Angeles wall-clock time on a day, as milliseconds. */
-export function schoolTimeOn(day: string, time: string) {
-  for (const zone of ['-08:00', '-07:00']) {
-    const at = Date.parse(`${day}T${time}:00${zone}`);
-    if (Number.isFinite(at) && localTime.format(at) === time) return at;
-  }
-  return undefined;
-}
 
 /**
  * Administrator: makes up attendance for a saved day when a child came but

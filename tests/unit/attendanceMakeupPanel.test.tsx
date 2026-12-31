@@ -3,10 +3,8 @@ import { doc, getFirestore } from 'firebase/firestore';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { LocaleProvider } from '../../src/app/locale';
-import {
-  AttendanceMakeupPanel,
-  schoolTimeOn,
-} from '../../src/features/attendance/AttendanceMakeupPanel';
+import { schoolTimeOn } from '../../src/features/pickup/schoolPickupTime';
+import { AttendanceMakeupPanel } from '../../src/features/attendance/AttendanceMakeupPanel';
 
 const school = doc(
   getFirestore(initializeApp({ projectId: 'demo-unit' }, 'makeup-panel')),

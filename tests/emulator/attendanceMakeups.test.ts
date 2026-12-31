@@ -23,9 +23,11 @@ import {
   MakeupExistsError,
   saveAttendanceMakeup,
 } from '../../src/features/attendance/attendanceMakeups';
-import { schoolTimeOn } from '../../src/features/attendance/AttendanceMakeupPanel';
 import { loadAttendanceMonth } from '../../src/features/attendance/EmulatorAttendanceReports';
-import { schoolDayAt } from '../../src/features/pickup/schoolPickupTime';
+import {
+  schoolDayAt,
+  schoolTimeOn,
+} from '../../src/features/pickup/schoolPickupTime';
 
 const projectId = 'demo-sunflower-attendance-makeups';
 const today = schoolDayAt(Date.now());

@@ -399,29 +399,22 @@ export function DropoffTimePanel({
 
   return (
     <section className="dropoff-time-panel" aria-labelledby={headingId}>
-      <h3 id={headingId}>
-        {estimate?.arrived
-          ? w('dropoff')
-          : t(
-              `Drop-off: minutes until you arrive with ${childName}?`,
-              `送园：您还有几分钟送${childName}到园？`,
-            )}
-      </h3>
-      {timed ? (
-        <p className="pickup-status" role="status">
+      {/* Same question row as the pickup countdown (owner, 2026-12-30). */}
+      <div className="pickup-time-question">
+        <h3 id={headingId}>
           {estimate?.arrived
-            ? t('Arrived for drop-off at ', '送园已到达：')
-            : t('Estimated arrival sent: ', '已发送预计到园时间：')}
-          <SchoolTime at={estimate!.expectedAt!} />
-        </p>
-      ) : (
-        <p className="pickup-status">
-          {t(
-            'The optional arrival time is visible on the school display.',
-            '预计到园时间选填，园内显示屏会显示时间。',
-          )}
-        </p>
-      )}
+            ? w('dropoff')
+            : t('How many minutes until you arrive?', '您还有几分钟到园？')}
+        </h3>
+        {timed && (
+          <p className="pickup-status" role="status">
+            {estimate?.arrived
+              ? t('Arrived for drop-off at ', '送园已到达：')
+              : t('Estimated arrival sent: ', '已发送预计到园时间：')}
+            <SchoolTime at={estimate!.expectedAt!} />
+          </p>
+        )}
+      </div>
       {!estimate?.arrived && minuteOptions}
       {messageForm}
       {estimate && (

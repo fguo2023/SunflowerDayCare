@@ -439,7 +439,11 @@ function DayAttendance({
     else await clearPickupReady(school, day, studentId);
   }
 
-  async function update(studentId: string, action: 'in' | 'out') {
+  async function update(
+    studentId: string,
+    action: 'in' | 'out',
+    checkInAt?: number,
+  ) {
     if (
       locked ||
       resetting.current ||
@@ -466,7 +470,15 @@ function DayAttendance({
     setPendingActions((current) => new Map(current).set(studentId, action));
     setUpdateFailed(false);
     try {
-      await saveAttendance(school, day, studentId, action, expected, actorUid);
+      await saveAttendance(
+        school,
+        day,
+        studentId,
+        action,
+        expected,
+        actorUid,
+        checkInAt,
+      );
       const clockInAt = expected?.clockInAt;
       if (action === 'out' && clockInAt !== undefined) {
         setConfirmedClockOuts((current) =>
@@ -709,7 +721,7 @@ function DayAttendance({
           ? undefined
           : {
               ids: pendingCheckInIds,
-              onCheckIn: (id) => void update(id, 'in'),
+              onCheckIn: (id, at) => void update(id, 'in', at),
             }
       }
       pickupClockOut={locked ? undefined : pickupClockOut}
@@ -1055,7 +1067,7 @@ function DayAttendance({
                 records={withReports}
                 arrivals={arrivals}
                 upcoming={upcoming}
-                onClockIn={(id) => void update(id, 'in')}
+                onClockIn={(id, at) => void update(id, 'in', at)}
                 onClockOut={(id) => void update(id, 'out')}
                 onClockInAll={
                   !locked &&
@@ -1143,6 +1155,7 @@ function DayAttendance({
         <>
           {clockOutAllAction}
           <AttendancePanel
+            pendingCheckInIds={pendingCheckInIds}
             locked={locked}
             evaluationAction={evaluationAction}
             initialFilter={reviewClockOuts ? 'checkedIn' : 'all'}
@@ -1179,7 +1192,7 @@ function DayAttendance({
             }
             onReturnFromLeave={locked ? undefined : setReturnDate}
             today={day}
-            onClockIn={(id) => void update(id, 'in')}
+            onClockIn={(id, at) => void update(id, 'in', at)}
             onClockOut={(id) => void update(id, 'out')}
             onClockInAll={locked ? undefined : clockInAll}
             ready={ready}

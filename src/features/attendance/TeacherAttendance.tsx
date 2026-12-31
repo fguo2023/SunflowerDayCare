@@ -85,7 +85,7 @@ export function TeacherAttendance({
   records: DemoAttendance;
   arrivals: DemoPickup[];
   upcoming: DemoPickupPlan[];
-  onClockIn: (childId: string) => void;
+  onClockIn: (childId: string, checkInAt?: number) => void;
   onClockOut: (childId: string) => void;
   absenceWindow?: AbsenceWindow;
 }) {

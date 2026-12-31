@@ -314,6 +314,8 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   const ready = parent({ status: undefined, inSchool: true, readyAt: at });
   expect(ready).toContain(`${familyChild.name}已准备好，可以来接了（`);
   expect(ready).not.toContain('dropoff-time-panel');
+  expect(ready).not.toContain('到园后可登记到达');
+  expect(ready).not.toContain('尚未设置预计到园时间');
   expect(ready).toContain('pickup-time-panel');
 
   const morning = parent({
@@ -321,7 +323,8 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
     inSchool: false,
     awaitingCheckIn: true,
   });
-  expect(morning).toContain(`送园：您还有几分钟送${familyChild.name}到园？`);
+  expect(morning).toContain('您还有几分钟到园？');
+  expect(morning).not.toContain('选填，显示屏会显示');
   expect(morning).not.toContain('pickup-time-panel');
   expect(morning).not.toContain('已准备好');
   expect(morning).not.toContain('撤回预计时间');
@@ -369,6 +372,35 @@ test('the parent sees ready for pickup, and a drop-off picker before check-in', 
   expect(leave).not.toContain('dropoff-time-panel');
 });
 
+test('an active pickup stays visible without a check-in and still shows drop-off status', () => {
+  const card = parent({
+    status: 'arrived',
+    awaitingCheckIn: true,
+    inSchool: false,
+    dropoff: { expectedAt: at, arrived: true },
+  });
+  expect(card).toContain('>送园</button>');
+  expect(card).toContain('>接园</button>');
+  // Only "checked in" is shown (owner, 2026-12-30).
+  expect(card).not.toContain('等待老师签到');
+  expect(card).not.toContain('parent-checkin-badge');
+  // No "already at school but not checked in" note (owner, 2026-12-30).
+  expect(card).not.toContain('补签到');
+  expect(card).toContain('取消到达登记');
+  expect(card).not.toContain('取消送园到达');
+  expect(card).not.toContain('dropoff-time-panel');
+  const checked = parent({
+    status: 'arrived',
+    awaitingCheckIn: false,
+    inSchool: true,
+  });
+  expect(checked).toMatch(
+    /<h2[^>]*>[^<]+<\/h2><span class="parent-checkin-badge" role="status">已签到<\/span>/,
+  );
+  expect(checked).not.toContain('补签到');
+  expect(checked).toContain('取消到达登记');
+});
+
 test('a drop-off arrival can be withdrawn and appears first until staff check in', () => {
   const card = parent({
     status: undefined,
@@ -377,7 +409,7 @@ test('a drop-off arrival can be withdrawn and appears first until staff check in
     actionStatus: 'saved',
   });
   expect(card).toContain('取消送园到达');
-  expect(card).toContain('等待老师签到');
+  expect(card).toContain('送园已到达：');
   expect(card).not.toContain('撤回预计时间');
   expect(card).not.toContain('接领更新');
   const roster = ['early', 'arrived', 'checked'].map((id) => ({

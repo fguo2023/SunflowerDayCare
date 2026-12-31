@@ -910,8 +910,8 @@ const parentSections: readonly Section[] = [
         '扫描园方提供的二维码或打开链接，进入家长端，点「注册家长账号」。',
       ],
       [
-        'Required: your name, login email, password (at least 6 characters), your children’s names and your relationship to the child. Optional: contact email and phone number. Once the school links your children, each name and your relationship appear as a label right under the page title.',
-        '必填：姓名、登录邮箱、密码（至少 6 个字符）、孩子姓名，并选择与孩子的关系。选填：联系邮箱、联系电话。园方关联孩子后，页面标题下方会以醒目标签显示孩子姓名和您与孩子的关系，例如「小明 外婆」。',
+        'Required: your name, login email, password (at least 6 characters), your children’s names and your relationship to the child. Optional: contact email and phone number. Once the school links your children, each name and your relationship appear as a label beside the page title. Tap ! beside the title for a short guide; your login email is under Profile.',
+        '必填：姓名、登录邮箱、密码（至少 6 个字符）、孩子姓名，并选择与孩子的关系。选填：联系邮箱、联系电话。园方关联孩子后，页面标题右侧会以醒目标签显示孩子姓名和您与孩子的关系，例如「小明 外婆」。点标题旁的「!」可查看简要说明；登录账号显示在「个人资料」里。',
       ],
       [
         'The login email is used to sign in and to reset a forgotten password. Use an email you can open.',
@@ -998,22 +998,25 @@ const parentSections: readonly Section[] = [
         '登录后，页面列出园方为您关联的孩子。',
       ],
       [
-        'In the morning, before check-in: under Drop-off, choose how many minutes until you arrive and tap Send in the box that opens (Custom sets any minute count with − and +, then Confirm), or write an attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent; if you sent no message yet, the message box stays open there, so you can add one without opening anything. A sent message stays folded: tap Update message to change it. Change time edits the time; Delete message removes the message.',
-        '早上孩子签到前：在「送园」区选择还有几分钟到园，并在弹出的确认框点「确认发送」（「自定义」可用 − 和 + 调分钟数后点「确认」），或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」；还没留言时留言框仍在下方，可直接补发，无须先点修改；已发的留言收起显示，点「更新留言」才出现输入框。「修改时间」只改时间，「删除留言」删除留言。',
+        'On the Drop-off tab before check-in, choose how many minutes until you arrive and tap Send in the box that opens (Custom sets any minute count with − and +, then Confirm), or write an attendance message (up to 20 characters), or both. After sending, the area folds to show what you sent; if you sent no message yet, the message box stays open there, so you can add one without opening anything. A sent message stays folded: tap Update message to change it. Change time edits the time; Delete message removes the message.',
+        '孩子签到前选「送园」，点击「我到了」通知老师孩子已到园。也可以选择还有几分钟到园，并在弹出的确认框点「确认发送」（「自定义」可用 − 和 + 调分钟数后点「确认」），或写一条出勤留言（最多 20 字），也可以两者都发。发送后区域收起，显示已发送的时间和「您的留言」；还没留言时留言框仍在下方，可直接补发，无须先点修改；已发的留言收起显示，点「更新留言」才出现输入框。「修改时间」只改时间，「删除留言」删除留言。',
       ],
       [
         'When staff mark your child ready, your page shows “(name) is ready for pickup (time)”. With the bell turned on, you also get a notification while the app is open or in the background.',
         '老师标记孩子已就绪后，页面会显示「（姓名）已准备好，可以来接了（时间）」。打开铃铛通知后，应用打开或在后台时还会弹出通知。',
       ],
       [
-        'After check-in, you can leave one Pickup message of up to 20 characters, such as “Grandma will pick up”. It shows under Pickup message as Your message, and you can change or delete it. Once the school has read it, Read by the school, no reply yet shows; a reply shows below it as School reply.',
-        '孩子签到后，可留一条最多 20 字的「接领留言」，例如「奶奶来接」。发送后在「接领留言」下显示「您的留言」，可修改或删除。园方读过后显示「园方已读，暂未回复」，回复会显示在下方「园方回复」。',
+        'Under Pickup, you can leave one Pickup message of up to 20 characters, such as “Grandma will pick up”. It shows under Pickup message as Your message, and you can change or delete it. Once the school has read it, Read by the school, no reply yet shows; a reply shows below it as School reply.',
+        '切到「接园」，可留一条最多 20 字的「接领留言」，例如「奶奶来接」。发送后在「接领留言」下显示「您的留言」，可修改或删除。园方读过后显示「园方已读，暂未回复」，回复会显示在下方「园方回复」。',
       ],
       [
         'Under How many minutes until you arrive?, choose 5, 10, 15, 20, 30, 45 or 60 minutes, or Custom; use − and + to change it a minute at a time, then tap Confirm to start the countdown. You can change it on the way.',
         '在「您还有几分钟到园？」选择 5、10、15、20、30、45 或 60 分钟，或点「自定义」；可用「−」「+」每次减少或增加 1 分钟，再点「确认」开始倒计时。途中可重新选择并确认。',
       ],
-      ['When you reach the school, tap I’m here.', '到园时点「我到了」。'],
+      [
+        'Select Pickup and tap I’m here. Both tabs show check-in status. If your child is at school but still waiting for check-in, tell staff so they can verify attendance and record the missing check-in.',
+        '接孩子时选「接园」，再点「我到了」。两个页面都能查看送园状态。孩子已在园但尚未签到时，也可照常登记接园，请提醒老师核实后补签到。',
+      ],
       [
         'Wait for staff to verify you in person and hand over your child.',
         '等待工作人员当面核验身份并交接孩子。',

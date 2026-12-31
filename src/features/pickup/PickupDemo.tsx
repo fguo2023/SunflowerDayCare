@@ -5,11 +5,13 @@ import parentIllustration from '../../assets/parent-hero.svg?no-inline';
 import { isSchoolClosingSoon, type SchoolHours } from '../admin/openingTime';
 import { hoursOnDay } from '../admin/schoolCalendar';
 import { schoolDayAt } from './schoolPickupTime';
+import { FamilyInfoIcon } from './FamilyHelp';
 import {
   legacyRelationship,
   relationshipLabel,
   type RelationshipChoice,
 } from './guardianRelationship';
+import { ClockInAction } from '../attendance/ClockInAction';
 import { ClockOutAction } from '../attendance/ClockOutAction';
 import {
   canConfirmPickup,
@@ -229,9 +231,11 @@ export function createDemoPickups(): DemoPickup[] {
 function ChildIdentity({
   child,
   headingId,
+  badge,
 }: {
   child: DemoChild;
   headingId: string;
+  badge?: ReactNode;
 }) {
   return (
     <div className="child-identity">
@@ -239,7 +243,10 @@ function ChildIdentity({
         {child.initials}
       </span>
       <div>
-        <h2 id={headingId}>{child.name}</h2>
+        <div className="child-identity-name">
+          <h2 id={headingId}>{child.name}</h2>
+          {badge}
+        </div>
         {child.classroom && <p>{child.classroom}</p>}
       </div>
     </div>
@@ -297,6 +304,7 @@ export type ParentPickupChild = {
   status: keyof typeof pickupMessages | undefined;
   pickupTime: Date | null;
   actionStatus?: ParentPickupActionStatus;
+  dropoffActionStatus?: ParentPickupActionStatus;
   otherGuardianPickup?: 'arrived' | 'reported';
   inSchool?: boolean;
   /** On leave today: pickup pauses until staff end or cancel the leave. */
@@ -311,7 +319,20 @@ export type ParentPickupChild = {
   pickupMessage?: MessageReceipt;
 };
 
+function pickupRequested({
+  status,
+  otherGuardianPickup,
+  pickupTime,
+}: Pick<ParentPickupChild, 'status' | 'otherGuardianPickup' | 'pickupTime'>) {
+  return (
+    status === 'arrived' ||
+    status === 'collected' ||
+    Boolean(otherGuardianPickup || pickupTime)
+  );
+}
+
 function ParentPickupCard({
+  phase,
   child,
   status,
   pickupTime,
@@ -319,7 +340,8 @@ function ParentPickupCard({
   onArrive,
   onCancel,
   onSavePickupTime,
-  actionStatus,
+  actionStatus: pickupActionStatus,
+  dropoffActionStatus,
   otherGuardianPickup,
   inSchool,
   onLeave,
@@ -334,6 +356,7 @@ function ParentPickupCard({
   pickupMessage,
   onSavePickupMessage,
 }: ParentPickupChild & {
+  phase: ArrivalPhase;
   pickupLock?: 'checking' | 'locked' | 'error';
   onSavePickupMessage?: (
     expected: MessageReceipt | undefined,
@@ -355,11 +378,22 @@ function ParentPickupCard({
 }) {
   const { t, localize, w } = useLocale();
   const childHeadingId = useId();
+  // Only "checked in" is shown, as a tag beside the name, not a line of
+  // its own (owner, 2026-12-30).
+  const checkedInBadge = inSchool && status !== 'completed' && (
+    <span className="parent-checkin-badge" role="status">
+      {t('Checked in', '已签到')}
+    </span>
+  );
   if (pickupLock)
     return (
       <section className="panel parent-panel" aria-labelledby={childHeadingId}>
         <header className="parent-child-heading">
-          <ChildIdentity child={child} headingId={childHeadingId} />
+          <ChildIdentity
+            child={child}
+            headingId={childHeadingId}
+            badge={checkedInBadge}
+          />
         </header>
         <p
           className="pickup-status"
@@ -386,21 +420,42 @@ function ParentPickupCard({
     );
   // An arrival already sent can still be cancelled on a leave day.
   const pausedForLeave = Boolean(onLeave) && status !== 'arrived';
+  const pickup = phase === 'pickup';
   const canUpdatePickup =
-    status !== 'completed' && status !== 'collected' && !pausedForLeave;
-  const busy = actionStatus === 'saving' || actionStatus === 'waiting';
-  // Before check-in the card offers the drop-off estimate instead of the
-  // pickup countdown (owner, 2026-12-27).
-  const offersDropoff =
-    Boolean(awaitingCheckIn) &&
+    pickup &&
+    status !== 'completed' &&
+    status !== 'collected' &&
+    !pausedForLeave;
+  const hasPickup = pickupRequested({
+    status,
+    otherGuardianPickup,
+    pickupTime,
+  });
+  const canDropoff =
+    !pickup &&
+    awaitingCheckIn &&
     !onLeave &&
-    onSendDropoff !== undefined &&
-    onCancelDropoff !== undefined;
-  // Let the sender withdraw a pickup created before the routing fix.
-  const phase = awaitingCheckIn && status !== 'arrived' ? 'dropoff' : 'pickup';
-  const arrivedForDropoff = phase === 'dropoff' && dropoff?.arrived;
+    status !== 'completed' &&
+    !hasPickup;
+  const busy = [pickupActionStatus, dropoffActionStatus].some(
+    (value) => value === 'saving' || value === 'waiting',
+  );
+  const actionStatus = pickup ? pickupActionStatus : dropoffActionStatus;
+  const arrivedForDropoff = !pickup && dropoff?.arrived;
   const actionMessages =
     phase === 'dropoff' ? dropoffActionMessages : pickupActionMessages;
+  // No "Ready when you arrive." line before anything is sent (owner,
+  // 2026-12-30).
+  const pickupStatusText =
+    otherGuardianPickup === 'arrived'
+      ? t('Another caregiver has arrived.', '另一位家长已登记到达。')
+      : otherGuardianPickup === 'reported'
+        ? localize(pickupMessages.collected)
+        : status
+          ? localize(pickupMessages[status])
+          : pausedForLeave
+            ? t('Pickup is paused today.', '今天暂停接送登记。')
+            : undefined;
 
   return (
     <section
@@ -409,10 +464,16 @@ function ParentPickupCard({
       aria-busy={busy}
     >
       <header className="parent-child-heading">
-        <ChildIdentity child={child} headingId={childHeadingId} />
-        {canUpdatePickup && (
+        <ChildIdentity
+          child={child}
+          headingId={childHeadingId}
+          badge={checkedInBadge}
+        />
+        {(canUpdatePickup ||
+          canDropoff ||
+          (arrivedForDropoff && awaitingCheckIn)) && (
           <div className="board-links">
-            {status === 'arrived' || arrivedForDropoff ? (
+            {(pickup && status === 'arrived') || arrivedForDropoff ? (
               <button
                 className="secondary-button"
                 type="button"
@@ -444,7 +505,7 @@ function ParentPickupCard({
           )}
         </p>
       )}
-      {closingSoon && inSchool && !pausedForLeave && (
+      {pickup && closingSoon && inSchool && !pausedForLeave && (
         <p className="closing-reminder" role="status">
           {canUpdatePickup
             ? t(
@@ -468,39 +529,45 @@ function ParentPickupCard({
           {t(')', '）')}
         </p>
       )}
-      {offersDropoff && (
+      {canDropoff && onSendDropoff && onCancelDropoff && (
         <DropoffTimePanel
           childName={child.name}
           estimate={dropoff}
           onSaveMessage={onSaveDropoffMessage}
-          onSend={onSendDropoff!}
-          onCancel={onCancelDropoff!}
+          onSend={onSendDropoff}
+          onCancel={onCancelDropoff}
         />
       )}
-      <div className="parent-actions">
-        <p className="pickup-status" role="status">
-          {arrivedForDropoff
-            ? t('Waiting for staff check-in.', '已到园，等待老师签到。')
-            : otherGuardianPickup === 'arrived'
-              ? t('Another caregiver has arrived.', '另一位家长已登记到达。')
-              : otherGuardianPickup === 'reported'
-                ? localize(pickupMessages.collected)
-                : status
-                  ? localize(pickupMessages[status])
-                  : pausedForLeave
-                    ? t('Pickup is paused today.', '今天暂停接送登记。')
-                    : t('Ready when you arrive.', '到园后可登记到达。')}
-        </p>
-        {actionStatus && (
-          <p
-            className="pickup-status"
-            role={actionStatus === 'failed' ? 'alert' : 'status'}
-          >
-            {localize(actionMessages[actionStatus])}
-          </p>
-        )}
-      </div>
-      {canUpdatePickup && !offersDropoff && (
+      {((pickup && pickupStatusText) ||
+        actionStatus ||
+        (awaitingCheckIn && hasPickup)) && (
+        <div className="parent-actions">
+          {pickup
+            ? pickupStatusText && (
+                <p className="pickup-status" role="status">
+                  {pickupStatusText}
+                </p>
+              )
+            : awaitingCheckIn &&
+              hasPickup && (
+                <p className="pickup-status">
+                  {t(
+                    'Pickup requested. See Pickup for details.',
+                    '已登记接园，请在「接园」查看。',
+                  )}
+                </p>
+              )}
+          {actionStatus && (
+            <p
+              className="pickup-status"
+              role={actionStatus === 'failed' ? 'alert' : 'status'}
+            >
+              {localize(actionMessages[actionStatus])}
+            </p>
+          )}
+        </div>
+      )}
+      {canUpdatePickup && (
         <PickupTimePicker
           value={status === 'arrived' ? null : pickupTime}
           arrived={status === 'arrived'}
@@ -511,7 +578,7 @@ function ParentPickupCard({
       )}
       {/* One pickup message, with or without a countdown (owner,
           2026-12-28). */}
-      {canUpdatePickup && !offersDropoff && onSavePickupMessage && (
+      {canUpdatePickup && onSavePickupMessage && (
         <PickupMessageField
           saved={pickupMessage}
           onSave={onSavePickupMessage}
@@ -595,8 +662,26 @@ export function ParentView({
   const { t, localize, w } = useLocale();
   const Heading = testParentName ? 'h2' : 'h1';
   const pickupHeadingId = useId();
+  const [phase, setPhase] = useState<ArrivalPhase>(() =>
+    pickupChildren.some(
+      (child) =>
+        child.awaitingCheckIn && !child.onLeave && !pickupRequested(child),
+    )
+      ? 'dropoff'
+      : 'pickup',
+  );
   const profilePanelId = useId();
   const profileHeadingId = useId();
+  // The how-to sentence opens from a small tag (owner, 2026-12-30).
+  const introId = useId();
+  const [introOpen, setIntroOpen] = useState(false);
+  const showIntro =
+    !pickupLock && familyChildren.length > 0 && pickupChildren.length > 0;
+  const accountEmail = (
+    <p className="parent-account-email">
+      {t('Signed in as', '登录账号')} {signedInEmail}
+    </p>
+  );
   const profileButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(showProfileInitially);
   // Saving the profile or the password closes the panel (owner,
@@ -628,35 +713,55 @@ export function ParentView({
         data-illustrated={showIllustration || undefined}
         aria-labelledby={pickupHeadingId}
       >
-        <Heading id={pickupHeadingId}>
-          {testParentName ?? (
-            // Drop-off and pickup both live here (owner, 2026-12-28): the
-            // children are the sunflower's seeds.
-            <FunTitle emoji="🌻">{w('parentTitle')}</FunTitle>
+        {/* The title, the children and the how-to tag share one row,
+            wrapping on narrow screens (owner, 2026-12-30). */}
+        <div className="parent-hero-title">
+          <Heading id={pickupHeadingId}>
+            {testParentName ?? (
+              // Drop-off and pickup both live here (owner, 2026-12-28): the
+              // children are the sunflower's seeds.
+              <FunTitle emoji="🌻">{w('parentTitle')}</FunTitle>
+            )}
+          </Heading>
+          {showIntro && (
+            <button
+              className="board-info-toggle"
+              type="button"
+              aria-expanded={introOpen}
+              aria-controls={introId}
+              onClick={() => setIntroOpen(!introOpen)}
+            >
+              <FamilyInfoIcon />
+              <span className="visually-hidden">
+                {t('How it works', '使用说明')}
+              </span>
+            </button>
           )}
-        </Heading>
-        {/* Right under the title, so a parent sees at once whose account
+          {/* Beside the title, so a parent sees at once whose account
             this is (owner, 2026-12-29). */}
-        {linkedChildren && linkedChildren.length > 0 && (
-          <ul
-            className="parent-account-children"
-            aria-label={t('Your children', '已关联的孩子')}
-          >
-            {linkedChildren.map(({ id, name, relationship }) => (
-              <li key={id}>
-                <span className="parent-account-child-name">{name}</span>
-                {relationship && (
-                  <span className="parent-account-relationship">
-                    {relationshipLabel(relationship, localize)}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+          {linkedChildren && linkedChildren.length > 0 && (
+            <ul
+              className="parent-account-children"
+              aria-label={t('Your children', '已关联的孩子')}
+            >
+              {linkedChildren.map(({ id, name, relationship }) => (
+                <li key={id}>
+                  <span className="parent-account-child-name">{name}</span>
+                  {relationship && (
+                    <span className="parent-account-relationship">
+                      {relationshipLabel(relationship, localize)}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {showIntro && (
+          <p id={introId} className="parent-intro" hidden={!introOpen}>
+            {w('parentIntro')}
+          </p>
         )}
-        {!pickupLock &&
-          familyChildren.length > 0 &&
-          pickupChildren.length > 0 && <p>{w('parentIntro')}</p>}
         <div className="hero-actions parent-hero-actions">
           <TodayClosingBadge />
           <div className="board-links">
@@ -699,11 +804,8 @@ export function ParentView({
             alt=""
           />
         )}
-        {signedInEmail && (
-          <p className="parent-account-email">
-            {t('Signed in as', '登录账号')} {signedInEmail}
-          </p>
-        )}
+        {/* Without a profile panel the login stays in the header. */}
+        {signedInEmail && !profile && accountEmail}
       </section>
 
       {profile && profileOpen && (
@@ -713,6 +815,8 @@ export function ParentView({
           aria-labelledby={profileHeadingId}
         >
           <h2 id={profileHeadingId}>{w('profile')}</h2>
+          {/* The login sits under Profile (owner, 2026-12-30). */}
+          {signedInEmail && accountEmail}
           <ParentProfileForm
             profile={profile}
             serverBacked={profileServerBacked}
@@ -737,46 +841,75 @@ export function ParentView({
         </p>
       )}
       {pickupChildren.length > 0 && (
-        <div className="parent-pickup-cards">
-          {pickupChildren.map((pickupChild) => {
-            const { child } = pickupChild;
-            return (
-              <ParentPickupCard
-                key={child.id}
-                {...pickupChild}
-                pickupLock={pickupLock}
-                onArrive={(phase) => onArrive(child, phase)}
-                onCancel={(phase) => onCancel(child.id, phase)}
-                onSavePickupTime={(time, minutes) =>
-                  onSavePickupTime(child, time, minutes)
-                }
-                maxMinutes={maxPickupMinutes}
-                closingSoon={closingSoon}
-                onSendDropoff={
-                  onSendDropoff && ((minutes) => onSendDropoff(child, minutes))
-                }
-                onSaveDropoffMessage={
-                  onSaveDropoffMessage &&
-                  ((estimate, message, adminOnly) =>
-                    onSaveDropoffMessage(
-                      child.id,
-                      estimate,
-                      message,
-                      adminOnly,
-                    ))
-                }
-                onCancelDropoff={
-                  onCancelDropoff && (() => onCancelDropoff(child.id))
-                }
-                onSavePickupMessage={
-                  onSavePickupMessage &&
-                  ((expected, message, adminOnly) =>
-                    onSavePickupMessage(child.id, expected, message, adminOnly))
-                }
-              />
-            );
-          })}
-        </div>
+        <>
+          {!pickupLock && (
+            <div
+              className="parent-trip-tabs"
+              role="group"
+              aria-label={t('Drop-off or pickup', '送园或接园')}
+            >
+              {(['dropoff', 'pickup'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={phase === option}
+                  onClick={() => setPhase(option)}
+                >
+                  {option === 'dropoff'
+                    ? t('Drop-off', '送园')
+                    : t('Pickup', '接园')}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="parent-pickup-cards">
+            {pickupChildren.map((pickupChild) => {
+              const { child } = pickupChild;
+              return (
+                <ParentPickupCard
+                  key={child.id}
+                  {...pickupChild}
+                  phase={phase}
+                  pickupLock={pickupLock}
+                  onArrive={(phase) => onArrive(child, phase)}
+                  onCancel={(phase) => onCancel(child.id, phase)}
+                  onSavePickupTime={(time, minutes) =>
+                    onSavePickupTime(child, time, minutes)
+                  }
+                  maxMinutes={maxPickupMinutes}
+                  closingSoon={closingSoon}
+                  onSendDropoff={
+                    onSendDropoff &&
+                    ((minutes) => onSendDropoff(child, minutes))
+                  }
+                  onSaveDropoffMessage={
+                    onSaveDropoffMessage &&
+                    ((estimate, message, adminOnly) =>
+                      onSaveDropoffMessage(
+                        child.id,
+                        estimate,
+                        message,
+                        adminOnly,
+                      ))
+                  }
+                  onCancelDropoff={
+                    onCancelDropoff && (() => onCancelDropoff(child.id))
+                  }
+                  onSavePickupMessage={
+                    onSavePickupMessage &&
+                    ((expected, message, adminOnly) =>
+                      onSavePickupMessage(
+                        child.id,
+                        expected,
+                        message,
+                        adminOnly,
+                      ))
+                  }
+                />
+              );
+            })}
+          </div>
+        </>
       )}
       {!pickupLock && (!pickupLocation.address || !allChildrenPickedUp) && (
         <section className="panel family-panel pickup-map-panel">
@@ -899,7 +1032,7 @@ function ParentInfoTabs({
 
 type MakeUpCheckIn = {
   ids: ReadonlySet<string>;
-  onCheckIn: (childId: string) => void;
+  onCheckIn: (childId: string, checkInAt?: number) => void;
 };
 
 type PickupClockOut = {
@@ -955,10 +1088,10 @@ function PickupCardAction({
           </ClockOutAction>
         )}
       {makeUpCheckIn && needsCheckIn && (
-        <button
-          type="button"
-          className="secondary-button"
-          aria-label={
+        <ClockInAction
+          child={child}
+          mode="makeup"
+          pickupLabel={
             reported
               ? t(
                   `Verify ${child.name} attended and make up check-in`,
@@ -969,10 +1102,8 @@ function PickupCardAction({
                   `确认 ${child.name} 在园并补签到`,
                 )
           }
-          onClick={() => makeUpCheckIn.onCheckIn(child.id)}
-        >
-          {t('Make up check-in', '补签到')}
-        </button>
+          onClockIn={makeUpCheckIn.onCheckIn}
+        />
       )}
     </>
   );

@@ -657,6 +657,7 @@ test('the family profile shows the running release without build metadata', () =
         pickupChildren={[]}
         profile={{ name: 'Sample', email: 'sample@example.test' }}
         showProfileInitially
+        signedInEmail="sample@example.test"
         pickupLocation={{ address: '' }}
         onSaveProfile={() => undefined}
         onArrive={() => undefined}
@@ -666,6 +667,10 @@ test('the family profile shows the running release without build metadata', () =
     </LocaleProvider>,
   );
   expect(html).toContain('当前版本 ' + version + '</p>');
+  // The login sits right under the profile heading (owner, 2026-12-30).
+  expect(html).toMatch(
+    /<\/h2><p class="parent-account-email">登录账号 sample@example\.test<\/p>/,
+  );
 });
 
 test('an archived day shows read-only family cards even with an active arrival or drop-off', () => {
@@ -1348,9 +1353,13 @@ test('renders three caregivers with five authorized children each alongside teac
     expect(view).not.toContain('Remove child');
     expect(view).toContain('Profile');
     expect(view).not.toContain('Select child');
-    const dropoffs = view.match(/class="dropoff-time-panel"/g) ?? [];
-    const pickups = view.match(/>Pickup countdown<\/h3>/g) ?? [];
-    expect(dropoffs.length + pickups.length).toBe(5);
+    // Check-in shows only as a tag, never a status line (owner,
+    // 2026-12-30).
+    expect(view).not.toContain('parent-dropoff-status');
+    expect(view).not.toContain('Not checked in');
+    expect(view).toContain('>Drop-off</button>');
+    expect(view).toContain('>Pickup</button>');
+    expect(view).toContain('aria-pressed="true"');
   }
   const ids = Array.from(
     workspace.matchAll(/\sid="([^"]+)"/g),
@@ -2196,7 +2205,7 @@ test('prioritizes an unrecorded check-in with a pickup over handed-off or absent
 
 test('places minute-based pickup estimates on the parent route only', () => {
   expect(renderRoute('/parent')).toContain(
-    'Drop-off: minutes until you arrive',
+    'How many minutes until you arrive?',
   );
   const parent = renderToStaticMarkup(
     <LocaleProvider initialLocale="en">
@@ -2230,9 +2239,12 @@ test('places minute-based pickup estimates on the parent route only', () => {
   expect(parent.indexOf('Pickup countdown')).toBeLessThan(
     parent.indexOf('The school has not set a pickup address'),
   );
+  // The login sits in the profile panel, not the header (owner, 2026-12-30).
+  expect(parent).not.toContain('parent-account-email');
   expect(parent).toMatch(
-    /class="parent-account-email">Signed in as parent@example\.test<\/p><\/section>/,
+    /<button class="board-info-toggle" type="button" aria-expanded="false"[^>]*><svg [^>]*fill="none" stroke="currentColor">[\s\S]*?<\/svg><span class="visually-hidden">How it works<\/span><\/button>/,
   );
+  expect(parent).toMatch(/<p id="[^"]+" class="parent-intro" hidden="">/);
   expect(parent).not.toContain('Estimate your travel time');
   expect(parent).not.toContain('I picked up my child');
   expect(parent).not.toContain('Confirm picked up');

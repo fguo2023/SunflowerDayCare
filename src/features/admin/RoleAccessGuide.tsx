@@ -27,8 +27,8 @@ const guides = [
         '登录后为孩子选择预计几分钟到园，确认后开始倒计时。途中可重新选择并确认时间。',
       ],
       [
-        'Tap “I’m here” on your child’s card. Before check-in this alerts the drop-off team. After check-in it alerts the pickup team. Wait for staff to verify your identity in person and complete the handoff.',
-        '到园时在孩子的卡片上点「我到了」。老师签到前通知送园，签到后通知接园。请等待工作人员当面核验身份并完成交接。',
+        'Choose Drop-off or Pickup, then tap “I’m here” on your child’s card. If your child is at school but still awaiting check-in, use Pickup and tell staff. Wait for staff to verify your identity in person and complete the handoff.',
+        '先选「送园」或「接园」，再在孩子的卡片上点「我到了」。孩子已在园却显示未签到时，仍可选「接园」，请提醒老师核实并补签到。请等待工作人员当面核验身份并完成交接。',
       ],
       [
         'Use your own account. If you cannot sign in or a child is missing from your account, contact the school.',
@@ -57,8 +57,8 @@ const guides = [
         '打开「出勤」→「全部」，点「签到剩余学员」，逐一核对名单，确认都已到园后再签到。在「请假」页点学员姓名，查看今日请假详情。如需更改，请联系管理员。',
       ],
       [
-        'Before check-in, look for arrivals under Drop-off. Check the child in after meeting them. After check-in, look under Pickup for caregivers who have arrived.',
-        '签到前在「送园」查看到达通知，见到孩子后再签到。签到后在「接园」查看接领人的到达通知。',
+        'Check drop-off arrivals under Drop-off and caregivers under Pickup. For a missing check-in at pickup, verify attendance, choose Make up check-in and enter the actual time or leave it blank for now.',
+        '在「送园」查看到达通知，见到孩子后再签到。在「接园」查看接领人到达通知。若孩子漏签，先核实孩子确实在园，点「补签到」，可填实际签到时间，留空用当前时间。',
       ],
       [
         'Verify the authorized pickup person in person. After the handoff, confirm the pickup and clock the child out. Report any account or attendance problems to the administrator.',

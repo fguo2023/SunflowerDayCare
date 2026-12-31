@@ -38,6 +38,7 @@ export function AttendancePanel({
   roster,
   records,
   onClockIn,
+  pendingCheckInIds,
   onClockOut,
   today,
   onClearTodayForTesting,
@@ -81,7 +82,8 @@ export function AttendancePanel({
   programs?: EnrollmentMap;
   roster: AttendanceChild[];
   records: DemoAttendance;
-  onClockIn: (childId: string) => void;
+  pendingCheckInIds?: ReadonlySet<string>;
+  onClockIn: (childId: string, checkInAt?: number) => void;
   onClockOut: (childId: string) => void;
   today: string;
   /** TEST ONLY, remove before launch: clears today with no archive. */
@@ -279,7 +281,11 @@ export function AttendancePanel({
               ) : leave ? null : (
                 // On leave: no check-in. Cancel the leave first if the
                 // student comes after all.
-                <ClockInAction child={child} onClockIn={onClockIn} />
+                <ClockInAction
+                  child={child}
+                  onClockIn={onClockIn}
+                  mode={pendingCheckInIds?.has(child.id) ? 'makeup' : 'normal'}
+                />
               )}
               {!clockedIn &&
                 entry?.clockInAt !== undefined &&

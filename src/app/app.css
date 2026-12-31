@@ -680,6 +680,55 @@ h4 {
   padding-inline: 0.6rem;
 }
 
+.parent-trip-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 0.3rem;
+}
+
+.parent-trip-tabs button {
+  min-height: 2.75rem;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.parent-trip-tabs button[aria-pressed='true'] {
+  background: var(--surface);
+  border-color: var(--border-warm);
+  color: var(--ink);
+  box-shadow: 0 2px 5px #422b1914;
+}
+
+/* Check-in shows only as a tag beside the child's name (owner,
+   2026-12-30). */
+.child-identity-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  min-width: 0;
+}
+
+.parent-checkin-badge {
+  flex: none;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: #e6f4e8;
+  color: #1d4a26;
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
 .parent-pickup-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -723,7 +772,7 @@ h4 {
   margin-block-start: 0;
 }
 
-.parent-panel .pickup-time-panel {
+.parent-panel :is(.pickup-time-panel, .dropoff-time-panel) {
   padding-block-start: 0.75rem;
   border-block-start: 1px solid var(--border);
 }
@@ -877,7 +926,9 @@ a.secondary-button:hover {
   margin-block-start: 0.4rem;
 }
 
-.pickup-time-question > p:first-child {
+.pickup-time-question > :is(p, h3):first-child {
+  margin: 0;
+  font-size: 1rem;
   font-weight: var(--weight-semibold);
 }
 
@@ -1021,8 +1072,26 @@ a.secondary-button:hover {
   overflow-wrap: anywhere;
 }
 
-.parent-pickup-hero .parent-account-children {
+/* Title, children and the how-to tag on one row (owner, 2026-12-30). */
+.parent-hero-title {
+  display: flex;
+  flex-wrap: wrap;
   grid-column: 1;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+}
+
+.parent-hero-title > :is(h1, h2) {
+  margin: 0;
+}
+
+.parent-intro {
+  grid-column: 1;
+  margin: 0;
+}
+
+.parent-pickup-hero .parent-account-children {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -1102,14 +1171,18 @@ a.secondary-button:hover {
   }
   .parent-pickup-hero[data-illustrated] .parent-pickup-illustration {
     grid-column: 1;
-    grid-row: 1 / 3;
+    grid-row: 2;
     align-self: center;
     width: clamp(3.2rem, 17vw, 4.5rem);
     height: auto;
   }
-  .parent-pickup-hero[data-illustrated] h1 {
-    grid-column: 2;
+  /* Phones: the title row spans the card; picture and buttons below. */
+  .parent-pickup-hero[data-illustrated] .parent-hero-title {
+    grid-column: 1 / -1;
     grid-row: 1;
+    gap: 0.35rem 0.5rem;
+  }
+  .parent-pickup-hero[data-illustrated] h1 {
     font-size: calc(1.125rem * var(--font-scale, 1));
     overflow-wrap: anywhere;
     text-wrap: balance;
@@ -1131,9 +1204,6 @@ a.secondary-button:hover {
   .parent-pickup-hero[data-illustrated] p {
     grid-column: 1 / -1;
     overflow-wrap: anywhere;
-  }
-  .parent-pickup-hero .parent-account-children {
-    grid-column: 1 / -1;
   }
   .parent-account-children li {
     font-size: var(--text-body);
@@ -10353,13 +10423,14 @@ html:not([data-keyboard]) .school-calendar-check:has(input:focus-visible) {
 .board-info-toggle svg {
   width: 1rem;
   height: 1rem;
-  fill: none;
-  stroke: currentColor;
   stroke-width: 1.8;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .board-info-toggle[aria-expanded='true'] {
   color: var(--green);
+}
+.family-help .board-info-toggle[aria-expanded='true'] {
   background: var(--leaf-light);
 }
 .family-help-bubble {
