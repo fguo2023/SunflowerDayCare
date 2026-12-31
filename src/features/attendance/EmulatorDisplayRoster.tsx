@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import { useBrowserOnline } from '../../app/useBrowserOnline';
 import {
-  cloudTest,
+  cloudBuild,
   createEmulatorClient,
   demoEmulatorPassword,
   localSchoolId,
@@ -55,7 +55,7 @@ import { useSchoolDay } from './useSchoolDay';
 
 const { auth, firestore } = createEmulatorClient(
   'sunflower-local-display',
-  cloudTest ? browserSessionPersistence : undefined,
+  cloudBuild ? browserSessionPersistence : undefined,
 );
 const school = doc(firestore, 'schools', localSchoolId);
 const displayEmail = `display.${localSchoolId}@example.test`;
@@ -97,7 +97,7 @@ function ConfirmedAbsentName({ id, displayName }: DisplayChild) {
 }
 
 function connectDisplayAccount() {
-  if (cloudTest) {
+  if (cloudBuild) {
     return auth.currentUser
       ? Promise.resolve()
       : Promise.reject(new Error('Display sign-in required.'));
@@ -114,7 +114,7 @@ function connectDisplayAccount() {
 }
 
 export default function EmulatorDisplayRoster() {
-  if (!cloudTest) return <DisplayBoard />;
+  if (!cloudBuild) return <DisplayBoard />;
   return (
     <EmulatorAccountAccess auth={auth} role="display">
       {(uid, _email, _name, signOutButton) => (

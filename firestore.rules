@@ -614,27 +614,11 @@ service cloud.firestore {
         && day < data.get('resetCompletedBefore', '');
     }
 
-    // TEST ONLY, remove before launch (owner, 2026-12-27): "Clear today for
-    // testing" deletes today's attendance and pickup records with no archive,
-    // so a day can be tried again from before opening. It works only while
-    // the school record has testTools == true, which the app never writes
-    // (the school rules below allow no such field): set it by hand in the
-    // console or the emulator. Never set it on a production school.
-    function testWipeDay(schoolId, day) {
-      return day is string && get(/databases/$(database)/documents/schools/$(schoolId)).data.get('testTools', false) == true
-        && schoolAdmin(schoolId) && isSchoolToday(day)
-        && attendanceOpen(schoolId, day);
-    }
-
     match /schools/{schoolId}/{parent}/{day}/{child}/{recordId} {
       allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
           'displayClockOutDays', 'pickupEstimateDays', 'managementActivityDays', 'pickupReadyDays',
           'dropoffEstimateDays', 'pickupMessageDays']
         && resetDay(schoolId, day);
-      allow get, list, delete: if parent in ['attendanceDays', 'attendanceArchives', 'displayAttendanceDays',
-          'displayClockOutDays', 'pickupEstimateDays', 'pickupReadyDays', 'dropoffEstimateDays',
-          'pickupMessageDays']
-        && testWipeDay(schoolId, day);
       allow create: if recordId.matches('^[A-Za-z0-9_-]{1,120}$')
         && ((parent in ['attendanceDays', 'displayAttendanceDays', 'displayClockOutDays'] && child == 'records')
           || (parent == 'pickupEstimateDays' && child in ['records', 'owners'])
@@ -652,9 +636,6 @@ service cloud.firestore {
 
     match /schools/{schoolId}/{parent}/{recordId} {
       allow get, delete: if parent in ['attendanceDays', 'attendanceArchives'] && resetDay(schoolId, recordId);
-      // TEST ONLY (see testWipeDay).
-      allow get, delete: if parent in ['attendanceDays', 'attendanceArchives'] && testWipeDay(schoolId, recordId);
-      allow list, delete: if parent in ['pickupRequests', 'activePickups'] && testWipeDay(schoolId, resource.data.day);
       allow list, delete: if parent in ['studentLeaves', 'displayLeaves', 'leaveRequests']
         && resetDay(schoolId, resource.data.endDate);
       allow list, delete: if parent == 'programEnrollments' && resetDay(schoolId, resource.data.day);
@@ -1559,9 +1540,9 @@ service cloud.firestore {
           && request.resource.data == {'locked': true}
           && attendanceSavedAfter(schoolId, day);
         allow delete: if attendanceSaveUndoneAfter(schoolId, day)
-          || resetDay(schoolId, day) || testWipeDay(schoolId, day);
+          || resetDay(schoolId, day);
         allow create: if restoreDay(schoolId, day) && request.resource.data == {'locked': true};
-        allow get: if resetDay(schoolId, day) || testWipeDay(schoolId, day);
+        allow get: if resetDay(schoolId, day);
       }
 
       match /attendanceArchives/{day} {
@@ -2328,10 +2309,9 @@ service cloud.firestore {
           && requestDay(request.resource.data.startDate)
           && requestDay(request.resource.data.endDate)
           && request.resource.data.startDate <= request.resource.data.endDate
-          // Test version: 30 days back to a year ahead. Before launch: today
-          // to 30 days ahead (owner's decision, 2026-12-25).
-          && request.resource.data.startDate >= schoolDate(schoolLocalTimeAt(request.time) - duration.value(30, 'd'))
-          && request.resource.data.endDate <= schoolDate(schoolLocalTimeAt(request.time) + duration.value(365, 'd'))
+          // Today to 30 days ahead (owner's decision, 2026-12-25).
+          && request.resource.data.startDate >= schoolDate(schoolLocalTimeAt(request.time))
+          && request.resource.data.endDate <= schoolDate(schoolLocalTimeAt(request.time) + duration.value(30, 'd'))
           && request.resource.data.reason is string
           && request.resource.data.reason.size() <= 200;
         allow update: if schoolAdmin(schoolId) && leaveOpen(schoolId, resource.data)

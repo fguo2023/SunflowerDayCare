@@ -36,12 +36,11 @@ export const maxLeaveReasonLength = 200;
 export const leavePastDays = 60;
 export const leaveFutureDays = 365;
 /**
- * Parents' leave requests (owner's decision, 2026-12-25). Test version: from
- * 30 days back to a year ahead. Before launch this becomes today to 30 days
- * ahead, here and in firestore.rules (see docs/DECISIONS.md).
+ * Parents' leave requests (owner's decision, 2026-12-25): from today to 30
+ * days ahead, here and in firestore.rules.
  */
-export const leaveRequestPastDays = 30;
-export const leaveRequestFutureDays = 365;
+export const leaveRequestPastDays = 0;
+export const leaveRequestFutureDays = 30;
 /**
  * The owner's retention policy: leave is kept for a year after its last
  * day; then an administrator deletes it by hand. The rules check the same.

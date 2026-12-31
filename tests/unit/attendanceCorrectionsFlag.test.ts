@@ -18,6 +18,16 @@ describe('archived clock-out corrections', () => {
     expect(flags.attendanceCorrectionsEnabled).toBe(true);
   });
 
+  it('are offered in the release build too', async () => {
+    vi.stubEnv('MODE', 'release');
+    vi.stubEnv('PROD', true);
+    const flags = await loadFlags();
+    expect(flags.releaseBuild).toBe(true);
+    expect(flags.cloudBuild).toBe(true);
+    expect(flags.attendanceCorrectionsEnabled).toBe(true);
+    expect(flags.demoEmulatorPassword).toBe('');
+  });
+
   it('stay off in a cloud dev server and in plain tests', async () => {
     vi.stubEnv('MODE', 'cloud');
     vi.stubEnv('PROD', false);

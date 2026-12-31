@@ -18,7 +18,7 @@ export function emulatorPreviewAccess(
   mode: string,
   hostname: string,
 ) {
-  if (!development && mode === 'cloud') {
+  if (!development && (mode === 'cloud' || mode === 'release')) {
     return {
       management: false,
       admin: true,

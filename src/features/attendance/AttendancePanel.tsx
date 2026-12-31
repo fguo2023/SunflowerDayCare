@@ -2,7 +2,6 @@ import { attendanceStaffLabel } from './clockOutStaff';
 import { useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { SchoolTime } from '../pickup/SchoolTime';
-import { TestDayClearAction } from './AttendanceResetAction';
 import { ClockInAction } from './ClockInAction';
 import { ClockInAllAction } from './ClockInAllAction';
 import { ClockOutAction } from './ClockOutAction';
@@ -40,7 +39,6 @@ export function AttendancePanel({
   onClockIn,
   onClockOut,
   today,
-  onClearTodayForTesting,
   programs,
   leaves,
   onSaveLeaveReason,
@@ -84,8 +82,6 @@ export function AttendancePanel({
   onClockIn: (childId: string) => void;
   onClockOut: (childId: string) => void;
   today: string;
-  /** TEST ONLY, remove before launch: clears today with no archive. */
-  onClearTodayForTesting?: () => Promise<unknown>;
 }) {
   const { t, w } = useLocale();
   const [filter, setFilter] = useState<'all' | RosterStatus>(initialFilter);
@@ -111,9 +107,6 @@ export function AttendancePanel({
       id="attendance"
       aria-label={t('Attendance', '出勤')}
     >
-      {onClearTodayForTesting && (
-        <TestDayClearAction onClear={onClearTodayForTesting} />
-      )}
       <div
         className="attendance-filters"
         role="group"

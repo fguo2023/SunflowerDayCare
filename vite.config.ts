@@ -4,6 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 import { isPrivateLanIPv4 } from './src/app/previewAccess.ts';
+import { releaseConfigProblem } from './src/config/releaseConfig.ts';
 
 // The administrator uses loopback, but a phone scanning a QR code needs the
 // computer's private address. Keep the address editable on multi-NIC hosts.
@@ -50,6 +51,17 @@ export default defineConfig(({ command, mode }) => ({
           throw new Error(
             'Missing sunflower-connect test Web SDK configuration.',
           );
+      },
+    },
+    {
+      name: 'validate-release',
+      apply: 'build',
+      configResolved(config) {
+        if (mode !== 'release') return;
+        const problem = releaseConfigProblem(
+          loadEnv(mode, config.envDir, 'VITE_RELEASE_'),
+        );
+        if (problem) throw new Error(`.env.release.local: ${problem}`);
       },
     },
   ],

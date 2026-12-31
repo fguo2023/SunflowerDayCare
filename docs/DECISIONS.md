@@ -2323,3 +2323,15 @@
 ## 2026-12-30 · 假期单日开园保存提示与复核
 
 假期开园时间编辑框内的「确定并保存」会提交所有已暂存日期及其他待保存的闭园日修改。同步中英文说明，避免提示管理员再点一次「保存闭园日」。Chrome 用合成的四天假期在 320 和 760 像素宽度验证：一天设置自定义时间，另一天设置常规班，随后将第一天恢复闭园，第二天仍保留常规班时间。未部署。
+
+## 2026-12-30 · 上线准备（分支 release/release-preparation）
+
+所有者决定正式上线另建 Firebase 项目，测试项目 `sunflower-connect` 保留；先在新分支改代码，不部署、不碰线上。
+
+- 正式构建：新增 `npm run build:release`（Vite 模式 `release`），项目 ID、Web API key、Web app ID 和选填的 authDomain 读自 Git 忽略的 `.env.release.local`（`VITE_RELEASE_*`）。构建时校验格式，并拒绝测试项目 `sunflower-connect`（含其 Web app ID）和 `demo-` 项目，防止正式版连到测试数据。`cloudTest` 改名为 `cloudBuild`，测试构建和正式构建共用云端行为；测试构建 `build:cloud` 不变。没有另用 `production` 模式名，因为普通 `npm run build`（静态演示）默认就是该模式。
+- 删除「测试重置学生出勤」：`testDayClear.ts`、`TestDayClearAction`、`onClearTodayForTesting`、`clearToday`、`.test-only-note`、`adminAttendanceResetEnabled`，`firestore.rules` 中的 `testWipeDay` 及引用它的五处条件，以及 `tests/emulator/testDayClear.test.ts`。「保存今日出勤」和管理员当天撤销不受影响。
+- 家长请假申请收紧为今天到 30 天后（所有者 2026-12-25 的决定）：`leaveRequestPastDays = 0`、`leaveRequestFutureDays = 30`，规则同步，界面提示和手册改为「今天到 30 天后」。工作人员登记请假的范围（60 天前至一年后）不变。
+- 归档脚本：线上模式必须设置 `FIREBASE_PROJECT_ID`，且须与服务账号 JSON 的 `project_id` 一致、不是 `demo-` 项目，否则在连接前停止；不再默认使用 `demo-sunflower-connect`。与公告清理脚本一致。
+- 新增 `scripts/bootstrap-school.mjs`：所有者在本机用服务账号建立 `schools/school-01`、首位管理员和显示屏账号（邮箱已验证、无密码）及 `members`、`users` 记录，输出一次性设置密码链接。园所或邮箱已存在时不写入；账号建好后写入失败会删除账号。模拟器只接受本机两个地址、非共用端口和 `demo-` 项目。
+- 安全限制：建园工具用的服务账号可创建账号和写全部数据，密钥用完即删；链接等同于设密码的权限，只能私下交给本人。规则与测试仍未覆盖管理员更换和 MFA，需另行设计。
+- 测试：lint、类型检查通过；单元测试 60 个文件 385 项通过；隔离模拟器（8282/9299）上模拟器测试 27 个文件 180 项中 179 项通过，`attendanceFeeds` 的并发签到用例在全量并行时失败一次，单独连跑三次均通过（时序敏感）。测试构建和带合成设置的正式构建通过，正式包内只有正式项目 ID、没有测试项目的 Web app ID；缺少设置时正式构建按预期停止。归档脚本在项目 ID 不符或缺失时按预期停止。未部署。

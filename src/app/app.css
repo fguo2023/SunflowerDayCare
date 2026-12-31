@@ -8691,12 +8691,6 @@ html {
   font-size: var(--text-small);
 }
 
-/* TEST ONLY, remove before launch: the note beside "Clear today (testing)". */
-.test-only-note {
-  color: #b3261e;
-  font-weight: var(--weight-bold);
-}
-
 /* Ready for pickup and drop-off estimates (owner, 2026-12-27). */
 .attendance-actions {
   display: grid;

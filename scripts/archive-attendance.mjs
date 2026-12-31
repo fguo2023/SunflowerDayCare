@@ -211,7 +211,6 @@ export async function runAttendanceArchive(db, mode, now = new Date()) {
 async function main() {
   const mode = process.argv[2] ?? 'scheduled';
   const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-  const projectId = process.env.FIREBASE_PROJECT_ID ?? 'demo-sunflower-connect';
   const serviceAccount = emulator
     ? undefined
     : process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -220,9 +219,25 @@ async function main() {
       'Set FIRESTORE_EMULATOR_HOST or provide an authorized service account for archiving.',
     );
   }
+  // A real project is named, never defaulted, and must be the one the
+  // service account belongs to, so a wrong setting stops before any write.
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID ??
+    (emulator ? 'demo-sunflower-connect' : undefined);
+  const account = serviceAccount ? JSON.parse(serviceAccount) : undefined;
+  if (
+    account &&
+    (!projectId ||
+      projectId.startsWith('demo-') ||
+      account.project_id !== projectId)
+  ) {
+    throw new Error(
+      'FIREBASE_PROJECT_ID must name the project the service account belongs to.',
+    );
+  }
   const app = initializeApp({
     projectId,
-    ...(serviceAccount && { credential: cert(JSON.parse(serviceAccount)) }),
+    ...(account && { credential: cert(account) }),
   });
   try {
     const result = await runAttendanceArchive(getFirestore(app), mode);

@@ -42,20 +42,65 @@ firebase hosting:channel:deploy ui-preview --project sunflower-connect --expires
 
 ## 生产环境
 
-获得明确批准后方可执行以下操作。创建 Spark 项目（拟用 ID 为 `sunflower-connect`，以可用性为准），与园方共同选择 Firestore 区域，启用邮箱和密码登录，配置获授权的网域，部署经审查的安全规则、索引及 Hosting 的单页应用路由重写规则。
+获得明确批准后方可执行以下操作。正式项目与云端测试项目 `sunflower-connect` 分开，新建一个 Spark 项目，测试项目继续用于测试。
 
-上线前还须启用并验证 Firebase Authentication 邮箱枚举保护，直接测试已注册与未注册邮箱的重置 API 响应，并核验实际邮件投递、Firebase 托管重置页面和相关配额。模拟器的链接不代表真实邮件已发送。
+### 1. 新建项目（Firebase 控制台）
 
-上线前还须把家长请假申请的日期范围从测试版的「30 天前到一年后」改为「今天到 30 天后」（所有者决定，2026-12-25）：改 `src/features/attendance/studentLeaves.ts` 的 `leaveRequestPastDays`、`leaveRequestFutureDays`，以及 `firestore.rules` 中 `leaveRequests` 的 `create` 条件，并更新模拟器测试和使用手册。
+1. 添加项目，取新的项目 ID（如 `sunflower-connect-prod`，建后不能改）。保持 Spark 套餐，不升级。
+2. 创建 Firestore（生产模式），区域与园方共同选定（测试项目为 `us-west2`，建后不能改）。
+3. Authentication 启用邮箱和密码登录，开启邮箱枚举保护，核对已获授权的网域，按园所修改密码重置邮件的发件名称。
+4. 项目设置中添加 Web 应用，把 `apiKey` 和 `appId` 写入 Git 忽略的 `.env.release.local`：
 
-上线前还须移除测试工具「测试重置学生出勤」（所有者决定，2026-12-27）：
+```dotenv
+VITE_RELEASE_PROJECT_ID=正式项目ID
+VITE_RELEASE_WEB_KEY=Web API key
+VITE_RELEASE_WEB_APP_ID=Web app ID
+# 选填，默认 正式项目ID.firebaseapp.com
+VITE_RELEASE_AUTH_DOMAIN=
+```
 
-- 生产园所的 `schools/{园所ID}` 千万不要设置 `testTools` 字段。
-- 删除所有园所记录上的 `testTools` 字段（云端测试项目的也删除）。
-- 删除测试按钮及其代码：`src/features/attendance/testDayClear.ts`、`AttendanceResetAction.tsx` 中的 `TestDayClearAction`、`AttendancePanel` 的 `onClearTodayForTesting`、`EmulatorAttendance` 中的 `clearToday`，以及 `.test-only-note` 样式。
-- 删除 `firestore.rules` 中的 `testWipeDay` 函数和引用它的三条规则，删除 `tests/emulator/testDayClear.test.ts`，并更新使用手册、`DECISIONS.md` 和 `SECURITY_DESIGN.md`。
-- 同时关闭管理端「重置今日出勤」的测试开关 `adminAttendanceResetEnabled`。
-- 测试期间想临时关掉测试重置，把 `testTools` 改为 `false` 或删除该字段即可，无需改代码。
+`npm run build:release` 在构建时检查这些设置：缺少、格式不对，或指向测试项目 `sunflower-connect`（含其 Web app ID）、`demo-` 模拟器项目时都会停止。测试项目仍用 `npm run build:cloud` 和 `.env.cloud.local`，两套设置互不影响。
+
+5. 在 Google Cloud IAM 为晚间归档和公告清理各建一个专用服务账号，只授予 Cloud Datastore User，并各下载一份密钥 JSON；再为建园临时下载一份有 Firebase Authentication Admin 和 Cloud Datastore User 权限的服务账号密钥，用完即删除该密钥。密钥都不放进仓库。
+
+### 2. 部署规则和网页
+
+```powershell
+firebase use --add            # 选正式项目，别名 prod
+npm run build:release
+firebase deploy --only firestore:rules --project prod
+firebase deploy --only hosting --project prod
+```
+
+先部署规则再部署网页。不需要部署复合索引：单元测试保证每个查询只用自动的单字段索引。
+
+### 3. 建立园所、首位管理员和显示屏账号
+
+所有者先核验管理员和显示屏邮箱持有人身份，在应用和仓库外准备设置文件：
+
+```json
+{
+  "schoolName": "园所名称",
+  "admin": { "email": "管理员邮箱", "displayName": "管理员姓名" },
+  "display": { "email": "显示屏邮箱", "displayName": "显示屏名称" }
+}
+```
+
+```powershell
+$env:FIREBASE_PROJECT_ID = '正式项目ID'
+$env:BOOTSTRAP_SERVICE_ACCOUNT_FILE = 'C:/path/to/bootstrap-key.json'
+node scripts/bootstrap-school.mjs --identity-verified 'C:/path/to/setup.json'
+```
+
+工具建立 `schools/school-01`（名称、洛杉矶时区、启用、开放家长申请）、两个已验证邮箱且无密码的账号，以及对应的 `members` 和 `users` 记录。项目 ID 与服务账号不一致、园所或任一邮箱已存在时停止且不写入。成功后输出两条一次性设置密码链接，所有者私下交给本人，勿保存或转发。管理员登录后先设置开关园时间和周期。隔离模拟器可用 `demo-` 项目和本机两个模拟器地址试运行（不提供服务账号）。
+
+### 4. 上线前验证
+
+用合成账号走通管理员、教师、家长和显示屏页面；测试已注册与未注册邮箱的密码重置响应和真实邮件投递；在真电视和扬声器上验证显示屏、播报和断线恢复。模拟器的链接不代表真实邮件已发送。
+
+晚间归档：在 GitHub 配置正式项目的 `FIREBASE_PROJECT_ID` 和 `FIREBASE_SERVICE_ACCOUNT_JSON`，先运行 `check-config`，再手动运行 `scheduled`，确认写入正式项目后再开启 `ATTENDANCE_ARCHIVE_ENABLED`。脚本在线上模式下要求 `FIREBASE_PROJECT_ID` 与服务账号所属项目一致，否则不连接。
+
+上线准备分支（2026-12-30）已完成：删除「测试重置学生出勤」（按钮、`testWipeDay` 规则和测试），家长请假申请收紧为今天到 30 天后。云端测试项目的园所记录如有 `testTools` 字段，部署新规则后可删除，已无作用。
 
 先手动部署，再使用设有审批和保护措施的工作流。严禁部署测试模式的规则。先为试点开设合成账号，隐私事项获批后再为身份已核验的真实用户开设账号。分别回滚 Hosting 版本及与之兼容的规则，并记录迁移步骤。监控配额、清理任务、错误和账号权限撤销情况。规划未假定有托管备份，园方须批准恢复方案、数据保留方式及人工备用流程。本项目模板未创建任何实际 Firebase 项目。
 

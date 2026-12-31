@@ -13,7 +13,7 @@ import { doc, type DocumentReference } from 'firebase/firestore';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { TeacherRecoveryRequest } from './TeacherRecoveryRequest';
 import { useLocale } from '../../app/locale';
-import { cloudTest } from '../../config/firebaseEmulator';
+import { cloudBuild } from '../../config/firebaseEmulator';
 import parentIllustration from '../../assets/parent-hero.svg';
 import teacherIllustration from '../../assets/teacher-sunflower.webp';
 import {
@@ -862,7 +862,7 @@ export default function EmulatorAccountAccess({
               )}
             </div>
           </form>
-          {role === 'admin' && !cloudTest && (
+          {role === 'admin' && !cloudBuild && (
             <AdminRecoveryGuidance auth={auth} />
           )}
         </section>
@@ -888,7 +888,7 @@ export default function EmulatorAccountAccess({
               '请输入登录邮箱并提交，系统会向该邮箱发送重置密码链接。',
             )}
           </p>
-          {!cloudTest && (
+          {!cloudBuild && (
             <p className="pickup-status">
               {t(
                 'Test version: the emulator sends no real email; the link appears in the emulator terminal.',
@@ -943,7 +943,7 @@ export default function EmulatorAccountAccess({
         <section className="panel family-panel account-access-panel">
           <h2>{t('Verify your email', '验证邮箱')}</h2>
           <p>
-            {cloudTest
+            {cloudBuild
               ? t(
                   'Open the verification email and then check again here.',
                   '请打开验证邮件中的链接，然后回到这里检查验证状态。',

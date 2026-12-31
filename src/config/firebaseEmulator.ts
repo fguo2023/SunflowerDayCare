@@ -13,6 +13,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { isPrivateLanIPv4 } from '../app/previewAccess';
+import { cloudTestProjectId, releaseFirebaseOptions } from './releaseConfig';
 
 function emulatorPort(endpoint: string | undefined, defaultPort: number) {
   if (!endpoint) return defaultPort;
@@ -60,8 +61,13 @@ export const attendanceArchiveEnabled =
   firebaseEmulator.firestorePort !== 8080 &&
   firebaseEmulator.authPort !== 9099;
 
-export const cloudTest =
-  import.meta.env.MODE === 'cloud' && import.meta.env.PROD;
+/** The production build (`npm run build:release`), for the release project. */
+export const releaseBuild =
+  import.meta.env.MODE === 'release' && import.meta.env.PROD;
+
+/** A build for a real Firebase project: the cloud test project or release. */
+export const cloudBuild =
+  (import.meta.env.MODE === 'cloud' && import.meta.env.PROD) || releaseBuild;
 
 // Archived clock-out corrections: the admin's way to record a clock-out
 // missed before the 20:50 save. The cloud project can run that save from
@@ -69,7 +75,7 @@ export const cloudTest =
 // 2026-12-29). Rules already limit them to administrators and to records
 // archived without a clock-out.
 export const attendanceCorrectionsEnabled =
-  attendanceArchiveEnabled || cloudTest;
+  attendanceArchiveEnabled || cloudBuild;
 
 // "Save today's attendance" (report and teacher page, with the admin's
 // undo) also runs on the owner's own LAN emulator set and the cloud test
@@ -77,15 +83,15 @@ export const attendanceCorrectionsEnabled =
 // a new day (owner, 2026-12-27). Never on the shared loopback emulator.
 export const manualAttendanceResetEnabled =
   attendanceArchiveEnabled ||
-  cloudTest ||
+  cloudBuild ||
   (lanDisplayMode &&
     firebaseEmulator.firestorePort !== 8080 &&
     firebaseEmulator.authPort !== 9099);
 
-// Test-only student attendance clearing. Remove before launch.
-export const adminAttendanceResetEnabled = manualAttendanceResetEnabled;
 export const demoEmulatorPassword =
-  import.meta.env.MODE === 'cloud' ? '' : 'sunflower-emulator-fixture';
+  import.meta.env.MODE === 'cloud' || import.meta.env.MODE === 'release'
+    ? ''
+    : 'sunflower-emulator-fixture';
 export const defaultSchoolId = 'school-01';
 
 /**
@@ -121,14 +127,21 @@ export function createEmulatorClient(
   }
   const { projectId, host, authPort, firestorePort } = firebaseEmulator;
   const app = initializeApp(
-    cloudTest
-      ? {
-          projectId: 'sunflower-connect',
-          authDomain: 'sunflower-connect.firebaseapp.com',
-          apiKey: import.meta.env.VITE_TEST_WEB_KEY,
-          appId: import.meta.env.VITE_TEST_WEB_APP_ID,
-        }
-      : { projectId, apiKey: 'demo-emulator-only' },
+    releaseBuild
+      ? releaseFirebaseOptions({
+          VITE_RELEASE_PROJECT_ID: import.meta.env.VITE_RELEASE_PROJECT_ID,
+          VITE_RELEASE_WEB_KEY: import.meta.env.VITE_RELEASE_WEB_KEY,
+          VITE_RELEASE_WEB_APP_ID: import.meta.env.VITE_RELEASE_WEB_APP_ID,
+          VITE_RELEASE_AUTH_DOMAIN: import.meta.env.VITE_RELEASE_AUTH_DOMAIN,
+        })
+      : cloudBuild
+        ? {
+            projectId: cloudTestProjectId,
+            authDomain: `${cloudTestProjectId}.firebaseapp.com`,
+            apiKey: import.meta.env.VITE_TEST_WEB_KEY,
+            appId: import.meta.env.VITE_TEST_WEB_APP_ID,
+          }
+        : { projectId, apiKey: 'demo-emulator-only' },
     name,
   );
   const auth = initializeAuth(app, { persistence });
@@ -136,7 +149,7 @@ export function createEmulatorClient(
   const firestore = initializeFirestore(app, {
     localCache: memoryLocalCache(),
   });
-  if (!cloudTest) {
+  if (!cloudBuild) {
     connectAuthEmulator(auth, `http://${host}:${authPort}`, {
       disableWarnings: true,
     });

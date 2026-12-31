@@ -2,13 +2,11 @@ import type { DocumentReference } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../app/locale';
 import {
-  adminAttendanceResetEnabled,
   attendanceArchiveEnabled,
   manualAttendanceResetEnabled,
 } from '../../config/firebaseEmulator';
 import { AttendanceDaySave } from './EmulatorAttendanceReports';
 import { isExpectedToday, useAbsenceWindow } from './absenceWindow';
-import { clearTodayForTesting } from './testDayClear';
 import { useMessageNotifications } from '../../app/messageNotifications';
 import { useNotificationBell } from '../../app/MessageNotificationToggle';
 import { usePendingTitle } from '../admin/AdminTodos';
@@ -489,19 +487,6 @@ function DayAttendance({
         next.delete(studentId);
         return next;
       });
-    }
-  }
-
-  // TEST ONLY, remove before launch (owner, 2026-12-27).
-  async function clearToday() {
-    if (resetting.current || saving.current.size > 0)
-      throw new Error('Attendance is busy.');
-    resetting.current = true;
-    try {
-      await clearTodayForTesting(school, day);
-      setConfirmedClockOuts(new Map());
-    } finally {
-      resetting.current = false;
     }
   }
 
@@ -1185,10 +1170,6 @@ function DayAttendance({
             ready={ready}
             onToggleReady={locked ? undefined : toggleReady}
             dropoffs={dropoffs}
-            // TEST ONLY, remove before launch (owner, 2026-12-27).
-            onClearTodayForTesting={
-              adminAttendanceResetEnabled && !locked ? clearToday : undefined
-            }
           />
           {/* The program calendar follows the attendance list. */}
           {programList}

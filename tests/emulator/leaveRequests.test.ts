@@ -46,6 +46,7 @@ import { writeManagementActivity } from '../../src/features/admin/managementActi
 const projectId = 'demo-sunflower-leave-requests';
 const today = schoolDayAt(Date.now());
 const { earliest, latest } = leaveWindow(today);
+const requestLatest = leaveRequestWindow(today).latest;
 const [emulatorHost, emulatorPort] = (
   process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
 ).split(':');
@@ -142,8 +143,8 @@ test('archived attendance freezes pending requests for today, but a future reque
   await assertSucceeds(
     submitLeaveRequest(parent, 'PARENT', {
       ...request,
-      startDate: latest,
-      endDate: latest,
+      startDate: requestLatest,
+      endDate: requestLatest,
     }),
   );
 });
@@ -278,7 +279,7 @@ test('approval records the leave and its display copy in the same write', async 
   const admin = schoolFor('ADMIN');
   const requestId = await submitLeaveRequest(parent, 'PARENT', {
     ...request,
-    endDate: latest,
+    endDate: requestLatest,
   });
   await assertFails(
     decideLeaveRequest(
@@ -314,7 +315,7 @@ test('approval records the leave and its display copy in the same write', async 
   expect(leave).toMatchObject({
     studentId: 'kid-a',
     startDate: today,
-    endDate: latest,
+    endDate: requestLatest,
     reason: 'Fever',
     createdBy: 'ADMIN',
   });
@@ -324,7 +325,7 @@ test('approval records the leave and its display copy in the same write', async 
         doc(schoolFor('DISPLAY'), 'displayLeaves', answered!.leaveId as string),
       )
     ).data(),
-  ).toEqual({ studentId: 'kid-a', startDate: today, endDate: latest });
+  ).toEqual({ studentId: 'kid-a', startDate: today, endDate: requestLatest });
   // Answered once only (written directly: the app helper refuses first).
   await assertFails(
     updateDoc(doc(admin, 'leaveRequests', requestId), {
@@ -462,21 +463,23 @@ function shiftDay(day: string, days: number) {
     .slice(0, 10);
 }
 
-test('parents ask for leave from 30 days back (test version)', async () => {
+test('parents ask for leave from today to 30 days ahead', async () => {
   const parent = schoolFor('PARENT');
   const window = leaveRequestWindow(today);
-  expect(window.earliest).toBe(shiftDay(today, -30));
-  const raw = (startDate: string) =>
+  expect(window).toEqual({ earliest: today, latest: shiftDay(today, 30) });
+  const raw = (startDate: string, endDate = startDate) =>
     setDoc(doc(collection(parent, 'leaveRequests')), {
       ...request,
       startDate,
-      endDate: startDate,
+      endDate,
       parentUid: 'PARENT',
       status: 'pending',
       createdAt: serverTimestamp(),
     });
-  await assertSucceeds(raw(shiftDay(today, -30)));
-  await assertFails(raw(shiftDay(today, -31)));
+  await assertSucceeds(raw(today));
+  await assertFails(raw(shiftDay(today, -1)));
+  await assertSucceeds(raw(today, shiftDay(today, 30)));
+  await assertFails(raw(today, shiftDay(today, 31)));
 });
 
 test('the administrator deletes past leave with the parent request, and corrects any reason', async () => {

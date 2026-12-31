@@ -549,10 +549,10 @@
 
 #### F-03 🟡 请假日期范围
 
-1. 尝试申请 31 天前和一年后的日期。
+1. 尝试申请昨天和 31 天后的日期。
 
-- 预期：测试版只允许 30 天前到一年后，超出的日期不能选。
-- 自动化：模拟器 `leaveRequests` — parents ask for leave from 30 days back (test version)。
+- 预期：只允许今天到 30 天后，超出的日期不能选。
+- 自动化：模拟器 `leaveRequests` — parents ask for leave from today to 30 days ahead。
 - 结果：☐ 通过 ☐ 失败　备注：
 
 #### F-04 🟢 家长修改原因和撤回
@@ -590,7 +590,7 @@
 
 #### F-08 🟡 过期未审批的申请
 
-1. 让一条申请过了结束日仍不处理（可用 30 天前的日期申请）。
+1. 让一条申请过了结束日仍不处理（申请今天，到第二天再看）。
 
 - 预期：结束日当天仍在「待审批」；次日起移入「查看到期申请」并标「已过期」；仍可同意（补登记）或不同意（按缺席）。
 - 自动化：单元 `AdminLeaveRequests` — only pending requests past their inclusive end date move into overdue review。
@@ -1416,7 +1416,6 @@
 | Q-07 🔴 | 教师读取管理员可见的留言                     | `pickupMessages`、`messageSeen`、`messageReplies`                       |
 | Q-08 🔴 | 非管理员读取家长联系方式                     | `attendanceFeeds` — only the school administrator can read contacts     |
 | Q-09 🔴 | 显示屏读取请假原因或留言                     | `studentLeaves`、`pickupReadyDropoff`                                   |
-| Q-10 🔴 | 教师清除今日数据或关闭测试工具后清除         | `testDayClear`                                                          |
 | Q-11 🔴 | 删除保留期内的毕业学员、请假记录             | `graduateRetention`、`studentLeaves`、`leaveRequests`                   |
 
 #### Q-12 🔴 共用设备上的账号核对（手动）

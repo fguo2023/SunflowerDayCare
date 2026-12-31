@@ -13,7 +13,7 @@ import {
 } from '../attendance/leaveRequests';
 import {
   leaveProblem,
-  leaveRequestPastDays,
+  leaveRequestFutureDays,
   leaveRequestWindow,
   maxLeaveReasonLength,
 } from '../attendance/studentLeaves';
@@ -495,8 +495,8 @@ export function ParentLeaveRequests({
             {problem === 'range' && (
               <p role="alert">
                 {t(
-                  `Choose dates from ${leaveRequestPastDays} days ago to a year ahead.`,
-                  `请选择 ${leaveRequestPastDays} 天前到一年后之间的日期。`,
+                  `Choose dates from today to ${leaveRequestFutureDays} days ahead.`,
+                  `请选择今天到 ${leaveRequestFutureDays} 天后之间的日期。`,
                 )}
               </p>
             )}

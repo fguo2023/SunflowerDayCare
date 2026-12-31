@@ -16,6 +16,10 @@ test('cloud builds require account-backed pages and keep internal previews close
   });
   expect(emulatorPreviewAccess(false, 'production', host).admin).toBe(false);
   expect(emulatorPreviewAccess(true, 'cloud', host).admin).toBe(false);
+  expect(emulatorPreviewAccess(false, 'release', host)).toEqual(
+    emulatorPreviewAccess(false, 'cloud', host),
+  );
+  expect(emulatorPreviewAccess(true, 'release', host).admin).toBe(false);
 });
 
 test('accepts only private network IPv4 addresses for the LAN display', () => {

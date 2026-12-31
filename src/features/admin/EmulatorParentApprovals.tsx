@@ -2,7 +2,7 @@ import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
 import { useTodayClosingInHeader } from '../../app/TodayClosing';
-import { cloudTest } from '../../config/firebaseEmulator';
+import { cloudBuild } from '../../config/firebaseEmulator';
 import {
   emulatorBrowser,
   localSchoolId,
@@ -639,7 +639,7 @@ function Approvals({
             window.location.origin
           }
         />
-        {!cloudTest && (
+        {!cloudBuild && (
           <p className="pickup-status">
             {import.meta.env.VITE_LAN_PREVIEW_ORIGIN
               ? t(
