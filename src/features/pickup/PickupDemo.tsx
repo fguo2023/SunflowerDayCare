@@ -31,6 +31,7 @@ import {
 } from './schoolPickupTime';
 import { usePickupClock } from './usePickupClock';
 import { FunTitle } from '../../app/FunTitle';
+import { TodayClosingBadge } from '../../app/TodayClosing';
 
 export type DemoChild = ChildDetails & {
   id: string;
@@ -656,23 +657,26 @@ export function ParentView({
         {!pickupLock &&
           familyChildren.length > 0 &&
           pickupChildren.length > 0 && <p>{w('parentIntro')}</p>}
-        <div className="board-links">
-          {profile && (
-            <button
-              ref={profileButton}
-              className="secondary-button"
-              type="button"
-              aria-expanded={profileOpen}
-              aria-controls={profileOpen ? profilePanelId : undefined}
-              onClick={() => {
-                setProfileOpen(!profileOpen);
-                setProfileNotice(undefined);
-              }}
-            >
-              {w('profile')}
-            </button>
-          )}
-          {accountActions}
+        <div className="hero-actions parent-hero-actions">
+          <TodayClosingBadge />
+          <div className="board-links">
+            {profile && (
+              <button
+                ref={profileButton}
+                className="secondary-button"
+                type="button"
+                aria-expanded={profileOpen}
+                aria-controls={profileOpen ? profilePanelId : undefined}
+                onClick={() => {
+                  setProfileOpen(!profileOpen);
+                  setProfileNotice(undefined);
+                }}
+              >
+                {w('profile')}
+              </button>
+            )}
+            {accountActions}
+          </div>
         </div>
         {profileNotice && !profileOpen && (
           <p className="pickup-status" role="status">

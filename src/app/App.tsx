@@ -64,7 +64,7 @@ import type { DropoffTime } from '../features/pickup/dropoffEstimates';
 import { useDemoPickups } from '../features/pickup/useDemoPickups';
 import { useFontSize } from './fontSize';
 import { HeaderIconTools } from './HeaderIconTools';
-import { TodayClosingBadge, TodayClosingSlotProvider } from './TodayClosing';
+import { TodayClosingSlotProvider } from './TodayClosing';
 import { WordingToggle } from './WordingToggle';
 import {
   NotificationBell,
@@ -801,7 +801,6 @@ function DemoApp({
                   </span>
                   <DeviceClock />
                 </div>
-                <TodayClosingBadge />
                 {hasIconHeader ? (
                   <HeaderIconTools
                     fontSize={fontSize}
