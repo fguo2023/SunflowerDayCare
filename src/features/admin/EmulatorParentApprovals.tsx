@@ -1,7 +1,10 @@
 import { collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../../app/locale';
-import { useTodayClosingInHeader } from '../../app/TodayClosing';
+import {
+  TodayClosingBadge,
+  useTodayClosingInHeader,
+} from '../../app/TodayClosing';
 import { cloudTest } from '../../config/firebaseEmulator';
 import {
   emulatorBrowser,
@@ -221,11 +224,14 @@ function AdminHome({
               <p className="admin-role-hint">{w('adminRoleHint')}</p>
             )}
           </div>
-          <AdminTools
-            active={tool}
-            onChange={(next) => setTool(tool === next ? undefined : next)}
-            signOutButton={signOutButton}
-          />
+          <div className="hero-actions admin-hero-actions">
+            <TodayClosingBadge />
+            <AdminTools
+              active={tool}
+              onChange={(next) => setTool(tool === next ? undefined : next)}
+              signOutButton={signOutButton}
+            />
+          </div>
         </div>
       </section>
       <div className="panel admin-account-bar">

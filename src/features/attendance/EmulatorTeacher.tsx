@@ -5,7 +5,10 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { CurrentVersion } from '../../app/CurrentVersion';
 import { ChangePasswordFields } from '../pickup/PasswordFields';
 import { useLocale } from '../../app/locale';
-import { useTodayClosingInHeader } from '../../app/TodayClosing';
+import {
+  TodayClosingBadge,
+  useTodayClosingInHeader,
+} from '../../app/TodayClosing';
 import type { SchoolHours } from '../admin/openingTime';
 import { watchOpeningTime } from '../admin/schoolOpeningTime';
 import teacherIllustration from '../../assets/teacher-sunflower.webp';
@@ -136,7 +139,7 @@ function TeacherRoster({
       </p>
     );
   } else {
-    content = <TeacherWorkspace uid={uid} name={membership.name} />;
+    content = <TeacherWorkspace uid={uid} />;
   }
   return (
     <>
@@ -151,7 +154,7 @@ function TeacherRoster({
   );
 }
 
-function TeacherWorkspace({ uid, name }: { uid: string; name: string }) {
+function TeacherWorkspace({ uid }: { uid: string }) {
   const { t } = useLocale();
   const students = useStudentRoster(school);
   const [hours, setHours] = useState<SchoolHours>();
@@ -173,17 +176,12 @@ function TeacherWorkspace({ uid, name }: { uid: string; name: string }) {
       </p>
     );
   return (
-    <>
-      <p className="pickup-status">
-        {t('Signed in', '已登录')}：{name}
-      </p>
-      <EmulatorAttendance
-        school={school}
-        role="teacher"
-        students={students}
-        actorUid={uid}
-      />
-    </>
+    <EmulatorAttendance
+      school={school}
+      role="teacher"
+      students={students}
+      actorUid={uid}
+    />
   );
 }
 
@@ -365,25 +363,36 @@ function TeacherAccountControls({
   const busy = status === 'saving' || status === 'name-saving';
   return (
     <section className="panel teacher-account-controls">
-      <SchoolNameHeading school={school} />
+      <div className="teacher-account-title">
+        <SchoolNameHeading school={school} />
+        {/* Who is signed in sits in the header (owner, 2026-12-30). */}
+        {name !== undefined && (
+          <p className="teacher-signed-in">
+            {t('Signed in', '已登录')}：{name}
+          </p>
+        )}
+      </div>
       <div className="teacher-account-heading">
-        <div className="board-links">
-          {canEdit && (
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={busy}
-              aria-expanded={open}
-              aria-controls={open ? formId : undefined}
-              onClick={() => {
-                setOpen(!open);
-                setStatus(undefined);
-              }}
-            >
-              {open ? t('Close', '关闭') : t('Edit profile', '更改资料')}
-            </button>
-          )}
-          {signOutButton}
+        <div className="hero-actions teacher-hero-actions">
+          <TodayClosingBadge />
+          <div className="board-links">
+            {canEdit && (
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={busy}
+                aria-expanded={open}
+                aria-controls={open ? formId : undefined}
+                onClick={() => {
+                  setOpen(!open);
+                  setStatus(undefined);
+                }}
+              >
+                {open ? t('Close', '关闭') : t('Edit profile', '更改资料')}
+              </button>
+            )}
+            {signOutButton}
+          </div>
         </div>
         <img
           className="teacher-account-illustration"
