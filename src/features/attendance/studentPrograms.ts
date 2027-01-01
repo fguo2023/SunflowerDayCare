@@ -158,6 +158,28 @@ function markListSaved(
   });
 }
 
+/**
+ * A parent's view of one child on today's list: true when listed, false
+ * when not, undefined until the server answers (owner, 2026-12-31).
+ */
+export function watchChildOnDayList(
+  school: DocumentReference,
+  day: string,
+  studentId: string,
+  onListed: (listed: boolean | undefined) => void,
+  onError: () => void,
+) {
+  return onSnapshot(
+    doc(school, 'programEnrollments', enrollmentId(day, studentId)),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.metadata.hasPendingWrites) return;
+      onListed(snapshot.metadata.fromCache ? undefined : snapshot.exists());
+    },
+    onError,
+  );
+}
+
 /** Holiday program day lists from `fromDay` on (staff and display). */
 export function watchProgramEnrollments(
   school: DocumentReference,

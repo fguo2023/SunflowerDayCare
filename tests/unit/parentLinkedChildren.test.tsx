@@ -38,7 +38,7 @@ function render(
   );
 }
 
-test('names each linked child with the relationship, right under the title', () => {
+test('names each linked child with the relationship, beside the title', () => {
   const markup = render('zh-CN', [
     {
       id: 'kid-a',
@@ -56,7 +56,7 @@ test('names each linked child with the relationship, right under the title', () 
     { id: 'kid-c', name: '样例丙' },
   ]);
   expect(markup).toMatch(
-    /<\/h1><ul class="parent-account-children" aria-label="已关联的孩子"><li><span class="parent-account-child-name">样例甲<\/span><span class="parent-account-relationship">外婆<\/span><\/li><li><span class="parent-account-child-name">样例乙<\/span><span class="parent-account-relationship">姑姑<\/span><\/li><li><span class="parent-account-child-name">样例丙<\/span><\/li><\/ul>/,
+    /<\/h1>(?:<button class="board-info-toggle"[\s\S]*?<\/button>)?<ul class="parent-account-children" aria-label="已关联的孩子"><li><span class="parent-account-child-name">样例甲<\/span><span class="parent-account-relationship">外婆<\/span><\/li><li><span class="parent-account-child-name">样例乙<\/span><span class="parent-account-relationship">姑姑<\/span><\/li><li><span class="parent-account-child-name">样例丙<\/span><\/li><\/ul>/,
   );
   expect(
     render('en', [

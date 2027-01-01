@@ -1,5 +1,21 @@
 export const schoolTimeZone = 'America/Los_Angeles';
 
+const localTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: schoolTimeZone,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** A Los Angeles wall-clock time on a day, as milliseconds. */
+export function schoolTimeOn(day: string, time: string) {
+  for (const zone of ['-08:00', '-07:00']) {
+    const at = Date.parse(`${day}T${time}:00${zone}`);
+    if (Number.isFinite(at) && localTime.format(at) === time) return at;
+  }
+  return undefined;
+}
+
 const schoolDate = new Intl.DateTimeFormat('en-US', {
   timeZone: schoolTimeZone,
   year: 'numeric',

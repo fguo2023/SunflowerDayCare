@@ -159,6 +159,79 @@ afterAll(async () => {
   await environment?.cleanup();
 });
 
+test('pickup before check-in permits a verified same-day first check-in and keeps the pickup open', async () => {
+  const parent = schoolFor('PARENT');
+  const teacher = schoolFor('TEACHER');
+  const student = 'kid-1';
+  const minute = Math.floor(Date.now() / 60_000) * 60_000;
+  const checkInAt = (at: number) =>
+    saveAttendance(teacher, today, student, 'in', undefined, 'TEACHER', at);
+  await assertFails(checkInAt(minute));
+  await submitDropoffEstimate(parent, today, student, 'PARENT', 'arrived');
+  await assertFails(checkInAt(minute));
+  await submitPickupArrival(parent, today, student, 'PARENT');
+  await assertFails(checkInAt(minute + 60 * 60_000));
+  await assertFails(checkInAt(minute - 25 * 60 * 60_000));
+  await assertFails(checkInAt(minute - 1));
+  await assertFails(
+    saveAttendance(parent, today, student, 'in', undefined, 'PARENT', minute),
+  );
+  await assertFails(
+    saveAttendance(teacher, today, 'kid-2', 'in', undefined, 'TEACHER', minute),
+  );
+  await assertSucceeds(checkInAt(minute));
+  const entry = await serverDoc(['attendanceDays', today, 'records', student]);
+  const selected = Timestamp.fromMillis(minute);
+  expect(entry?.firstClockInAt).toEqual(selected);
+  expect(entry?.clockInAt).toEqual(selected);
+  expect(entry?.clockOutAt).toBeNull();
+  expect(entry?.clockInBy).toBe('TEACHER');
+  expect(
+    (await serverDoc(['displayClockOutDays', today, 'records', student]))
+      ?.clockInAt,
+  ).toEqual(selected);
+  expect(
+    await serverDoc(['dropoffEstimateDays', today, 'records', student]),
+  ).toBeUndefined();
+  expect((await serverDoc(['activePickups', student]))?.status).toBe('arrived');
+  await expect(checkInAt(minute)).rejects.toThrow('Attendance changed');
+  await assertSucceeds(
+    saveAttendance(
+      teacher,
+      today,
+      student,
+      'out',
+      { clockInAt: minute },
+      'TEACHER',
+    ),
+  );
+  expect(await serverDoc(['activePickups', student])).toBeUndefined();
+});
+
+test('pickup countdown permits explicit time and blank make-up records server time', async () => {
+  const teacher = schoolFor('TEACHER');
+  const minute = Math.floor(Date.now() / 60_000) * 60_000;
+  await submitPickupEstimate(schoolFor('PARENT'), today, 'kid-1', 'PARENT', 10);
+  await assertSucceeds(
+    saveAttendance(teacher, today, 'kid-1', 'in', undefined, 'TEACHER', minute),
+  );
+  await submitPickupArrival(
+    schoolFor('OTHER_PARENT'),
+    today,
+    'kid-2',
+    'OTHER_PARENT',
+  );
+  const before = Date.now();
+  await assertSucceeds(
+    saveAttendance(teacher, today, 'kid-2', 'in', undefined, 'TEACHER'),
+  );
+  const entry = await serverDoc(['attendanceDays', today, 'records', 'kid-2']);
+  expect((entry?.clockInAt as Timestamp).toMillis()).toBeGreaterThanOrEqual(
+    before,
+  );
+  expect(entry?.firstClockInAt).toEqual(entry?.clockInAt);
+});
+
 test('manual save closes both directions and parents see only the lock until admin reopens', async () => {
   const parent = schoolFor('PARENT');
   const admin = schoolFor('ADMIN');

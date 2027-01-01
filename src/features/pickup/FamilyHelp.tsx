@@ -1,5 +1,20 @@
 import { useId, useState, type ReactNode } from 'react';
 
+export function FamilyInfoIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="7.5" r="0.6" />
+      <path d="M10.5 11H12v6m-2 0h4" />
+    </svg>
+  );
+}
+
 /** A tappable explanation next to the controls, without moving the form. */
 export function FamilyHelp({
   label,
@@ -27,10 +42,7 @@ export function FamilyHelp({
           if (event.key === 'Escape') setOpen(false);
         }}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 11v6M12 7.6v.1" />
-        </svg>
+        <FamilyInfoIcon />
       </button>
       {open && (
         <p className="family-help-bubble" role="tooltip" id={id}>

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { schoolDayAt, schoolTimeOn } from '../pickup/schoolPickupTime';
 import { useLocale } from '../../app/locale';
 import { AttendanceConfirmationAction } from './AttendanceConfirmationAction';
 
@@ -6,17 +7,29 @@ export function ClockInAction({
   child,
   onClockIn,
   showName = false,
+  pickupLabel,
   mode = 'normal',
   note,
 }: {
   child: { id: string; name: string };
-  onClockIn: (childId: string) => void;
+  onClockIn: (childId: string, checkInAt?: number) => void;
+  pickupLabel?: string;
   showName?: boolean;
   mode?: 'normal' | 'again' | 'makeup';
   /** A short status shown under the name, such as on leave. */
   note?: ReactNode;
 }) {
   const { t } = useLocale();
+  const [time, setTime] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const makeUpAt =
+    mode === 'makeup' && time
+      ? schoolTimeOn(schoolDayAt(now), time)
+      : undefined;
+  const invalid =
+    mode === 'makeup' &&
+    time !== '' &&
+    (makeUpAt === undefined || makeUpAt > now);
   const action =
     mode === 'again'
       ? t('Clock in again', '再次签到')
@@ -29,11 +42,18 @@ export function ClockInAction({
     mode === 'normal' ? t('Waiting to clock in', '待签到') : action;
   return (
     <AttendanceConfirmationAction
-      className={showName ? 'teacher-student-action' : undefined}
+      className={
+        showName
+          ? 'teacher-student-action'
+          : pickupLabel
+            ? 'secondary-button'
+            : undefined
+      }
       label={
-        mode === 'normal' && !showName
+        pickupLabel ??
+        (mode === 'normal' && !showName
           ? t(`Clock in ${child.name}`, `为 ${child.name} 签到`)
-          : t(`${action}: ${child.name}`, `${action} ${child.name}`)
+          : t(`${action}: ${child.name}`, `${action} ${child.name}`))
       }
       question={
         mode === 'again'
@@ -55,7 +75,48 @@ export function ClockInAction({
             ? t('Confirm make-up check-in', '确认补签到')
             : t('Confirm clock-in', '确认签到')
       }
-      onConfirm={() => onClockIn(child.id)}
+      onOpen={() => {
+        setTime('');
+        setNow(Date.now());
+      }}
+      fields={
+        mode === 'makeup' && (
+          <label className="family-field">
+            {t(
+              'Check-in time today (optional, Los Angeles)',
+              '今日签到时间（选填，洛杉矶时间）',
+            )}
+            <input
+              type="time"
+              step={60}
+              value={time}
+              aria-invalid={invalid}
+              onChange={(event) => {
+                setTime(event.currentTarget.value);
+                setNow(Date.now());
+              }}
+            />
+            {invalid && (
+              <span role="alert">
+                {t(
+                  'Choose a valid time today up to now.',
+                  '请选择今天已过去的有效时间。',
+                )}
+              </span>
+            )}
+          </label>
+        )
+      }
+      instruction={
+        mode === 'makeup'
+          ? t(
+              'Verify attendance first. Leave blank to use the current time. Verify the pickup person separately before clock-out.',
+              '请核实孩子今天确实到园。留空会记录当前时间。交接时还需核验接领人身份并签退。',
+            )
+          : undefined
+      }
+      confirmDisabled={invalid}
+      onConfirm={() => onClockIn(child.id, makeUpAt)}
     >
       {showName ? (
         <>

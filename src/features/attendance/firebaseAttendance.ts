@@ -324,6 +324,7 @@ export async function saveAttendance(
   action: 'in' | 'out',
   expected: DemoAttendance[string],
   actorUid: string,
+  makeUpAt?: number,
 ) {
   const record = doc(attendanceRecords(school, day), studentId);
   const displayRecord = doc(displayAttendanceRecords(school, day), studentId);
@@ -409,9 +410,16 @@ export async function saveAttendance(
         transaction.delete(activePickup);
       }
     } else if (action === 'in' && (!current || current.clockOutAt)) {
+      if (makeUpAt !== undefined && current !== undefined) {
+        throw new Error('Only a missing first check-in can be made up.');
+      }
+      const clockInAt =
+        makeUpAt === undefined
+          ? serverTimestamp()
+          : Timestamp.fromMillis(makeUpAt);
       transaction.set(record, {
-        firstClockInAt: current?.firstClockInAt ?? serverTimestamp(),
-        clockInAt: serverTimestamp(),
+        firstClockInAt: current?.firstClockInAt ?? clockInAt,
+        clockInAt,
         clockOutAt: null,
         clockInBy: actorUid,
         clockInByName: staffName,
@@ -429,11 +437,7 @@ export async function saveAttendance(
       transaction.delete(
         messageSeenDocument(school, 'dropoffEstimateDays', day, studentId),
       );
-      transaction.set(
-        displayClockOut,
-        { clockInAt: serverTimestamp() },
-        { merge: true },
-      );
+      transaction.set(displayClockOut, { clockInAt }, { merge: true });
     } else {
       throw new Error('The attendance action is not available.');
     }

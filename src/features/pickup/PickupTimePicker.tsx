@@ -181,14 +181,10 @@ export function PickupTimePicker({
         <p id={questionId}>
           {t('How many minutes until you arrive?', '您还有几分钟到园？')}
         </p>
-        {!arrived &&
-          (value ? (
-            <PickupEstimateValue key={value.getTime()} expectedAt={value} />
-          ) : (
-            <p role="status" className="pickup-status">
-              {t('No estimate set.', '尚未设置预计到园时间。')}
-            </p>
-          ))}
+        {/* No "no estimate set" hint, as on drop-off (owner, 2026-12-30). */}
+        {!arrived && value && (
+          <PickupEstimateValue key={value.getTime()} expectedAt={value} />
+        )}
       </div>
 
       {selection !== 'custom' && (

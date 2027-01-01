@@ -2102,8 +2102,8 @@ const parentDemos: Record<string, OperationDemoData[]> = {
       steps: [
         {
           caption: x(
-            'When you reach the school, tap I’m here.',
-            '到园时点「我到了」。',
+            'Open Pickup and tap I’m here, even if staff missed check-in.',
+            '先选「接园」，再点「我到了」。孩子在园但漏签时也可登记，请提醒老师补签到。',
           ),
           screen: [
             parentBar,
@@ -2759,10 +2759,7 @@ const parentAdditions: OperationDemoData[] = [
         ),
         screen: [
           parentBar,
-          heading(
-            'Drop-off: minutes until you arrive with Ming?',
-            '送园：您还有几分钟送小明到园？',
-          ),
+          heading('How many minutes until you arrive?', '您还有几分钟到园？'),
           buttons(
             button(undefined, '5 min', '5 分钟', 'secondary'),
             button('ten', '10 min', '10 分钟', 'secondary'),
@@ -2778,10 +2775,7 @@ const parentAdditions: OperationDemoData[] = [
         ),
         screen: [
           parentBar,
-          heading(
-            'Drop-off: minutes until you arrive with Ming?',
-            '送园：您还有几分钟送小明到园？',
-          ),
+          heading('How many minutes until you arrive?', '您还有几分钟到园？'),
           dialog(
             x(
               'Send: Ming arrives in about 10 min?',
@@ -2908,8 +2902,8 @@ const parentAdditions: OperationDemoData[] = [
     steps: [
       {
         caption: x(
-          'After check-in, write a pickup message of up to 20 characters, such as who is coming.',
-          '孩子签到后，写一条最多 20 字的接领留言，例如由谁来接。',
+          'In Pickup, write a message of up to 20 characters, such as who is coming.',
+          '选「接园」，写一条最多 20 字的接领留言，例如由谁来接。',
         ),
         screen: [
           parentBar,

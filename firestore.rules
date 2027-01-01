@@ -109,15 +109,36 @@ service cloud.firestore {
     // On a closure day a teacher checks in only the students listed for that
     // day, within that day's opening hours.
     function teacherCheckInAllowed(schoolId, studentId, today) {
+      return staffMayCheckInAt(schoolId, studentId, today, request.time);
+    }
+
+    function staffMayCheckInAt(schoolId, studentId, today, at) {
       let path = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
       return schoolAdmin(schoolId)
         || !exists(path)
         || (!('closingTime' in get(path).data))
         || (!closedOnDay(get(path).data, today)
-          && schoolHoursAt(request.time, hoursOnDay(get(path).data, today).openingTime, hoursOnDay(get(path).data, today).closingTime))
+          && schoolHoursAt(at, hoursOnDay(get(path).data, today).openingTime, hoursOnDay(get(path).data, today).closingTime))
         || (closedOnDay(get(path).data, today)
           && exists(/databases/$(database)/documents/schools/$(schoolId)/programEnrollments/$(today + '_' + studentId))
-          && schoolHoursAt(request.time, closureHoursOn(get(path).data, today).openingTime, closureHoursOn(get(path).data, today).closingTime));
+          && schoolHoursAt(at, closureHoursOn(get(path).data, today).openingTime, closureHoursOn(get(path).data, today).closingTime));
+    }
+
+    // A closure day (holiday) is for the students listed that day only:
+    // parents of anyone else cannot send drop-off or pickup updates, as a
+    // teacher cannot check them in (owner, 2026-12-31).
+    function listedOnClosureDay(schoolId, studentId, day) {
+      let path = /databases/$(database)/documents/schools/$(schoolId)/settings/opening;
+      return !exists(path)
+        || !closedOnDay(get(path).data, day)
+        || exists(/databases/$(database)/documents/schools/$(schoolId)/programEnrollments/$(day + '_' + studentId));
+    }
+
+    // Pickup: a child already checked in (an administrator may check in a
+    // child who is not listed) can still be collected.
+    function pickupOnClosureDay(schoolId, studentId, day) {
+      return listedOnClosureDay(schoolId, studentId, day)
+        || exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId));
     }
 
     // Archived attendance and the activity log stay readable for about two
@@ -411,6 +432,20 @@ service cloud.firestore {
 
     function activePickupPath(schoolId, studentId) {
       return /databases/$(database)/documents/schools/$(schoolId)/activePickups/$(studentId);
+    }
+
+    // Only the first check-in may use an earlier minute, and only while
+    // today's pickup or countdown for this student is still active.
+    function validFirstCheckIn(schoolId, day, studentId) {
+      let at = request.resource.data.clockInAt;
+      return request.resource.data.firstClockInAt == at
+        && (at == request.time || (at is timestamp && at < request.time
+          && at.seconds() % 60 == 0 && at.nanos() == 0
+          && schoolDate(schoolLocalTimeAt(at)) == day
+          && ((exists(activePickupPath(schoolId, studentId))
+              && get(activePickupPath(schoolId, studentId)).data.day == day)
+            || exists(/databases/$(database)/documents/schools/$(schoolId)/pickupEstimateDays/$(day)/records/$(studentId)))
+          && staffMayCheckInAt(schoolId, studentId, day, at)));
     }
 
     function activePickupMatchesRequest(schoolId, studentId) {
@@ -1480,8 +1515,7 @@ service cloud.firestore {
           && displayClockInAfter(schoolId, day, studentId)
           && (
             // Cheap checks first: a restore must not spend document lookups here.
-            (request.resource.data.firstClockInAt == request.time
-              && request.resource.data.clockInAt == request.time
+            (validFirstCheckIn(schoolId, day, studentId)
               && request.resource.data.clockOutAt == null
               && noClockOutStaff()
               && checkInStaff(schoolId)
@@ -1721,6 +1755,7 @@ service cloud.firestore {
         allow create, update: if attendanceOpen(schoolId, day)
           && isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && canUpdatePickupEstimate(schoolId, day, studentId)
+          && pickupOnClosureDay(schoolId, studentId, day)
           && request.resource.data.keys().hasOnly(['minutes', 'submittedAt', 'claimed', 'relationship', 'relationshipNote'])
           && request.resource.data.relationship == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationship', 'guardian')
           && request.resource.data.relationshipNote == get(grantPath(schoolId, studentId, request.auth.uid)).data.get('relationshipNote', '')
@@ -1791,7 +1826,9 @@ service cloud.firestore {
         return messageDay(parent) && isSchoolToday(day) && canPlanPickup(schoolId, studentId)
           && (parent == 'pickupMessageDays'
             ? notCheckedOut(schoolId, day, studentId)
-            : !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId)));
+              && pickupOnClosureDay(schoolId, studentId, day)
+            : !exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceDays/$(day)/records/$(studentId))
+              && listedOnClosureDay(schoolId, studentId, day));
       }
 
       // A message the parent marked for administrators only is hidden from
@@ -1932,6 +1969,7 @@ service cloud.firestore {
           && isSchoolToday(request.resource.data.day)
           && canPlanPickup(schoolId, request.resource.data.studentId)
           && notCheckedOut(schoolId, request.resource.data.day, request.resource.data.studentId)
+          && pickupOnClosureDay(schoolId, request.resource.data.studentId, request.resource.data.day)
           && request.resource.data.guardianUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['day', 'studentId', 'guardianUid', 'guardianName', 'relationship', 'relationshipNote', 'status', 'arrivedAt'])
           // Who reported the arrival, copied from the parent's own member
@@ -2429,6 +2467,11 @@ service cloud.firestore {
         }
 
         allow get, list: if schoolStaff(schoolId) || schoolDisplay(schoolId);
+        // A linked parent may check whether their child is on today's list
+        // (owner, 2026-12-31); the id is the day and the student.
+        allow get: if enrollmentId.split('_').size() == 2
+          && isSchoolToday(enrollmentId.split('_')[0])
+          && canPlanPickup(schoolId, enrollmentId.split('_')[1]);
         allow create: if schoolStaff(schoolId)
           && request.resource.data.keys().hasOnly(['day', 'studentId', 'addedBy', 'addedAt'])
           && editableProgramDay(enrollmentDay())

@@ -4,6 +4,8 @@ import { useMatch } from 'react-router';
 import { useLocale } from '../../app/locale';
 import { watchSchoolPickupLocation } from '../admin/schoolAddress';
 import { watchOpeningTime } from '../admin/schoolOpeningTime';
+import { hoursOnDay } from '../admin/schoolCalendar';
+import { watchChildOnDayList } from '../attendance/studentPrograms';
 import type { SchoolHours } from '../admin/openingTime';
 import type { PickupLocation } from './pickupLocation';
 import {
@@ -419,6 +421,10 @@ function ParentChildren({
   // Replies and ready marks count as new only after each was first heard.
   const [updatesHeard, setUpdatesHeard] = useState(false);
   const [onLeave, setOnLeave] = useState<ReadonlyMap<string, boolean>>();
+  // On a closure day only listed children come (owner, 2026-12-31).
+  const [listedToday, setListedToday] = useState<ReadonlyMap<string, boolean>>(
+    new Map(),
+  );
   const [reopenedRequests, setReopenedRequests] = useState<
     ReadonlyMap<string, string>
   >(new Map());
@@ -614,6 +620,22 @@ function ParentChildren({
         },
       ),
     );
+    const listed = new Map<string, boolean>();
+    setListedToday(new Map());
+    const stopListed = studentIds.map((id) =>
+      watchChildOnDayList(
+        school,
+        day,
+        id,
+        (value) => {
+          if (value === undefined) return;
+          listed.set(id, value);
+          setListedToday(new Map(listed));
+        },
+        // Unknown: the server still refuses an unlisted child.
+        () => undefined,
+      ),
+    );
     const stopSharedPickups = studentIds.map((id) =>
       watchSharedPickup(school, day, id, (pickup) => {
         if (pickup) shared.set(id, pickup);
@@ -635,6 +657,7 @@ function ParentChildren({
       stopReady.forEach((stop) => stop());
       stopDropoffs.forEach((stop) => stop());
       stopMessages.forEach((stop) => stop());
+      stopListed.forEach((stop) => stop());
       stopAttendance();
     };
   }, [studentIdsKey, day, uid]);
@@ -747,10 +770,7 @@ function ParentChildren({
     });
   });
   const studentsById = new Map(demoChildren.map((child) => [child.id, child]));
-  function actionKey(studentId: string) {
-    const phase = attendance?.[studentId] === undefined ? 'dropoff' : 'pickup';
-    return `${day}/${studentId}/${phase}`;
-  }
+  const closedToday = hoursOnDay(schoolHours, day)?.closed;
   const pickupChildren = children.flatMap<ParentPickupChild>(({ id }) => {
     const child = studentsById.get(id);
     if (!child) return [];
@@ -769,9 +789,14 @@ function ParentChildren({
           shared && shared.requestId !== pickup?.requestId
             ? shared.status
             : undefined,
-        actionStatus: pickupActions.get(actionKey(id)),
+        actionStatus: pickupActions.get(`${day}/${id}/pickup`),
+        dropoffActionStatus: pickupActions.get(`${day}/${id}/dropoff`),
         inSchool: canConfirmPickup(attendance[id]),
         onLeave: onLeave.get(id) === true,
+        notListedOnClosure:
+          closedToday !== undefined && listedToday.get(id) === false
+            ? closedToday
+            : undefined,
         awaitingCheckIn: attendance[id] === undefined,
         readyAt: readyTimes.get(id),
         dropoff: dropoffEstimates.get(id),
@@ -783,17 +808,19 @@ function ParentChildren({
   async function perform(
     studentId: string,
     action: () => Promise<unknown>,
+    phase: 'dropoff' | 'pickup',
     updatesCountdown = false,
   ) {
     const key = `${day}/${studentId}`;
     if (pickupLock || saving.current.has(key)) return;
     const setStatus = (status: ParentPickupActionStatus) =>
       setPickupActions((current) =>
-        new Map(current).set(actionKey(studentId), status),
+        new Map(current).set(`${key}/${phase}`, status),
       );
     const shared = sharedPickups.get(studentId);
     if (
-      (shared &&
+      (phase === 'pickup' &&
+        shared &&
         shared.requestId !== pickupStates?.get(studentId)?.requestId) ||
       (updatesCountdown &&
         estimates?.get(studentId)?.claimed &&
@@ -867,22 +894,36 @@ function ParentChildren({
         profileServerBacked
         onSaveProfile={(details) => saveParentAccount(school, uid, details)}
         onArrive={(child, phase) => {
-          // Paused on a leave day; the card hides the button too.
-          if (onLeave.get(child.id)) return;
-          void perform(child.id, () =>
-            phase === 'dropoff'
-              ? submitDropoffEstimate(school, day, child.id, uid, 'arrived')
-              : submitPickupArrival(school, day, child.id, uid),
+          // Paused on a leave day, or a closure day the child is not listed
+          // for; the card hides the button too.
+          if (
+            onLeave.get(child.id) ||
+            pickupChildren.find((entry) => entry.child.id === child.id)
+              ?.notListedOnClosure !== undefined
+          )
+            return;
+          void perform(
+            child.id,
+            () =>
+              phase === 'dropoff'
+                ? submitDropoffEstimate(school, day, child.id, uid, 'arrived')
+                : submitPickupArrival(school, day, child.id, uid),
+            phase,
           );
         }}
         onCancel={(childId, phase) =>
-          void perform(childId, () => {
-            if (phase === 'dropoff')
-              return cancelDropoffEstimate(school, day, childId);
-            const requestId = pickupStates.get(childId)?.requestId;
-            if (!requestId) throw new Error('The arrival is no longer active.');
-            return cancelPickupArrival(school, childId, requestId, uid);
-          })
+          void perform(
+            childId,
+            () => {
+              if (phase === 'dropoff')
+                return cancelDropoffEstimate(school, day, childId);
+              const requestId = pickupStates.get(childId)?.requestId;
+              if (!requestId)
+                throw new Error('The arrival is no longer active.');
+              return cancelPickupArrival(school, childId, requestId, uid);
+            },
+            phase,
+          )
         }
         maxPickupMinutes={maximumPickupMinutes}
         onSendDropoff={(child, minutes) =>
@@ -902,6 +943,7 @@ function ParentChildren({
           void perform(
             child.id,
             () => submitPickupEstimate(school, day, child.id, uid, minutes),
+            'pickup',
             true,
           )
         }
