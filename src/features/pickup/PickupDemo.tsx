@@ -354,7 +354,6 @@ function ParentPickupCard({
   maxMinutes,
   closingSoon,
   awaitingCheckIn,
-  readyAt,
   dropoff,
   onSaveDropoffMessage,
   onSendDropoff,
@@ -538,17 +537,6 @@ function ParentPickupCard({
                 `The school closes in 10 minutes or less. Please contact the school about ${child.name}.`,
                 `园所将在 10 分钟内关闭，请联系园所确认 ${child.name} 的接领情况。`,
               )}
-        </p>
-      )}
-      {/* A notice only: staff still check the adult in person. */}
-      {readyAt !== undefined && inSchool && !pausedForLeave && (
-        <p className="pickup-ready-notice" role="status">
-          {t(
-            `${child.name} is ready for pickup (`,
-            `${child.name}已准备好，可以来接了（`,
-          )}
-          <SchoolTime at={readyAt} />
-          {t(')', '）')}
         </p>
       )}
       {canDropoff && onSendDropoff && onCancelDropoff && (
@@ -864,6 +852,29 @@ export function ParentView({
       )}
       {pickupChildren.length > 0 && (
         <>
+          {/* Ready for pickup shows once, above the drop-off and pickup
+              tabs (owner, 2026-12-31). A notice only: staff still check the
+              adult in person. */}
+          {!pickupLock &&
+            pickupChildren.map(
+              ({ child, readyAt, inSchool, onLeave, status }) =>
+                readyAt !== undefined &&
+                inSchool &&
+                !(onLeave && status !== 'arrived') && (
+                  <p
+                    key={child.id}
+                    className="pickup-ready-notice"
+                    role="status"
+                  >
+                    {t(
+                      `${child.name} is ready for pickup (`,
+                      `${child.name}已准备好，可以来接了（`,
+                    )}
+                    <SchoolTime at={readyAt} />
+                    {t(')', '）')}
+                  </p>
+                ),
+            )}
           {!pickupLock && (
             <div
               className="parent-trip-tabs"

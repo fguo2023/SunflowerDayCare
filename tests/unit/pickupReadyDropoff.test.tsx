@@ -313,6 +313,14 @@ function parent(pickup: Omit<ParentPickupChild, 'child' | 'pickupTime'>) {
 test('the parent sees ready for pickup, and a drop-off picker before check-in', () => {
   const ready = parent({ status: undefined, inSchool: true, readyAt: at });
   expect(ready).toContain(`${familyChild.name}已准备好，可以来接了（`);
+  // Once, above the drop-off and pickup tabs (owner, 2026-12-31).
+  expect(ready.match(/class="pickup-ready-notice"/g)).toHaveLength(1);
+  expect(ready.indexOf('pickup-ready-notice')).toBeLessThan(
+    ready.indexOf('parent-trip-tabs'),
+  );
+  expect(ready.indexOf('pickup-ready-notice')).toBeLessThan(
+    ready.indexOf('parent-pickup-cards'),
+  );
   expect(ready).not.toContain('dropoff-time-panel');
   expect(ready).not.toContain('到园后可登记到达');
   expect(ready).not.toContain('尚未设置预计到园时间');
