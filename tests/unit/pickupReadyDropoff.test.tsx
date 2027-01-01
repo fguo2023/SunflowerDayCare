@@ -672,3 +672,25 @@ test('the display ignores message-only records even if a stale caller supplies o
   expect(markup).not.toContain(dropoff.message);
   expect(markup).not.toContain('tv-dropoff');
 });
+
+test('a child not on a closure day list cannot be dropped off or picked up', () => {
+  const card = parent({
+    status: undefined,
+    awaitingCheckIn: true,
+    notListedOnClosure: '新年前夜',
+  });
+  expect(card).toContain(
+    `今天园所闭园（新年前夜），${familyChild.name}不在今天的名单上，不能登记送园和接园。`,
+  );
+  expect(card).not.toContain('dropoff-time-panel');
+  expect(card).not.toContain('pickup-time-panel');
+  expect(card).not.toContain('primary-button');
+  // Once checked in (an administrator may do so), pickup works as usual.
+  const checked = parent({
+    status: undefined,
+    awaitingCheckIn: false,
+    inSchool: true,
+    notListedOnClosure: '新年前夜',
+  });
+  expect(checked).not.toContain('不在今天的名单上');
+});

@@ -309,6 +309,11 @@ export type ParentPickupChild = {
   inSchool?: boolean;
   /** On leave today: pickup pauses until staff end or cancel the leave. */
   onLeave?: boolean;
+  /**
+   * Today's closure name when the school is closed and the child is not on
+   * the day's list: no drop-off or pickup (owner, 2026-12-31).
+   */
+  notListedOnClosure?: string;
   /** Not checked in yet today, so a drop-off estimate can be sent. */
   awaitingCheckIn?: boolean;
   /** When staff marked the child ready for pickup, if they did. */
@@ -345,6 +350,7 @@ function ParentPickupCard({
   otherGuardianPickup,
   inSchool,
   onLeave,
+  notListedOnClosure,
   maxMinutes,
   closingSoon,
   awaitingCheckIn,
@@ -420,12 +426,19 @@ function ParentPickupCard({
     );
   // An arrival already sent can still be cancelled on a leave day.
   const pausedForLeave = Boolean(onLeave) && status !== 'arrived';
+  // Not on a closure day's list and not in school: nothing to send, but an
+  // arrival already sent can still be cancelled.
+  const closedForChild =
+    notListedOnClosure !== undefined &&
+    Boolean(awaitingCheckIn) &&
+    status !== 'arrived';
   const pickup = phase === 'pickup';
   const canUpdatePickup =
     pickup &&
     status !== 'completed' &&
     status !== 'collected' &&
-    !pausedForLeave;
+    !pausedForLeave &&
+    !closedForChild;
   const hasPickup = pickupRequested({
     status,
     otherGuardianPickup,
@@ -435,6 +448,7 @@ function ParentPickupCard({
     !pickup &&
     awaitingCheckIn &&
     !onLeave &&
+    !closedForChild &&
     status !== 'completed' &&
     !hasPickup;
   const busy = [pickupActionStatus, dropoffActionStatus].some(
@@ -502,6 +516,14 @@ function ParentPickupCard({
           {t(
             `${child.name} is on leave today. To pick up ${child.name}, ask an administrator to cancel the leave or record an early return.`,
             `${child.name}今天已请假。如需接送孩子，请联系管理员取消请假，或登记孩子提前返园。`,
+          )}
+        </p>
+      )}
+      {closedForChild && !pausedForLeave && (
+        <p className="leave-pickup-notice" role="status">
+          {t(
+            `The school is closed today (${notListedOnClosure}) and ${child.name} is not on today’s list, so drop-off and pickup are unavailable. Please contact the school if ${child.name} needs to come.`,
+            `今天园所闭园（${notListedOnClosure}），${child.name}不在今天的名单上，不能登记送园和接园。如需入园，请联系园方。`,
           )}
         </p>
       )}
