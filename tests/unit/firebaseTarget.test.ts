@@ -5,6 +5,7 @@ import {
   checkAccount,
   checkHosting,
   checkTarget,
+  hostingSite,
 } from '../../scripts/firebase-target.ts';
 
 const { cloud, release } = targets;
@@ -19,6 +20,13 @@ test('only named deployment branches have a Firebase project', () => {
   ]) {
     expect(() => branchTarget(branch)).toThrow();
   }
+});
+
+test('release publishes to sunflower-daycare; the test channel stays on its project', () => {
+  expect(hostingSite('release')).toBe('sunflower-daycare');
+  expect(hostingSite('cloud')).toBe(cloud.projectId);
+  // Site names are global: never the test project's own site.
+  expect(hostingSite('release')).not.toBe(cloud.projectId);
 });
 
 for (const mode of ['cloud', 'release'] as const) {

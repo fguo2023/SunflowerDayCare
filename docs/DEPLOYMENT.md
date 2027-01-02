@@ -2,16 +2,18 @@
 
 ## 测试与正式环境隔离
 
-| 分支 | 建置与输出 | Hosting | 单独发布 Firestore 规则 |
-| --- | --- | --- | --- |
-| `master` | `npm run build:cloud` → `dist-test/` | `npm run deploy:cloud` → `sunflower-connect` 的 `ui-preview`（7 天） | `npm run deploy:cloud:rules` |
-| `release/release-preparation` | `npm run build:release` → `dist-release/` | `npm run deploy:release` → `sunflower-connect-prod-1476a` 默认站 | `npm run deploy:release:rules` |
+| 分支                          | 建置与输出                                | Hosting                                                                                                                    | 单独发布 Firestore 规则        |
+| ----------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `master`                      | `npm run build:cloud` → `dist-test/`      | `npm run deploy:cloud` → `sunflower-connect` 的 `ui-preview`（7 天）                                                       | `npm run deploy:cloud:rules`   |
+| `release/release-preparation` | `npm run build:release` → `dist-release/` | `npm run deploy:release` → `sunflower-connect-prod-1476a` 的站点 `sunflower-daycare`（https://sunflower-daycare.web.app ） | `npm run deploy:release:rules` |
 
 在对应分支的仓库根目录执行。Windows PowerShell 可以用 `npm.cmd`。只在已获授权的项目和范围内运行部署命令。正式首次上线另须审批，先发布正式规则、再发布网页。测试规则仍允许测试工具，必须留在测试项目。规则变动影响该项目全部频道。切换分支前保存改动，发布规则前须提交规则。日常更新网页只运行表中的 Hosting 命令，它会重新构建。
 
 `firebase.targets.json` 记录公开项目 ID、已注册的 Web 应用 ID、分支和目录。应用使用该项目的默认数据库。SDK 配置须来自同一个 Web 应用。部署脚本在本地核对分支，指定项目和站点，Firebase predeploy 再比对实际目标、目录和本次 version.json。静态演示仍用 `dist/`。保留默认配置的原始 CLI 发布会被阻止。预览频道用到真实测试后端，禁止上传真实数据。
 
 这些检查用于防止误操作。控制台、其他配置、旧提交及自行运行的 Admin SDK 可绕过仓库脚本。仍须分项目管理 IAM 和 Firestore 规则。正式权限、机密和启用开关须单独审批。
+
+正式站点须在首次发布前建好（仅一次，须所有者批准）：在正式项目的 Hosting 中「添加其他网站」，站点 ID 填 `sunflower-daycare`，或运行 `firebase hosting:sites:create sunflower-daycare --project sunflower-connect-prod-1476a`；再在正式项目 Authentication 的已授权网域中加入 `sunflower-daycare.web.app`。站点 ID 全球唯一，`sunflower-connect.web.app` 属于测试项目，正式版不使用。正式项目的默认站 `sunflower-connect-prod-1476a.web.app` 不发布网页。
 
 ### 归档与清理的环境设置
 

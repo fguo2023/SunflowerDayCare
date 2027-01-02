@@ -10,6 +10,7 @@
     "branch": "release/release-preparation",
     "projectId": "sunflower-connect-prod-1476a",
     "appId": "1:216852868013:web:963fabf504d6c6cc21cf24",
-    "outDir": "dist-release"
+    "outDir": "dist-release",
+    "site": "sunflower-daycare"
   }
 }

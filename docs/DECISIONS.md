@@ -1,5 +1,9 @@
 # 决策记录与待定事项
 
+## 2027-01-01 · 正式版网址改为 sunflower-daycare.web.app
+
+所有者想让正式版用 `sunflower-connect.web.app`。该站点 ID 全球唯一，已是测试项目的默认站；放在测试项目下会让测试项目的发布权限控制正式网站，因此所有者改选在正式项目新建站点 `sunflower-daycare`。`firebase.targets.json` 的 release 增加 `site`，部署脚本用 `hostingSite()` 选站点，测试仍发到 `sunflower-connect` 的 `ui-preview` 频道。站点创建和已授权网域由所有者在控制台完成，见 DEPLOYMENT.md。网页的 Firebase 配置（项目、Web 应用、authDomain）不变。
+
 ## 2027-01-01 · 按分支隔离 Firebase 发布
 
 所有者要求测试版继续从 master 发布，正式版从 release/release-preparation 发布。firebase.targets.json 固定项目和 Web 应用。网页分目录，发布时重建并校验目标。规则独立审批和发布。考勤归档和公告清理使用分支对应的 TEST_ 或 RELEASE_ 设置，服务账号跨项目时停止。默认分支仍决定定时执行范围。未部署或变更云端授权。详见 DEPLOYMENT.md 和任务 10。

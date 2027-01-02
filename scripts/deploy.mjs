@@ -4,7 +4,12 @@ import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { build } from 'vite';
-import { checkHosting, checkTarget, currentBranch } from './firebase-target.ts';
+import {
+  checkHosting,
+  checkTarget,
+  currentBranch,
+  hostingSite,
+} from './firebase-target.ts';
 import targets from '../firebase.targets.json' with { type: 'json' };
 import config from '../firebase.json' with { type: 'json' };
 
@@ -60,11 +65,13 @@ if (mode === 'verify') {
     checkHosting(mode, outDir, version, env.DEPLOY_BUILD_ID);
   }
 
-  // Pin the default site, independent of CLI aliases. The normal firebase.json
-  // still serves dist/ in the local Hosting emulator.
+  // Pin the target's site, independent of CLI aliases. The normal
+  // firebase.json still serves dist/ in the local Hosting emulator.
   const deployment = rules
     ? { firestore: config.firestore }
-    : { hosting: { ...config.hosting, public: outDir, site: projectId } };
+    : {
+        hosting: { ...config.hosting, public: outDir, site: hostingSite(mode) },
+      };
   const args = rules
     ? ['deploy', '--only', 'firestore:rules']
     : mode === 'cloud'

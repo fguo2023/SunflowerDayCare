@@ -17,6 +17,14 @@ export function branchTarget(branch: string) {
   return target;
 }
 
+// The Hosting site each target publishes to: release uses its own named
+// site, sunflower-daycare.web.app (owner, 2027-01-01); otherwise the
+// project's default site.
+export function hostingSite(mode: Mode) {
+  const target = targets[mode];
+  return 'site' in target ? target.site : target.projectId;
+}
+
 export function checkTarget(
   mode: Mode,
   branch: string,
