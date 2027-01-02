@@ -18,25 +18,35 @@ on:
 permissions:
   contents: read
 
+env:
+  SCOPE: ${{ github.ref == 'refs/heads/master' && 'TEST' || 'RELEASE' }}
+
 concurrency:
-  group: attendance-archive-${{ inputs.mode == 'check-config' && github.run_id || vars.FIREBASE_PROJECT_ID }}
+  group: attendance-archive-${{ inputs.mode == 'check-config' && github.run_id || github.ref }}
   cancel-in-progress: false
 
 jobs:
   configuration:
-    if: github.event_name == 'workflow_dispatch' || vars.ATTENDANCE_ARCHIVE_ENABLED == 'true'
+    if: >-
+      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/release-preparation')
+      && (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/master' && vars.TEST_ATTENDANCE_ARCHIVE_ENABLED == 'true' || github.ref == 'refs/heads/release/release-preparation' && vars.RELEASE_ATTENDANCE_ARCHIVE_ENABLED == 'true'))
     runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.settings.outputs.enabled }}
     steps:
       - name: List required Variables and Secrets
+        id: settings
         env:
           MODE: ${{ inputs.mode || 'scheduled' }}
-          ENABLED: ${{ vars.ATTENDANCE_ARCHIVE_ENABLED == 'true' }}
-          PROJECT: ${{ vars.FIREBASE_PROJECT_ID != '' && 'Set' || 'Missing' }}
-          CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' && 'Set' || 'Missing' }}
+          ENABLED: ${{ vars[format('{0}_ATTENDANCE_ARCHIVE_ENABLED', env.SCOPE)] == 'true' }}
+          PROJECT: ${{ vars[format('{0}_FIREBASE_PROJECT_ID', env.SCOPE)] != '' && 'Set' || 'Missing' }}
+          CREDENTIALS: ${{ secrets[format('{0}_FIREBASE_SERVICE_ACCOUNT_JSON', env.SCOPE)] != '' && 'Set' || 'Missing' }}
         shell: bash
         run: |
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
           {
             echo '### `scripts/archive-attendance.mjs`'
+            echo "Scope: ${SCOPE}_ (prefix every setting below)"
             echo 'Settings → Secrets and variables → Actions'
             echo
             echo '| Type | Name | Required for | Status |'
@@ -55,18 +65,22 @@ jobs:
 
   archive:
     needs: configuration
-    if: vars.ATTENDANCE_ARCHIVE_ENABLED == 'true' && inputs.mode != 'check-config'
+    if: >-
+      inputs.mode != 'check-config' &&
+      needs.configuration.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Archive attendance
         env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets[format('{0}_FIREBASE_SERVICE_ACCOUNT_JSON', env.SCOPE)] }}
+          FIREBASE_PROJECT_ID: ${{ vars[format('{0}_FIREBASE_PROJECT_ID', env.SCOPE)] }}
           ARCHIVE_MODE: ${{ inputs.mode || 'scheduled' }}
         run: node scripts/archive-attendance.mjs "$ARCHIVE_MODE"

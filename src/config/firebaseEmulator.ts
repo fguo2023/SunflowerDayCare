@@ -12,6 +12,7 @@ import {
   memoryLocalCache,
   type Firestore,
 } from 'firebase/firestore';
+import { cloud } from '../../firebase.targets.json';
 import { isPrivateLanIPv4 } from '../app/previewAccess';
 
 function emulatorPort(endpoint: string | undefined, defaultPort: number) {
@@ -123,8 +124,8 @@ export function createEmulatorClient(
   const app = initializeApp(
     cloudTest
       ? {
-          projectId: 'sunflower-connect',
-          authDomain: 'sunflower-connect.firebaseapp.com',
+          projectId: cloud.projectId,
+          authDomain: `${cloud.projectId}.firebaseapp.com`,
           apiKey: import.meta.env.VITE_TEST_WEB_KEY,
           appId: import.meta.env.VITE_TEST_WEB_APP_ID,
         }

@@ -1,5 +1,8 @@
 node_modules/
 dist/
+dist-test/
+dist-release/
+.firebase-deploy-*.json
 coverage/
 .firebase/
 firebase-export-*/

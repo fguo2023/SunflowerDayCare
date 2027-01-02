@@ -2,7 +2,8 @@ import react from '@vitejs/plugin-react';
 import { randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { defineConfig } from 'vitest/config';
-import { loadEnv } from 'vite';
+import { checkTarget, currentBranch } from './scripts/firebase-target.ts';
+import targets from './firebase.targets.json';
 import { isPrivateLanIPv4 } from './src/app/previewAccess.ts';
 
 // The administrator uses loopback, but a phone scanning a QR code needs the
@@ -24,16 +25,37 @@ function lanPreviewOrigin() {
 const buildId = randomUUID();
 
 export default defineConfig(({ command, mode }) => ({
+  build: { outDir: mode === 'cloud' ? targets.cloud.outDir : 'dist' },
   plugins: [
     react(),
     {
       name: 'release-marker',
       apply: 'build',
-      generateBundle() {
+      generateBundle(_, bundle) {
+        const target = mode === 'cloud' ? targets[mode] : undefined;
+        if (target) {
+          // Check the compiled SDK options, not just the input .env file.
+          const chunks = Object.values(bundle).filter(
+            (file) => file.type === 'chunk',
+          );
+          for (const value of [target.projectId, target.appId]) {
+            if (!chunks.some((chunk) => chunk.code.includes(value)))
+              throw Error(
+                'Missing expected Firebase project or Web app in the bundle.',
+              );
+          }
+        }
         this.emitFile({
           type: 'asset',
           fileName: 'version.json',
-          source: JSON.stringify({ buildId }),
+          source: JSON.stringify({
+            buildId,
+            ...(target && {
+              mode,
+              projectId: target.projectId,
+              appId: target.appId,
+            }),
+          }),
         });
       },
     },
@@ -41,14 +63,18 @@ export default defineConfig(({ command, mode }) => ({
       name: 'validate-cloud-test',
       apply: 'build',
       configResolved(config) {
+        if (mode === 'release') throw Error('Switch to the release branch.');
         if (mode !== 'cloud') return;
-        const env = loadEnv(mode, config.envDir, 'VITE_TEST_');
+        const { projectId, appId, outDir } = targets.cloud;
+        checkTarget(mode, currentBranch(), projectId);
         if (
-          !env.VITE_TEST_WEB_KEY ||
-          !env.VITE_TEST_WEB_APP_ID?.startsWith('1:402419200980:web:')
+          !config.isProduction ||
+          config.build.outDir !== outDir ||
+          !config.env.VITE_TEST_WEB_KEY ||
+          config.env.VITE_TEST_WEB_APP_ID !== appId
         )
-          throw new Error(
-            'Missing sunflower-connect test Web SDK configuration.',
+          throw Error(
+            'Expected test Web SDK settings and test output directory.',
           );
       },
     },

@@ -24,6 +24,8 @@
     "firebase:verify": "vitest run --config vitest.emulator.config.ts",
     "build": "vite build",
     "build:cloud": "vite build --mode cloud",
+    "deploy:cloud": "node scripts/deploy.mjs cloud hosting",
+    "deploy:cloud:rules": "node scripts/deploy.mjs cloud rules",
     "preview": "vite preview",
     "format": "prettier --write src tests index.html eslint.config.js vite.config.ts vitest.emulator.config.ts firebase.json firebase.lan.json tsconfig.json package.json .prettierrc.json",
     "format:check": "prettier --check src tests index.html eslint.config.js vite.config.ts vitest.emulator.config.ts firebase.json firebase.lan.json tsconfig.json package.json .prettierrc.json"

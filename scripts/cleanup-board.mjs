@@ -1,3 +1,4 @@
+import { checkAccount } from './firebase-target.ts';
 import { log, error } from 'node:console';
 import process from 'node:process';
 import { cert, initializeApp, deleteApp } from 'firebase-admin/app';
@@ -26,7 +27,7 @@ async function cleanup() {
     if (!secret || projectId.startsWith('demo-'))
       throw Error('Missing credentials.');
     const account = JSON.parse(secret);
-    if (account.project_id !== projectId) throw Error('Wrong project.');
+    checkAccount(projectId, account);
     config.credential = cert(account);
   }
   const dryRun = process.argv[2] !== '--delete';

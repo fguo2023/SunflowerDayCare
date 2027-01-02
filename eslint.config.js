@@ -4,7 +4,13 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist/', 'coverage/', '.firebase/']),
+  globalIgnores([
+    'dist/',
+    'dist-test/',
+    'dist-release/',
+    'coverage/',
+    '.firebase/',
+  ]),
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],

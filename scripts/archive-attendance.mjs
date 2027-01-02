@@ -1,3 +1,4 @@
+import { checkAccount } from './firebase-target.ts';
 import { log } from 'node:console';
 import { appendFile } from 'node:fs/promises';
 import process from 'node:process';
@@ -211,7 +212,6 @@ export async function runAttendanceArchive(db, mode, now = new Date()) {
 async function main() {
   const mode = process.argv[2] ?? 'scheduled';
   const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-  const projectId = process.env.FIREBASE_PROJECT_ID ?? 'demo-sunflower-connect';
   const serviceAccount = emulator
     ? undefined
     : process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -220,9 +220,25 @@ async function main() {
       'Set FIRESTORE_EMULATOR_HOST or provide an authorized service account for archiving.',
     );
   }
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID ??
+    (emulator ? 'demo-sunflower-connect' : undefined);
+  const account = serviceAccount ? JSON.parse(serviceAccount) : undefined;
+  if (emulator) {
+    if (
+      !/^(127[.]0[.]0[.]1|localhost):[0-9]+$/.test(
+        process.env.FIRESTORE_EMULATOR_HOST,
+      ) ||
+      !projectId.startsWith('demo-') ||
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON
+    )
+      throw Error('Expected a local demo emulator without credentials.');
+  } else {
+    checkAccount(projectId, account);
+  }
   const app = initializeApp({
     projectId,
-    ...(serviceAccount && { credential: cert(JSON.parse(serviceAccount)) }),
+    ...(account && { credential: cert(account) }),
   });
   try {
     const result = await runAttendanceArchive(getFirestore(app), mode);
