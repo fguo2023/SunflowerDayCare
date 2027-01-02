@@ -1,3 +1,4 @@
+import { checkAccount, currentBranch, checkTarget } from './firebase-target.ts';
 import { error, log } from 'node:console';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -74,6 +75,9 @@ export function connection(env, account) {
     throw new Error(
       'FIREBASE_PROJECT_ID must name the project the service account belongs to.',
     );
+  const branch = currentBranch();
+  checkTarget('release', branch, env.FIREBASE_PROJECT_ID);
+  checkAccount(env.FIREBASE_PROJECT_ID, account, branch);
   return { projectId: env.FIREBASE_PROJECT_ID, credential: cert(account) };
 }
 

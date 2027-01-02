@@ -1,30 +1,51 @@
+import { cloud, release } from '../../firebase.targets.json';
 import { expect, test } from 'vitest';
 import {
   releaseConfigProblem,
   releaseFirebaseOptions,
 } from '../../src/config/releaseConfig';
 
-// Synthetic values in the shape Firebase uses; not a real project.
+// Public Web app identifiers, synthetic Web key.
 const valid = {
-  VITE_RELEASE_PROJECT_ID: 'sunflower-release-test',
+  VITE_RELEASE_PROJECT_ID: release.projectId,
   VITE_RELEASE_WEB_KEY: 'AIza' + 'x'.repeat(35),
-  VITE_RELEASE_WEB_APP_ID: '1:123456789012:web:0123456789abcdef',
+  VITE_RELEASE_WEB_APP_ID: release.appId,
 };
 
 test('a complete release environment passes and names its own project', () => {
   expect(releaseConfigProblem(valid)).toBeUndefined();
   expect(releaseFirebaseOptions(valid)).toEqual({
-    projectId: 'sunflower-release-test',
-    authDomain: 'sunflower-release-test.firebaseapp.com',
+    projectId: release.projectId,
+    authDomain: release.projectId + '.firebaseapp.com',
     apiKey: valid.VITE_RELEASE_WEB_KEY,
     appId: valid.VITE_RELEASE_WEB_APP_ID,
   });
   expect(
-    releaseFirebaseOptions({
+    releaseConfigProblem({
       ...valid,
-      VITE_RELEASE_AUTH_DOMAIN: 'sign-in.example.com',
-    }).authDomain,
-  ).toBe('sign-in.example.com');
+      VITE_RELEASE_AUTH_DOMAIN: release.projectId + '.firebaseapp.com',
+    }),
+  ).toBeUndefined();
+});
+test('rejects another well-formed project, swapped app and test auth domain', () => {
+  expect(
+    releaseConfigProblem({
+      ...valid,
+      VITE_RELEASE_PROJECT_ID: 'synthetic-other',
+    }),
+  ).toMatch(/PROJECT_ID/);
+  expect(
+    releaseConfigProblem({
+      ...valid,
+      VITE_RELEASE_WEB_APP_ID: release.appId + '0',
+    }),
+  ).toMatch(/WEB_APP_ID/);
+  expect(
+    releaseConfigProblem({
+      ...valid,
+      VITE_RELEASE_AUTH_DOMAIN: cloud.projectId + '.firebaseapp.com',
+    }),
+  ).toMatch(/AUTH_DOMAIN/);
 });
 
 test('the build stops on missing settings or the test project', () => {
@@ -39,7 +60,7 @@ test('the build stops on missing settings or the test project', () => {
   expect(
     releaseConfigProblem({
       ...valid,
-      VITE_RELEASE_WEB_APP_ID: '1:402419200980:web:b25d56e9',
+      VITE_RELEASE_WEB_APP_ID: cloud.appId,
     }),
   ).toMatch(/test project/);
   expect(

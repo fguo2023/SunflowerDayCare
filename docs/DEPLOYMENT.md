@@ -1,5 +1,24 @@
 # 部署与运维
 
+## 测试与正式环境隔离
+
+| 分支 | 建置与输出 | Hosting | 单独发布 Firestore 规则 |
+| --- | --- | --- | --- |
+| `master` | `npm run build:cloud` → `dist-test/` | `npm run deploy:cloud` → `sunflower-connect` 的 `ui-preview`（7 天） | `npm run deploy:cloud:rules` |
+| `release/release-preparation` | `npm run build:release` → `dist-release/` | `npm run deploy:release` → `sunflower-connect-prod-1476a` 默认站 | `npm run deploy:release:rules` |
+
+在对应分支的仓库根目录执行。Windows PowerShell 可以用 `npm.cmd`。只在已获授权的项目和范围内运行部署命令。正式首次上线另须审批，先发布正式规则、再发布网页。测试规则仍允许测试工具，必须留在测试项目。规则变动影响该项目全部频道。切换分支前保存改动，发布规则前须提交规则。日常更新网页只运行表中的 Hosting 命令，它会重新构建。
+
+`firebase.targets.json` 记录公开项目 ID、已注册的 Web 应用 ID、分支和目录。应用使用该项目的默认数据库。SDK 配置须来自同一个 Web 应用。部署脚本在本地核对分支，指定项目和站点，Firebase predeploy 再比对实际目标、目录和本次 version.json。静态演示仍用 `dist/`。保留默认配置的原始 CLI 发布会被阻止。预览频道用到真实测试后端，禁止上传真实数据。
+
+这些检查用于防止误操作。控制台、其他配置、旧提交及自行运行的 Admin SDK 可绕过仓库脚本。仍须分项目管理 IAM 和 Firestore 规则。正式权限、机密和启用开关须单独审批。
+
+### 归档与清理的环境设置
+
+下文表格和工作流摘要中的变量、机密均是基础名称。GitHub Actions 设置须加前缀，`master` 用 `TEST_`，`release/release-preparation` 用 `RELEASE_`。例如 `TEST_FIREBASE_PROJECT_ID=sunflower-connect`、`RELEASE_FIREBASE_PROJECT_ID=sunflower-connect-prod-1476a`。分别设置两套专用服务账号、园所 ID 和启用开关。不要复用旧的无前缀设置。脚本在连接前核对分支、项目 ID、服务账号 project_id 与账号邮箱所属项目。手动执行时在 Run workflow 选对应分支，先用 check-config 查看前缀及设置状态。只在获批后启用。
+
+GitHub 的 schedule 只在默认分支运行。默认分支为 master 时定时任务只处理测试项目，正式分支可手动核验。启用正式定时任务前必须核对默认分支和审批。仅在已批准的权限范围内配置机密，仓库级机密无法按分支限制读取权限。
+
 ## 本地和持续集成
 
 本地运行 `npm ci` 安装依赖，运行 `npm run dev` 查看现有界面预览。运行 `npm run firebase:test` 启动 Auth 和 Firestore 模拟器并执行集成测试。需要保持模拟器运行时使用 `npm run firebase:emulators`，再用 `npm run firebase:verify` 导入并验证合成数据。命令指定演示项目 `demo-sunflower-connect`，配置中的模拟器仅监听本机。
@@ -32,8 +51,7 @@ firebase emulators:start --only hosting --project demo-sunflower-ui-preview
 重建时，在 Git 忽略的 `.env.cloud.local` 中设置测试 Web SDK 配置 `VITE_TEST_WEB_KEY` 和 `VITE_TEST_WEB_APP_ID`。先验证登录、权限和构建。仅向已批准的测试频道发布。
 
 ```powershell
-npm run build:cloud
-firebase hosting:channel:deploy ui-preview --project sunflower-connect --expires 7d --non-interactive
+npm run deploy:cloud
 ```
 
 普通 `npm run build` 用于静态演示，重新发布该产物会使各端回到演示模式。预览频道和同项目的其他网页共用 Firebase 后端，规则按项目部署。频道到期只停止网页访问，测试账号和云端数据仍会保留。
@@ -42,34 +60,33 @@ firebase hosting:channel:deploy ui-preview --project sunflower-connect --expires
 
 ## 生产环境
 
-获得明确批准后方可执行以下操作。正式项目与云端测试项目 `sunflower-connect` 分开，新建一个 Spark 项目，测试项目继续用于测试。
+获得明确批准后方可执行以下操作。两个项目及 Web 应用已注册，见上表。只用 Spark 免费套餐。
 
-### 1. 新建项目（Firebase 控制台）
+### 1. 核对正式项目（Firebase 控制台）
 
-1. 添加项目，取新的项目 ID（如 `sunflower-connect-prod`，建后不能改）。保持 Spark 套餐，不升级。
+1. 在 Firebase 控制台核对正式项目 ID 和 Web 应用，确认 Spark 套餐。
 2. 创建 Firestore（生产模式），区域与园方共同选定（测试项目为 `us-west2`，建后不能改）。
 3. Authentication 启用邮箱和密码登录，开启邮箱枚举保护，核对已获授权的网域，按园所修改密码重置邮件的发件名称。
-4. 项目设置中添加 Web 应用，把 `apiKey` 和 `appId` 写入 Git 忽略的 `.env.release.local`：
+4. 在项目设置中选择已注册的正式 Web 应用，把 `apiKey` 和 `appId` 写入 Git 忽略的 `.env.release.local`：
 
 ```dotenv
-VITE_RELEASE_PROJECT_ID=正式项目ID
+VITE_RELEASE_PROJECT_ID=sunflower-connect-prod-1476a
 VITE_RELEASE_WEB_KEY=Web API key
-VITE_RELEASE_WEB_APP_ID=Web app ID
-# 选填，默认 正式项目ID.firebaseapp.com
+VITE_RELEASE_WEB_APP_ID=正式项目中已注册的 Web 应用 ID
+# 选填，仅允许默认域名 sunflower-connect-prod-1476a.firebaseapp.com
 VITE_RELEASE_AUTH_DOMAIN=
 ```
 
-`npm run build:release` 在构建时检查这些设置：缺少、格式不对，或指向测试项目 `sunflower-connect`（含其 Web app ID）、`demo-` 模拟器项目时都会停止。测试项目仍用 `npm run build:cloud` 和 `.env.cloud.local`，两套设置互不影响。
+从正式项目的 Web 应用复制同一份配置；使用默认 authDomain。项目 ID 和 Web 应用 ID 必须与 firebase.targets.json 的 release 项完全匹配。测试云端包只在 master 分支构建。
 
 5. 在 Google Cloud IAM 为晚间归档和公告清理各建一个专用服务账号，只授予 Cloud Datastore User，并各下载一份密钥 JSON；再为建园临时下载一份有 Firebase Authentication Admin 和 Cloud Datastore User 权限的服务账号密钥，用完即删除该密钥。密钥都不放进仓库。
 
 ### 2. 部署规则和网页
 
 ```powershell
-firebase use --add            # 选正式项目，别名 prod
 npm run build:release
-firebase deploy --only firestore:rules --project prod
-firebase deploy --only hosting --project prod
+npm run deploy:release:rules
+npm run deploy:release
 ```
 
 先部署规则再部署网页。不需要部署复合索引：单元测试保证每个查询只用自动的单字段索引。
@@ -98,7 +115,7 @@ node scripts/bootstrap-school.mjs --identity-verified 'C:/path/to/setup.json'
 
 用合成账号走通管理员、教师、家长和显示屏页面；测试已注册与未注册邮箱的密码重置响应和真实邮件投递；在真电视和扬声器上验证显示屏、播报和断线恢复。模拟器的链接不代表真实邮件已发送。
 
-晚间归档：在 GitHub 配置正式项目的 `FIREBASE_PROJECT_ID` 和 `FIREBASE_SERVICE_ACCOUNT_JSON`，先运行 `check-config`，再手动运行 `scheduled`，确认写入正式项目后再开启 `ATTENDANCE_ARCHIVE_ENABLED`。脚本在线上模式下要求 `FIREBASE_PROJECT_ID` 与服务账号所属项目一致，否则不连接。
+晚间归档：在 GitHub 使用上表前缀 RELEASE_ 配置正式项目的 `FIREBASE_PROJECT_ID` 和 `FIREBASE_SERVICE_ACCOUNT_JSON`，先运行 `check-config`，再手动运行 `scheduled`，确认写入正式项目后再开启 `ATTENDANCE_ARCHIVE_ENABLED`。脚本在线上模式下要求 `FIREBASE_PROJECT_ID` 与服务账号所属项目一致，否则不连接。
 
 上线准备分支（2026-12-30）已完成：删除「测试重置学生出勤」（按钮、`testWipeDay` 规则和测试），家长请假申请收紧为今天到 30 天后。云端测试项目的园所记录如有 `testTools` 字段，部署新规则后可删除，已无作用。
 
@@ -179,7 +196,7 @@ npm run dev -- --mode firebase-emulator --host 127.0.0.1 --port 15174 --strictPo
 | Variable | `BOARD_CLEANUP_ENABLED`         | 设为 `true` 才允许定时和手动删除。手动 `preview` 可在关闭时运行。           |
 | Secret   | `BOARD_CLEANUP_CREDENTIALS`     | 公告及留言清理专用服务账号完整 JSON，所属项目须匹配 `FIREBASE_PROJECT_ID`。 |
 
-在仓库 **Actions** 里依次选择 **Attendance archive**（`scripts/archive-attendance.mjs`）或 **Expired announcements and teacher notes**（`scripts/cleanup-board.mjs`）。点 **Run workflow**，选默认分支和 `check-config`。进入此次运行的 **Summary**，查看各项是否已设置及开关是否启用。检查模式即使开关关闭也可使用，只检查配置是否存在和开关状态。JSON 解析、目标范围和 IAM 权限需在获批环境另行验证。
+在仓库 **Actions** 里依次选择 **Attendance archive**（`scripts/archive-attendance.mjs`）或 **Expired announcements and teacher notes**（`scripts/cleanup-board.mjs`）。点 **Run workflow**，选对应环境分支和 `check-config`。进入此次运行的 **Summary**，查看各项是否已设置及开关是否启用。检查模式即使开关关闭也可使用，只检查配置是否存在和开关状态。JSON 解析、目标范围和 IAM 权限需在获批环境另行验证。
 
 手动归档默认 `scheduled`，可选 `backfill`。清理默认 `preview`，可选 `delete`。前置检查发现执行所需设置缺失时会报错，并跳过业务脚本。启用前须核实项目、服务账号范围与授权。
 
@@ -219,6 +236,6 @@ node scripts/recover-admin.mjs --identity-verified 'C:/path/to/protected-record.
 所有者已批准 GitHub Actions 定时清理。工作流 `.github/workflows/board-cleanup.yml` 默认关闭。按洛杉矶园所日期计算，公告保留 14 天，老师及管理员所写的全部学生留言保留 7 天。发布当天算第 1 天，修改不会重算。第 15 天清理公告，第 8 天清理留言。
 
 1. 在隔离环境核对默认分支保护、工作流、依赖锁文件和服务账号权限。使用单独授权的园所项目身份，限定到所需的数据库读取和删除操作。Admin SDK 绕过客户端规则，授权范围可能超过两个集合，须由所有者完成 IAM 审核。
-2. 在 GitHub Actions 中设置仓库变量 `FIREBASE_PROJECT_ID` 和 `BOARD_SCHOOL_ID`，专用服务账号 JSON 只放进机密 `BOARD_CLEANUP_CREDENTIALS`。在默认分支手动运行 preview。核对项目、园所、日期界线、两个集合的数量和免费额度。预演只读，日志仅含集合、日期、模式和数量。
-3. 经单独批准启用时，将仓库变量 `BOARD_CLEANUP_ENABLED` 设为 `true`。定时任务每天在 UTC 02:17、08:17、14:17、20:17 运行，手动运行仍默认预演。只处理指定园所的 announcements 和 evaluations，按服务端读时间计算截止日期，每批最多 250 条，版本变化时停止并报错。只在明确选择 delete 或定时运行时删除。
+2. 在 GitHub Actions 中按上表添加对应前缀，设置仓库变量 `FIREBASE_PROJECT_ID` 和 `BOARD_SCHOOL_ID`，专用服务账号 JSON 只放进机密 `BOARD_CLEANUP_CREDENTIALS`。在对应环境分支手动运行 preview。核对项目、园所、日期界线、两个集合的数量和免费额度。预演只读，日志仅含集合、日期、模式和数量。
+3. 经单独批准启用时，将对应前缀的仓库变量 `BOARD_CLEANUP_ENABLED` 设为 `true`。定时任务每天在 UTC 02:17、08:17、14:17、20:17 运行，手动运行仍默认预演。只处理指定园所的 announcements 和 evaluations，按服务端读时间计算截止日期，每批最多 250 条，版本变化时停止并报错。只在明确选择 delete 或定时运行时删除。
 4. 检查每天成功记录，失败后按同一范围重试。延迟、停用、凭据失效或配额不足会推迟实际删除。将启用变量改回 false 可停止后续定时清理。管理员打开应用时也会补清理。

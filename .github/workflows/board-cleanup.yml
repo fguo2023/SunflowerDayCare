@@ -14,28 +14,36 @@ on:
 permissions:
   contents: read
 
+env:
+  SCOPE: ${{ github.ref == 'refs/heads/master' && 'TEST' || 'RELEASE' }}
+
 concurrency:
-  group: board-cleanup${{ inputs.mode == 'check-config' && github.run_id || '' }}
+  group: board-cleanup-${{ inputs.mode == 'check-config' && github.run_id || github.ref }}
   cancel-in-progress: false
 
 jobs:
   configuration:
     if: >-
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      && (github.event_name == 'workflow_dispatch' || vars.BOARD_CLEANUP_ENABLED == 'true')
+      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/release-preparation')
+      && (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/master' && vars.TEST_BOARD_CLEANUP_ENABLED == 'true' || github.ref == 'refs/heads/release/release-preparation' && vars.RELEASE_BOARD_CLEANUP_ENABLED == 'true'))
     runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.settings.outputs.enabled }}
     steps:
       - name: List required Variables and Secrets
+        id: settings
         env:
           MODE: ${{ github.event_name == 'schedule' && 'delete' || inputs.mode }}
-          ENABLED: ${{ vars.BOARD_CLEANUP_ENABLED == 'true' }}
-          PROJECT: ${{ vars.FIREBASE_PROJECT_ID != '' && 'Set' || 'Missing' }}
-          SCHOOL: ${{ vars.BOARD_SCHOOL_ID != '' && 'Set' || 'Missing' }}
-          CREDENTIALS: ${{ secrets.BOARD_CLEANUP_CREDENTIALS != '' && 'Set' || 'Missing' }}
+          ENABLED: ${{ vars[format('{0}_BOARD_CLEANUP_ENABLED', env.SCOPE)] == 'true' }}
+          PROJECT: ${{ vars[format('{0}_FIREBASE_PROJECT_ID', env.SCOPE)] != '' && 'Set' || 'Missing' }}
+          SCHOOL: ${{ vars[format('{0}_BOARD_SCHOOL_ID', env.SCOPE)] != '' && 'Set' || 'Missing' }}
+          CREDENTIALS: ${{ secrets[format('{0}_BOARD_CLEANUP_CREDENTIALS', env.SCOPE)] != '' && 'Set' || 'Missing' }}
         shell: bash
         run: |
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
           {
             echo '### `scripts/cleanup-board.mjs`'
+            echo "Scope: ${SCOPE}_ (prefix every setting below)"
             echo 'Settings → Secrets and variables → Actions'
             echo
             echo '| Type | Name | Required for | Status |'
@@ -57,9 +65,7 @@ jobs:
     needs: configuration
     if: >-
       inputs.mode != 'check-config' &&
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      && (vars.BOARD_CLEANUP_ENABLED == 'true'
-        || (github.event_name == 'workflow_dispatch' && inputs.mode == 'preview'))
+      (needs.configuration.outputs.enabled == 'true' || inputs.mode == 'preview')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -73,9 +79,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Clear expired board entries
         env:
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-          BOARD_SCHOOL_ID: ${{ vars.BOARD_SCHOOL_ID }}
-          BOARD_CLEANUP_CREDENTIALS: ${{ secrets.BOARD_CLEANUP_CREDENTIALS }}
+          FIREBASE_PROJECT_ID: ${{ vars[format('{0}_FIREBASE_PROJECT_ID', env.SCOPE)] }}
+          BOARD_SCHOOL_ID: ${{ vars[format('{0}_BOARD_SCHOOL_ID', env.SCOPE)] }}
+          BOARD_CLEANUP_CREDENTIALS: ${{ secrets[format('{0}_BOARD_CLEANUP_CREDENTIALS', env.SCOPE)] }}
           CLEANUP_MODE: ${{ github.event_name == 'schedule' && 'delete' || inputs.mode }}
         run: |
           if [ "$CLEANUP_MODE" = delete ]; then

@@ -1,3 +1,4 @@
+import { checkAccount } from './firebase-target.ts';
 import { log } from 'node:console';
 import { appendFile } from 'node:fs/promises';
 import process from 'node:process';
@@ -219,21 +220,21 @@ async function main() {
       'Set FIRESTORE_EMULATOR_HOST or provide an authorized service account for archiving.',
     );
   }
-  // A real project is named, never defaulted, and must be the one the
-  // service account belongs to, so a wrong setting stops before any write.
   const projectId =
     process.env.FIREBASE_PROJECT_ID ??
     (emulator ? 'demo-sunflower-connect' : undefined);
   const account = serviceAccount ? JSON.parse(serviceAccount) : undefined;
-  if (
-    account &&
-    (!projectId ||
-      projectId.startsWith('demo-') ||
-      account.project_id !== projectId)
-  ) {
-    throw new Error(
-      'FIREBASE_PROJECT_ID must name the project the service account belongs to.',
-    );
+  if (emulator) {
+    if (
+      !/^(127[.]0[.]0[.]1|localhost):[0-9]+$/.test(
+        process.env.FIRESTORE_EMULATOR_HOST,
+      ) ||
+      !projectId.startsWith('demo-') ||
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON
+    )
+      throw Error('Expected a local demo emulator without credentials.');
+  } else {
+    checkAccount(projectId, account);
   }
   const app = initializeApp({
     projectId,

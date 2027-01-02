@@ -12,8 +12,9 @@ import {
   memoryLocalCache,
   type Firestore,
 } from 'firebase/firestore';
+import { cloud } from '../../firebase.targets.json';
 import { isPrivateLanIPv4 } from '../app/previewAccess';
-import { cloudTestProjectId, releaseFirebaseOptions } from './releaseConfig';
+import { releaseFirebaseOptions } from './releaseConfig';
 
 function emulatorPort(endpoint: string | undefined, defaultPort: number) {
   if (!endpoint) return defaultPort;
@@ -136,8 +137,8 @@ export function createEmulatorClient(
         })
       : cloudBuild
         ? {
-            projectId: cloudTestProjectId,
-            authDomain: `${cloudTestProjectId}.firebaseapp.com`,
+            projectId: cloud.projectId,
+            authDomain: `${cloud.projectId}.firebaseapp.com`,
             apiKey: import.meta.env.VITE_TEST_WEB_KEY,
             appId: import.meta.env.VITE_TEST_WEB_APP_ID,
           }

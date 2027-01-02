@@ -1,0 +1,15 @@
+{
+  "cloud": {
+    "branch": "master",
+    "projectId": "sunflower-connect",
+    "appId": "1:402419200980:web:b25d56e93b925f39949c41",
+    "outDir": "dist-test",
+    "channel": "ui-preview"
+  },
+  "release": {
+    "branch": "release/release-preparation",
+    "projectId": "sunflower-connect-prod-1476a",
+    "appId": "1:216852868013:web:963fabf504d6c6cc21cf24",
+    "outDir": "dist-release"
+  }
+}
